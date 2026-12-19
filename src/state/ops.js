@@ -531,6 +531,14 @@ export const OPS = {
                 fail(`"${e.title}" is scheduled for ${e.at.slice(11, 16)}, ${Math.round(early)} min after the story clock. If the story has reached that time, advance the clock first; if it really happened early, approve this.`);
             }
             e.status = op.status;
+            // v0.50.1: a scheduled thing that has happened means its time has come. A story once
+            // waited for a 10:00 call while the tracker advanced only to 9:53, so the next reply
+            // was told the call was still minutes away. Done early, by the tracker: the clock catches up.
+            if (op.status === 'done' && early > 0 && ctx.src === 'model' && !s.clock.paused) {
+                const from = s.clock.now;
+                s.clock.now = e.at;
+                tick(s, from, e.at);
+            }
         }
         if (op.at !== undefined) {
             e.at = time(op.at, 'at');

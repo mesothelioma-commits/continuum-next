@@ -298,3 +298,14 @@ test('the next event\u2019s countdown sits at the top of the block, in exact min
     assert.match(t, /Now:\nTime: [^\n]*\nNext on the clock: Robin calls the agency at 10:00 AM, 14 minutes from now\. If anyone says how long is left, it is 14 minutes; times said in earlier messages are out of date\./);
     assert.doesNotMatch(t, /Next on the clock: Dinner/);
 });
+
+test('the tracker marking a scheduled event done a few minutes early moves the clock to its time', () => {
+    const s = buildBase({ format: CAMPAIGN_FORMAT, id: 'done-test', title: 'A', version: '1.0.0', start: { time: '2026-10-05T09:53', ops: [
+        { op: 'char.add', name: 'Robin Hale' }, { op: 'event.add', title: 'Robin calls the agency', at: '2026-10-05T10:00' }] } });
+    assert.ok(applyOp(s, { op: 'event.set', event: 'Robin calls the agency', status: 'done' }, { src: 'model' }).ok);
+    assert.equal(s.clock.now, '2026-10-05T10:00:00');
+    const t = buildBase({ format: CAMPAIGN_FORMAT, id: 'done-test2', title: 'A', version: '1.0.0', start: { time: '2026-10-05T09:53', ops: [
+        { op: 'event.add', title: 'Call', at: '2026-10-05T10:00' }] } });
+    assert.ok(applyOp(t, { op: 'event.set', event: 'Call', status: 'done' }, { src: 'user' }).ok);
+    assert.equal(t.clock.now, '2026-10-05T09:53:00', 'a hand edit does not move the clock');
+});

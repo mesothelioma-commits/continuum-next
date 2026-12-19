@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.50.1 (2026-12-18)
+- When the tracker marks a scheduled event done before its time (it allows up to 10 minutes early), the clock now moves to the event's time. A story waited for a 10:00 call and made it, but the clock stayed at 9:53.
+
 ## 0.50.0 (2026-12-18)
 - A pair can hold several statuses. `milestone.config` takes `keep`: statuses that stay once reached (e.g. "best friends"), shown first: "best friends + friends with benefits", or "ended (still best friends)". Rules testing for a kept status still match. New op `rel.keep` drops a kept status (or brings it back); the People tab shows kept statuses with a ✕.
 - Fix: a status containing "end" inside a word ("friends") counted as an ending, so the tracker could jump straight to any "friends" status without the one-step check.
