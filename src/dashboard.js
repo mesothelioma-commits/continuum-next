@@ -171,11 +171,19 @@ export function portraitModel(s, cfg = {}) {
     };
 }
 
+const plain = t => t.replace(/\*([^*]+)\*/g, '$1').replace(/\s+/g, ' ').trim();
+
+/** The last few story messages, oldest first, for the middle column on wide screens. */
+export function recentModel(messages, count = 8, max = 1500) {
+    return (messages ?? []).filter(m => m && !m.is_system && typeof m.mes === 'string' && m.mes.trim()).slice(-count)
+        .map(m => { const text = plain(m.mes); return { name: m.name ?? '', user: !!m.is_user, text: text.length > max ? `${text.slice(0, max - 1).replace(/\s+\S*$/, '')}…` : text }; });
+}
+
 /** The last story message, as a short preview (action asterisks removed). */
 export function latestModel(messages, max = 240) {
     const last = [...(messages ?? [])].reverse().find(m => m && !m.is_system && typeof m.mes === 'string' && m.mes.trim());
     if (!last) return null;
-    const text = last.mes.replace(/\*([^*]+)\*/g, '$1').replace(/\s+/g, ' ').trim();
+    const text = plain(last.mes);
     return { name: last.name ?? '', user: !!last.is_user, text: text.length > max ? `${text.slice(0, max - 1).replace(/\s+\S*$/, '')}…` : text };
 }
 

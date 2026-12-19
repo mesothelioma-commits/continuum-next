@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.51.1 (2026-12-19)
+- Story dashboard: on wide screens the middle column shows the last eight messages instead of one. Fixes: tiles in a side column were squeezed instead of scrolling, gold buttons showed pale text, a theme could set the small text in italics, and the tile editor opened scrolled down.
+
 ## 0.51.0 (2026-12-19)
 - Story dashboard: a full-screen window over SillyTavern with tiles for the time and place (over a picture of where the scene is, by day or night), the next thing on the clock, the main money objective, the main character with your status together, the latest message, the studio with its fan desk, and the campaign's quick actions. Open it from the extensions menu (Story dashboard), the ▦ Dashboard button above the message box, or `/cnd`.
 - Three layouts by width: one column on a phone or a wide foldable's front screen, and three columns with the latest message in the middle on an open foldable or a computer. Edit (the pencil) turns tiles on or off and moves them; each screen size keeps its own choice.

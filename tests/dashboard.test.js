@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildBase, CAMPAIGN_FORMAT, checkCampaign } from '../src/campaign.js';
 import { applyOp } from '../src/state/ops.js';
-import { columns, latestModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, sceneArt, studioModel, sceneModel, spanText, tileOrder, toggleTile } from '../src/dashboard.js';
+import { columns, latestModel, recentModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, sceneArt, studioModel, sceneModel, spanText, tileOrder, toggleTile } from '../src/dashboard.js';
 
 function base(time = '2026-10-05T09:46') {
     return buildBase({
@@ -117,6 +117,8 @@ test('latest message: the last real message, actions unstarred, cut at a word', 
     assert.deepEqual(m, { name: 'Robin', user: false, text: 'She waves. Hi there' });
     assert.ok(latestModel([{ name: 'R', mes: 'word '.repeat(100) }], 40).text.endsWith('…'));
     assert.equal(latestModel([]), null);
+    const r = recentModel([{ name: 'Sam', is_user: true, mes: 'One' }, { is_system: true, mes: 'x' }, { name: 'Robin', mes: '*Two*' }, { name: 'Sam', is_user: true, mes: 'Three' }], 2);
+    assert.deepEqual(r.map(x => [x.name, x.user, x.text]), [['Robin', false, 'Two'], ['Sam', true, 'Three']]);
 });
 
 test('campaign dashboard settings are checked', () => {

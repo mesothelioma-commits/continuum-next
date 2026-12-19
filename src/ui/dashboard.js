@@ -5,7 +5,7 @@
 
 import * as store from '../store.js';
 import { library } from '../library.js';
-import { TILES, columns, latestModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, sceneModel, studioModel, tileOrder, toggleTile } from '../dashboard.js';
+import { TILES, columns, latestModel, recentModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, sceneModel, studioModel, tileOrder, toggleTile } from '../dashboard.js';
 import { addAction } from './actionbar.js';
 import { fanCount, openDesk } from './fandesk.js';
 import { toggle as togglePanel } from './panel.js';
@@ -42,6 +42,7 @@ const CSS = `
 .cn-dash[hidden] { display: none; }
 .cn-dash * { box-sizing: border-box; }
 .cn-dash button { font: inherit; color: inherit; cursor: pointer; }
+.cn-dash, .cn-dash * { font-style: normal; }
 .cn-dash button:focus-visible { outline: 2px solid #FFE0A5; outline-offset: 3px; }
 .cn-dash-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; padding-top: max(10px, env(safe-area-inset-top)); }
 .cn-dash-brand { flex: 1; min-width: 0; }
@@ -57,7 +58,7 @@ const CSS = `
 .cn-dash-open .cn-dash-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr); }
 .cn-dash-desk .cn-dash-grid { grid-template-columns: 300px minmax(0, 1fr) 340px; }
 .cn-dash-grid > .cn-dash-col { overflow-y: auto; }
-.cn-tile { position: relative; border-radius: 22px; border: 1px solid #3A3134; background: #1A1517; padding: 14px 16px; overflow: hidden;
+.cn-tile { flex-shrink: 0; position: relative; border-radius: 22px; border: 1px solid #3A3134; background: #1A1517; padding: 14px 16px; overflow: hidden;
   background-size: cover; background-position: center; box-shadow: 0 10px 24px -16px #000; }
 button.cn-tile { text-align: left; width: 100%; display: block; }
 .cn-tile:active { filter: brightness(.94); }
@@ -83,9 +84,9 @@ button.cn-tile { text-align: left; width: 100%; display: block; }
 .cn-pill { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 12px; font-weight: 700; background: #F8CF8826; color: #FFE3AE; border: 1px solid #F8CF8855; margin: 4px 6px 0 0; }
 .cn-chat-who { font-weight: 700; color: #FFE3AE; }
 .cn-chat-text { margin: 6px 0 12px; color: #EFE3D2; }
-.cn-gold { min-height: 44px; padding: 0 18px; border-radius: 22px; font-weight: 700; color: #241605; background: #F8CF88;
+.cn-dash .cn-gold { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 22px; font-weight: 700; color: #241605; background: #F8CF88;
   background-image: linear-gradient(180deg, #FFE3AE 0%, #F8CF88 45%, #D6A25A 100%); border: 1px solid #FFE0A5; box-shadow: inset 0 1px 0 #FFF4DA, 0 6px 16px -6px #F8CF8888; }
-.cn-gold:active { filter: brightness(.92); }
+.cn-dash .cn-gold:active { filter: brightness(.92); }
 .cn-ghost { min-height: 44px; padding: 0 16px; border-radius: 22px; font-weight: 600; background: #262022; border: 1px solid #3A3134; }
 .cn-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .cn-acts .cn-ghost { padding: 0 14px; }
@@ -93,7 +94,10 @@ button.cn-tile { text-align: left; width: 100%; display: block; }
 .cn-studio-name { font-size: 22px; font-weight: 800; }
 .cn-badge { display: inline-block; min-width: 22px; padding: 1px 7px; border-radius: 11px; background: #E8A0B4; color: #1A0B10; font-weight: 800; font-size: 12px; text-align: center; }
 .cn-chatcol { display: flex; flex-direction: column; border-radius: 22px; border: 1px solid #3A3134; background: #1A1517; padding: 18px; min-height: 0; }
-.cn-chatcol .cn-chat-text { font-size: 16px; line-height: 1.55; flex: 1; overflow-y: auto; }
+.cn-chatlog { flex: 1; min-height: 0; overflow-y: auto; margin: 8px 0 12px; display: flex; flex-direction: column; gap: 10px; }
+.cn-msg { padding: 10px 14px; border-radius: 16px; background: #262022; font-size: 15px; line-height: 1.55; color: #EFE3D2; max-width: 88%; }
+.cn-msg.me { align-self: flex-end; background: #3A2A1E; }
+.cn-msg b { display: block; font-size: 12px; color: #FFE3AE; margin-bottom: 2px; }
 .cn-dash-nav { display: flex; justify-content: space-around; gap: 4px; margin: 0 12px; margin-bottom: max(10px, env(safe-area-inset-bottom)); padding: 6px; border-radius: 30px; background: #1A1517; border: 1px solid #3A3134; }
 .cn-navb { flex: 1; min-height: 52px; border: none; background: none; border-radius: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 600; color: #CDBFAE; }
 .cn-navb.on { background: #F8CF88; color: #241605; }
@@ -195,9 +199,13 @@ function render() {
         <button class="cn-navb" data-d="chat">${icon('chat')}Chat</button>
         ${s && studioModel(s) ? `<button class="cn-navb" data-d="fans">${icon('fans')}Fans${badge()}</button>` : ''}
         <button class="cn-navb" data-d="panel">${icon('panel')}Tracker</button></nav>`;
-    const top = root.querySelector('.cn-dash-body')?.scrollTop ?? 0;
+    const view = `${layout}:${editing}`;
+    const top = root.dataset.view === view ? root.querySelector('.cn-dash-body')?.scrollTop ?? 0 : 0;
+    root.dataset.view = view;
     root.innerHTML = head + `<main class="cn-dash-body">${body}</main>` + nav;
     root.querySelector('.cn-dash-body').scrollTop = top;
+    const log = root.querySelector('.cn-chatlog');
+    if (log) log.scrollTop = log.scrollHeight;
 }
 
 function badge() {
@@ -209,7 +217,7 @@ function models(s) {
     const c = cfg();
     return {
         scene: sceneModel(s, c), next: nextModel(s), objective: objectiveModel(s, c), portrait: portraitModel(s, c),
-        latest: latestModel(store.ctx().chat), studio: studioModel(s, c), actions: store.meta()?.campaign?.actions ?? [],
+        latest: latestModel(store.ctx().chat), recent: layout === 'front' ? [] : recentModel(store.ctx().chat), studio: studioModel(s, c), actions: store.meta()?.campaign?.actions ?? [],
     };
 }
 
@@ -270,11 +278,11 @@ function tile(id, m) {
     }
 }
 
-/** Wide screens: the middle column. The full chat arrives in a later step; for now the latest reply and a way back. */
+/** Wide screens: the middle column. The full chat arrives in a later step; for now the last few messages and a way back. */
 function chatColumn(m) {
-    const x = m.latest;
-    return `<section class="cn-chatcol" aria-label="Latest message"><div class="cn-kicker">Latest</div>
-        ${x ? `<div class="cn-chat-text"><span class="cn-chat-who">${esc(x.name)}:</span> ${esc(x.text)}</div>` : '<div class="cn-chat-text cn-muted">No messages yet.</div>'}
+    const list = m.recent.length ? m.recent.map(x => `<div class="cn-msg ${x.user ? 'me' : ''}"><b>${esc(x.name)}</b>${esc(x.text)}</div>`).join('') : '<div class="cn-muted">No messages yet.</div>';
+    return `<section class="cn-chatcol" aria-label="Recent messages"><div class="cn-kicker">Recent</div>
+        <div class="cn-chatlog">${list}</div>
         <div><button class="cn-gold" data-d="chat">${icon('chat', 18)} Back to the chat</button></div></section>`;
 }
 
