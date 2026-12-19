@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.46.0 (2026-12-18)
+- Research-based standard amounts for a woman's releases, used by `fluid.set` when a campaign leaves them out (`FLUID_REFERENCE` in `src/state/fluids.js`):
+  - squirt: 60 ml (25–150)
+  - climax-pee: 30 ml (10–100)
+  - leak: 3 ml (1–10)
+- All three draw on the bladder. The sources are noted in the code: an ultrasound study, a survey, a systematic review and pad-test definitions.
+
 ## 0.45.5 (2026-12-18)
 - Update rules and buttons gives a chat's starting traits and body-fluid profiles (how often, how much) the campaign's current values. When each fluid last happened is kept, and changes made in play still apply on top.
 

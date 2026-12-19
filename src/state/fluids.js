@@ -20,6 +20,18 @@ const num = (v, name, min, max) => {
     if (!Number.isFinite(n) || n < min || n > max) fail(`${name} must be a number from ${min} to ${max}`);
     return n;
 };
+// Research-based amounts (ml) for a woman's releases, used when a campaign leaves them out (v0.46).
+// - squirt: mostly diluted urine from the bladder; about 60 ml collected on average
+//   (Salama et al. 2015, ultrasound, 7 women) and ~2 oz the most common survey answer (2013, 320 women);
+//   30–150 ml is the usual reported range (Pastor 2013, systematic review).
+// - climax-pee: urine at orgasm comes from the same bladder as the squirt, so it adds to it and stays smaller.
+// - leak: no study measures leaks during sex; pad tests call 1–20 g over a whole day mild, so one slight
+//   leak is a few drops to a teaspoon.
+export const FLUID_REFERENCE = {
+    squirt: { typical: 60, low: 25, high: 150, bladder: true },
+    'climax-pee': { typical: 30, low: 10, high: 100, bladder: true },
+    leak: { typical: 3, low: 1, high: 10, bladder: true },
+};
 const INSIDE = /\b(inside|in (?:her|his|their) (?:mouth|pussy|ass|throat))\b/i;
 const round = ml => (ml >= 10 ? Math.round(ml) : Math.round(ml * 10) / 10);
 
@@ -29,15 +41,18 @@ export const FLUID_OPS = {
         const who = charId(s, op.who);
         const kind = String(op.kind ?? '').toLowerCase();
         if (!KIND.test(kind)) fail('kind is a short id like semen, squirt, leak');
-        const typical = num(op.typical, 'typical', 0.1, 2000);
-        const low = op.low != null ? num(op.low, 'low', 0, typical) : typical * 0.6;
-        const high = op.high != null ? num(op.high, 'high', typical, 5000) : typical * 1.5;
+        // Amounts left out come from the research-based reference for known kinds, else around typical.
+        const ref = FLUID_REFERENCE[kind];
+        if (op.typical == null && !ref) fail(`typical is needed for "${kind}" (known kinds with standard amounts: ${Object.keys(FLUID_REFERENCE).join(', ')})`);
+        const typical = num(op.typical ?? ref.typical, 'typical', 0.1, 2000);
+        const low = op.low != null ? num(op.low, 'low', 0, typical) : ref && ref.low <= typical ? ref.low : typical * 0.6;
+        const high = op.high != null ? num(op.high, 'high', typical, 5000) : ref && ref.high >= typical ? ref.high : typical * 1.5;
         s.fluids ??= {};
         (s.fluids[who] ??= {})[kind] = {
             kind, typical, low, high,
             label: String(op.label ?? kind).slice(0, 40),
             ...(op.recoverHours != null ? { recoverHours: num(op.recoverHours, 'recoverHours', 0.5, 240) } : {}),
-            ...(op.bladder ? { bladder: true } : {}),
+            ...(op.bladder ?? ref?.bladder ? { bladder: true } : {}),
             dryHours: op.dryHours != null ? num(op.dryHours, 'dryHours', 0.1, 72) : 3,
             ...(op.dries ? { dries: String(op.dries).slice(0, 40) } : {}),
             // How the prompt says it ("comes", "squirts", "leaks a little pee") and how often it happens.

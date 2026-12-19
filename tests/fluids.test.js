@@ -63,3 +63,18 @@ test('inside someone it stays inside, then is gone; the scene says what would co
     go({ op: 'clock.advance', minutes: 6 * 60 });
     assert.equal(s.marks[m.id], undefined);
 });
+
+test('squirt, climax-pee and leak have research-based standard amounts', async () => {
+    const { FLUID_REFERENCE } = await import('../src/state/fluids.js');
+    const { buildBase } = await import('../src/campaign.js');
+    const s = buildBase({ format: 'continuum-next/campaign@1', id: 'fluid-ref', title: 'F', version: '1.0.0', start: { time: '2026-10-05T21:00', ops: [
+        { op: 'char.add', name: 'Robin Hale' },
+        { op: 'fluid.set', who: 'Robin', kind: 'squirt' },
+        { op: 'fluid.set', who: 'Robin', kind: 'climax-pee', typical: 100 },
+        { op: 'fluid.set', who: 'Robin', kind: 'leak', typical: 3, low: 1, high: 10 }] } });
+    const f = s.fluids['robin-hale'];
+    assert.deepEqual([f.squirt.typical, f.squirt.low, f.squirt.high, f.squirt.bladder], [60, 25, 150, true]);
+    assert.deepEqual([f['climax-pee'].typical, f['climax-pee'].low, f['climax-pee'].high], [100, 10, 100]);
+    assert.deepEqual([f.leak.typical, f.leak.low, f.leak.high], [3, 1, 10]);
+    assert.equal(FLUID_REFERENCE.leak.typical, 3);
+});
