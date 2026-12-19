@@ -332,6 +332,14 @@ export async function refreshCampaign(c) {
             if (p.priceLevel && !mine.priceLevel) mine.priceLevel = p.priceLevel;
             if (p.offers) { mine.offers ??= {}; for (const [k, o] of Object.entries(p.offers)) if (!mine.offers[k]) mine.offers[k] = o; }
         }
+        // Starting facts (v0.45.4): new ones join the chat; ones the campaign has reworded since take
+        // its current text. Facts learned in play are ops on messages and are untouched.
+        const factTexts = new Set(Object.values(base.facts ?? {}).map(f => f.text));
+        for (const [k, f] of Object.entries(fresh.facts ?? {})) {
+            const mine = base.facts?.[k];
+            if (mine) { if (mine.text !== f.text) mine.text = f.text; }
+            else if (!factTexts.has(f.text)) (base.facts ??= {})[k] = clone(f);
+        }
         // Scheduled events (v0.45.3): one still to come or due takes the campaign's current wording,
         // so a chat started on an older version doesn't keep text the campaign has since corrected.
         for (const [k, e] of Object.entries(fresh.schedule ?? {})) {
@@ -351,8 +359,10 @@ export async function refreshCampaign(c) {
         if (fresh.travelMap) base.travelMap = clone(fresh.travelMap);
         for (const it of Object.values(fresh.items ?? {})) if (it.gear && base.items?.[it.id] && !base.items[it.id].gear) base.items[it.id].gear = clone(it.gear);
         // v0.43: geared things new in the campaign (a pantry, herb pots) join the chat as they stood at the start.
+        // v0.45.4: so does any other new item (bedding, supplies), unless the chat already has one by that name.
+        const names = new Set(Object.values(base.items ?? {}).map(i => i.name.toLowerCase()));
         for (const it of Object.values(fresh.items ?? {})) {
-            if (!it.gear || base.items?.[it.id]) continue;
+            if (base.items?.[it.id] || (!it.gear && names.has(it.name.toLowerCase()))) continue;
             const where = it.holder?.type === 'place' ? base.places?.[it.holder.ref] : it.holder?.type === 'carried' || it.holder?.type === 'worn' ? base.characters?.[it.holder.ref] : true;
             if (where) (base.items ??= {})[it.id] = clone(it);
         }

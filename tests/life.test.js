@@ -170,3 +170,29 @@ test('refresh gives an upcoming event the campaign\u2019s current wording (store
     await store.refreshCampaign({ ...ev('Her checkup booking'), version: '1.0.1' });
     assert.equal(Object.values(store.current().state.schedule)[0].detail, 'Her checkup booking');
 });
+
+test('refresh adds new plain items, but never a second one by the same name (store)', async () => {
+    const md = {};
+    globalThis.SillyTavern = { getContext: () => ({ chatMetadata: md, chat: [], extensionSettings: {}, saveSettingsDebounced() {}, saveMetadata: async () => {}, getCurrentChatId: () => 'w' }) };
+    const store = await import('../src/store.js');
+    const { buildBase: bb } = await import('../src/campaign.js');
+    const camp = extra => ({ format: 'continuum-next/campaign@1', id: 'item-test', title: 'Item test', version: '1.0.0', start: { time: '2026-10-05T09:00', ops: [
+        { op: 'place.add', name: 'Bedroom', kind: 'room' }, { op: 'char.add', name: 'Robin Hale', location: 'Bedroom' },
+        { op: 'item.add', name: 'Lamp', at: 'Bedroom' }, ...extra] } });
+    store.enable({ base: bb(camp([])), campaign: camp([]) });
+    await store.refreshCampaign({ ...camp([{ op: 'item.add', name: 'Mattress pad 1', owner: 'Robin', at: 'Bedroom', detail: 'Under the fitted sheet' }, { op: 'item.add', name: 'Lamp', at: 'Bedroom' }]), version: '1.0.1' });
+    const names = Object.values(store.current().state.items).map(i => i.name).sort();
+    assert.deepEqual(names, ['Lamp', 'Mattress pad 1']);
+});
+
+test('refresh adds new starting facts and rewords changed ones (store)', async () => {
+    const md = {};
+    globalThis.SillyTavern = { getContext: () => ({ chatMetadata: md, chat: [], extensionSettings: {}, saveSettingsDebounced() {}, saveMetadata: async () => {}, getCurrentChatId: () => 'v' }) };
+    const store = await import('../src/store.js');
+    const { buildBase: bb } = await import('../src/campaign.js');
+    const camp = facts => ({ format: 'continuum-next/campaign@1', id: 'fact-test', title: 'Fact test', version: '1.0.0', start: { time: '2026-10-05T09:00', ops: [
+        { op: 'char.add', name: 'Robin Hale' }, ...facts.map(([id, text]) => ({ op: 'fact.add', id, text, knownBy: 'all' }))] } });
+    store.enable({ base: bb(camp([['shifts', 'Shifts come through the agency.']])), campaign: camp([]) });
+    await store.refreshCampaign({ ...camp([['shifts', 'Shifts come through the agency, only when it has work.'], ['pads', 'Robin keeps a pad on the bed.']]), version: '1.0.1' });
+    assert.deepEqual(Object.values(store.current().state.facts).map(f => f.text).sort(), ['Robin keeps a pad on the bed.', 'Shifts come through the agency, only when it has work.']);
+});

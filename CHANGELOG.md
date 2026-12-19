@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.45.4 (2026-12-18)
+- Update rules and buttons brings more of a newer campaign version into an existing chat:
+  - New items of any kind (before, only new gear), unless the chat already has an item by that name.
+  - New starting facts.
+  - The current wording of starting facts the campaign has reworded.
+  - Things that changed in play are recorded on messages and still apply on top.
+
 ## 0.45.3 (2026-12-18)
 - Events that are due now get their own "Due now" block at the top of the prompt, which the budget never drops.
   - For the first three hours, the people involved must deal with it in the reply: do it, or notice the time and say why it waits. After 15 minutes it adds that they know they're running late.
