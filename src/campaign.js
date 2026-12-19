@@ -1,0 +1,201 @@
+// Campaign modules: data-only JSON that anyone can write and share.
+// A campaign never contains code. Its starting world is just a list of ops,
+// so the same validation that guards automatic tracking guards campaigns.
+
+import { physicalPass } from './state/physical.js';
+import { knowledgePass } from './state/knowledge.js';
+import { checkMacros } from './state/body.js';
+import { emptyState, playerId } from './state/model.js';
+import { applyOp } from './state/ops.js';
+import { normalize } from './clock.js';
+import { checkRules, runRules } from './rules.js';
+
+export const CAMPAIGN_FORMAT = 'continuum-next/campaign@1';
+export const WORLD_FORMAT = 'continuum-next/world@1';
+export const BUNDLE_FORMAT = 'continuum-next/bundle@1';
+
+const ID_RE = /^[a-z0-9][a-z0-9-]{1,63}$/;
+
+function str(v, max) {
+    return typeof v === 'string' && v.length <= max;
+}
+
+/** Recognize files that are not campaigns, to give a useful message instead of a field list. */
+export function identifyFile(c) {
+    if (!c || typeof c !== 'object') return null;
+    if (c.format === 'continuum-bundle/1' || c.save?.state || c.format === 'continuum/1' || c.kind === 'provider')
+        return 'This is a save or package from the original Continuum. Continuum Next cannot read it directly: import the converted campaign file (*.continuum.json) instead.';
+    if (c.spec === 'chara_card_v2' || c.spec === 'chara_card_v3' || (c.data && c.data.first_mes !== undefined))
+        return 'This is a SillyTavern character card. Import it in SillyTavern\'s character list, not here.';
+    if (c.entries && typeof c.entries === 'object' && !c.format)
+        return 'This is a SillyTavern World Info / lorebook file. Import it in SillyTavern\'s World Info panel, not here.';
+    if (c.format === 'continuum-next/save@1')
+        return 'This is a Continuum Next state export. Use "Import a state export into this chat" instead.';
+    return null;
+}
+
+const VERSION_RE = /^\d+\.\d+\.\d+$/;
+
+/** 1.2.10 vs 1.10.0: negative, zero or positive. */
+export function compareVersions(a, b) {
+    const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
+    for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0);
+    return 0;
+}
+
+/**
+ * A world module: a shared setting (places, businesses, residents, city facts) that any
+ * number of campaigns can be set in. Same data-only rules as a campaign; no actions or style.
+ */
+export function checkWorld(w) {
+    const errs = [];
+    if (!w || typeof w !== 'object') return ['Not a JSON object'];
+    if (w.format !== WORLD_FORMAT) errs.push(`format must be "${WORLD_FORMAT}"`);
+    if (!ID_RE.test(w.id ?? '')) errs.push('id must be 2–64 lowercase letters, digits or dashes');
+    if (!str(w.title, 120) || !w.title.trim()) errs.push('title is required (max 120 chars)');
+    if (!VERSION_RE.test(w.version ?? '')) errs.push('version must look like 1.0.0');
+    for (const k of ['description', 'author', 'extractionNotes', 'promptNotes']) {
+        if (w[k] != null && !str(w[k], 20000)) errs.push(`${k} must be text`);
+    }
+    if (w.start?.ops != null && !Array.isArray(w.start.ops)) errs.push('start.ops must be an array');
+    if (w.start?.time != null) errs.push('a world has no start time; each campaign sets its own');
+    errs.push(...checkRules(w.rules));
+    errs.push(...checkMacros(w.macros));
+    for (const k of ['actions', 'style', 'capacity', 'world']) if (w[k] != null) errs.push(`${k} belongs in a campaign, not a world`);
+    return errs;
+}
+
+/**
+ * The campaign as it is played: its world's content first, then its own.
+ * Every later step (starting a chat, updating one from the library) uses this.
+ */
+export function composeCampaign(c, world) {
+    if (!c?.world) return c;
+    const need = typeof c.world === 'string' ? { id: c.world } : c.world;
+    if (!world) throw new Error(`${c.title} is set in the world "${need.id}"${need.version ? ` (${need.version} or newer)` : ''}. Import that world file first.`);
+    if (world.id !== need.id) throw new Error(`${c.title} needs the world "${need.id}", not "${world.id}"`);
+    if (need.version && compareVersions(world.version, need.version) < 0)
+        throw new Error(`${c.title} needs ${world.title} ${need.version} or newer; the library has ${world.version}. Import the newer world file.`);
+    const join = (a, b) => [a, b].filter(Boolean).join('\n\n');
+    return {
+        ...c,
+        world: { id: world.id, title: world.title, version: world.version },
+        // The world's own people are marked: they share one city life across its stories.
+        start: { ...(c.start ?? {}), ops: [...(world.start?.ops ?? []).map(o => o.op === 'resident.add' ? { ...o, inWorld: true } : o), ...(c.start?.ops ?? [])] },
+        rules: [...(world.rules ?? []), ...(c.rules ?? [])],
+        macros: [...(world.macros ?? []), ...(c.macros ?? [])],
+        promptNotes: join(world.promptNotes, c.promptNotes),
+        extractionNotes: join(world.extractionNotes, c.extractionNotes),
+    };
+}
+
+/** Split an imported file into worlds and campaigns (a bundle carries several). */
+export function unpackFile(f) {
+    if (f?.format === BUNDLE_FORMAT) {
+        if (!Array.isArray(f.items)) throw new Error('A bundle needs an items list');
+        return { worlds: f.items.filter(x => x?.format === WORLD_FORMAT), campaigns: f.items.filter(x => x?.format !== WORLD_FORMAT) };
+    }
+    return f?.format === WORLD_FORMAT ? { worlds: [f], campaigns: [] } : { worlds: [], campaigns: [f] };
+}
+
+/** Check shape. Returns a list of problems (empty = ok). */
+export function checkCampaign(c) {
+    const errs = [];
+    if (!c || typeof c !== 'object') return ['Not a JSON object'];
+    const kind = identifyFile(c);
+    if (kind) return [kind];
+    if (c.format !== CAMPAIGN_FORMAT) errs.push(`format must be "${CAMPAIGN_FORMAT}"`);
+    if (!ID_RE.test(c.id ?? '')) errs.push('id must be 2–64 lowercase letters, digits or dashes');
+    if (!str(c.title, 120) || !c.title.trim()) errs.push('title is required (max 120 chars)');
+    if (!VERSION_RE.test(c.version ?? '')) errs.push('version must look like 1.0.0');
+    if (c.world != null) {
+        const w = typeof c.world === 'string' ? { id: c.world } : c.world;
+        if (!ID_RE.test(w?.id ?? '')) errs.push('world must name a world id, like {"id": "my-city", "version": "1.0.0"}');
+        if (w?.version != null && !VERSION_RE.test(w.version)) errs.push('world.version must look like 1.0.0');
+    }
+    for (const k of ['description', 'author', 'extractionNotes', 'promptNotes']) {
+        if (c[k] != null && !str(c[k], 20000)) errs.push(`${k} must be text`);
+    }
+    if (c.start?.time != null && !normalize(c.start.time)) errs.push('start.time must look like 2026-10-05T09:15');
+    if (c.start?.ops != null && !Array.isArray(c.start.ops)) errs.push('start.ops must be an array');
+    errs.push(...checkRules(c.rules));
+    if (c.capacity != null && (typeof c.capacity !== 'object' || Array.isArray(c.capacity))) errs.push('capacity must be a rule condition object');
+    errs.push(...checkMacros(c.macros));
+    if (c.style != null && (typeof c.style !== 'object' || Array.isArray(c.style))) errs.push('style must be an object (see docs)');
+    if (c.actions != null) {
+        if (!Array.isArray(c.actions)) errs.push('actions must be an array');
+        else c.actions.forEach((a, i) => {
+            if (!ID_RE.test(a?.id ?? '')) errs.push(`actions[${i}].id invalid`);
+            if (!str(a?.label, 40) || !a.label) errs.push(`actions[${i}].label required (max 40)`);
+            if (a?.draft != null && !str(a.draft, 1000)) errs.push(`actions[${i}].draft must be text`);
+            if (a?.ops != null && !Array.isArray(a.ops)) errs.push(`actions[${i}].ops must be an array`);
+            if (a?.minutes != null && !(Number.isFinite(a.minutes) && a.minutes >= 0 && a.minutes <= 1440)) errs.push(`actions[${i}].minutes must be 0–1440`);
+        });
+    }
+    return errs;
+}
+
+/** Replace {{player}} / {{char}} placeholders inside op values. */
+export function fillOps(ops, vars) {
+    const fill = v => {
+        if (typeof v === 'string') return v.replace(/\{\{(\w+)\}\}/g, (m, k) => vars[k] ?? m);
+        if (Array.isArray(v)) return v.map(fill);
+        if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fill(x)]));
+        return v;
+    };
+    return ops.map(fill);
+}
+
+/** Build the starting state. Throws with all problems if anything fails. */
+/**
+ * Packs (continuum-next/pack@1): ready-made content a campaign carries, such as a car with its
+ * parts or a kitchen with its recipes. Their ops run before the campaign's own start ops, so the
+ * campaign can bind and adjust them; their happenings, rules and notes join the campaign's.
+ */
+export function withPacks(c) {
+    if (!c?.packs?.length || c._packs) return c;
+    const join = (a, b) => [a, b].filter(Boolean).join('\n\n');
+    const packs = c.packs.filter(p => p?.format === PACK_FORMAT);
+    return {
+        ...c, _packs: packs.map(p => `${p.id}@${p.version}`),
+        start: { ...(c.start ?? {}), ops: [...packs.flatMap(p => p.ops ?? []), ...(c.start?.ops ?? [])] },
+        macros: [...packs.flatMap(p => p.macros ?? []), ...(c.macros ?? [])],
+        rules: [...packs.flatMap(p => p.rules ?? []), ...(c.rules ?? [])],
+        extractionNotes: join(c.extractionNotes, packs.map(p => p.extractionNotes).filter(Boolean).join('\n')),
+        promptNotes: join(c.promptNotes, packs.map(p => p.promptNotes).filter(Boolean).join('\n')),
+    };
+}
+export const PACK_FORMAT = 'continuum-next/pack@1';
+
+export function buildBase(c) {
+    c = withPacks(c);
+    const errs = checkCampaign(c);
+    if (errs.length) throw new Error(`Campaign invalid:\n- ${errs.join('\n- ')}`);
+    const s = emptyState();
+    s.campaign = { id: c.id, title: c.title, version: c.version, ...(c.world?.title ? { world: { ...c.world } } : {}) };
+    if (c.start?.time) s.clock.now = normalize(c.start.time);
+    s.macroDefs = structuredClone(c.macros ?? []);
+    const problems = [];
+    (c.start?.ops ?? []).forEach((op, i) => {
+        const r = applyOp(s, op, { src: 'campaign' });
+        if (!r.ok) problems.push(`start.ops[${i}] (${op?.op}): ${r.reason}`);
+    });
+    s.capacityWhen = c.capacity ? structuredClone(c.capacity) : null;
+    s.ruleDefs = structuredClone(c.rules ?? []);
+    runRules(s);
+    // At the start, what people can already see of each other is simply known: no "first time" notices.
+    physicalPass(s);
+    s.noticed = [];
+    knowledgePass(s);
+    const ruleErrors = s.ruleLog.flatMap(l => l.errors.map(e => `rule ${l.rule}: ${e}`));
+    problems.push(...ruleErrors);
+    if (problems.length) throw new Error(`Campaign start failed:\n- ${problems.slice(0, 30).join('\n- ')}${problems.length > 30 ? `\n…and ${problems.length - 30} more` : ''}`);
+    return s;
+}
+
+export function actionOps(action, state) {
+    const vars = { player: playerId(state) ?? '' };
+    const ops = fillOps(action.ops ?? [], vars);
+    if (action.minutes) ops.unshift({ op: 'clock.advance', minutes: action.minutes });
+    return ops;
+}

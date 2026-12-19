@@ -1,0 +1,13 @@
+{
+    "display_name": "Continuum Next",
+    "loading_order": 95,
+    "requires": [],
+    "optional": [],
+    "js": "index.js",
+    "css": "style.css",
+    "author": "AI-generated (Claude, Anthropic) with Continuum Next contributors",
+    "version": "0.45.2",
+    "homePage": "https://github.com/mesothelioma-commits/continuum-next",
+    "auto_update": false,
+    "generate_interceptor": "continuumNextInterceptor"
+}

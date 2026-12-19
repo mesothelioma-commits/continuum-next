@@ -1,0 +1,68 @@
+// In-world clock. Times are naive local timestamps "YYYY-MM-DDTHH:MM:SS".
+// All math goes through UTC so the player's real timezone never leaks in.
+
+const RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/;
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+export function isTime(t) {
+    return typeof t === 'string' && RE.test(t) && !Number.isNaN(toMs(t));
+}
+
+export function toMs(t) {
+    const m = RE.exec(String(t));
+    if (!m) return NaN;
+    return Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0));
+}
+
+export function fromMs(ms) {
+    const d = new Date(ms);
+    const p = n => String(n).padStart(2, '0');
+    return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())}T${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())}`;
+}
+
+export function normalize(t) {
+    return isTime(t) ? fromMs(toMs(t)) : null;
+}
+
+export function addMinutes(t, minutes) {
+    return fromMs(toMs(t) + Math.round(minutes * 60) * 1000);
+}
+
+/** Minutes from a to b (positive when b is later). */
+export function diffMinutes(a, b) {
+    return (toMs(b) - toMs(a)) / 60000;
+}
+
+export function formatClock(t) {
+    const d = new Date(toMs(t));
+    const h = d.getUTCHours(), m = d.getUTCMinutes();
+    return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+export function formatLong(t) {
+    if (!isTime(t)) return 'unknown time';
+    const d = new Date(toMs(t));
+    return `${DAYS[d.getUTCDay()]}, ${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}, ${formatClock(t)}`;
+}
+
+export function partOfDay(t) {
+    const h = new Date(toMs(t)).getUTCHours();
+    if (h < 5) return 'late night';
+    if (h < 12) return 'morning';
+    if (h < 17) return 'afternoon';
+    if (h < 21) return 'evening';
+    return 'night';
+}
+
+/** "in 45 min", "2 h 10 min ago", "in 3 days" */
+export function relative(from, to) {
+    const mins = Math.round(diffMinutes(from, to));
+    const abs = Math.abs(mins);
+    let s;
+    if (abs < 60) s = `${abs} min`;
+    else if (abs < 48 * 60) s = `${Math.floor(abs / 60)} h${abs % 60 ? ` ${abs % 60} min` : ''}`;
+    else s = `${Math.round(abs / 1440)} days`;
+    if (mins === 0) return 'now';
+    return mins > 0 ? `in ${s}` : `${s} ago`;
+}

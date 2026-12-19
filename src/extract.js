@@ -1,0 +1,423 @@
+// Ask the RP model what changed in the latest exchange, as JSON ops.
+// The model never writes state directly: its proposals are validated by ops.js,
+// and anything that fails goes to the review queue.
+
+import { headerDate } from './dates.js';
+import { residentIndex } from './state/residents.js';
+import { serviceIndex } from './state/services.js';
+import { calendarIndex } from './state/calendar.js';
+import { addMinutes, diffMinutes, formatLong } from './clock.js';
+import { MODEL_OPS } from './state/ops.js';
+import { fanStateLine } from './state/fans.js';
+import { charId } from './state/model.js';
+
+const OP_GUIDE = `Allowed operations (use names or ids exactly as listed in STATE):
+{"op":"clock.advance","minutes":N}                       in-story minutes that passed during these messages
+{"op":"weather.set","text":"..."}
+{"op":"scene.set","location":"Place","summary":"one line"}   where the main scene now is
+{"op":"char.add","name":"...","location":"Place","appearance":"...","description":"..."}  new named person who matters
+{"op":"char.move","char":"Name","to":"Place","posture":"..."}
+{"op":"char.set","char":"Name","posture":"...","activity":"...","mood":"...","appearance":"..."}
+{"op":"item.add","name":"...","kind":"garment|object|...","wornBy":"Name"|"carriedBy":"Name"|"at":"Place"}
+{"op":"item.move","item":"Item","wornBy":"Name"|"carriedBy":"Name"|"at":"Place"|"nowhere":true}
+{"op":"item.set","item":"Item","condition":"..."}  {"op":"item.remove","item":"Item"}   (consumed/destroyed)
+{"op":"meter.add","owner":"Name","meter":"meter","delta":N}
+{"op":"money.tx","account":"Account","cents":-1250,"memo":"..."}   negative = spent
+{"op":"debt.set","debt":"Name","cents":N,"due":"YYYY-MM-DDTHH:MM"}
+{"op":"rel.add","from":"Name","to":"Name","key":"trust","delta":N}   {"op":"rel.set","from":"Name","to":"Name","summary":"..."}
+{"op":"fact.add","text":"...","knownBy":["Name"]|"all"}   {"op":"fact.reveal","fact":"fact-id","to":["Name"]}
+{"op":"belief.set","who":"Name","text":"...","certainty":"suspects|believes|sure","source":"saw|told|heard|guess|assumes","wrong":true,"truth":"..."}   someone suspects/assumes/is told something unverified or false (a lie, a misunderstanding)
+{"op":"belief.confirm","belief":"id"}   it turns out true and they now know   {"op":"belief.drop","belief":"id"}   they find out it was wrong, or let it go
+{"op":"fact.change","fact":"fact-id","text":"new version","toldTo":["Name"]}   a known fact changed; only toldTo learn it (others keep the old version)
+{"op":"rel.status","between":["A","B"],"status":"...","because":"...","declared":true}   their relationship status changes (one step at a time, only when both clearly choose it; declared:true when both state it outright, e.g. "we're a couple", which may skip steps)
+{"op":"milestone.add","between":["A","B"],"what":"first kiss on camera"}   a meaningful first between two people actually happened
+{"op":"drive.shift","who":"Name","drive":"id","delta":-40,"why":"..."}   a drive is fed (negative, e.g. a long cuddle feeds closeness) or stirred up (positive)
+{"op":"camera.set","camera":"Robin's phone","place":"Place"|"holder":"Name","target":"Name","shot":"wide|medium|close|selfie","project":"id","on":true}   a camera is set up, picked up, aimed, started recording video (on true) or stopped (on false)
+{"op":"camera.set","camera":"Sam's phone","holder":"Name","target":"Name","shot":"medium","photo":true}   a still photo is taken (no on: a photo does not start recording)
+{"op":"project.quality","project":"id","quality":2-8}   how well a recording turned out (5 is ordinary), before release
+{"op":"privacy.set","who":"Name","face":"yes|no|undecided","tattoos":"yes|no","voice":"yes|no","because":"..."}   someone states what of them may be shown on camera
+{"op":"thread.add","title":"...","detail":"..."}   {"op":"thread.set","thread":"id","status":"done|dropped"}
+{"op":"event.add","title":"...","at":"YYYY-MM-DDTHH:MM","detail":"..."}   {"op":"event.set","event":"id","status":"done|missed|cancelled"}
+{"op":"memory.add","text":"...","weight":1-5}   a significant moment worth remembering later
+{"op":"deal.propose","title":"...","by":"Name","with":["Name"],"terms":["..."]}   someone proposes doing something together
+{"op":"deal.respond","deal":"id","who":"Name","answer":"yes|no|maybe"}   {"op":"deal.withdraw","deal":"id","who":"Name"}
+{"op":"deal.terms","deal":"id","by":"Name","add":["..."],"remove":["..."]}   {"op":"deal.close","deal":"id","status":"done|cancelled"}
+{"op":"limit.set","who":"Name","text":"...","firm":true}   a personal boundary someone states
+{"op":"macro","id":"happening id","who":"Name", ...fields}   a campaign happening listed below (preferred over hand-written ops when one fits)
+{"op":"mark.add","on":"Name|item|place","what":"...","where":"body area or spot","clearedBy":["wash"]}   something physically on a person or thing (stain, dirt, paint, lube, spit) until cleaned; never a note or where an object is
+{"op":"travel","who":"Name or [names]","to":"place","by":"vehicle item|walk|bike|bus|rideshare|ferry","payFrom":"account?"}   people actually go somewhere (moves them, and the car: fuel, miles, wear); not for walking between rooms
+{"op":"gear.fill","item":"vehicle","amount":N,"payFrom":"account"}   filling up (amount in gallons; leave it out for a full tank)
+{"op":"gear.service","item":"thing","part":"part id or job","by":"shop|Name","payFrom":"account"}   a part fixed or replaced (by a shop, or by someone by hand)
+{"op":"gear.set","item":"thing","part":"part id","failed":true}   something on it broke in the story; or stats:{...} for a reading the text states
+{"op":"skill.practice","who":"Name","skill":"skill","hours":N}   real time spent practicing or working at a skill
+{"op":"gear.use","item":"thing","hours":N}   a computer or device actually in use for a stretch (gaming, rendering, editing); not for a quick look at a phone
+{"op":"timer.start","what":"cookies in the oven","minutes":N,"overAfter":N}   something timed starts (a bake, a rise, a marinade); overAfter = minutes past done before it spoils   {"op":"timer.stop","what":"..."}   it is taken out or called off
+{"op":"task.do","task":"job id","who":"Name","item":"thing?","payFrom":"account?"}   someone does one of the skilled jobs listed below (it also counts as practice); add "outcome":"good|botched" only if the text plainly shows how it went
+{"op":"fluid.release","who":"Name","kind":"semen|squirt|...","on":"Name|item|place","where":"spot","ml":N}   a body fluid with a profile comes out (prefer the campaign's happening when there is one); ml only when the text states an amount, otherwise the engine works it out
+{"op":"mark.clear","on":"Name|item|place","by":"wash","what":"..."}   cleaned off / washed / changed
+{"op":"pos.set","who":"Name","pose":"standing|walking|seated|seated upright|reclining|lying down|kneeling|crouching|leaning forward|on all fours|straddling","legs":"crossed|uncrossed|tucked|spread","to":"Name","facing":"toward|away|side-on","distance":"touching|close|near|apart|across the room"}   where someone ends up, relative to another person
+{"op":"contact.set","a":"Name","b":"Name","kind":"hug|kiss|hold-hands|hand-waist|hand-breast|hand-penis|oral|intercourse|lap|side-by-side|cuddle|touch","minutes":N}   physical contact still going on; a = whose hand it is / who sits on whose lap / who starts the hug
+{"op":"contact.end","a":"Name","b":"Name","kind":"..."}   that contact stops
+{"op":"wear.set","item":"Item","open":true|false}   a robe, shirt or jacket opened or closed ("sheer":true for see-through fabric)
+{"op":"wear.set","item":"Item","covers":["waist","hips"]}   what a wrap covers when it is not obvious: a towel around the waist covers waist and hips; wrapped under the arms it covers chest, waist, hips and back
+{"op":"wear.off","who":"Name","keep":["earrings"]}   someone takes off everything they wear (to shower, bathe, get into bed naked); keep: what stays on
+{"op":"light.set","place":"Place","light":"lit|dim|dark"}   lights turned off, dimmed or on
+{"op":"order.add","items":["..."],"from":"shop","cents":N,"account":"Account","arrives":"YYYY-MM-DDTHH:MM"|hours,"to":"Place"}   something bought for delivery (paid now; it arrives on its own at that time)
+{"op":"order.set","order":"id","status":"received|cancelled"}   delivery taken in / cancelled
+{"op":"text.add","from":"Name","to":"Name","text":"..."}   a text message actually sent or received (anyone, even people not in STATE)
+{"op":"text.read","who":"Name","from":"Name"}   someone reads their unread texts
+{"op":"habit.done","habit":"id"}   a listed habit actually happens (a gym session, a yoga class)
+{"op":"cycle.start","cycle":"id"}   the story says day 1 began (e.g. a period started)
+{"op":"trait.set","who":"Name","group":"...","name":"...","value":"..."}   a lasting trait or preference clearly revealed
+{"op":"project.add","title":"...","kind":"video|photos|...","participants":["Name"],"deal":"release agreement id"}   a planned recording/creative project
+{"op":"project.record","project":"id","on":true|false}   camera starts / stops   {"op":"project.set","project":"id","stage":"editing|ready|...","deal":"id"}
+{"op":"project.asset","project":"id","label":"...","kind":"edit|photo|thumbnail"}   {"op":"project.release","project":"id","outlet":"id","access":"ppv|subscribers","priceCents":N,"title":"..."}   only when it is actually published; give the price and title the story chose
+{"op":"resident.add","name":"Full Name","age":N,"job":"...","look":"...","manner":"...","home":"Place","work":"Place"}   a newly named person who lives or works in the city and could be met again (a regular bartender, a neighbour), with only what the story says
+{"op":"resident.set","resident":"Name","job":"...","work":"Place","home":"Place","look":"..."}   the story establishes or changes a resident's job, workplace, home or look
+{"op":"resident.note","resident":"Name","text":"..."}   something noticeable happens to or about a resident that they and people around them would remember (moved, new job, engaged, hurt, met someone, saw something)
+{"op":"venue.offer","place":"Place","item":"...","cents":N}   a price the story states at a venue (cents null takes it off)   {"op":"price.set","item":"...","cents":N,"per":"each|hour|month|night|person"}   a typical price around town the story establishes
+{"op":"job.add","title":"...","place":"Place","payCents":N,"shiftHours":N,"schedule":"...","payday":"shift|weekly"}   a job going (a posting or an offer), pay per hour   {"op":"job.set","job":"id","open":false}   filled or withdrawn
+{"op":"job.take","job":"id","who":"Name"}   someone is actually hired   {"op":"job.leave","job":"id","who":"Name"}   quits or is let go   {"op":"job.shift","job":"id","who":"Name","hours":N}   a shift actually worked (pay follows automatically; never also add money.tx for it)
+{"op":"service.use","service":"Name","by":"Name","action":"subscribe|unsubscribe|buy|tip|message|request|book","text":"...","cents":N,"item":"video title","kind":"video|photos|audio|message|videoCall|audioCall"}   someone actually uses a listed site or business: subscribes, buys a video, tips, writes to it, sends a custom request (cents = price offered), books (only what the story shows them doing; for this story's own site, fans' items are already in the inbox)
+{"op":"calendar.add","title":"...","when":"sat|tue,thu|2026-10-24|2026-10-24..2026-10-26","from":"19:00","to":"22:00","place":"Place","about":"..."}   a public event the story establishes (weekly or one-off)   {"op":"calendar.set","event":"id","cancel":"2026-10-24"}   called off that day
+{"op":"news.add","headline":"...","text":"...","place":"Place"}   a local news story the story shows (an article, a broadcast, a viral local post)
+{"op":"city.event","text":"...","place":"Place"}   a noticeable public happening in the city that others would hear about: a business opens or closes, a venue changes hands, a fire, a festival, a public incident (not private moments between characters)
+{"op":"project.set","project":"id","script":"..."}   the plan they agree for what happens on camera: who plays what, the beats, and how it ends (write it whole; rewrite it whole when the plan changes)
+{"op":"project.set","project":"id","priceCents":N,"title":"..."}   a price or title decided for a project (before or after release); stage is one of idea, planned, editing, ready, archived
+{"op":"promo.run","outlet":"id","project":"id","sites":["site name"],"by":"agent"}   promotion actually goes up for a release on other sites (default: the newest release); "by":"agent" when the posting agent posts it (a test run, a repost of an older video)
+{"op":"fans.read","what":"all|inbox|comments"}   the characters actually open the inbox or read the comments
+{"op":"fans.focus","item":"c12"}   someone shows a specific comment, message or request to the others, or reads it out
+{"op":"fans.draft","item":"c12","text":"...","by":"Name"}   someone proposes the exact words of a reply that is not sent yet (or changes the draft)
+{"op":"comment.set","comment":"c12","reply":"...","by":"Name","pinned":true,"removed":true}   they reply to, pin or delete a comment (by: who wrote or sent the reply)
+{"op":"business.tag","business":"id","item":"c12"}   a reply that tells the fan which business to look up (item: the comment or message replied to), or {"business":"id","project":"id"} named on a release; only when it is actually posted
+{"op":"business.buy","business":"id","what":"...","priceCents":N,"account":"id"}   they pay a business (earned perks apply by themselves)
+{"op":"business.add","name":"...","kind":"...","person":"...","handle":"@...","owner":"Name"}   a business the story introduces that is not listed (owner: a character here who runs it; anyone in the city can then use it)
+{"op":"business.set","business":"id","person":"Name"}   the story establishes who works there (the artist's name)
+{"op":"fan.dm","to":"c12 or fan name","text":"...","by":"Name"}   someone sends a fan a private message (only when it is actually sent)
+{"op":"fan.block","user":"fan name or id"}   they block a fan
+{"op":"comment.add","project":"id","user":"name","text":"...","reply":"...","by":"Name"}   only when the story reads out or answers a comment that is not in the Fans list (put the answer in reply)   {"op":"message.add","user":"name","text":"...","reply":"...","by":"Name"}   the same for a message
+A reply goes only on the item whose words the story shows (match the words, not just the order or the fan's name). Never put an answer on a different comment because it is nearby or recent; an item marked answered keeps its answer.
+{"op":"message.reply","message":"m7","text":"...","by":"Name"}   they answer a fan's message (by: who wrote or sent it)
+{"op":"request.answer","request":"m9","answer":"accept|decline|counter","priceCents":N,"text":"...","by":"Name"}   they decide on a custom request or call (priceCents only for a counter-offer; per minute for calls)
+{"op":"request.deliver","request":"m9","minutes":N}   the finished item is actually sent, or the call actually took place (minutes for calls)
+{"op":"outlet.set","outlet":"id","autoPromote":["site name"]}   a posting agent/automation is set up and running for these sites ([] when it is switched off)
+{"op":"ads.set","outlet":"id","on":true,"auto":["ad id"]}   they decide to start (on:true) or stop (on:false) paid ads, or choose which ads run on every release
+{"op":"ad.run","outlet":"id","ad":"ad id","project":"id"}   they actually buy one ad now (paid ads must be on)
+{"op":"outlet.set","outlet":"id","registered":true,"handle":"..."}   {"op":"outlet.metric","outlet":"id","key":"followers","value":N}   only numbers the story states
+{"op":"sale.record","project":"id","count":N}   sales the story states`;
+
+const RULES = `Rules:
+- Record only what the messages actually establish as having happened. Plans, wishes, questions, hypotheticals, refusals, lies and things that "almost" happen are NOT changes.
+- Clothing: a garment taken off goes to "at" a place or "carriedBy" someone; putting one on is "wornBy". Do not treat bedding, furniture or body parts as garments. When someone changes into something, put on exactly what the story names: if that garment is not in ITEMS ("the green set" when only a blue set is listed), item.add it with wornBy and a plain name for each piece ("Green lace bra"), never put on a different garment instead. Getting dressed takes off a towel. A garment taken off in one message is not still on in the next.
+- Hands: when someone puts down what they hold (a mug, cards, a glass), item.move it "at" the place. Something picked up is carriedBy.
+- Time sync: if the messages show a scheduled event happening, or a character checks the clock and the story clearly treats it as later than the STATE time, put a clock.advance FIRST that brings the time up to it (e.g. the 10:00 call is being made → advance to 10:00).
+- Time skips: when the player's message moves the story to a later day or date ("Time skip: Monday, October 12", "Friday evening"), put a clock.set to that date and time FIRST, before anything that happens then (a release, a call). Spread over several days, each message's events happen on the day it names, not on the STATE day.
+- Time: include one clock.advance estimating how long the events and dialogue took in-story (roughly 1 minute per short exchange of dialogue; longer for described actions). Use 0 if essentially no time passed. Explicit waits ("an hour later") set the amount.
+- Movement: when anyone goes to another place, including the player character in their own message ("I follow her", "I head to the kitchen"), char.move them. People who touch, kiss, sit together or have sex are in the same place: if STATE has them apart, move whoever came over.
+- Posture/activity: after reading, record where each present character ENDS UP (char.set posture/activity) whenever it differs from STATE.
+- Bodies: record where each present person ENDS UP with pos.set (pose; if near someone, to/facing/distance). Contact still going on at the end is contact.set; when it stops, contact.end. A brief touch that already ended needs no contact op. Never set body measurements.
+- Contact kinds: use the most specific kind. A hand on or around a penis (holding, stroking, a hand job) is hand-penis; a hand on a breast is hand-breast; mouth on genitals is oral, with a = whose mouth and b = whose genitals (sitting on someone's face: a is the one underneath); sex is intercourse; ongoing kissing is kiss; sitting on someone is lap. "touch" only when none of these fits.
+- Undressing during sex: oral sex and intercourse mean the underwear in the way is off; if the story shows it coming off, item.move it "at" the place.
+- Needs (when those meters or happenings exist): when the story shows someone use the toilet, use the pee happening; a night's sleep is the sleep happening, a nap is nap. A meal lowers hunger (meter.add about -40 to -60), a snack about -15; a glass of water, tea or a soft drink lowers thirst (about -25). Alcohol counts as a drink for the alcohol meter, not for thirst.
+- Debts: when a payment plan is agreed (installments, a later date), change the debt to match with debt.set (cents and due of the next installment) and debt.set a new debt for each later installment ("Rent, second half"). A payment made is money.tx plus debt.set with what is left.
+- New personal facts revealed in dialogue (health, contraception, history, preferences, plans agreed) are fact.add. Check KNOWN FACTS first and do not restate them.
+- Close a thread with thread.set "done" only when the thing itself actually happened in these messages (the call was made, the bill was paid). Dismissing a reminder, planning it, postponing it or talking about it is NOT done. Do not open a thread that duplicates an open one.
+- Agreements: FIRST check OPEN PROPOSALS. When anyone answers one of those ("obviously yes", "I'm in", "no"), that is deal.respond on THAT id; do not propose a new, narrower deal instead. Only a genuinely new suggestion or request is deal.propose. Only an explicit yes is deal.respond "yes"; enthusiasm, flirting or silence is not a yes. The player character answers too: a player message that agrees ("sounds like a good idea", "let's do it") or willingly does exactly what was proposed is deal.respond "yes" for the player. "Maybe", "let me think" is "maybe". "Stop", "I changed my mind", "not anymore" is deal.withdraw. New or changed conditions are deal.terms. When the agreed thing has actually been done, deal.close "done"; agreeing to do it later ("tonight", "tomorrow") keeps it open until it happens. A plan everyone agreed is a deal, not a fact: do not restate its terms as fact.add. Do not add a limit.set that repeats one already listed. Never record an answer for the player character that their message did not give.
+- Productions: start/stop recording with project.record when a camera actually starts or stops. Release only with project.release when it is actually posted; it needs an agreed release agreement. When the story sets a price or a title, record it with project.set right away. When they plan what will happen on camera (roles, beats, the ending), keep it in the project's script, not as facts. Every new recording is a new project: if the project in STATE is already released, first project.add a new one (with its release agreement as deal) and use that id for cameras, recording, price, title and release; never change a released project to describe a new video. Turning on "the camera" means the camera already set up there (see Cameras). Never invent audience numbers or sales; record only figures the story states.
+- Scheduled events marked due that happen now get event.set "done"; if the characters let it pass, leave it.
+- Daily life: record a text only when one is actually sent or arrives in the messages (text.add), and text.read when someone reads theirs. A purchase for delivery is order.add; it arrives by itself, so never add the delivered items yourself. habit.done only when the habit actually happens, not when it is planned.
+- Uses: count every drink, hit or puff that happens in the messages, including ones the player character narrates in their own message, unless it is already listed under ALREADY RECORDED (action buttons record their own).
+- Prefer existing names/ids from STATE. Only add characters, items and places that are new and named or clearly significant.
+- Marketing: name sites as the story names them (the known sites are listed in the prompt). Paid ads cost real money from their account: record ads.set/ad.run only when they actually decide and pay, never for ideas or plans.
+- Fans: messages, tips, requests and comments come from the simulation; never invent them or their amounts. Use the ids from the Fans line. When a character suggests the words of a reply, that is fans.draft (by: who suggested them); only when the story shows it sent ("send it" and it is sent, she types it and hits send) is it comment.set reply or message.reply, with the words actually sent (the draft's, unless they changed it) and by: who typed it. A reply that goes with accepting, declining or countering a request is the text and by of request.answer. Record request.answer only when they actually reply to the fan (not while discussing it), and request.deliver only when it is sent or the call has happened. When someone promises to make an accepted request at a particular time ("I'll record it tonight"), add an event.add for it at that time ("Record minty's good-luck message"), so it is not forgotten. Reading a notification preview is not opening the inbox.
+- Prices: when they actually set a price, outlet.set priceCents (single sales) or subPriceCents (monthly subscription).
+- Releases are sold one of two ways: access "subscribers" (included in the monthly subscription, no price of its own) or "ppv" (pay-per-view: everyone pays the price, subscribers too). Use what the story decided; a video given its own price is ppv. Record promotion (promo.run) only when posts actually go up, naming the sites; never for plans or research. A posting agent counts once it is actually set up and running (outlet.set autoPromote, naming each site); after that every NEW release is promoted automatically, so do not add promo.run for those. When it posts an older video (a test run, a repost), that is promo.run with "by":"agent" and the sites. Always name sites; if the story does not name them, use the known sites from the prompt, never a description like "the sites on the list".
+- Scene: when what the scene is about changes (talk becomes filming, a call ends, they go out), scene.set summary with one current line; the old one stops being shown after 30 story minutes.
+- Looks: char.set appearance is for lasting looks only (hair, makeup, what is visible on them). Momentary states (erect, flushed, out of breath) go in posture or mood, and are dropped when they pass. When the story says someone is erect or hard, their arousal must be at least 50: raise it with meter.add if it is lower.
+- Facts: fact.add records only what a message states plainly. Do not turn an example, a joke or a number into a fact it did not state ("a ten-dollar sale leaves eight" is not a signup fee).
+- Items: before item.add, check ITEMS: an existing thing that moves is item.move, never a new copy. Use the id in brackets when names repeat.
+- Cameras: photos use photo:true, never on:true; on:true is only for video. Use camera.set when a phone or camera is actually set up, handed over, aimed or started/stopped; starting a camera linked to a project starts that project's recording. Audience numbers (views, followers, subscribers) and sales on a platform with an audience simulation are computed automatically: never record them from the story. privacy.set only from what that person says themselves.
+- Milestones and drives: milestone.add only for a real first between two people that just happened (check Milestones so nothing is recorded twice). rel.status only when the characters themselves clearly name or agree to the change; attraction, flirting or one kiss is not a status change. drive.shift when a listed drive is clearly fed or frustrated; never for the player character.
+- Beliefs: a guess, suspicion, assumption, rumor or something someone was told but could not check is belief.set, not fact.add. If it is false (including a lie the player character tells), set wrong:true and give the truth. Only what a character saw for themselves, or can be sure of, is a fact. When the truth comes out, belief.confirm or belief.drop. Never infer what the player character believes beyond what their message says.
+- A fact the player character keeps to themselves is knownBy only them. Something said aloud is known by everyone present.
+- Happenings: a macro only for what happens in these messages to that person (orgasm only for whoever climaxes now, never for the partner who watches). Do not repeat one already done: drying off after a shower is not another shower. A climax is recorded once, in the messages where it actually happens: "come for me", "tell me when" or being close is not a climax, and one already recorded for the previous message is not recorded again. Do not add meter changes a happening already makes (arousal, recovery, sensitivity after an orgasm or ejaculation).
+- Sleep and waking: when they sleep until morning or the next day, use clock.set to the time they wake (morning is about 7–9 AM the next day unless the story says otherwise), not a guessed number of minutes.
+- Do not repeat changes already listed under ALREADY RECORDED.
+- A "[Cards dealt by the table, fixed: ...]" line in the player's message is a hand already settled and recorded: do not record it again; record only what the story then shows happening (a shot drunk, clothing taken off, money handed over).
+- If nothing changed, return {"ops":[]}.
+Return ONLY a JSON object: {"ops":[ ... ]}. No commentary.`;
+
+function compactState(s, msgText = '') {
+    const said = String(msgText).toLowerCase();
+    const lines = [];
+    lines.push(`Time: ${s.clock.now} (${formatLong(s.clock.now)})${s.clock.paused ? ' [clock paused]' : ''}`);
+    if (s.scene.location) lines.push(`Scene location: ${s.places[s.scene.location]?.name}`);
+    const chars = Object.values(s.characters);
+    if (chars.length) {
+        lines.push('Characters:');
+        for (const c of chars) {
+            const worn = Object.values(s.items).filter(i => i.holder?.type === 'worn' && i.holder.ref === c.id).map(i => `${i.name} [${i.id}]`);
+            const marks = Object.values(s.marks ?? {}).filter(m => m.on.type === 'char' && m.on.ref === c.id).map(m => `${m.what}${m.where ? ` (${m.where})` : ''} [${m.id}]`);
+            const ms = Object.entries(s.meters[c.id] ?? {}).filter(([k]) => s.meterDefs[k] && !s.meterDefs[k].hidden).map(([k, v]) => `${k}=${Math.round(v)}`);
+            const p = c.position ?? {};
+            const pos = [p.pose, p.legs && `legs ${p.legs}`, p.to && `${p.facing ?? 'facing'} ${s.characters[p.to]?.name}`, p.distance].filter(Boolean).join(', ');
+            lines.push(`  ${c.name} [${c.id}]${c.player ? ' (player)' : ''} at ${s.places[c.location]?.name ?? '?'}; posture: ${c.posture || '?'}${pos ? `; position: ${pos}` : ''}; wearing: ${worn.join(', ') || 'nothing recorded'}${ms.length ? `; meters: ${ms.join(', ')}` : ''}${marks.length ? `; marks: ${marks.join(', ')}` : ''}`);
+        }
+    }
+    const contacts = Object.values(s.contacts ?? {});
+    if (contacts.length) lines.push('Contact now: ' + contacts.map(c => `${s.characters[c.a]?.name} ${c.kind} ${s.characters[c.b]?.name}`).join('; '));
+    if (s.scene.location && s.places[s.scene.location]?.light) lines.push(`Light here: ${s.places[s.scene.location].light}`);
+    const loc = s.scene.location;
+    const nearby = Object.values(s.items).filter(i =>
+        (i.holder?.type === 'carried') ||
+        (i.holder?.type === 'place' && (i.holder.ref === loc || s.places[i.holder.ref]?.parent === loc)));
+    if (nearby.length) lines.push('Items nearby/carried: ' + nearby.slice(0, 80).map(i => `${i.name} [${i.id}]${i.holder.type === 'carried' ? ` (carried by ${s.characters[i.holder.ref]?.name})` : ` (at ${s.places[i.holder.ref]?.name})`}`).join('; '));
+    // Venues with opening hours are listed only when the messages mention them.
+    const places = Object.values(s.places).filter(p => !p.hours || said.includes(p.name.toLowerCase()) || p.id === s.scene.location);
+    if (places.length) lines.push('Places: ' + places.slice(0, 80).map(p => `${p.name} [${p.id}]`).join('; '));
+    const orders = Object.values(s.orders ?? {}).filter(o => ['ordered', 'arrived'].includes(o.status));
+    if (orders.length) lines.push('Deliveries: ' + orders.map(o => `${o.items.join(', ')} [${o.id}] ${o.status}${o.status === 'ordered' ? ` arrives ${o.arrives}` : ''}`).join('; '));
+    const unread = (s.texts ?? []).filter(x => !x.read && x.at <= s.clock.now);
+    if (unread.length) lines.push('Unread texts: ' + unread.slice(-8).map(x => `to ${s.characters[x.to]?.name ?? x.to} from ${s.characters[x.from]?.name ?? x.from}: "${x.text.slice(0, 80)}"`).join('; '));
+    const cams = Object.values(s.cameras ?? {});
+    if (cams.length) lines.push('Cameras: ' + cams.map(c => `${c.name} [${c.id}] ${c.holder ? `held by ${s.characters[c.holder]?.name}` : `at ${s.places[c.place]?.name}`}, ${c.shot}${c.target ? ` on ${s.characters[c.target]?.name}` : ''}, ${c.on ? 'recording' : 'off'}${c.project ? ` for ${c.project}` : ''}`).join('; '));
+    const priv = Object.entries(s.privacy ?? {});
+    if (priv.length) lines.push('Camera privacy: ' + priv.map(([w, r]) => `${s.characters[w]?.name}: ${Object.entries(r).map(([k, v]) => `${k} ${v}`).join(', ')}`).join('; '));
+    const bonds = Object.values(s.bonds ?? {});
+    if (bonds.length || s.bondConfig?.track?.length) lines.push('Milestones: ' + bonds.map(p => `${s.characters[p.a]?.name} & ${s.characters[p.b]?.name}: status "${p.status || 'none'}"; firsts: ${p.firsts.map(f => f.what).join(', ') || 'none'}`).join(' | ') + (s.bondConfig?.track?.length ? ` (status track: ${s.bondConfig.track.join(' → ')})` : '') + (s.bondConfig?.watch?.length ? ` (firsts to watch for: ${s.bondConfig.watch.join(', ')})` : ''));
+    const drv = Object.entries(s.drives ?? {}).flatMap(([who, all]) => Object.values(all).map(d => `${s.characters[who]?.name}: ${d.id} ${Math.round(d.level)}`));
+    if (drv.length) lines.push('Drives: ' + drv.join('; '));
+    const beliefs = Object.values(s.beliefs ?? {});
+    if (beliefs.length) lines.push('Beliefs: ' + beliefs.slice(-20).map(b => `${s.characters[b.who]?.name} ${b.outdated ? 'still thinks' : b.certainty}: ${b.text}${b.wrong ? ' (wrong)' : ''} [${b.id}]`).join(' | '));
+    const habits = Object.values(s.habits ?? {});
+    if (habits.length) lines.push('Habits: ' + habits.map(h => `${s.characters[h.who]?.name}: ${h.what} [${h.id}]`).join('; '));
+    const meters = Object.values(s.meterDefs);
+    if (meters.length) lines.push('Meters: ' + meters.map(m => `${m.id} (${m.name}, ${m.min}–${m.max}${m.scope === 'world' ? ', owner "world"' : ''}${m.describe ? `: ${m.describe}` : ''})`).join('; '));
+    const accts = Object.values(s.accounts);
+    if (accts.length) lines.push('Accounts: ' + accts.map(a => `${a.name} [${a.id}]`).join('; '));
+    const debts = Object.values(s.debts);
+    if (debts.length) lines.push('Debts: ' + debts.map(d => `${d.name} [${d.id}]`).join('; '));
+    const threads = Object.values(s.threads).filter(t => t.status === 'open');
+    if (threads.length) lines.push('Open threads: ' + threads.map(t => `${t.title} [${t.id}]`).join('; '));
+    const facts = Object.values(s.facts).filter(f => !f.keys?.length).slice(-25);
+    if (facts.length) lines.push('KNOWN FACTS: ' + facts.map(f => `${f.text} [${f.id}]`).join(' | '));
+    const deals = Object.values(s.deals ?? {}).filter(d => !d.closed);
+    if (deals.length) {
+        const waiting = d => d.parties.filter(p => ['pending', 'maybe'].includes(d.responses[p].answer)).map(p => s.characters[p]?.name);
+        const open = deals.filter(d => waiting(d).length);
+        if (open.length) lines.push('OPEN PROPOSALS (answer with deal.respond and this id): ' + open.map(d => `${d.title} [${d.id}] waiting for: ${waiting(d).join(', ')}; terms: ${d.terms.join('; ') || 'none'}`).join(' | '));
+        const rest = deals.filter(d => !waiting(d).length);
+        if (rest.length) lines.push('Other agreements: ' + rest.map(d => `${d.title} [${d.id}] terms: ${d.terms.join('; ') || 'none'}; answers: ${d.parties.map(p => `${s.characters[p]?.name}=${d.responses[p].answer}`).join(', ')}`).join(' | '));
+    }
+    const other = Object.values(s.marks ?? {}).filter(m => m.on.type !== 'char');
+    if (other.length) lines.push('Marks on things: ' + other.slice(0, 30).map(m => `${m.on.type === 'item' ? s.items[m.on.ref]?.name : s.places[m.on.ref]?.name}: ${m.what} [${m.id}]`).join('; '));
+    const cyc = Object.values(s.cycles ?? {});
+    if (cyc.length) lines.push('Cycles: ' + cyc.map(c => `${c.name} [${c.id}] of ${s.characters[c.owner]?.name}`).join('; '));
+    if (s.timers?.length) lines.push('Timers running: ' + s.timers.map(t => `${t.what} (until ${String(t.until).slice(11, 16)})`).join('; '));
+    const tasks = Object.values(s.taskDefs ?? {});
+    if (tasks.length) lines.push('Skilled jobs (task.do): ' + tasks.map(t => `${t.id}: ${t.name} (${t.skill})`).join(' | '));
+    const geared = Object.values(s.items ?? {}).filter(i => i.gear && s.gearDefs?.[i.gear.profile]);
+    if (geared.length) lines.push('Gear and its parts: ' + geared.map(i => `${i.name}: ${s.gearDefs[i.gear.profile].parts.map(p => p.id).join(', ')}`).join(' | '));
+    if (s.macroDefs?.length) lines.push('Happenings (use {"op":"macro","id":...} with the listed fields): ' + s.macroDefs.map(m => `${m.id}${m.params?.length ? ` (${m.params.join(', ')})` : ''}: ${m.describe}`).join(' | '));
+    const outs = Object.values(s.outlets ?? {});
+    if (outs.length) lines.push('Platforms: ' + outs.map(o => `${o.name} [${o.id}] ${o.registered ? `registered${o.handle ? ` as ${o.handle}` : ''}` : 'not registered'}; ${Object.entries(o.metrics).map(([k, v]) => `${k}=${v}`).join(', ')}${o.audience?.subPriceCents ? `; subscription ${(o.audience.subPriceCents / 100).toFixed(2)}/month` : ''}${o.autoPromote?.length ? `; posting agent running on ${o.autoPromote.join(', ')}` : ''}${o.marketing?.ads?.length ? `; paid ads ${o.ads?.on ? 'ON' : 'off'} (options: ${o.marketing.ads.map(x => `${x.id} ${(x.costCents / 100).toFixed(2)}`).join(', ')}${o.ads?.auto?.length ? `; automatic: ${o.ads.auto.join(', ')}` : ''})` : ''}`).join(' | '));
+    const fans = fanStateLine(s);
+    if (fans) lines.push(fans);
+    const shops = Object.values(s.businesses ?? {});
+    if (shops.length) lines.push('Businesses: ' + shops.map(b => `${b.name} [${b.id}]${b.handle ? ` ${b.handle}` : ''}${b.person ? ` (${b.person})` : ''}${b.perks?.some(p => p.uses > 0) ? `; perks: ${b.perks.filter(p => p.uses > 0).map(p => p.text).join(', ')}` : ''}`).join(' | '));
+    const jobs = Object.values(s.jobs ?? {});
+    if (jobs.length) lines.push('Jobs: ' + jobs.map(j => `${j.title} [${j.id}]${j.place ? ` at ${s.places[j.place]?.name}` : ''} $${(j.payCents / 100).toFixed(2)}/h${j.open ? '' : ' (closed)'}`).join(' | '));
+    const emp = Object.entries(s.employment ?? {}).flatMap(([who, l]) => l.map(e => `${s.characters[who]?.name}: ${s.jobs?.[e.job]?.title} [${e.job}]`));
+    if (emp.length) lines.push('Employed: ' + emp.join(' | '));
+    const cal = calendarIndex(s);
+    if (cal) lines.push('City events: ' + cal);
+    const svc = serviceIndex(s);
+    if (svc.length) lines.push('Sites and businesses anyone in the city can use (service.use with these names): ' + svc.join(' | '));
+    if (Object.keys(s.residents ?? {}).length) lines.push('Residents of the city (use these exact names; a resident who enters the scene is also char.add): ' + residentIndex(s));
+    if (s.worldAhead?.length) lines.push(`Already settled later in ${s.campaign?.world?.title ?? 'this world'} by other stories (do not contradict; these have not happened yet here): ` + s.worldAhead.slice(0, 10).map(a => `${a.at.slice(0, 16).replace('T', ' ')} ${a.text}`).join(' | '));
+    const projs = Object.values(s.projects ?? {}).filter(p => p.stage !== 'archived');
+    if (projs.length) lines.push('Projects: ' + projs.map(p => `${p.title} [${p.id}] ${p.stage}${p.release ? ` (${p.release.access === 'subscribers' ? 'for subscribers' : 'pay-per-view'})` : ''}${p.recording ? ' RECORDING' : ''}${p.deal ? ` release-deal=${p.deal}` : ''}${p.script ? ` script: ${p.script.slice(0, 300)}` : ''}`).join(' | '));
+    const lims = Object.values(s.limits ?? {});
+    if (lims.length) lines.push('Limits: ' + lims.map(l => `${s.characters[l.who]?.name}: ${l.text}`).join(' | '));
+    const events = Object.values(s.schedule).filter(e => e.status === 'pending' || e.status === 'due');
+    if (events.length) lines.push('Scheduled: ' + events.map(e => `${e.title} [${e.id}] at ${e.at} (${e.status})`).join('; '));
+    return lines.join('\n');
+}
+
+export function buildExtractionPrompt(s, messages, { campaignNotes = '', alreadyRecorded = [] } = {}) {
+    const systemPrompt = `You are a meticulous continuity tracker for a roleplay story. You read the latest messages and output the state changes they establish, as JSON.\n\n${OP_GUIDE}\n\n${RULES}${campaignNotes ? `\n\nCampaign-specific guidance:\n${campaignNotes}` : ''}`;
+    const convo = messages.map(m => `### ${m.name}${m.is_user ? ' (player)' : ''}:\n${String(m.mes).slice(0, 6000)}`).join('\n\n');
+    const prompt = `STATE:\n${compactState(s, convo)}\n\n${alreadyRecorded.length ? `ALREADY RECORDED (from buttons, do not repeat):\n${alreadyRecorded.map(o => JSON.stringify(o)).join('\n')}\n\n` : ''}MESSAGES:\n${convo}\n\nOutput the JSON object now.`;
+    return { systemPrompt, prompt };
+}
+
+/**
+ * Time skips the player writes: when the player's message opens on a later day ("Time skip:
+ * Monday, October 12. At 7 PM we post…"), the clock goes there first, before anything that
+ * happens then. Only when the model's own clock ops do not already reach that day, and never
+ * when an action button set the time. Returns {ops, note}.
+ */
+export function skipSync(state, ops, playerText, { timeAlreadySet = false } = {}) {
+    if (timeAlreadySet) return { ops, note: null };
+    const now = state.clock.now;
+    const d = headerDate(playerText, now);
+    if (!d || d.day <= String(now).slice(0, 10)) return { ops, note: null };
+    let t = now;
+    for (const o of ops) {
+        if (o.op === 'clock.advance') t = addMinutes(t, Number(o.minutes) || 0);
+        else if (o.op === 'clock.set' && o.time) t = String(o.time);
+        if (String(t).slice(0, 10) >= d.day) return { ops, note: null };
+    }
+    return { ops: [{ op: 'clock.set', time: d.at }, ...ops], note: `The player moved the story to ${d.text}; the clock goes to ${d.at.slice(0, 16).replace('T', ' ')} first.` };
+}
+
+/**
+ * Waking up: a long clock skip (4 hours or more) in a reply where they wake must land in the
+ * morning. If it would not, it becomes a clock.set to the next 7:30 AM (within a day).
+ * Returns {ops, note} where note explains a change.
+ */
+export function morningSync(state, ops, replyText) {
+    if (!/\b(wakes?|woke|waking|morning|sunrise|dawn)\b/i.test(String(replyText ?? ''))) return { ops, note: null };
+    const i = ops.findIndex(o => o.op === 'clock.advance' || o.op === 'clock.set');
+    if (i < 0) return { ops, note: null };
+    const now = state.clock.now;
+    const o = ops[i];
+    const to = o.op === 'clock.advance' ? addMinutes(now, Number(o.minutes) || 0) : String(o.time ?? '');
+    const mins = diffMinutes(now, to);
+    // Overnight only: a jump of more than a day is a time skip, and "morning" in its montage is not a waking-up.
+    if (!(mins >= 240) || mins > 24 * 60) return { ops, note: null };
+    const hour = Number(String(to).slice(11, 13));
+    if (hour >= 5 && hour <= 11) return { ops, note: null };
+    let wake = `${String(now).slice(0, 10)}T07:30:00`;
+    while (diffMinutes(now, wake) < 240) wake = addMinutes(wake, 1440);
+    if (diffMinutes(now, wake) > 24 * 60) return { ops, note: null };
+    const out = [...ops];
+    out[i] = { op: 'clock.set', time: wake };
+    return { ops: out, note: `They woke in the morning, but the clock would have read ${String(to).slice(11, 16)}; set to ${wake.slice(0, 16)} instead.` };
+}
+
+// Something in the messages shows a reply actually going out to the fan.
+const SENT = /\b(send|sends|sent|sending|hits? send|types?|typed|typing|posts?|posted|repl(?:y|ies|ied|ying)|writes? back|wrote back|answers?|answered|messages? (?:them|her|him|back))\b/i;
+/**
+ * A reply to a fan recorded where nobody sends anything ("I'll do it", talking it over)
+ * becomes a draft: the words are kept, and the reply is recorded when the story sends it.
+ * Returns {ops, notes}.
+ */
+export function sendGuard(ops, texts) {
+    const all = [].concat(texts).map(t => String(t ?? '')).join('\n');
+    if (SENT.test(all)) return { ops, notes: [] };
+    const out = [], notes = [];
+    for (const o of ops) {
+        const reply = o.op === 'comment.set' && o.reply !== undefined ? { item: o.comment, text: o.reply }
+            : o.op === 'message.reply' ? { item: o.message, text: o.text ?? o.reply }
+            : o.op === 'request.answer' ? { item: o.request, text: o.text } : null;
+        if (o.op === 'business.tag' && o.item) { notes.push(`The tag of ${o.business} was not posted yet; not recorded.`); continue; }
+        if (o.op === 'fan.dm') { notes.push(`The private message to ${o.to ?? o.user} was not sent yet; not recorded.`); continue; }
+        if (!reply) { out.push(o); continue; }
+        if (reply.text) out.push({ op: 'fans.draft', item: reply.item, text: reply.text, ...(o.by ? { by: o.by } : {}) });
+        // Pin or delete alongside a comment reply still happen.
+        if (o.op === 'comment.set' && (o.pinned !== undefined || o.removed !== undefined)) { const { reply: _r, by: _b, ...rest } = o; out.push(rest); }
+        notes.push(`Nothing was sent to ${reply.item} yet; ${reply.text ? 'kept as a draft' : 'not recorded'} until the story sends it.`);
+    }
+    return { ops: out, notes };
+}
+
+/** Tolerant JSON extraction from model output. Returns an array of op objects, or throws. */
+export function parseOps(raw) {
+    let t = String(raw ?? '').trim();
+    t = t.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '');
+    const start = t.search(/[[{]/);
+    if (start < 0) throw new Error('No JSON in model output');
+    const open = t[start], close = open === '{' ? '}' : ']';
+    const end = t.lastIndexOf(close);
+    if (end <= start) throw new Error('Unterminated JSON in model output');
+    let body = t.slice(start, end + 1);
+    let v;
+    try {
+        v = JSON.parse(body);
+    } catch {
+        body = body.replace(/,\s*([}\]])/g, '$1').replace(/[“”]/g, '"');
+        v = JSON.parse(body);
+    }
+    const ops = Array.isArray(v) ? v : Array.isArray(v?.ops) ? v.ops : null;
+    if (!ops) throw new Error('Model output has no "ops" array');
+    return ops.filter(o => o && typeof o === 'object' && typeof o.op === 'string').slice(0, 60);
+}
+
+/**
+ * Drop ops the model may not emit, a clock.advance when buttons already set the time, and
+ * meter changes that repeat what a button already recorded (one each, in order).
+ */
+export function screen(ops, { timeAlreadySet = false, already = [], state = null } = {}) {
+    const keep = [], dropped = [];
+    // Meters a happening in this same answer already sets for that person.
+    const covered = new Set();
+    for (const o of ops) {
+        if (o.op !== 'macro' || !state?.macroDefs) continue;
+        const def = state.macroDefs.find(m => m.id === o.id);
+        let who = null;
+        try { who = o.who ? charId(state, o.who) : null; } catch { /* unknown */ }
+        for (const sub of def?.ops ?? []) if (/^meter\.(set|add)$/.test(sub.op) && sub.owner === '{{who}}' && who) covered.add(`${who}|${sub.meter}`);
+    }
+    const who = ref => { try { return state ? charId(state, ref) : String(ref).toLowerCase(); } catch { return String(ref).toLowerCase(); } };
+    const left = already.filter(a => a.op === 'meter.add').map(a => `${who(a.owner)}|${a.meter}|${Number(a.delta)}`);
+    for (const o of ops) {
+        const k = o.op === 'meter.add' ? `${who(o.owner)}|${o.meter}|${Number(o.delta)}` : null;
+        if (!MODEL_OPS.has(o.op)) dropped.push({ op: o, reason: `"${o.op}" is not allowed from automatic tracking` });
+        else if (timeAlreadySet && (o.op === 'clock.advance' || o.op === 'clock.set')) dropped.push({ op: o, reason: 'Time for this turn was already set by an action' });
+        else if (k && left.includes(k)) { left.splice(left.indexOf(k), 1); }
+        else if (k && covered.has(k.split('|').slice(0, 2).join('|'))) dropped.push({ op: o, reason: 'A happening in the same answer already changes this meter' });
+        else keep.push(o);
+    }
+    if (state) {
+        for (const o of keep) if (o.op === 'scene.set' && o.location) o.location = sceneTarget(state, o.location, keep);
+        keep.push(...missedFirsts(state, keep));
+    }
+    return { keep, dropped };
+}
+
+/**
+ * "Living room / Robin's bedroom doorway": a scene made of places that exist is not a new place.
+ * The scene stays where the player is (after this answer's moves) if that is one of them, else the first.
+ */
+export function sceneTarget(state, location, ops = []) {
+    const parts = String(location).split(/\s*(?:\/|\||;|,|\band\b|\bor\b|→|->|—)\s*/i).map(x => x.trim()).filter(Boolean);
+    if (parts.length < 2) return location;
+    const find = name => {
+        const n = name.toLowerCase().replace(/[’]/g, "'");
+        const all = Object.values(state.places ?? {});
+        return all.find(p => p.name.toLowerCase().replace(/[’]/g, "'") === n)
+            ?? all.find(p => n.startsWith(p.name.toLowerCase().replace(/[’]/g, "'")) && p.name.length > 3);
+    };
+    const hits = parts.map(find).filter(Boolean);
+    if (!hits.length) return location;
+    const player = Object.values(state.characters ?? {}).find(c => c.player);
+    let at = player?.location;
+    for (const o of ops) if (o.op === 'char.move' && player && String(o.char).toLowerCase() === player.name.toLowerCase()) at = find(String(o.to))?.id ?? at;
+    return (hits.find(p => p.id === at) ?? hits[0]).name;
+}
+
+/**
+ * A watched first that this answer shows happening (a kiss between two people) but did not record:
+ * add it, once. Firsts recorded as past history ("held hands and kissed in high school") do not count.
+ */
+const FIRST_WORDS = { kiss: /\bkiss/i, oral: /\boral\b/i, intercourse: /first time together|\bsex\b|make love|sleep together/i };
+export function missedFirsts(state, ops) {
+    const watch = state.bondConfig?.watch ?? [];
+    if (!watch.length) return [];
+    const out = [];
+    const ids = ref => { try { return charId(state, ref); } catch { return null; } };
+    for (const o of ops) {
+        if (o.op !== 'contact.set' || !FIRST_WORDS[o.kind]) continue;
+        const a = ids(o.a), b = ids(o.b);
+        if (!a || !b || a === b) continue;
+        const item = watch.find(w => FIRST_WORDS[o.kind].test(w));
+        if (!item) continue;
+        const pair = Object.values(state.bonds ?? {}).find(p => (p.a === a && p.b === b) || (p.a === b && p.b === a));
+        const recorded = (pair?.firsts ?? []).some(f => !f.before && (f.what.toLowerCase() === item.toLowerCase() || FIRST_WORDS[o.kind].test(f.what)));
+        const inThis = [...ops, ...out].some(x => x.op === 'milestone.add' && FIRST_WORDS[o.kind].test(String(x.what)));
+        if (recorded || inThis) continue;
+        out.push({ op: 'milestone.add', between: [state.characters[a].name, state.characters[b].name], what: item, src: 'model', auto: true });
+    }
+    return out;
+}

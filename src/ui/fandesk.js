@@ -1,0 +1,396 @@
+// Fan desk: a full-screen pop-up for comments, the inbox and custom requests.
+// Easier than the side panel on a phone: one list at a time, large buttons, and
+// "Show in chat" puts a line into the message box and closes the desk.
+
+import * as store from '../store.js';
+import { formatLong } from '../clock.js';
+import { money } from '../render.js';
+import { CALL_KINDS, REQUEST_KINDS, communityLine, focused, openRequests, requestText, showLine, unread } from '../state/fans.js';
+import { appendLine, registerDealt } from '../actions.js';
+import { openPerks } from '../state/business.js';
+import { writeFans } from '../fanwriter.js';
+
+let root = null;
+let tab = 'requests';
+let filter = 'todo'; // todo: still needs something; all
+const dmOpen = new Set(); // comments with the private-message box open
+const tagOpen = new Set(); // items with the tag-a-business box open
+const typed = {};    // reply text being written, by item id (kept across redraws)
+
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const attr = o => esc(JSON.stringify(o));
+const when = t => esc(formatLong(t).replace(/, \d{4}/, ''));
+const first = n => esc(String(n ?? '').split(' ')[0]);
+const opBtn = (label, op, cls = '') => `<button class="menu_button cn-fd-btn ${cls}" data-fd="op" data-op="${attr(op)}">${label}</button>`;
+
+function toast(kind, text) {
+    if (store.settings().toasts || kind === 'error') globalThis.toastr?.[kind](text, 'Fans');
+}
+
+function outlets() {
+    const s = store.isActive() ? store.current()?.state : null;
+    return { s, list: s ? Object.values(s.outlets ?? {}).filter(o => o.fans) : [] };
+}
+
+/** Unread or unanswered things, for the action-bar badge. */
+export function fanCount() {
+    const { list } = outlets();
+    return list.reduce((a, o) => a + unread(o).inbox.length + unread(o).comments.length + openRequests(o).filter(m => m.req.status === 'new').length, 0);
+}
+
+// Kept here rather than in style.css: the module path carries the version, so a phone
+// that holds an old stylesheet still gets these.
+const CSS = `/* Fan desk: full-screen on phones, a centered window on wide screens. */
+.cn-fandesk {
+    /* SillyTavern puts a transform on <html>, which is 0 px tall: "inset: 0" would make the
+       desk 0 px high. Size it from the screen instead. */
+    position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; height: 100dvh; z-index: 30000;
+    display: flex; flex-direction: column;
+    /* A plain solid color: a layer in the theme's tint did not paint over the page under
+       SillyTavern's transformed <html>, which left the desk see-through. */
+    background: #2b2b2e;
+    isolation: isolate;
+    overscroll-behavior: contain;
+    color: var(--SmartThemeBodyColor, #ddd);
+    font-size: 1em;
+}
+.cn-fandesk[hidden] { display: none; }
+@media (min-width: 800px) {
+    .cn-fandesk { top: 5vh; left: 50%; transform: translateX(-50%); width: 720px; height: 90vh; border: 1px solid var(--SmartThemeBorderColor, #444); border-radius: 12px; box-shadow: 0 8px 40px rgba(0, 0, 0, 0.5); }
+}
+.cn-fd-head { display: flex; align-items: center; gap: 10px; padding: 10px 12px; padding-top: max(10px, env(safe-area-inset-top)); border-bottom: 1px solid var(--SmartThemeBorderColor, #444); font-size: 1.1em; }
+.cn-fd-clock { flex: 1; opacity: 0.75; font-size: 0.85em; }
+.cn-fd-x { width: auto; margin: 0; padding: 6px 14px; font-size: 1.1em; }
+.cn-fd-tabs { display: flex; border-bottom: 1px solid var(--SmartThemeBorderColor, #444); }
+.cn-fd-tab { flex: 1; background: none; border: none; border-bottom: 3px solid transparent; color: inherit; padding: 12px 4px; font-size: 1em; cursor: pointer; }
+.cn-fd-tab.on { border-bottom-color: var(--SmartThemeQuoteColor, #e8a); font-weight: 600; }
+.cn-fd-badge { display: inline-block; min-width: 1.4em; padding: 0 5px; border-radius: 10px; background: var(--SmartThemeQuoteColor, #e8a); color: #000; font-size: 0.8em; font-weight: 600; }
+.cn-fd-filter { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px; }
+.cn-fd-chip { background: none; border: 1px solid var(--SmartThemeBorderColor, #555); color: inherit; border-radius: 16px; padding: 6px 12px; font-size: 0.9em; cursor: pointer; }
+.cn-fd-chip.on { background: rgba(255, 255, 255, 0.1); border-color: var(--SmartThemeQuoteColor, #e8a); }
+.cn-fd-body { flex: 1; overflow-y: auto; padding: 4px 12px 40px; padding-bottom: max(40px, env(safe-area-inset-bottom)); -webkit-overflow-scrolling: touch; }
+.cn-fd-outlet { margin: 10px 0 4px; font-size: 0.85em; opacity: 0.7; text-transform: uppercase; letter-spacing: 0.05em; }
+.cn-fd-card { border: 1px solid var(--SmartThemeBorderColor, #444); border-radius: 10px; padding: 10px 12px; margin: 8px 0; background: rgba(255, 255, 255, 0.03); }
+.cn-fd-unread { border-left: 4px solid var(--SmartThemeQuoteColor, #e8a); }
+.cn-fd-removed { opacity: 0.5; }
+.cn-fd-meta { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.cn-fd-time { margin-left: auto; font-size: 0.8em; opacity: 0.65; }
+.cn-fd-tag { font-size: 0.75em; padding: 1px 7px; border-radius: 8px; border: 1px solid var(--SmartThemeBorderColor, #555); opacity: 0.85; }
+.cn-fd-terms { font-size: 0.85em; opacity: 0.8; margin-top: 2px; }
+.cn-fd-text { margin: 6px 0; line-height: 1.4; }
+.cn-fd-reply { margin: 6px 0; padding: 6px 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.06); }
+.cn-fd-draft { margin: 6px 0; padding: 6px 10px; border-radius: 8px; border: 1px dashed var(--SmartThemeQuoteColor, #e8a); }
+.cn-fd-write { display: flex; gap: 6px; align-items: stretch; margin: 6px 0; }
+.cn-fd-write textarea { flex: 1; margin: 0; min-height: 2.8em; font-size: 16px; }
+.cn-fd-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+.cn-fd-btn { width: auto; margin: 0; padding: 8px 12px; font-size: 0.95em; }
+.cn-fd-primary { border-color: var(--SmartThemeQuoteColor, #e8a) !important; font-weight: 600; }
+.cn-fd-price { width: 8em !important; margin: 0 !important; font-size: 16px; }
+.cn-fd-out { border-style: dashed; opacity: 0.9; }
+.cn-fd-pulse { font-size: 0.85em; opacity: 0.85; margin: 0 0 6px; }
+.cn-fd-empty { opacity: 0.7; padding: 16px 0; text-align: center; }`;
+
+function addStyle() {
+    let el = document.getElementById('cn-fd-style');
+    if (!el) { el = document.createElement('style'); el.id = 'cn-fd-style'; document.head.appendChild(el); }
+    if (el.textContent !== CSS) el.textContent = CSS;
+}
+
+export function openDesk(which) {
+    addStyle();
+    writeFans().catch(() => {});
+    if (!root) {
+        root = document.createElement('div');
+        root.id = 'cn-fandesk';
+        root.className = 'cn-fandesk';
+        // Solid and on top even if no stylesheet applies.
+        Object.assign(root.style, { position: 'fixed', zIndex: '30000', background: '#2b2b2e' });
+        document.body.appendChild(root);
+        root.addEventListener('click', onClick);
+        root.addEventListener('input', e => { if (e.target.dataset.fdText) typed[e.target.dataset.fdText] = e.target.value; });
+    }
+    if (which) tab = which;
+    root.hidden = false;
+    renderDesk();
+}
+
+export function closeDesk() {
+    if (root) root.hidden = true;
+}
+
+export function isDeskOpen() {
+    return !!root && !root.hidden;
+}
+
+/** Redraw if open (called after story changes). */
+export function refreshDesk() {
+    if (isDeskOpen()) renderDesk();
+}
+
+function renderDesk() {
+    const { s, list } = outlets();
+    if (!s || !list.length) {
+        root.innerHTML = `<div class="cn-fd-head"><b>Fans</b><button class="menu_button cn-fd-x" data-fd="close">✕</button></div><p class="cn-fd-empty">No platform with fans in this chat.</p>`;
+        return;
+    }
+    const counts = { requests: 0, inbox: 0, comments: 0 };
+    for (const o of list) {
+        counts.requests += openRequests(o).filter(m => m.req.status === 'new').length;
+        counts.inbox += unread(o).inbox.filter(m => !m.req).length;
+        counts.comments += unread(o).comments.length;
+    }
+    const shops = Object.values(s.businesses ?? {});
+    const tabs = [['requests', 'Requests'], ['inbox', 'Inbox'], ['comments', 'Comments'], ...(shops.length ? [['shops', 'Businesses']] : [])]
+        .map(([k, l]) => `<button class="cn-fd-tab ${k === tab ? 'on' : ''}" data-fd="tab" data-tab="${k}">${l}${counts[k] ? ` <span class="cn-fd-badge">${counts[k]}</span>` : ''}</button>`).join('');
+    const body = tab === 'shops' ? shopsSection(s) : list.map(o => section(s, o)).join('');
+    const scroll = root.querySelector('.cn-fd-body')?.scrollTop ?? 0;
+    root.innerHTML = `
+      <div class="cn-fd-head"><b>Fans</b><span class="cn-fd-clock">${when(s.clock.now)}</span><button class="menu_button cn-fd-x" data-fd="close" title="Close">✕</button></div>
+      <div class="cn-fd-tabs">${tabs}</div>
+      <div class="cn-fd-filter">
+        <button class="cn-fd-chip ${filter === 'todo' ? 'on' : ''}" data-fd="filter" data-v="todo">Needs attention</button>
+        <button class="cn-fd-chip ${filter === 'all' ? 'on' : ''}" data-fd="filter" data-v="all">All</button>
+        ${counts.inbox || counts.comments ? `<button class="cn-fd-chip" data-fd="op" data-op="${attr({ op: 'fans.read', what: tab === 'comments' ? 'comments' : 'inbox' })}" title="Marks these as read in the story too">Mark ${tab === 'comments' ? 'comments' : 'messages'} read</button>` : ''}
+      </div>
+      <div class="cn-fd-body">${body}</div>`;
+    const b = root.querySelector('.cn-fd-body');
+    if (b) b.scrollTop = scroll;
+}
+
+function section(s, o) {
+    const onScreen = new Set(focused(s, o).map(x => x.id));
+    let items;
+    if (tab === 'requests') {
+        const all = (o.inbox ?? []).filter(m => m.req);
+        items = (filter === 'todo' ? openRequests(o) : all).slice().reverse().slice(0, 100).map(m => requestCard(s, o, m, onScreen));
+    } else if (tab === 'inbox') {
+        const all = (o.inbox ?? []).filter(m => !m.req && !m.blocked);
+        items = (filter === 'todo' ? all.filter(m => !m.read || (!m.reply && m.draft)) : all).slice().reverse().slice(0, 100).map(m => messageCard(s, o, m, onScreen));
+    } else {
+        const all = (o.comments ?? []).filter(c => !c.blocked && (filter === 'all' || !c.removed));
+        items = (filter === 'todo' ? all.filter(c => !c.read || (!c.reply && c.draft)) : all).slice().reverse().slice(0, 100).map(c => commentCard(s, o, c, onScreen));
+    }
+    const empty = filter === 'todo' ? 'Nothing waiting. Tap "All" to see older ones.' : 'Nothing here yet.';
+    const pulse = communityLine(s, o);
+    return `<div class="cn-fd-outlet">${esc(o.name)}</div>${pulse ? `<div class="cn-fd-pulse">${esc(pulse)}</div>` : ''}${items.join('') || `<p class="cn-fd-empty">${empty}</p>`}`;
+}
+
+/** Businesses: referrals, perks, and tagging one on a release. */
+function shopsSection(s) {
+    const releases = Object.values(s.projects ?? {}).filter(p => p.release).sort((a, b) => b.release.at.localeCompare(a.release.at));
+    return Object.values(s.businesses ?? {}).map(b => {
+        const n = Math.floor(b.referrals ?? 0);
+        const next = (b.tiers ?? []).find(t => t.at > n);
+        const perks = openPerks(b);
+        const untagged = releases.filter(p => !(p.release.tags ?? []).includes(b.id));
+        return `<div class="cn-fd-card">
+          <div class="cn-fd-meta"><b>${esc(b.name)}</b> <span class="cn-fd-tag">${esc(b.kind)}</span><span class="cn-fd-time">${esc(b.handle ?? '')}</span></div>
+          ${b.person || b.about ? `<div class="cn-fd-terms">${esc([b.person, b.about].filter(Boolean).join(' · '))}</div>` : ''}
+          <div class="cn-fd-text">Named ${b.tags.length} time${b.tags.length === 1 ? '' : 's'} · ${b.told ?? 0} ${b.told === 1 ? 'person' : 'people'} looked them up · ${n} got work done there${next ? ` · next perk at ${next.at}: <i>${esc(next.text)}</i>` : ''}</div>
+          <div class="cn-fd-terms">The business never sees the site. Only people who actually go there and mention you count, and that takes weeks.</div>
+          ${perks.length ? `<div class="cn-fd-draft">🎁 Earned: ${perks.map(p => esc(p.text)).join('; ')}<div class="cn-fd-terms">Applies by itself when they pay ${esc(b.name)} in the story.</div></div>` : ''}
+          ${(b.tiers ?? []).length ? `<div class="cn-fd-terms">Perks: ${b.tiers.map(t => `${t.at} → ${esc(t.text)}${n >= t.at ? ' ✓' : ''}`).join(' · ')}</div>` : ''}
+          ${untagged.length ? `<div class="cn-fd-row"><select class="text_pole" data-fd-rel="${esc(b.id)}">${untagged.map(p => `<option value="${esc(p.id)}">${esc(p.release.title ?? p.title)}</option>`).join('')}</select><button class="menu_button cn-fd-btn" data-fd="tag-release" data-id="${esc(b.id)}">🏷 Tag on this release</button></div>` : ''}
+        </div>`;
+    }).join('') || '<p class="cn-fd-empty">No businesses yet.</p>';
+}
+
+/** The tag box under a comment or message: which business, and the words of the reply. */
+function tagBox(s, x) {
+    if (!tagOpen.has(x.id)) return '';
+    const shops = Object.values(s.businesses ?? {}).filter(b => !(x.tags ?? []).includes(b.id));
+    if (!shops.length) return '<div class="cn-fd-terms">Every business is already tagged here.</div>';
+    const b0 = shops[0];
+    const draft = typed[`tag:${x.id}`] ?? (x.reply ? '' : `${b0.person ? `${b0.person} at ` : ''}${b0.name} ${b0.handle ?? ''}`.trim());
+    return `<div class="cn-fd-write" style="flex-wrap: wrap"><select class="text_pole" data-fd-shop="${esc(x.id)}" style="flex: 1 1 100%">${shops.map(b => `<option value="${esc(b.id)}">${esc(b.name)}${b.handle ? ` ${esc(b.handle)}` : ''}</option>`).join('')}</select>
+        <textarea class="text_pole" rows="2" data-fd-text="tag:${esc(x.id)}" placeholder="${x.reply ? 'Add a line with the tag (optional)' : 'Reply with the tag'}">${esc(draft)}</textarea>
+        <button class="menu_button cn-fd-btn cn-fd-primary" data-fd="tag-send" data-id="${esc(x.id)}">Post</button></div>`;
+}
+function tagBtn(s, x) {
+    if (!Object.keys(s.businesses ?? {}).length) return '';
+    const tagged = (x.tags ?? []).map(id => s.businesses?.[id]?.handle ?? s.businesses?.[id]?.name).filter(Boolean);
+    return `<button class="menu_button cn-fd-btn" data-fd="tag-open" data-id="${esc(x.id)}" title="Tell them who to look up: who did the tattoos, where the lingerie is from">🏷 Tag</button>${tagged.length ? `<span class="cn-fd-tag">tagged ${esc(tagged.join(', '))}</span>` : ''}`;
+}
+
+function head(x, extra = '') {
+    return `<div class="cn-fd-meta"><b>${esc(x.user)}</b>${extra}<span class="cn-fd-time">${when(x.at)}</span></div>`;
+}
+
+/** Draft, reply or reply box, shared by every kind of card. */
+function answerBlock(x, sendOp, { canReply = true } = {}) {
+    if (x.reply) return `<div class="cn-fd-reply">↳ ${x.replyBy ? `<b>${first(x.replyBy)}:</b> ` : ''}${esc(x.reply)}</div>`;
+    const draft = x.draft ? `<div class="cn-fd-draft">✎ <i>Draft${x.draft.by ? ` by ${first(x.draft.by)}` : ''}:</i> "${esc(x.draft.text)}"
+        <div class="cn-fd-row">${sendOp ? opBtn('Send draft', sendOp(x.draft.text, x.draft.by), 'cn-fd-primary') : ''}${opBtn('Discard', { op: 'fans.draft', item: x.id, clear: true })}</div></div>` : '';
+    if (!canReply) return draft;
+    const val = typed[x.id] ?? '';
+    return `${draft}<div class="cn-fd-write"><textarea class="text_pole" rows="2" data-fd-text="${esc(x.id)}" placeholder="Write a reply…">${esc(val)}</textarea>
+        <button class="menu_button cn-fd-btn" data-fd="send" data-id="${esc(x.id)}">Send</button></div>`;
+}
+
+function showBtn(x, onScreen) {
+    return `<button class="menu_button cn-fd-btn" data-fd="show" data-id="${esc(x.id)}" title="Adds a line to your message showing this to the others, then closes">👁 Show in chat</button>${onScreen.has(x.id) ? '<span class="cn-fd-tag">on screen</span>' : ''}`;
+}
+
+function requestCard(s, o, m, onScreen) {
+    const r = m.req, call = CALL_KINDS.includes(r.kind);
+    const status = { new: 'not answered', countered: `you asked ${money(r.counterCents)}${call ? '/min' : ''}, waiting`, accepted: 'accepted, still to do' }[r.status] ?? r.status;
+    const terms = call ? `${r.minutes} min at ${money(r.perMinCents)}/min (${money(r.priceCents)}) · ${when(r.callAt)}` : `${money(r.priceCents)} · due ${when(r.due)}`;
+    let actions = '';
+    if (r.status === 'new') {
+        const withText = (answer, label) => m.draft ? opBtn(`${label} + send draft`, { op: 'request.answer', request: m.id, answer, text: m.draft.text, by: m.draft.by }, answer === 'accept' ? 'cn-fd-primary' : '') : '';
+        actions = `<div class="cn-fd-row">${withText('accept', 'Accept')}${withText('decline', 'Decline')}${opBtn('Accept', { op: 'request.answer', request: m.id, answer: 'accept' })}${opBtn('Decline', { op: 'request.answer', request: m.id, answer: 'decline' })}</div>
+          <div class="cn-fd-row"><input type="number" step="0.01" min="0" inputmode="decimal" class="text_pole cn-fd-price" data-fd-price="${esc(m.id)}" placeholder="${call ? '$ per minute' : '$'}"><button class="menu_button cn-fd-btn" data-fd="counter" data-id="${esc(m.id)}">Counter</button></div>`;
+    } else if (r.status === 'accepted') {
+        actions = call
+            ? `<div class="cn-fd-row"><input type="number" min="1" class="text_pole cn-fd-price" data-fd-min="${esc(m.id)}" value="${r.minutes}"><button class="menu_button cn-fd-btn cn-fd-primary" data-fd="called" data-id="${esc(m.id)}">Call done (minutes)</button></div>`
+            : `<div class="cn-fd-row">${opBtn('Delivered: get paid', { op: 'request.deliver', request: m.id }, 'cn-fd-primary')}</div>`;
+    }
+    return `<div class="cn-fd-card${m.read ? '' : ' cn-fd-unread'}">
+      ${head(m, ` <span class="cn-fd-tag">${esc(REQUEST_KINDS[r.kind])}</span>`)}
+      <div class="cn-fd-terms">${terms} · <i>${esc(status)}</i></div>
+      <div class="cn-fd-text">"${esc(m.text)}"</div>
+      ${answerBlock(m, null, { canReply: false })}
+      <div class="cn-fd-row">${showBtn(m, onScreen)}</div>
+      ${actions}
+    </div>`;
+}
+
+function messageCard(s, o, m, onScreen) {
+    const about = m.about ? [...(o.inbox ?? []), ...(o.comments ?? [])].find(y => y.id === m.about) : null;
+    if (m.outbound) return `<div class="cn-fd-card cn-fd-out"><div class="cn-fd-meta"><b>${m.by ? first(m.by) : 'You'} → ${esc(m.user)}</b> <span class="cn-fd-tag">private message</span><span class="cn-fd-time">${when(m.at)}</span></div><div class="cn-fd-text">"${esc(m.text)}"</div></div>`;
+    return `<div class="cn-fd-card${m.read ? '' : ' cn-fd-unread'}">
+      ${head(m, `${m.kind === 'tip' ? ` <span class="cn-fd-tag">tip ${money(m.tipCents)}</span>` : ''}${m.regular ? ' <span class="cn-fd-tag">regular</span>' : ''}${m.shared ? ` <span class="cn-fd-tag">🔁 shared, ~${m.shared} viewers</span>` : ''}`)}
+      ${about?.outbound ? `<div class="cn-fd-terms">answering your private message: "${esc(about.text)}"</div>` : about?.reply ? `<div class="cn-fd-terms">answering: "${esc(about.reply)}"</div>` : ''}
+      <div class="cn-fd-text">"${esc(m.text)}"</div>
+      ${answerBlock(m, (text, by) => ({ op: 'message.reply', message: m.id, text, by }))}
+      <div class="cn-fd-row">${showBtn(m, onScreen)}${tagBtn(s, m)}${blockBtn(m)}</div>
+      ${tagBox(s, m)}
+    </div>`;
+}
+
+function commentCard(s, o, c, onScreen) {
+    const p = s.projects?.[c.project];
+    const title = p ? (p.release?.title ?? p.title) : '?';
+    return `<div class="cn-fd-card${c.read ? '' : ' cn-fd-unread'}${c.removed ? ' cn-fd-removed' : ''}">
+      ${head(c, `${c.badge ? ` <span class="cn-fd-tag">${esc(c.badge)}</span>` : ''}${c.pinned ? ' 📌' : ''}${c.shared ? ` <span class="cn-fd-tag">🔁 shared, ~${c.shared} viewers</span>` : ''}`)}
+      <div class="cn-fd-terms">on “${esc(title)}”</div>
+      <div class="cn-fd-text">${c.removed ? '<s>' : ''}"${esc(c.text)}"${c.removed ? '</s>' : ''}</div>
+      ${c.removed ? '' : answerBlock(c, (text, by) => ({ op: 'comment.set', comment: c.id, reply: text, by }))}
+      ${c.removed ? '' : `<div class="cn-fd-row">${showBtn(c, onScreen)}${tagBtn(s, c)}<button class="menu_button cn-fd-btn" data-fd="dm-open" data-id="${esc(c.id)}" title="Send ${esc(c.user)} a private message">✉ Message</button>${opBtn(c.pinned ? 'Unpin' : '📌 Pin', { op: 'comment.set', comment: c.id, pinned: !c.pinned })}${opBtn('Delete', { op: 'comment.set', comment: c.id, removed: true })}${blockBtn(c)}</div>`}
+      ${tagBox(s, c)}
+      ${dmOpen.has(c.id) ? `<div class="cn-fd-write"><textarea class="text_pole" rows="2" data-fd-text="dm:${esc(c.id)}" placeholder="Private message to ${esc(c.user)}…">${esc(typed[`dm:${c.id}`] ?? '')}</textarea><button class="menu_button cn-fd-btn cn-fd-primary" data-fd="dm-send" data-id="${esc(c.id)}">Send</button></div>` : ''}
+    </div>`;
+}
+
+function blockBtn(x) {
+    return `<button class="menu_button cn-fd-btn" data-fd="block" data-id="${esc(x.id)}" data-user="${esc(x.user)}" title="Hide everything from this fan from now on">🚫 Block</button>`;
+}
+
+async function commit(op) {
+    try {
+        const { applied, rejected } = await store.commitOps([].concat(op), 'user');
+        if (rejected.length) toast('warning', rejected.map(r => r.reason).join('\n'));
+        else if (!applied) toast('info', 'Nothing changed');
+        window.dispatchEvent(new Event('cn:changed'));
+    } catch (e) {
+        toast('error', e.message);
+    }
+    renderDesk();
+}
+
+/** The player's own words: "by" is the player. */
+function playerName() {
+    return Object.values(store.current()?.state?.characters ?? {}).find(c => c.player)?.name;
+}
+
+// An input in the desk by its data attribute. (No CSS.escape: SillyTavern's page replaces the CSS object.)
+function field(attr, value) {
+    return [...root.querySelectorAll(`[${attr}]`)].find(el => el.getAttribute(attr) === value) ?? null;
+}
+
+async function onClick(e) {
+    const t = e.target.closest('[data-fd]');
+    if (!t) { if (e.target === root) closeDesk(); return; }
+    e.preventDefault();
+    const id = t.dataset.id;
+    switch (t.dataset.fd) {
+        case 'close': return closeDesk();
+        case 'tab': tab = t.dataset.tab; return renderDesk();
+        case 'filter': filter = t.dataset.v; return renderDesk();
+        case 'op': return commit(JSON.parse(t.dataset.op));
+        case 'show': {
+            const s = store.current()?.state;
+            const ta = document.getElementById('send_textarea');
+            if (!s || !ta) return;
+            try {
+                const { line, op } = showLine(s, id);
+                registerDealt(line, op);
+                ta.value = appendLine(ta.value, line);
+                ta.dispatchEvent(new Event('input', { bubbles: true }));
+                closeDesk();
+                ta.focus();
+            } catch (err) { toast('warning', err.message); }
+            return;
+        }
+        case 'send': {
+            const text = (typed[id] ?? '').trim();
+            if (!text) return toast('info', 'Write the reply first');
+            const s = store.current()?.state;
+            const isComment = Object.values(s?.outlets ?? {}).some(o => (o.comments ?? []).some(c => c.id === id));
+            delete typed[id];
+            const by = playerName();
+            return commit(isComment ? { op: 'comment.set', comment: id, reply: text, by } : { op: 'message.reply', message: id, text, by });
+        }
+        case 'tag-open': {
+            if (tagOpen.has(id)) tagOpen.delete(id); else tagOpen.add(id);
+            return renderDesk();
+        }
+        case 'tag-send': {
+            const shop = field('data-fd-shop', id)?.value;
+            if (!shop) return;
+            const s = store.current()?.state;
+            const isComment = Object.values(s?.outlets ?? {}).some(o => (o.comments ?? []).some(c => c.id === id));
+            const item = Object.values(s?.outlets ?? {}).flatMap(o => [...(o.comments ?? []), ...(o.inbox ?? [])]).find(x => x.id === id);
+            const text = (typed[`tag:${id}`] ?? field('data-fd-text', `tag:${id}`)?.value ?? '').trim();
+            const ops = [];
+            if (!item?.reply) {
+                if (!text) return toast('info', 'Write the reply with the tag');
+                const by = playerName();
+                ops.push(isComment ? { op: 'comment.set', comment: id, reply: text, by } : { op: 'message.reply', message: id, text, by });
+            }
+            ops.push({ op: 'business.tag', business: shop, item: id });
+            delete typed[`tag:${id}`];
+            tagOpen.delete(id);
+            return commit(ops);
+        }
+        case 'tag-release': {
+            const project = field('data-fd-rel', id)?.value;
+            if (project) return commit({ op: 'business.tag', business: id, project });
+            return;
+        }
+        case 'dm-open': {
+            if (dmOpen.has(id)) dmOpen.delete(id); else dmOpen.add(id);
+            return renderDesk();
+        }
+        case 'dm-send': {
+            const text = (typed[`dm:${id}`] ?? '').trim();
+            if (!text) return toast('info', 'Write the message first');
+            delete typed[`dm:${id}`];
+            dmOpen.delete(id);
+            return commit({ op: 'fan.dm', to: id, text, by: playerName() });
+        }
+        case 'block': {
+            if (!confirm(`Block ${t.dataset.user}? Their comments and messages will be hidden from now on.`)) return;
+            return commit({ op: 'fan.block', user: id });
+        }
+        case 'counter': {
+            const v = Number(field('data-fd-price', id)?.value);
+            if (!(v > 0)) return toast('info', 'Enter a price');
+            return commit({ op: 'request.answer', request: id, answer: 'counter', priceCents: Math.round(v * 100) });
+        }
+        case 'called': {
+            const v = Number(field('data-fd-min', id)?.value);
+            return commit({ op: 'request.deliver', request: id, minutes: v });
+        }
+    }
+}

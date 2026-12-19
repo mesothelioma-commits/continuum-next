@@ -1,0 +1,43 @@
+{
+ "format": "continuum-next/campaign@1",
+ "id": "tavern-night",
+ "title": "Tavern Night (example)",
+ "version": "1.0.0",
+ "author": "Continuum Next",
+ "description": "A small example: a traveller arrives at a roadside inn during a storm.",
+ "start": {
+  "time": "1442-03-14T19:30",
+  "ops": [
+   { "op": "weather.set", "text": "thunderstorm, cold wind" },
+   { "op": "place.add", "name": "Millbrook" },
+   { "op": "place.add", "name": "The Gilded Goose", "parent": "Millbrook", "kind": "inn" },
+   { "op": "place.add", "name": "Common room", "parent": "The Gilded Goose", "kind": "room", "detail": "Low beams, a roaring hearth, six tables" },
+   { "op": "place.add", "name": "Hearth", "parent": "Common room", "kind": "furniture" },
+   { "op": "place.add", "name": "Upstairs room", "parent": "The Gilded Goose", "kind": "room" },
+   { "op": "place.add", "name": "Stable", "parent": "The Gilded Goose", "kind": "outbuilding" },
+   { "op": "char.add", "name": "Traveller", "player": true, "location": "Common room", "posture": "standing, dripping wet", "appearance": "Mud-spattered cloak" },
+   { "op": "char.add", "name": "Mara Fenwick", "location": "Common room", "posture": "behind the bar", "activity": "polishing mugs", "description": "Innkeeper. Shrewd, warm, misses nothing.", "appearance": "Grey-streaked braid, flour on her apron" },
+   { "op": "scene.set", "location": "Common room", "summary": "The traveller has just come in from the storm." },
+   { "op": "item.add", "name": "Travelling cloak", "kind": "garment", "condition": "soaked", "wornBy": "Traveller" },
+   { "op": "item.add", "name": "Coin purse", "kind": "object", "carriedBy": "Traveller" },
+   { "op": "item.add", "name": "Sealed letter", "kind": "object", "carriedBy": "Traveller" },
+   { "op": "item.add", "name": "Iron poker", "kind": "object", "at": "Hearth" },
+   { "op": "meter.define", "id": "drink", "name": "Drink", "min": 0, "max": 12, "decayPerHour": 1, "describe": "+1 per mug of ale or cup of wine", "bands": [{ "atLeast": 1, "text": "warm with drink" }, { "atLeast": 4, "text": "drunk" }] },
+   { "op": "meter.define", "id": "warmth", "name": "Warmth", "min": 0, "max": 100, "rest": 60, "decayPerHour": 10, "describe": "Body warmth. Fire, dry clothes and food raise it.", "bands": [{ "atLeast": 0, "text": "shivering" }, { "atLeast": 30, "text": "chilled" }, { "atLeast": 50, "text": "" }] },
+   { "op": "meter.set", "owner": "Traveller", "meter": "warmth", "value": 20 },
+   { "op": "account.add", "name": "Coin purse", "owner": "Traveller", "cents": 1250 },
+   { "op": "rel.set", "from": "Mara", "to": "Traveller", "summary": "A stranger. Wary but curious.", "values": { "trust": 10 } },
+   { "op": "fact.add", "text": "The letter is addressed to the Duke of Harrow and must not be opened.", "knownBy": ["Traveller"] },
+   { "op": "fact.add", "text": "The bridge to Harrow washed out this morning.", "knownBy": ["Mara"], "keys": ["bridge", "harrow", "road"] },
+   { "op": "thread.add", "title": "Deliver the letter to Harrow", "kind": "goal" },
+   { "op": "event.add", "title": "The night coach arrives", "at": "1442-03-14T22:00" }
+  ]
+ },
+ "actions": [
+  { "id": "ale", "label": "Ale", "draft": "*I drink a mug of ale.*", "ops": [{ "op": "meter.add", "owner": "{{player}}", "meter": "drink", "delta": 1 }, { "op": "money.tx", "account": "Coin purse", "cents": -20, "memo": "Ale" }] },
+  { "id": "warm", "label": "Warm up", "draft": "*I warm myself by the fire.*", "minutes": 10, "ops": [{ "op": "meter.add", "owner": "{{player}}", "meter": "warmth", "delta": 25 }] },
+  { "id": "wait15", "label": "+15 min", "draft": "*Fifteen minutes pass.*", "minutes": 15 }
+ ],
+ "extractionNotes": "Prices: ale 20 copper (cents), a room 300, a hot meal 80. The coin purse is both an item and an account: record spending with money.tx on \"Coin purse\".",
+ "promptNotes": ""
+}

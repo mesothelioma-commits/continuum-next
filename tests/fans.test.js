@@ -1,0 +1,254 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildBase, CAMPAIGN_FORMAT } from '../src/campaign.js';
+import { applyOp } from '../src/state/ops.js';
+import { communityLine, engagement, fanLines, fanStateLine, ignored, inboxLine, openRequests, retention, showLine, unread } from '../src/state/fans.js';
+import { statsLine } from '../src/state/production.js';
+
+const AUD = { discovery: 1000, reach: 0, halfLife: 12, followRate: 0.05, subRate: 0.02, buyRate: 0.02, churn: 0.2, variance: 0, subPriceCents: 1000 };
+function world(fans = {}) {
+    return buildBase({
+        format: CAMPAIGN_FORMAT, id: 'fans', title: 'Fans', version: '1.0.0',
+        start: { time: '2026-10-05T09:00', ops: [
+            { op: 'place.add', name: 'Studio' },
+            { op: 'char.add', name: 'Sam Carter', player: true, location: 'Studio' },
+            { op: 'char.add', name: 'Robin Hale', location: 'Studio' },
+            { op: 'account.add', id: 'biz', name: 'Business', cents: 0 },
+            { op: 'outlet.add', name: 'Starlight', registered: true, handle: 'latenight', priceCents: 1500, payoutAccount: 'biz' },
+            { op: 'audience.config', outlet: 'Starlight', ...AUD },
+            { op: 'fans.config', outlet: 'Starlight', dmPerSubDay: 0.5, dmPerFollowerDay: 0, ...fans },
+        ] },
+    });
+}
+const ok = (s, op, src = 'user') => { const r = applyOp(s, op, { src }); assert.ok(r.ok, `${op.op}: ${r.reason}`); return r; };
+const no = (s, op, src = 'model') => { const r = applyOp(s, op, { src }); assert.equal(r.ok, false, `${op.op} should fail`); return r; };
+const release = (s, id) => { ok(s, { op: 'project.add', id, title: id }); ok(s, { op: 'project.release', project: id, outlet: 'Starlight' }); };
+const days = (s, n) => { for (let i = 0; i < n; i++) ok(s, { op: 'clock.advance', minutes: 24 * 60 }); };
+const net = s => s.outlets.starlight.receipts.reduce((a, r) => a + r.net, 0);
+
+test('viewers comment on releases; the stats line shows new comments and reading marks them read', () => {
+    const s = world();
+    release(s, 'a');
+    days(s, 3);
+    const o = s.outlets.starlight;
+    assert.ok(Math.abs(o.comments.length - 20) <= 1, `about 2% of 1000 views comment, got ${o.comments.length}`);
+    assert.ok(o.comments.every(c => c.text && c.user && !c.read));
+    assert.match(statsLine(s), /\d+ new comments, newest: /);
+    ok(s, { op: 'fans.read', what: 'comments' }, 'model');
+    assert.equal(unread(o).comments.length, 0);
+    assert.match(statsLine(s), /no new comments/);
+});
+
+test('messages, tips and requests arrive with the audience, and replay identically', () => {
+    const run = () => { const s = world({ requestShare: 0.4, callShare: 0.1, tipShare: 0.3 }); release(s, 'a'); days(s, 6); return s; };
+    const s = run(), t = run();
+    const o = s.outlets.starlight;
+    assert.deepEqual(o.inbox, t.outlets.starlight.inbox, 'deterministic');
+    assert.ok(o.inbox.length >= 10, `inbox ${o.inbox.length}`);
+    const kinds = new Set(o.inbox.map(m => m.kind));
+    assert.ok(kinds.has('request') && kinds.has('tip') && kinds.has('message'), [...kinds].join());
+    const tips = o.inbox.filter(m => m.kind === 'tip').reduce((a, m) => a + m.tipCents, 0);
+    assert.ok(o.receipts.some(r => /^tip from/.test(r.memo)));
+    assert.equal(o.receipts.filter(r => /^tip from/.test(r.memo)).reduce((a, r) => a + r.gross, 0), tips);
+    assert.match(fanLines(s).join('\n'), /notifications on their phones: \d+ unread messages/);
+    assert.match(fanLines(s).join('\n'), /lock-screen preview/);
+});
+
+test('a request: accept and deliver pays; unanswered requests expire; the tracker cannot invent or deliver early', () => {
+    const s = world({ requestShare: 1, callShare: 0, tipShare: 0 });
+    release(s, 'a');
+    days(s, 2);
+    const o = s.outlets.starlight;
+    const [m, m2] = openRequests(o);
+    assert.ok(m && m2);
+    no(s, { op: 'request.deliver', request: m.id });
+    ok(s, { op: 'request.answer', request: m.id, answer: 'accept' }, 'model');
+    no(s, { op: 'request.answer', request: m.id, answer: 'decline' });
+    const before = net(s);
+    ok(s, { op: 'request.deliver', request: m.id }, 'model');
+    assert.equal(m.req.status, 'delivered');
+    assert.equal(net(s) - before, Math.round(m.req.priceCents * (100 - o.feePct) / 100), 'paid minus the platform fee');
+    ok(s, { op: 'fans.read', what: 'inbox' }, 'model');
+    assert.match(inboxLine(s), /no new messages|new:/);
+    ok(s, { op: 'clock.advance', minutes: 73 * 60 });
+    assert.equal(m2.req.status, 'expired', 'nobody answered for 3 days');
+    no(s, { op: 'request.answer', request: 'm9999', answer: 'accept' });
+});
+
+test('a counter-offer: the fan answers hours later, accepting a modest raise and refusing a greedy one', () => {
+    const s = world({ requestShare: 1, callShare: 0, tipShare: 0 });
+    release(s, 'a');
+    days(s, 2);
+    const [a, b] = openRequests(s.outlets.starlight);
+    ok(s, { op: 'request.answer', request: a.id, answer: 'counter', priceCents: Math.round(a.req.priceCents * 1.1) }, 'model');
+    ok(s, { op: 'request.answer', request: b.id, answer: 'counter', priceCents: b.req.priceCents * 5 }, 'model');
+    assert.equal(a.req.status, 'countered');
+    const n = s.outlets.starlight.inbox.length;
+    ok(s, { op: 'clock.advance', minutes: 8 * 60 + 5 });
+    assert.equal(a.req.status, 'accepted');
+    assert.equal(a.req.priceCents, Math.round(a.req.priceCents));
+    assert.equal(b.req.status, 'refused');
+    assert.ok(s.outlets.starlight.inbox.slice(n).some(m => m.about === a.id), 'the fan writes back');
+});
+
+test('a call pays per minute once it has taken place; replying to fans helps the next release', () => {
+    const s = world({ requestShare: 0, callShare: 1, tipShare: 0 });
+    release(s, 'a');
+    days(s, 1);
+    const [c] = openRequests(s.outlets.starlight);
+    assert.ok(['videoCall', 'audioCall'].includes(c.req.kind));
+    ok(s, { op: 'request.answer', request: c.id, answer: 'accept' }, 'model');
+    no(s, { op: 'request.deliver', request: c.id, minutes: 10 });
+    while (s.clock.now < c.req.callAt) ok(s, { op: 'clock.advance', minutes: 60 });
+    const before = net(s);
+    ok(s, { op: 'request.deliver', request: c.id, minutes: 12 }, 'model');
+    assert.equal(net(s) - before, Math.round(12 * c.req.perMinCents * (100 - s.outlets.starlight.feePct) / 100));
+    assert.match(fanStateLine(s), /^Fans: Starlight: /);
+    const com = s.outlets.starlight.comments.at(-1);
+    ok(s, { op: 'comment.set', comment: com.id, reply: 'Thank you!' }, 'model');
+    ok(s, { op: 'comment.set', comment: com.id, pinned: true }, 'model');
+    ok(s, { op: 'comment.add', user: 'quiet_one', text: 'Loved the ending' }, 'model');
+    assert.match(fanLines(s).join('\n'), /Loved the ending/);
+});
+
+test('fan settings are the campaign\'s; a platform without them gets no fans', () => {
+    const s = world();
+    no(s, { op: 'fans.config', outlet: 'Starlight', commentRate: 1 });
+    no(s, { op: 'fans.config', outlet: 'Starlight', menu: { pizza: {} } }, 'user');
+    ok(s, { op: 'fans.config', outlet: 'Starlight', off: true });
+    release(s, 'a');
+    days(s, 3);
+    assert.equal(s.outlets.starlight.comments, undefined);
+    assert.equal(fanLines(s).length, 0);
+    no(s, { op: 'fans.read' });
+});
+
+test('showing a fan item brings it into the scene; a draft is kept until it is sent; the fan may write back', () => {
+    const s = world({ requestShare: 0, callShare: 0, tipShare: 0 });
+    release(s, 'a');
+    days(s, 2);
+    const o = s.outlets.starlight;
+    const c = o.comments[0];
+    const { line, op } = showLine(s, c.id);
+    assert.match(line, new RegExp(`^\\*I show Robin the comment from ${c.user} on "a": `));
+    ok(s, op, 'action');
+    assert.ok(c.read);
+    let p = fanLines(s).join('\n');
+    assert.match(p, /open on the screen and being talked about now/);
+    assert.match(p, /Not answered yet/);
+    assert.match(p, /Robin has a real opinion/);
+    assert.match(fanStateLine(s), new RegExp(`open on screen now: \\[${c.id}\\]`));
+    // Robin suggests the words; nothing is sent yet.
+    ok(s, { op: 'fans.draft', item: c.id, text: 'Thank you, that means a lot', by: 'Robin' }, 'model');
+    assert.equal(c.reply, undefined);
+    assert.match(fanLines(s).join('\n'), /Draft reply so far \(Robin Hale's words\), not sent: "Thank you, that means a lot"/);
+    // Sent with the draft's words: the draft's author is kept.
+    ok(s, { op: 'comment.set', comment: c.id, reply: 'Thank you, that means a lot' }, 'model');
+    assert.equal(c.replyBy, 'Robin Hale');
+    assert.equal(c.draft, undefined);
+    no(s, { op: 'fans.draft', item: c.id, text: 'again' });
+    // Replay-safe ids: other messages keep their numbers. The fan may answer within six hours.
+    const seq = s.fanSeq;
+    ok(s, { op: 'clock.advance', minutes: 400 });
+    const back = o.inbox.find(m => m.about === c.id);
+    if (back) { assert.equal(back.id, `${c.id}r`); assert.ok(back.text); }
+    assert.ok(c.followed);
+    assert.ok(s.fanSeq >= seq);
+    // Focus fades after three hours.
+    ok(s, { op: 'clock.advance', minutes: 200 });
+    assert.doesNotMatch(fanLines(s).join('\n'), /open on the screen/);
+});
+
+test('a request can be answered together with the words sent back', () => {
+    const s = world({ requestShare: 1, callShare: 0, tipShare: 0 });
+    release(s, 'a');
+    days(s, 2);
+    const m = openRequests(s.outlets.starlight)[0];
+    ok(s, { op: 'fans.focus', item: m.id }, 'model');
+    ok(s, { op: 'fans.draft', item: m.id, text: 'Happy to! We will have it to you by Friday', by: 'Robin Hale' }, 'model');
+    ok(s, { op: 'request.answer', request: m.id, answer: 'accept', text: 'Happy to! We will have it to you by Friday', by: 'Robin' }, 'model');
+    assert.equal(m.req.status, 'accepted');
+    assert.equal(m.reply, 'Happy to! We will have it to you by Friday');
+    assert.equal(m.replyBy, 'Robin Hale');
+    assert.match(fanLines(s).join('\n'), /They already replied \(Robin Hale\)/);
+});
+
+test('a reply the story does not send yet is kept as a draft', async () => {
+    const { sendGuard } = await import('../src/extract.js');
+    const ops = [{ op: 'request.answer', request: 'm9', answer: 'accept', text: 'Happy to', by: 'Robin' }, { op: 'clock.advance', minutes: 3 }];
+    const talk = sendGuard(ops, ['*Robin reads it.* "Right. I\'ll do it tonight."']);
+    assert.deepEqual(talk.ops[0], { op: 'fans.draft', item: 'm9', text: 'Happy to', by: 'Robin' });
+    assert.equal(talk.ops.length, 2);
+    assert.equal(talk.notes.length, 1);
+    const sent = sendGuard(ops, ['*She types it and sends it.*']);
+    assert.deepEqual(sent.ops, ops);
+    const pin = sendGuard([{ op: 'comment.set', comment: 'c3', reply: 'Thanks!', pinned: true }], ['"We should pin that."']);
+    assert.deepEqual(pin.ops, [{ op: 'fans.draft', item: 'c3', text: 'Thanks!' }, { op: 'comment.set', comment: 'c3', pinned: true }]);
+});
+
+test('replies keep subscribers, make regulars, and are sometimes shared; ignoring questions costs follows', async () => {
+    const { churnRate } = await import('../src/state/media.js');
+    const s = world({ requestShare: 0.3, callShare: 0, tipShare: 0.2, shareChance: 1, shareMin: 100, shareMax: 100 });
+    release(s, 'a');
+    days(s, 1);
+    const o = s.outlets.starlight;
+    const base = churnRate(s, o);
+    // Word of mouth: with shareChance 1 every reply brings a wave of about 100 viewers (quality 5 → ×1).
+    const c = o.comments.find(x => x.kind !== 'creepy');
+    ok(s, { op: 'comment.set', comment: c.id, reply: 'Thank you so much!', by: 'Robin' }, 'model');
+    const wave = o.promos.find(w => w.share);
+    assert.equal(wave.total, 100);
+    assert.equal(wave.site, 'Word of mouth');
+    assert.equal(c.shared, 100);
+    const views = o.metrics.views;
+    ok(s, { op: 'clock.advance', minutes: 24 * 60 });
+    assert.ok(o.metrics.views > views, 'the shared reply brings viewers');
+    // Retention: one reply out of ten cuts cancellations by 1.5%; ten replies by 15%.
+    assert.ok(Math.abs(retention(s, o) - (1 - 0.015 * (c.badge === 'subscriber' ? 2 : 1))) < 1e-9);
+    for (const x of o.comments.filter(x => !x.reply).slice(0, 12)) ok(s, { op: 'comment.set', comment: x.id, reply: 'Thanks!' });
+    assert.ok(Math.abs(retention(s, o) - 0.85) < 1e-9);
+    assert.ok(churnRate(s, o) < base);
+    // Regulars: the fans answered now write more of the messages.
+    assert.ok(Object.keys(o.fans.loyal).length >= 10);
+    const before = o.inbox.length;
+    days(s, 6);
+    const fresh = o.inbox.slice(before).filter(m => !m.about);
+    assert.ok(fresh.some(m => m.regular), 'some new messages come from regulars');
+    assert.ok(fresh.filter(m => m.regular).every(m => o.fans.loyal[m.user]));
+    // Ignoring: questions and requests left for two days each cost 1% of follows, up to 10%.
+    const t = world({ requestShare: 0, callShare: 0, tipShare: 0 });
+    release(t, 'a');
+    days(t, 3);
+    const q = t.outlets.starlight;
+    const n = ignored(q, t.clock.now).length;
+    assert.ok(n > 0, 'some questions went unanswered');
+    assert.ok(Math.abs(engagement(t, q) - (1 - Math.min(0.1, 0.01 * n))) < 1e-9);
+    assert.match(communityLine(t, q), /left unanswered \(−\d+%\)/);
+});
+
+test('a fan can be messaged privately and answers; a creepy one answers in kind; blocking hides them', () => {
+    const s = world({ requestShare: 0, callShare: 0, tipShare: 0 });
+    release(s, 'a');
+    days(s, 3);
+    const o = s.outlets.starlight;
+    const nice = o.comments.find(c => c.kind === 'praise');
+    ok(s, { op: 'comment.add', user: 'lurker_x', kind: 'creepy', text: 'Robin message me privately' });
+    const creep = o.comments.find(c => c.user === 'lurker_x');
+    ok(s, { op: 'fan.dm', to: nice.id, text: 'Thank you so much for watching!', by: 'Robin' }, 'model');
+    const dm = o.inbox.find(m => m.outbound);
+    assert.equal(dm.id, `${nice.id}d`);
+    assert.equal(dm.by, 'Robin Hale');
+    assert.match(fanLines(s).join('\n'), /Private message sent to .+ by Robin Hale: "Thank you so much for watching!"/);
+    ok(s, { op: 'fan.dm', to: creep.id, text: 'Hi there', by: 'Sam' });
+    ok(s, { op: 'clock.advance', minutes: 400 });
+    const answers = o.inbox.filter(m => m.about === dm.id || m.about === `${creep.id}d`);
+    for (const a of answers) {
+        const creepy = a.user === creep.user;
+        assert.ok(creepy ? /\$50|Washington|just for me|meet|isn't in the videos/.test(a.text) : /messag|DM|fan|reaching/i.test(a.text), a.text);
+    }
+    // Block: hidden from the story, and messaging them is refused.
+    ok(s, { op: 'fan.block', user: creep.user });
+    assert.ok(o.comments.filter(c => c.user === creep.user).every(c => c.blocked));
+    assert.doesNotMatch(fanLines(s).join('\n').replace(/Blocked on [^\n]*/, ''), new RegExp(creep.user.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+    no(s, { op: 'fan.dm', to: creep.id, text: 'hello again' });
+});

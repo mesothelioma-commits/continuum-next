@@ -1,0 +1,115 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildBase, CAMPAIGN_FORMAT } from '../src/campaign.js';
+import { applyOp } from '../src/state/ops.js';
+import { renderPrompt } from '../src/render.js';
+import { test as cond } from '../src/rules.js';
+import { derive } from '../src/state/history.js';
+import { outletMoney } from '../src/state/production.js';
+
+function base() {
+    return buildBase({
+        format: CAMPAIGN_FORMAT, id: 'prod-test', title: 'P', version: '1.0.0',
+        start: {
+            time: '2026-10-05T09:00', ops: [
+                { op: 'place.add', name: 'Home' },
+                { op: 'char.add', name: 'Sam Carter', player: true, location: 'Home' },
+                { op: 'char.add', name: 'Robin Hale', location: 'Home' },
+                { op: 'account.add', name: 'Robin checking', cents: 25000 },
+                { op: 'outlet.add', name: 'Starlight', feePct: 20, holdHours: 48, settleHour: 9, minPayoutCents: 2500, payoutAccount: 'Robin checking', priceCents: 1299, metrics: { followers: 0, subscribers: 0 } },
+            ],
+        },
+    });
+}
+const ok = (s, op, src = 'model') => { const r = applyOp(s, op, { src }); assert.equal(r.ok, true, `${JSON.stringify(op)}: ${r.reason}`); return r; };
+const no = (s, op, re, src = 'model') => { const r = applyOp(s, op, { src }); assert.equal(r.ok, false); assert.match(r.reason, re); };
+
+test('recording is shown to the AI; stopping makes a take', () => {
+    const s = base();
+    ok(s, { op: 'project.add', title: 'First video', participants: ['Robin', 'Sam'] });
+    ok(s, { op: 'project.record', project: 'First video', on: true });
+    assert.match(renderPrompt(s).text, /Recording now:\n- The camera is ROLLING for "First video" \(since 9:00 AM\)/);
+    ok(s, { op: 'clock.advance', minutes: 25 });
+    ok(s, { op: 'project.record', project: 'First video', on: false });
+    assert.equal(s.projects['first-video'].assets[0].detail, '25 min');
+    assert.doesNotMatch(renderPrompt(s).text, /ROLLING/);
+    assert.match(renderPrompt(s).text, /First video \(video\): recorded; 1 file\(s\); no release agreement yet/);
+});
+
+test('tracking cannot release without an agreed release agreement or registration', () => {
+    const s = base();
+    ok(s, { op: 'project.add', title: 'Clip' });
+    no(s, { op: 'project.release', project: 'Clip', outlet: 'Starlight' }, /not registered/);
+    ok(s, { op: 'outlet.set', outlet: 'Starlight', registered: true, handle: '@afterhours' });
+    no(s, { op: 'project.release', project: 'Clip', outlet: 'Starlight' }, /release agreement/);
+    ok(s, { op: 'deal.propose', title: 'Release Clip', by: 'Robin', with: ['Sam'] });
+    ok(s, { op: 'project.set', project: 'Clip', deal: 'Release Clip' });
+    no(s, { op: 'project.release', project: 'Clip', outlet: 'Starlight' }, /is pending, not agreed/);
+    ok(s, { op: 'deal.respond', deal: 'Release Clip', who: 'Sam', answer: 'yes' });
+    ok(s, { op: 'project.release', project: 'Clip', outlet: 'Starlight' });
+    assert.equal(s.projects.clip.stage, 'released');
+    assert.equal(cond(s, { project: 'Clip', stage: 'released' }), true);
+    assert.equal(cond(s, { outlet: 'Starlight', registered: true }), true);
+    no(s, { op: 'outlet.set', outlet: 'Starlight', feePct: 0 }, /only be changed by hand/);
+});
+
+test('sales net the fee, hold 48h, then pay out at 9 AM once the minimum is met', () => {
+    const s = base();
+    ok(s, { op: 'outlet.set', outlet: 'Starlight', registered: true }, 'user');
+    ok(s, { op: 'project.add', title: 'Clip' });
+    ok(s, { op: 'project.release', project: 'Clip', outlet: 'Starlight' }, 'user');
+    ok(s, { op: 'sale.record', project: 'Clip', count: 1 });
+    const v = s.outlets.starlight;
+    assert.equal(v.receipts[0].net, 1039, '$12.99 less 20% ≈ $10.39');
+    // 1 sale ($10.39) is under the $25 minimum: nothing paid even after maturing
+    ok(s, { op: 'clock.set', time: '2026-10-08T10:00' }, 'user');
+    assert.equal(s.accounts['robin-checking'].cents, 25000);
+    assert.equal(outletMoney(v, s.clock.now).cleared, 1039);
+    ok(s, { op: 'sale.record', project: 'Clip', count: 2 });
+    // The new sales mature Oct 10 10:00, so the next 9 AM settlement is Oct 11.
+    ok(s, { op: 'clock.set', time: '2026-10-11T08:59' }, 'user');
+    assert.equal(s.accounts['robin-checking'].cents, 25000, 'not before 9 AM');
+    ok(s, { op: 'clock.advance', minutes: 2 });
+    assert.equal(s.accounts['robin-checking'].cents, 25000 + 3 * 1039);
+    assert.equal(s.ledger.at(-1).at, '2026-10-11T09:00:00');
+    assert.match(renderPrompt(s).text, /Starlight: 0 followers, 0 subscribers; earned \$38\.97 gross, \$0 still on hold, \$0 cleared awaiting payout, \$31\.17 paid out/);
+});
+
+test('metrics need registration; payouts follow swipes (replay)', () => {
+    const s0 = base();
+    no(s0, { op: 'outlet.metric', outlet: 'Starlight', key: 'followers', value: 10 }, /not registered/);
+    const chat = [
+        { is_user: false, name: 'K', mes: 'greeting' },
+        { is_user: true, name: 'E', mes: 'post it' },
+        { is_user: false, name: 'K', mes: 'posted, 3 sales' },
+    ];
+    const turns = {};
+    const hist = import('../src/state/history.js');
+    return hist.then(({ messageKey: mk }) => {
+        turns[mk(chat[2])] = { ops: [
+            { op: 'outlet.set', outlet: 'Starlight', registered: true, _src: 'user' },
+            { op: 'project.add', title: 'Clip' },
+            { op: 'project.release', project: 'Clip', outlet: 'Starlight', _src: 'user' },
+            { op: 'sale.record', project: 'Clip', count: 3 },
+            { op: 'clock.advance', minutes: 60 * 72, _src: 'user' },
+        ] };
+        const a = derive(s0, chat, turns).state;
+        assert.equal(a.accounts['robin-checking'].cents, 25000 + Math.round(3 * 1299 * 0.8));
+        const swiped = derive(s0, [...chat.slice(0, 2), { ...chat[2], mes: 'different swipe' }], turns).state;
+        assert.equal(swiped.accounts['robin-checking'].cents, 25000, 'swipe removes the sale and the payout');
+    });
+});
+
+test('a pay-per-view release given price 0 keeps the price set on the project', async () => {
+    const { buildBase, CAMPAIGN_FORMAT } = await import('../src/campaign.js');
+    const { applyOp } = await import('../src/state/ops.js');
+    const s = buildBase({ format: CAMPAIGN_FORMAT, id: 'ppv-zero', title: 'P', version: '1.0.0', start: { time: '2026-10-05T09:00', ops: [
+        { op: 'char.add', name: 'Sam Carter', player: true },
+        { op: 'outlet.add', name: 'Starlight', registered: true },
+    ] } });
+    for (const op of [{ op: 'project.add', id: 'v', title: 'V' }, { op: 'project.set', project: 'v', priceCents: 1000 }, { op: 'project.release', project: 'v', outlet: 'Starlight', access: 'ppv', priceCents: 0 }]) {
+        const r = applyOp(s, op, { src: op.op === 'project.set' ? 'model' : 'user' });
+        if (!r.ok) throw new Error(r.reason);
+    }
+    if (s.projects.v.release.priceCents !== 1000) throw new Error(`price ${s.projects.v.release.priceCents}`);
+});

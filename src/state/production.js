@@ -1,0 +1,327 @@
+// Productions & business: outlets (platforms), projects (videos, photo sets…),
+// recording, releases, sales and payouts. Merged into OPS by ops.js.
+
+import { addMinutes, diffMinutes, toMs, fromMs } from '../clock.js';
+import { charId, fail, lookup, newId } from './model.js';
+import { ACCESS, SIMULATED, captureNow, capturedText, startPromo, startWave } from './media.js';
+import { commentSummary } from './fans.js';
+import { autoMarketing, checkSites } from './marketing.js';
+
+export const STAGES = ['idea', 'planned', 'recording', 'recorded', 'editing', 'ready', 'released', 'archived'];
+const METRIC_KEYS = /^[a-z][a-z0-9 _-]{0,29}$/;
+
+const str = (v, name, max = 200, optional = true) => {
+    if (v == null || v === '') { if (optional) return undefined; fail(`Missing ${name}`); }
+    if (typeof v !== 'string' && typeof v !== 'number') fail(`${name} must be text`);
+    return String(v).trim().slice(0, max);
+};
+const num = (v, name, lo, hi) => {
+    const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : v;
+    if (typeof n !== 'number' || !Number.isFinite(n) || n < lo || n > hi) fail(`${name} must be a number from ${lo} to ${hi}`);
+    return n;
+};
+
+export function outletOf(s, ref) {
+    const id = lookup(s.outlets ?? {}, ref);
+    if (!id) fail(`Unknown outlet "${ref}"`);
+    return s.outlets[id];
+}
+export function projectOf(s, ref) {
+    const id = lookup(s.projects ?? {}, ref);
+    if (!id) fail(`Unknown project "${ref}"`);
+    return s.projects[id];
+}
+
+/** Credit an account and log it (same ledger as money.tx). */
+function credit(s, accountRef, cents, memo) {
+    const id = lookup(s.accounts, accountRef);
+    if (!id) return false;
+    s.accounts[id].cents += cents;
+    s.ledger.push({ at: s.clock.now, account: id, cents, memo });
+    if (s.ledger.length > 300) s.ledger.splice(0, s.ledger.length - 300);
+    return true;
+}
+
+/** Pay out matured receipts between two clock times. Deterministic, so replay-safe. */
+export function settleOutlets(s, from, to) {
+    for (const o of Object.values(s.outlets ?? {})) {
+        const unpaid = o.receipts.filter(r => !r.paid);
+        if (!unpaid.length) continue;
+        // Settlement moments in (from, to]: daily at settleHour, or the moment each receipt matures.
+        const moments = [];
+        if (o.settleHour == null) {
+            for (const r of unpaid) if (diffMinutes(from, r.maturesAt) > 0 && diffMinutes(r.maturesAt, to) >= 0) moments.push(r.maturesAt);
+        } else {
+            let day = new Date(toMs(from));
+            day.setUTCHours(o.settleHour, 0, 0, 0);
+            for (let i = 0; i < 400; i++) {
+                const t = fromMs(day.getTime());
+                if (diffMinutes(t, to) < 0) break;
+                if (diffMinutes(from, t) > 0) moments.push(t);
+                day = new Date(day.getTime() + 86400000);
+            }
+        }
+        for (const t of [...new Set(moments)].sort()) {
+            const due = o.receipts.filter(r => !r.paid && diffMinutes(r.maturesAt, t) >= 0);
+            const total = due.reduce((a, r) => a + r.net, 0);
+            if (!due.length || total < (o.minPayoutCents || 0)) continue;
+            const saved = s.clock.now;
+            s.clock.now = t;
+            if (credit(s, o.payoutAccount, total, `${o.name} payout`)) {
+                for (const r of due) r.paid = t;
+                o.paidCents += total;
+            }
+            s.clock.now = saved;
+        }
+    }
+}
+
+export const PRODUCTION_OPS = {
+    'outlet.add'(s, op, ctx) {
+        if (ctx.src === 'model') fail('Outlets are set up by the campaign or by hand');
+        const name = str(op.name, 'name', 80, false);
+        s.outlets ??= {};
+        if (lookup(s.outlets, name)) fail(`Outlet "${name}" already exists`);
+        const id = op.id && !s.outlets[op.id] ? String(op.id) : newId(s.outlets, name);
+        s.outlets[id] = {
+            id, name,
+            registered: !!op.registered,
+            handle: str(op.handle, 'handle', 80) ?? '',
+            feePct: op.feePct != null ? num(op.feePct, 'feePct', 0, 100) : 0,
+            holdHours: op.holdHours != null ? num(op.holdHours, 'holdHours', 0, 24 * 120) : 0,
+            settleHour: op.settleHour != null ? num(op.settleHour, 'settleHour', 0, 23) : null,
+            minPayoutCents: op.minPayoutCents != null ? Math.round(num(op.minPayoutCents, 'minPayoutCents', 0, 1e9)) : 0,
+            payoutAccount: op.payoutAccount ? (lookup(s.accounts, op.payoutAccount) ?? fail(`Unknown account "${op.payoutAccount}"`)) : null,
+            priceCents: op.priceCents != null ? Math.round(num(op.priceCents, 'priceCents', 0, 1e8)) : 0,
+            metrics: {},
+            receipts: [],
+            grossCents: 0,
+            paidCents: 0,
+            detail: str(op.detail, 'detail', 500) ?? '',
+        };
+        for (const [k, v] of Object.entries(op.metrics ?? {})) s.outlets[id].metrics[k] = num(v, k, 0, 1e12);
+        return id;
+    },
+    'outlet.set'(s, op, ctx) {
+        const o = outletOf(s, op.outlet);
+        const locked = ['feePct', 'holdHours', 'settleHour', 'minPayoutCents', 'payoutAccount'].filter(k => op[k] !== undefined);
+        if (ctx.src === 'model' && locked.length) fail(`${locked.join(', ')} can only be changed by hand or by the campaign`);
+        if (op.registered !== undefined) o.registered = !!op.registered;
+        if (op.handle !== undefined) o.handle = str(op.handle, 'handle', 80) ?? '';
+        if (op.priceCents !== undefined) o.priceCents = Math.round(num(op.priceCents, 'priceCents', 0, 1e8));
+        if (op.autoPromote !== undefined) {
+            const sites = [].concat(op.autoPromote ?? []).map(x => String(x).trim()).filter(Boolean).slice(0, 10);
+            checkSites(s, o, sites, ctx);
+            if (sites.length) o.autoPromote = sites; else delete o.autoPromote;
+        }
+        if (op.subPriceCents !== undefined) { if (!o.audience) fail(`${o.name} has no audience simulation`); o.audience.subPriceCents = Math.round(num(op.subPriceCents, 'subPriceCents', 0, 1e7)); }
+        if (ctx.src !== 'model') {
+            if (op.feePct !== undefined) o.feePct = num(op.feePct, 'feePct', 0, 100);
+            if (op.holdHours !== undefined) o.holdHours = num(op.holdHours, 'holdHours', 0, 24 * 120);
+            if (op.settleHour !== undefined) o.settleHour = op.settleHour == null ? null : num(op.settleHour, 'settleHour', 0, 23);
+            if (op.minPayoutCents !== undefined) o.minPayoutCents = Math.round(num(op.minPayoutCents, 'minPayoutCents', 0, 1e9));
+            if (op.payoutAccount !== undefined) o.payoutAccount = op.payoutAccount ? (lookup(s.accounts, op.payoutAccount) ?? fail('Unknown account')) : null;
+        }
+    },
+    'outlet.metric'(s, op, ctx) {
+        const o = outletOf(s, op.outlet);
+        const k = str(op.key, 'key', 30, false).toLowerCase();
+        if (ctx?.src === 'model' && o.audience && SIMULATED.includes(k)) fail(`${o.name} ${k} come from the audience simulation`);
+        if (!METRIC_KEYS.test(k)) fail('Bad metric name');
+        if (!o.registered) fail(`${o.name} is not registered yet`);
+        if (op.value !== undefined) o.metrics[k] = num(op.value, 'value', 0, 1e12);
+        else o.metrics[k] = Math.max(0, (o.metrics[k] ?? 0) + num(op.delta, 'delta', -1e9, 1e9));
+    },
+    'project.add'(s, op) {
+        const title = str(op.title, 'title', 120, false);
+        s.projects ??= {};
+        if (Object.values(s.projects).some(p => p.stage !== 'archived' && p.title.toLowerCase() === title.toLowerCase())) fail('That project already exists');
+        const id = op.id && !s.projects[op.id] ? String(op.id) : newId(s.projects, title);
+        const stage = op.stage ?? 'idea';
+        if (!STAGES.includes(stage) || stage === 'released') fail(`stage must be one of ${STAGES.filter(x => x !== 'released').join(', ')}`);
+        s.projects[id] = {
+            id, title, stage,
+            kind: str(op.kind, 'kind', 40) ?? 'video',
+            participants: [].concat(op.participants ?? []).map(p => charId(s, p)),
+            deal: op.deal ? (lookup(s.deals ?? {}, op.deal) ?? fail(`Unknown agreement "${op.deal}"`)) : null,
+            recording: false, recordingSince: null,
+            assets: [], release: null, sales: 0, grossCents: 0,
+            notes: str(op.notes, 'notes', 600) ?? '',
+            script: str(op.script, 'script', 1500) ?? '',
+            at: s.clock.now,
+        };
+        return id;
+    },
+    'project.set'(s, op, ctx) {
+        const p = projectOf(s, op.project);
+        if (ctx?.src === 'model' && p.release && op.title !== undefined && op.title !== p.title)
+            fail(`"${p.title}" is already released. A new video is a new project: project.add it first`);
+        if (op.title !== undefined) { p.title = str(op.title, 'title', 120, false); if (p.release) p.release.title = p.title; }
+        // Price of a released project (future sales); before release it becomes the release price.
+        if (op.priceCents !== undefined) { const c = Math.round(num(op.priceCents, 'priceCents', 0, 1e8)); if (p.release) p.release.priceCents = c; else p.priceCents = c; }
+        if (op.notes !== undefined) p.notes = str(op.notes, 'notes', 600) ?? '';
+        if (op.script !== undefined) p.script = str(op.script, 'script', 1500) ?? '';
+        if (op.access !== undefined) {
+            if (!ACCESS.includes(op.access)) fail(`access must be one of: ${ACCESS.join(', ')}`);
+            if (p.release) {
+                if (ctx?.src === 'model') fail('How a released video is sold is fixed; change it by hand');
+                p.release.access = op.access;
+                if (op.access === 'subscribers') p.release.priceCents = 0;
+            } else p.access = op.access;
+        }
+        if (op.kind !== undefined) p.kind = str(op.kind, 'kind', 40) ?? p.kind;
+        if (op.deal !== undefined) p.deal = op.deal ? (lookup(s.deals ?? {}, op.deal) ?? fail(`Unknown agreement "${op.deal}"`)) : null;
+        if (op.participants !== undefined) p.participants = [].concat(op.participants).map(x => charId(s, x));
+        if (op.stage !== undefined) {
+            if (!STAGES.includes(op.stage)) fail(`stage must be one of ${STAGES.join(', ')}`);
+            if (op.stage === 'released' && !p.release) fail('Use project.release to release a project');
+            if (op.stage === 'recording') fail('Use project.record to start recording');
+            p.stage = op.stage;
+        }
+    },
+    'project.record'(s, op) {
+        // Starting to record something that was never added as a project: add it now
+        // (named after the agreement when the tracker gave an agreement's id).
+        if (op.on && op.project && !lookup(s.projects ?? {}, op.project)) {
+            const deal = lookup(s.deals ?? {}, op.project);
+            const title = deal ? s.deals[deal].title : String(op.title ?? op.project).replace(/-/g, ' ').slice(0, 120);
+            const id = PRODUCTION_OPS['project.add'](s, { title, kind: op.kind ?? 'video', deal: deal ?? undefined, participants: deal ? s.deals[deal].parties : undefined });
+            op = { ...op, project: id };
+        }
+        const p = projectOf(s, op.project);
+        if (op.on) {
+            if (p.recording) fail('Already recording');
+            if (p.stage === 'released') fail('This project is already released');
+            p.recording = true;
+            p.recordingSince = s.clock.now;
+            p.stage = 'recording';
+        } else {
+            if (!p.recording) fail('Not recording');
+            captureNow(s, p);
+            const mins = Math.max(0, Math.round(diffMinutes(p.recordingSince, s.clock.now)));
+            p.assets.push({ kind: 'take', label: `Take ${p.assets.filter(a => a.kind === 'take').length + 1}`, at: s.clock.now, detail: `${mins} min${p.captured ? `; ${capturedText(s, p)}` : ''}` });
+            delete p.captured; delete p.lowLight;
+            for (const c of Object.values(s.cameras ?? {})) if (c.project === p.id && c.on) { c.on = false; c.since = null; }
+            p.recording = false;
+            p.recordingSince = null;
+            p.stage = 'recorded';
+        }
+    },
+    'project.asset'(s, op) {
+        const p = projectOf(s, op.project);
+        const kind = str(op.kind, 'kind', 30) ?? 'file';
+        p.assets.push({ kind, label: str(op.label, 'label', 120, false), at: s.clock.now, detail: str(op.detail, 'detail', 300) ?? '' });
+        if (p.assets.length > 100) p.assets.splice(0, p.assets.length - 100);
+    },
+    'project.release'(s, op, ctx, deps) {
+        const p = projectOf(s, op.project);
+        const o = outletOf(s, op.outlet);
+        if (p.release) fail('Already released');
+        if (p.recording) fail('Stop recording before releasing');
+        if (!o.registered) fail(`${o.name} is not registered yet`);
+        if (ctx.src === 'model') {
+            const d = p.deal && s.deals?.[p.deal];
+            const st = d && deps.dealStatus(d);
+            if (!d) fail('Release needs a linked release agreement (project.set deal) that everyone has agreed to');
+            if (st !== 'agreed' && st !== 'done') fail(`Release agreement "${d.title}" is ${st}, not agreed`);
+        }
+        const access = op.access ?? p.access ?? 'ppv';
+        if (!ACCESS.includes(access)) fail(`access must be one of: ${ACCESS.join(', ')}`);
+        // A pay-per-view release is never free by accident: a 0 (or no price) falls back to the
+        // price already set on the project, then the outlet's (v0.31.1).
+        const given = op.priceCents != null ? Math.round(num(op.priceCents, 'priceCents', 0, 1e8)) : null;
+        const price = access === 'subscribers' ? 0 : given || (p.priceCents || o.priceCents || given || 0);
+        p.release = { outlet: o.id, at: s.clock.now, access, priceCents: price, title: str(op.title, 'title', 120) ?? p.title };
+        p.stage = 'released';
+        startWave(s, p, o);
+        // The posting agent posts, and opted-in automatic ads run.
+        autoMarketing(s, o, p);
+    },
+    /** Posts on other sites point people to a release (default: the newest one). */
+    'promo.run'(s, op, ctx) {
+        const o = outletOf(s, op.outlet ?? Object.values(s.outlets ?? {}).find(x => x.registered)?.id);
+        if (!o.registered) fail(`${o.name} is not registered yet`);
+        if (!o.audience?.promoViews) fail(`${o.name} has no promotion settings`);
+        const released = Object.values(s.projects ?? {}).filter(p => p.release?.outlet === o.id).sort((a, b) => b.release.at.localeCompare(a.release.at));
+        const p = op.project ? projectOf(s, op.project) : released[0];
+        if (!p?.release || p.release.outlet !== o.id) fail(`Nothing released on ${o.name} to promote`);
+        const sites = [].concat(op.sites ?? []).map(x => String(x).trim()).filter(Boolean).slice(0, 10);
+        if (!sites.length) fail('Name the sites it was posted on ("sites": [...])');
+        checkSites(s, o, sites, ctx);
+        startPromo(s, o, p, sites, op.by === 'agent' ? 'agent' : 'manual');
+    },
+    'sale.record'(s, op, ctx) {
+        const p = op.project ? projectOf(s, op.project) : null;
+        const o = p?.release ? s.outlets[p.release.outlet] : outletOf(s, op.outlet);
+        if (!o) fail('sale.record needs a released project or an outlet');
+        if (ctx?.src === 'model' && o.audience) fail(`Sales on ${o.name} come from the audience simulation`);
+        if (p && !p.release) fail(`"${p.title}" is not released yet`);
+        const count = Math.round(num(op.count ?? 1, 'count', 1, 1e6));
+        const price = op.priceCents != null ? Math.round(num(op.priceCents, 'priceCents', 0, 1e8)) : (p?.release?.priceCents ?? o.priceCents);
+        const gross = count * price;
+        if (gross <= 0) fail('Sale amount is zero');
+        const net = Math.round(gross * (100 - o.feePct) / 100);
+        o.receipts.push({ project: p?.id ?? null, count, gross, net, at: s.clock.now, maturesAt: addMinutes(s.clock.now, o.holdHours * 60), paid: false, memo: str(op.memo, 'memo', 120) ?? '' });
+        if (o.receipts.length > 500) o.receipts.splice(0, o.receipts.length - 500);
+        o.grossCents += gross;
+        if (p) { p.sales += count; p.grossCents += gross; }
+    },
+    'outlet.payout'(s, op, ctx) {
+        if (ctx.src === 'model') fail('Payouts happen on schedule');
+        const o = outletOf(s, op.outlet);
+        const due = o.receipts.filter(r => !r.paid);
+        const total = due.reduce((a, r) => a + r.net, 0);
+        if (!total) fail('Nothing pending');
+        if (!credit(s, o.payoutAccount, total, `${o.name} payout (manual)`)) fail('Set a payout account first');
+        for (const r of due) r.paid = s.clock.now;
+        o.paidCents += total;
+    },
+};
+
+export const PRODUCTION_MODEL_OPS = ['outlet.set', 'outlet.metric', 'project.add', 'project.set', 'project.record', 'project.asset', 'project.release', 'promo.run', 'sale.record'];
+
+/** Summary numbers for display. */
+/**
+ * The agreed plan of whatever is being filmed right now: the characters are acting it,
+ * so they keep to it (including how it ends) until the player steps out of it.
+ */
+export function scriptNote(s) {
+    const on = Object.values(s.projects ?? {}).filter(p => p.recording && p.script);
+    return on.map(p => `On camera: "${p.title}" is being filmed, and everyone is acting the plan they agreed. Keep each character in their role and keep to it, including how it ends, until the player steps out of it or changes it. The plan:\n${p.script}`).join('\n');
+}
+
+export function outletMoney(o, now) {
+    const unpaid = o.receipts.filter(r => !r.paid);
+    const cleared = unpaid.filter(r => diffMinutes(r.maturesAt, now) >= 0).reduce((a, r) => a + r.net, 0);
+    const holding = unpaid.reduce((a, r) => a + r.net, 0) - cleared;
+    return { cleared, holding, paid: o.paidCents, gross: o.grossCents };
+}
+
+/**
+ * What the platform dashboards show right now, as one line of narration for the
+ * message box ("Check the stats" button). Registered platforms only, and only what a
+ * dashboard shows: no comments, which are the story's to invent.
+ */
+export function statsLine(s) {
+    const usd = c => `$${(c / 100).toFixed(2)}`;
+    const count = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+    const parts = [];
+    for (const o of Object.values(s.outlets ?? {})) {
+        if (!o.registered) continue;
+        const m = o.metrics ?? {};
+        const released = Object.values(s.projects ?? {}).filter(p => p.release?.outlet === o.id).sort((a, b) => a.release.at.localeCompare(b.release.at));
+        const cash = outletMoney(o, s.clock.now);
+        const bits = [`${count(m.views ?? 0, 'view')} in total, ${count(m.followers ?? 0, 'follower')}, ${count(m.subscribers ?? 0, 'subscriber')}`];
+        for (const p of released) {
+            const forSubs = p.release.access === 'subscribers';
+            const newSubs = p.newSubs ? `, ${count(p.newSubs, 'new subscriber')}` : '';
+            bits.push(`"${p.release.title ?? p.title}" (${forSubs ? 'for subscribers' : `pay-per-view ${usd(p.release.priceCents ?? 0)}`}) ${count(p.views ?? 0, 'view')}${forSubs ? '' : `, ${p.sales} sold`}${newSubs}`);
+        }
+        const earned = cash.cleared + cash.holding + cash.paid;
+        const cm = commentSummary(s, o);
+        if (cm) bits.push(cm);
+        bits.push(`earned ${usd(earned)} after fees${cash.holding ? ` (${usd(cash.holding)} still on hold)` : ''}${cash.cleared ? `, ${usd(cash.cleared)} ready to pay out` : ''}`);
+        parts.push(`${o.name}${o.handle ? ` (${o.handle})` : ''}: ${bits.join('; ')}`);
+    }
+    return parts.length ? `*I check the dashboard. ${parts.join('. ')}.*` : '';
+}

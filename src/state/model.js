@@ -1,0 +1,157 @@
+// The state shape and lookup helpers. Pure: no SillyTavern imports.
+
+export const STATE_VERSION = 1;
+
+export function emptyState() {
+    return {
+        v: STATE_VERSION,
+        campaign: null,
+        clock: { now: '2026-01-01T09:00:00', weather: '', paused: false },
+        scene: { location: null, summary: '' },
+        places: {},
+        characters: {},
+        items: {},
+        meterDefs: {},
+        meters: {},
+        accounts: {},
+        debts: {},
+        ledger: [],
+        relationships: {},
+        facts: {},
+        threads: {},
+        schedule: {},
+        memories: [],
+        notes: '',
+        deals: {},
+        outlets: {},
+        marks: {},
+        cycles: {},
+        traits: {},
+        macroDefs: [],
+        bodies: {},
+        contacts: {},
+        noticed: [],
+        physical: {},
+        bills: {},
+        orders: {},
+        texts: [],
+        habits: {},
+        habitLog: {},
+        beliefs: {},
+        bonds: {},
+        bondConfig: { track: [], watch: [] },
+        drives: {},
+        cameras: {},
+        privacy: {},
+        lastSeen: {},
+        projects: {},
+        limits: {},
+        capacityWhen: null,
+        ruleDefs: [],
+        ruleState: {},
+        ruleLog: [],
+    };
+}
+
+export class OpError extends Error {}
+
+export function fail(message) {
+    throw new OpError(message);
+}
+
+export function slug(text) {
+    const s = String(text || '').toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '');
+    return s.slice(0, 48) || 'x';
+}
+
+/** A new id under `table`, derived from `name`, never colliding. */
+export function newId(table, name) {
+    const base = slug(name);
+    if (!table[base]) return base;
+    for (let i = 2; ; i++) if (!table[`${base}-${i}`]) return `${base}-${i}`;
+}
+
+// Case, curly quotes and spacing do not make a different name.
+const norm = s => String(s ?? '').normalize('NFKC').replace(/[\u2018\u2019\u201B\u2032`´]/g, "'").replace(/[\u201C\u201D]/g, '"').replace(/\s+/g, ' ').trim().toLowerCase();
+export { norm as normName };
+
+/**
+ * Find a record by id or by name (case-insensitive). For characters, a unique
+ * first-name match also counts. Returns the id, null when absent; throws when ambiguous.
+ */
+export function lookup(table, ref, { firstName = false, filter = null } = {}) {
+    if (ref == null || ref === '') return null;
+    if (typeof ref !== 'string') fail(`Expected a name or id, got ${typeof ref}`);
+    if (table[ref] && (!filter || filter(table[ref]))) return ref;
+    // "Towel [towel-2]": a name with its id, as the tracker sees ambiguous names.
+    const tagged = ref.match(/\[([^\]]+)\]\s*$/);
+    if (tagged && table[tagged[1]] && (!filter || filter(table[tagged[1]]))) return tagged[1];
+    const key = norm(ref);
+    let rows = Object.values(table).filter(r => (!filter || filter(r)));
+    let hits = rows.filter(r => norm(r.id) === key || norm(r.name ?? r.title) === key);
+    if (!hits.length && firstName) hits = rows.filter(r => norm(r.name).split(/\s+/)[0] === key);
+    if (hits.length > 1) fail(`"${ref}" is ambiguous (${hits.map(h => h.id).join(', ')})`);
+    return hits[0]?.id ?? null;
+}
+
+export function charId(state, ref, { required = true } = {}) {
+    const id = lookup(state.characters, ref, { firstName: true });
+    if (!id && required) fail(`Unknown character "${ref}"`);
+    return id;
+}
+
+export function placeId(state, ref, { required = true } = {}) {
+    const id = lookup(state.places, ref);
+    if (!id && required) fail(`Unknown place "${ref}"`);
+    return id;
+}
+
+/** Item lookup. When several items share a name, prefer the one held by `near` (a character id). */
+export function itemId(state, ref, { near = null, place = null, required = true } = {}) {
+    let id;
+    try {
+        id = lookup(state.items, ref);
+    } catch (e) {
+        // Several share the name: prefer one held by `near`, then one at `place` or the scene.
+        const tries = [near && (i => i.holder?.ref === near), place && (i => i.holder?.type === 'place' && i.holder.ref === place),
+            state.scene?.location && (i => i.holder?.type === 'place' && i.holder.ref === state.scene.location)].filter(Boolean);
+        for (const f of tries) {
+            try { id = lookup(state.items, ref, { filter: f }); } catch { id = null; }
+            if (id) break;
+        }
+        if (!id) throw e;
+    }
+    // "Bong" for "Glass bong": a unique item whose name contains the words.
+    if (!id && typeof ref === 'string' && ref.trim().length >= 3) {
+        const key = norm(ref).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const re = new RegExp(`(^|\\W)${key}($|\\W)`);
+        const hits = Object.values(state.items).filter(i => re.test(norm(i.name)));
+        if (hits.length === 1) id = hits[0].id;
+    }
+    if (!id && required) fail(`Unknown item "${ref}"`);
+    return id;
+}
+
+/** Walk up the place tree: ["Living room", "Harbor View 804", "Bayside"]. */
+export function placePath(state, id) {
+    const out = [];
+    const seen = new Set();
+    while (id && state.places[id] && !seen.has(id)) {
+        seen.add(id);
+        out.push(state.places[id].name);
+        id = state.places[id].parent;
+    }
+    return out;
+}
+
+export function relKey(from, to) {
+    return `${from}>${to}`;
+}
+
+export function isPlayer(state, id) {
+    return !!state.characters[id]?.player;
+}
+
+export function playerId(state) {
+    return Object.values(state.characters).find(c => c.player)?.id ?? null;
+}

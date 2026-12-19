@@ -1,0 +1,743 @@
+// State operations. Every change to the story state is one of these ops,
+// whether it comes from the model, a button, a rule or a hand edit.
+// Each handler validates its input and mutates `s` in place, or throws OpError.
+
+import { addMinutes, diffMinutes, isTime, normalize } from '../clock.js';
+import { charId, fail, itemId, lookup, newId, normName, placeId, relKey } from './model.js';
+import { test as conditionHolds } from '../rules.js';
+import { PRODUCTION_MODEL_OPS, PRODUCTION_OPS, settleOutlets } from './production.js';
+import { BODY_MODEL_OPS, BODY_OPS, UPKEEP_OPS, expireMarks, offscreenUpkeep } from './body.js';
+import { GAME_OPS } from './games.js';
+import { fill } from '../rules.js';
+import { PHYSICAL_MODEL_OPS, PHYSICAL_OPS, ZONES, coverage, dressOver, expireContacts, poseOf, undressIfNaked } from './physical.js';
+import { LIFE_MODEL_OPS, LIFE_OPS, checkHours, runBills, runDeliveries } from './life.js';
+import { KNOWLEDGE_MODEL_OPS, KNOWLEDGE_OPS } from './knowledge.js';
+import { BOND_MODEL_OPS, BOND_OPS, growDrives } from './bonds.js';
+import { MEDIA_MODEL_OPS, MEDIA_OPS, simulateAudience } from './media.js';
+import { FAN_MODEL_OPS, FAN_OPS } from './fans.js';
+import { MARKETING_MODEL_OPS, MARKETING_OPS } from './marketing.js';
+import { BUSINESS_MODEL_OPS, BUSINESS_OPS, simulateBusinesses } from './business.js';
+import { WORLD_MODEL_OPS, WORLD_OPS } from './cityops.js';
+import { RESIDENT_MODEL_OPS, RESIDENT_OPS } from './residents.js';
+import { ECONOMY_MODEL_OPS, ECONOMY_OPS, settlePayroll } from './economy.js';
+import { SERVICE_MODEL_OPS, SERVICE_OPS } from './services.js';
+import { CALENDAR_MODEL_OPS, CALENDAR_OPS } from './calendar.js';
+import { CITYLIFE_OPS, runCityLife } from './citylife.js';
+import { FLUID_MODEL_OPS, FLUID_OPS } from './fluids.js';
+import { VOICE_OPS } from './voice.js';
+import { ageGear, bindGearOps, GEAR_MODEL_OPS, GEAR_OPS, TASK_OPS } from './gear.js';
+
+const MAX_TEXT = 2000;
+
+function text(v, name, { max = MAX_TEXT, optional = false } = {}) {
+    if (v == null || v === '') {
+        if (optional) return undefined;
+        fail(`Missing ${name}`);
+    }
+    if (typeof v === 'number') v = String(v);
+    if (typeof v !== 'string') fail(`${name} must be text`);
+    v = v.trim();
+    if (!v && !optional) fail(`Missing ${name}`);
+    return v.slice(0, max);
+}
+
+function num(v, name, { min = -1e12, max = 1e12, int = false } = {}) {
+    if (typeof v === 'string' && v.trim() !== '') v = Number(v);
+    if (typeof v !== 'number' || !Number.isFinite(v)) fail(`${name} must be a number`);
+    if (int && !Number.isInteger(v)) fail(`${name} must be a whole number`);
+    if (v < min || v > max) fail(`${name} out of range (${min}–${max})`);
+    return v;
+}
+
+function cents(v, name) {
+    return Math.round(num(v, name, { min: -1e11, max: 1e11 }));
+}
+
+function time(v, name) {
+    const t = normalize(typeof v === 'string' && /^\d{4}-\d{2}-\d{2} \d/.test(v) ? v.replace(' ', 'T') : v);
+    if (!t) fail(`${name} must be a time like 2026-10-05T09:15`);
+    return t;
+}
+
+const CHAR_FIELDS = ['posture', 'appearance', 'mood', 'activity', 'notes', 'description', 'visual'];
+
+/** A new posture replaces the structured pose (so "standing" after a nap is not still "lying down"). */
+function syncPose(c, before) {
+    if (!c.position?.pose || c.posture === before) return;
+    const guess = poseOf({ posture: c.posture });
+    if (guess) c.position.pose = guess;
+    else delete c.position.pose;
+}
+
+function setCharFields(c, op) {
+    // The picture look (age, sex, build for images) is set by the campaign or by hand.
+    if (op.visual !== undefined && op._src === 'model') fail('The picture look is set by the campaign or by hand');
+    const before = c.posture;
+    for (const k of CHAR_FIELDS) if (op[k] !== undefined) c[k] = text(op[k], k, { optional: true }) ?? '';
+    syncPose(c, before);
+}
+
+/** Resolve a holder from {wornBy|carriedBy|at} style fields. */
+function holder(s, op) {
+    if (op.wornBy) return { type: 'worn', ref: charId(s, op.wornBy) };
+    if (op.carriedBy) return { type: 'carried', ref: charId(s, op.carriedBy) };
+    if (op.at) return { type: 'place', ref: ensurePlace(s, op.at, op._src) };
+    if (op.nowhere) return { type: 'nowhere', ref: null };
+    return null;
+}
+
+/** Places may be created on the fly by anyone: an unknown room name is harmless. */
+function ensurePlace(s, ref, src) {
+    const id = placeId(s, ref, { required: false });
+    if (id) return id;
+    const name = text(ref, 'place');
+    const nid = newId(s.places, name);
+    const parent = s.scene.location ? s.places[s.scene.location]?.parent ?? null : null;
+    s.places[nid] = { id: nid, name, parent, kind: '', detail: '', auto: src === 'model' };
+    return nid;
+}
+
+function meterDef(s, id) {
+    const key = lookup(s.meterDefs, id);
+    if (!key) fail(`Unknown meter "${id}"`);
+    return s.meterDefs[key];
+}
+
+function meterOwner(s, def, owner) {
+    if (def.scope === 'world') return 'world';
+    return charId(s, owner);
+}
+
+function clampMeter(def, v) {
+    return Math.min(def.max ?? Infinity, Math.max(def.min ?? -Infinity, v));
+}
+
+/** Advance consequences of time passing: meter decay and due appointments. */
+// Small stable hash for ids that must be the same on every replay.
+const fnv = t => { let h = 2166136261; for (let k = 0; k < t.length; k++) { h ^= t.charCodeAt(k); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
+
+export function tick(s, from, to) {
+    const mins = diffMinutes(from, to);
+    if (mins > 0) {
+        for (const def of Object.values(s.meterDefs)) {
+            if (!def.decayPerHour) continue;
+            const rest = def.rest ?? def.min ?? 0;
+            const step = def.decayPerHour * mins / 60;
+            for (const owner of Object.keys(s.meters)) {
+                const v = s.meters[owner]?.[def.id];
+                if (typeof v !== 'number') continue;
+                // Held while that person is in one of these kinds of contact (arousal during sex).
+                if (def.holdDuring?.length && Object.values(s.contacts ?? {}).some(c => (c.a === owner || c.b === owner) && def.holdDuring.includes(c.kind))) continue;
+                const next = v > rest ? Math.max(rest, v - step) : Math.min(rest, v + step);
+                s.meters[owner][def.id] = Math.round(next * 100) / 100;
+            }
+        }
+    }
+    for (const e of Object.values(s.schedule)) {
+        if (e.status === 'pending' && diffMinutes(e.at, to) >= 0) e.status = 'due';
+    }
+    if (mins > 0) settleOutlets(s, from, to);
+    if (mins > 0) expireMarks(s, to);
+    if (mins > 0) expireContacts(s, to);
+    if (mins > 0) runBills(s, from, to, OPS);
+    if (mins > 0) runDeliveries(s, to, OPS);
+    if (mins > 0) growDrives(s, mins);
+    if (mins > 0) simulateAudience(s, from, to, OPS);
+    if (mins > 0) simulateBusinesses(s, from, to);
+    if (mins > 0) settlePayroll(s, from, to);
+    if (mins > 0) runCityLife(s, from, to);
+    if (mins > 0) offscreenUpkeep(s, from, to, mins);
+    if (mins > 0) ageGear(s, from, to);
+    if (mins > 0) setDownHeld(s, to);
+}
+
+// Cups, food and other things in hand get put down within half an hour; nobody holds a
+// mug for a day. Phones, bags and keys stay with their owner.
+const PUT_DOWN = /\b(tea|coffee|mug|cup|glass|drink|beer|wine|whiskey|vodka|shot|bottle|can|soda|water|juice|plate|bowl|sandwich|snack|toast|food|cushion|pillow|cards?|deck|pen|remote|towel|book|magazine)\b/i;
+const KEEP = /\b(phone|bag|purse|wallet|keys?|backpack|watch|vape|camera)\b/i;
+function setDownHeld(s, to) {
+    for (const it of Object.values(s.items)) {
+        if (it.holder?.type !== 'carried' || !PUT_DOWN.test(it.name) || KEEP.test(it.name)) continue;
+        if (it.heldAt && diffMinutes(it.heldAt, to) < 30) continue;
+        const where = s.characters[it.holder.ref]?.location;
+        if (!where) continue;
+        it.holder = { type: 'place', ref: where };
+        it.movedAt = to;
+    }
+}
+
+/** Remember when an item last changed hands; an outfit change by the tracker takes off what it replaces. */
+function placed(s, it, op) {
+    if (op._src === 'campaign') return;
+    it.movedAt = s.clock.now;
+    if (it.holder?.type === 'carried') it.heldAt = s.clock.now; else delete it.heldAt;
+    if (it.holder?.type === 'worn' && op._src === 'model') dressOver(s, it.holder.ref, it.id);
+}
+
+/**
+ * Someone whose last worn item comes off is known to be bare (not "unknown"); putting
+ * anything on again ends that. People who never had clothing tracked stay unknown.
+ */
+function noteDress(s, before, after) {
+    if (after?.type === 'worn' && s.bodies?.[after.ref]?.nude) delete s.bodies[after.ref].nude;
+    if (before?.type !== 'worn' || (after?.type === 'worn' && after.ref === before.ref)) return;
+    const who = before.ref;
+    if (!s.characters[who]) return;
+    if (!Object.values(s.items).some(i => i.holder?.type === 'worn' && i.holder.ref === who && coverage(i).zones.length)) Object.assign(((s.bodies ??= {})[who] ??= {}), { nude: true, nudeAt: s.clock.now });
+}
+
+export const OPS = {
+    // ---- clock ----
+    'clock.advance'(s, op, ctx) {
+        const m = num(op.minutes, 'minutes', { min: 0, max: 60 * 24 * 366 });
+        if (ctx.src === 'model' && m > ctx.limits.maxAdvanceMinutes) fail(`Advance of ${m} min exceeds the ${ctx.limits.maxAdvanceMinutes} min limit for automatic tracking`);
+        if (s.clock.paused && ctx.src === 'model') fail('Clock is paused');
+        const from = s.clock.now;
+        s.clock.now = addMinutes(from, m);
+        tick(s, from, s.clock.now);
+    },
+    'clock.set'(s, op, ctx) {
+        const t = time(op.time, 'time');
+        const d = diffMinutes(s.clock.now, t);
+        if (ctx.src === 'model') {
+            if (d < 0) fail('Automatic tracking cannot move the clock backward');
+            if (d > ctx.limits.maxAdvanceMinutes) fail(`Jump of ${Math.round(d)} min exceeds the automatic limit`);
+            if (s.clock.paused) fail('Clock is paused');
+        }
+        const from = s.clock.now;
+        s.clock.now = t;
+        if (d > 0) tick(s, from, t);
+    },
+    'clock.pause'(s, op) {
+        s.clock.paused = !!op.paused;
+    },
+    'weather.set'(s, op) {
+        s.clock.weather = text(op.text, 'weather', { max: 200, optional: true }) ?? '';
+    },
+
+    // ---- places & scene ----
+    'place.add'(s, op) {
+        const name = text(op.name, 'name', { max: 120 });
+        if (lookup(s.places, name)) fail(`Place "${name}" already exists`);
+        const id = op.id && !s.places[op.id] ? String(op.id) : newId(s.places, name);
+        s.places[id] = {
+            id, name,
+            parent: op.parent ? placeId(s, op.parent) : null,
+            kind: text(op.kind, 'kind', { max: 60, optional: true }) ?? '',
+            detail: text(op.detail, 'detail', { optional: true }) ?? '',
+        };
+        if (op.hours) s.places[id].hours = checkHours(op.hours);
+        return id;
+    },
+    'place.set'(s, op) {
+        const p = s.places[placeId(s, op.place)];
+        if (op.name !== undefined) p.name = text(op.name, 'name', { max: 120 });
+        if (op.detail !== undefined) p.detail = text(op.detail, 'detail', { optional: true }) ?? '';
+        if (op.kind !== undefined) p.kind = text(op.kind, 'kind', { max: 60, optional: true }) ?? '';
+        if (op.hours !== undefined) { const h = checkHours(op.hours); if (h) p.hours = h; else delete p.hours; }
+        if (op.parent !== undefined) {
+            const parent = op.parent ? placeId(s, op.parent) : null;
+            for (let x = parent; x; x = s.places[x]?.parent) if (x === p.id) fail('A place cannot be inside itself');
+            p.parent = parent;
+        }
+        delete p.auto;
+    },
+    'place.remove'(s, op) {
+        const id = placeId(s, op.place);
+        if (Object.values(s.characters).some(c => c.location === id)) fail('Someone is still there');
+        for (const p of Object.values(s.places)) if (p.parent === id) p.parent = s.places[id].parent;
+        for (const i of Object.values(s.items)) if (i.holder?.type === 'place' && i.holder.ref === id) i.holder = { type: 'nowhere', ref: null };
+        if (s.scene.location === id) s.scene.location = null;
+        delete s.places[id];
+    },
+    'scene.set'(s, op) {
+        if (op.location !== undefined) s.scene.location = op.location ? ensurePlace(s, op.location, op._src) : null;
+        if (op.summary !== undefined) { s.scene.summary = text(op.summary, 'summary', { optional: true }) ?? ''; s.scene.summaryAt = s.clock.now; }
+        if (op._src === 'model' && op.summary) undressIfNaked(s, op.summary);
+    },
+
+    // ---- characters ----
+    'char.add'(s, op) {
+        const name = text(op.name, 'name', { max: 80 });
+        if (lookup(s.characters, name)) fail(`Character "${name}" already exists`);
+        const id = op.id && !s.characters[op.id] ? String(op.id) : newId(s.characters, name);
+        const c = { id, name, player: !!op.player, location: null, posture: '', appearance: '', mood: '', activity: '', notes: '', description: '' };
+        setCharFields(c, op);
+        if (op.location) c.location = ensurePlace(s, op.location, op._src);
+        s.characters[id] = c;
+        return id;
+    },
+    'char.set'(s, op) {
+        const c = s.characters[charId(s, op.char)];
+        if (op.name !== undefined) c.name = text(op.name, 'name', { max: 80 });
+        if (op.player !== undefined) c.player = !!op.player;
+        setCharFields(c, op);
+        // Looks the tracker writes ("towel wrapped around her") are momentary; the campaign's last.
+        if (op.appearance !== undefined) { if (op._src === 'model') c.appearanceAt = s.clock.now; else delete c.appearanceAt; }
+        if (op.posture !== undefined || op.activity !== undefined) c.doingAt = s.clock.now;
+        if (op.location !== undefined) c.location = op.location ? ensurePlace(s, op.location, op._src) : null;
+        if (op._src === 'model') for (const k of ['posture', 'appearance']) if (op[k]) undressIfNaked(s, op[k], c.id);
+    },
+    'char.move'(s, op) {
+        const c = s.characters[charId(s, op.char)];
+        const to = op.to ? ensurePlace(s, op.to, op._src) : null;
+        // Positions relative to others do not survive a change of room.
+        if (to !== c.location && c.position) c.position = c.position.pose ? { pose: c.position.pose } : undefined;
+        c.location = to;
+        const before = c.posture;
+        if (op.posture !== undefined) { c.posture = text(op.posture, 'posture', { optional: true }) ?? ''; c.doingAt = s.clock.now; }
+        syncPose(c, before);
+        if (op._src === 'model' && op.posture) undressIfNaked(s, op.posture, c.id);
+    },
+    'char.remove'(s, op) {
+        const id = charId(s, op.char);
+        for (const i of Object.values(s.items)) if (i.holder?.ref === id) i.holder = { type: 'nowhere', ref: null };
+        delete s.characters[id];
+        delete s.meters[id];
+    },
+
+    // ---- items ----
+    'item.add'(s, op) {
+        let name = text(op.name, 'name', { max: 120 });
+        // Automatic tracking re-adding something that exists: move that one instead of making a copy.
+        if (op._src === 'model') {
+            // "Towel [robin]": an id-style suffix is not part of a new item's name.
+            name = name.replace(/\s*\[[^\]]*\]\s*$/, '') || name;
+            // Something with stains or fluids on it is not silently picked up again as if clean.
+            const marked = new Set(Object.values(s.marks ?? {}).filter(m => m.on?.type === 'item').map(m => m.on.ref));
+            const same = Object.values(s.items).filter(i => normName(i.name) === normName(name) && !marked.has(i.id));
+            let pick = same.length === 1 ? same[0] : null;
+            if (same.length > 1) {
+                const who = op.wornBy || op.carriedBy ? charId(s, op.wornBy || op.carriedBy) : null;
+                pick = same.find(i => who && i.holder?.ref === who) ?? (same.filter(i => i.holder?.type === 'place' && i.holder.ref === s.scene.location).length === 1 ? same.find(i => i.holder?.type === 'place' && i.holder.ref === s.scene.location) : null);
+            }
+            // Someone else is wearing that one: this is a second one (a towel each).
+            if (pick?.holder?.type === 'worn' && (op.wornBy || op.carriedBy) && pick.holder.ref !== charId(s, op.wornBy || op.carriedBy)) pick = null;
+            if (pick) {
+                const h = holder(s, op);
+                if (h) { const before = pick.holder; pick.holder = h; placed(s, pick, op); noteDress(s, before, h); }
+                if (op.condition !== undefined) pick.condition = text(op.condition, 'condition', { max: 200, optional: true }) ?? '';
+                return pick.id;
+            }
+        }
+        const id = op.id && !s.items[op.id] ? String(op.id) : newId(s.items, name);
+        s.items[id] = {
+            id, name,
+            kind: text(op.kind, 'kind', { max: 60, optional: true }) ?? '',
+            detail: text(op.detail, 'detail', { optional: true }) ?? '',
+            owner: op.owner ? charId(s, op.owner) : null,
+            condition: text(op.condition, 'condition', { max: 200, optional: true }) ?? '',
+            qty: op.qty != null ? num(op.qty, 'qty', { min: 0, max: 1e6 }) : 1,
+            holder: holder(s, op) ?? { type: 'nowhere', ref: null },
+        };
+        placed(s, s.items[id], op);
+        noteDress(s, null, s.items[id].holder);
+        return id;
+    },
+    'item.move'(s, op) {
+        const near = op.from ? charId(s, op.from, { required: false }) : op.wornBy || op.carriedBy ? charId(s, op.wornBy || op.carriedBy, { required: false }) : null;
+        const it = s.items[itemId(s, op.item, { near })];
+        const h = holder(s, op);
+        if (!h) fail('item.move needs wornBy, carriedBy, at or nowhere');
+        const before = it.holder;
+        it.holder = h;
+        placed(s, it, op);
+        noteDress(s, before, h);
+    },
+    'item.set'(s, op) {
+        const it = s.items[itemId(s, op.item)];
+        if (op.name !== undefined) it.name = text(op.name, 'name', { max: 120 });
+        for (const k of ['kind', 'detail', 'condition']) if (op[k] !== undefined) it[k] = text(op[k], k, { optional: true }) ?? '';
+        if (op.owner !== undefined) it.owner = op.owner ? charId(s, op.owner) : null;
+        if (op.qty !== undefined) it.qty = num(op.qty, 'qty', { min: 0, max: 1e6 });
+    },
+    'item.remove'(s, op) {
+        const id = itemId(s, op.item);
+        const before = s.items[id].holder;
+        delete s.items[id];
+        noteDress(s, before, null);
+    },
+
+    // ---- meters ----
+    'meter.define'(s, op, ctx) {
+        if (ctx.src === 'model') fail('Meters are defined by the campaign or by hand');
+        const name = text(op.name, 'name', { max: 60 });
+        const id = op.id ? text(op.id, 'id', { max: 48 }) : newId(s.meterDefs, name);
+        const min = op.min != null ? num(op.min, 'min') : 0;
+        const max = op.max != null ? num(op.max, 'max') : 100;
+        if (min >= max) fail('min must be below max');
+        s.meterDefs[id] = {
+            id, name, min, max,
+            scope: op.scope === 'world' ? 'world' : 'character',
+            rest: op.rest != null ? num(op.rest, 'rest', { min, max }) : min,
+            decayPerHour: op.decayPerHour ? num(op.decayPerHour, 'decayPerHour', { min: 0, max: 1e6 }) : 0,
+            unit: text(op.unit, 'unit', { max: 20, optional: true }) ?? '',
+            hidden: !!op.hidden,
+            // private: shown to the AI for AI-played characters only, never for the player's own character
+            private: !!op.private,
+            bands: Array.isArray(op.bands) ? op.bands.slice(0, 20).map(b => ({ atLeast: num(b.atLeast, 'atLeast'), text: text(b.text, 'band text', { max: 300, optional: true }) ?? '' })).sort((a, b) => a.atLeast - b.atLeast) : [],
+            describe: text(op.describe, 'describe', { max: 300, optional: true }) ?? '',
+            ...(Array.isArray(op.holdDuring) && op.holdDuring.length ? { holdDuring: op.holdDuring.map(String).slice(0, 20) } : {}),
+        };
+        return id;
+    },
+    'meter.add'(s, op) {
+        const def = meterDef(s, op.meter);
+        const owner = meterOwner(s, def, op.owner);
+        const delta = num(op.delta, 'delta');
+        const cur = s.meters[owner]?.[def.id] ?? def.rest ?? def.min ?? 0;
+        (s.meters[owner] ??= {})[def.id] = clampMeter(def, cur + delta);
+    },
+    'meter.set'(s, op) {
+        const def = meterDef(s, op.meter);
+        const owner = meterOwner(s, def, op.owner);
+        (s.meters[owner] ??= {})[def.id] = clampMeter(def, num(op.value, 'value'));
+    },
+
+    // ---- money ----
+    'account.add'(s, op) {
+        const name = text(op.name, 'name', { max: 80 });
+        const id = op.id && !s.accounts[op.id] ? String(op.id) : newId(s.accounts, name);
+        s.accounts[id] = { id, name, owner: op.owner ? charId(s, op.owner) : null, cents: op.cents != null ? cents(op.cents, 'cents') : 0 };
+        return id;
+    },
+    'account.set'(s, op) {
+        const id = lookup(s.accounts, op.account) ?? fail(`Unknown account "${op.account}"`);
+        const a = s.accounts[id];
+        if (op.name !== undefined) a.name = text(op.name, 'name', { max: 80 });
+        if (op.cents !== undefined) a.cents = cents(op.cents, 'cents');
+        if (op.owner !== undefined) a.owner = op.owner ? charId(s, op.owner) : null;
+    },
+    'money.tx'(s, op) {
+        const id = lookup(s.accounts, op.account) ?? fail(`Unknown account "${op.account}"`);
+        const amount = cents(op.cents, 'cents');
+        if (amount === 0) fail('Transaction amount is zero');
+        s.accounts[id].cents += amount;
+        s.ledger.push({ at: s.clock.now, account: id, cents: amount, memo: text(op.memo, 'memo', { max: 200, optional: true }) ?? '' });
+        if (s.ledger.length > 300) s.ledger.splice(0, s.ledger.length - 300);
+    },
+    'debt.set'(s, op) {
+        let id = lookup(s.debts, op.debt);
+        if (!id) {
+            const name = text(op.debt, 'debt', { max: 80 });
+            id = newId(s.debts, name);
+            s.debts[id] = { id, name, owner: null, cents: 0, due: null };
+        }
+        const d = s.debts[id];
+        if (op.cents !== undefined) d.cents = cents(op.cents, 'cents');
+        if (op.due !== undefined) d.due = op.due ? time(op.due, 'due') : null;
+        if (op.owner !== undefined) d.owner = op.owner ? charId(s, op.owner) : null;
+        if (op.name !== undefined) d.name = text(op.name, 'name', { max: 80 });
+    },
+    'debt.remove'(s, op) {
+        const id = lookup(s.debts, op.debt) ?? fail(`Unknown debt "${op.debt}"`);
+        delete s.debts[id];
+    },
+
+    // ---- relationships & knowledge ----
+    'rel.set'(s, op) {
+        const from = charId(s, op.from), to = charId(s, op.to);
+        if (from === to) fail('A relationship needs two different characters');
+        const r = (s.relationships[relKey(from, to)] ??= { from, to, summary: '', values: {} });
+        if (op.summary !== undefined) r.summary = text(op.summary, 'summary', { max: 600, optional: true }) ?? '';
+        if (op.values && typeof op.values === 'object') {
+            for (const [k, v] of Object.entries(op.values).slice(0, 30)) r.values[text(k, 'key', { max: 40 })] = num(v, k, { min: -100, max: 100 });
+        }
+    },
+    'rel.add'(s, op) {
+        const from = charId(s, op.from), to = charId(s, op.to);
+        if (from === to) fail('A relationship needs two different characters');
+        const r = (s.relationships[relKey(from, to)] ??= { from, to, summary: '', values: {} });
+        const k = text(op.key, 'key', { max: 40 });
+        // Relationship values live on a -100..100 scale (0..100 for most positive traits).
+        r.values[k] = Math.max(-100, Math.min(100, (r.values[k] ?? 0) + num(op.delta, 'delta', { min: -200, max: 200 })));
+    },
+    'fact.add'(s, op) {
+        const t = text(op.text, 'text', { max: 1500 });
+        if (Object.values(s.facts).some(f => f.text.toLowerCase() === t.toLowerCase())) fail('That fact is already recorded');
+        const id = op.id && !s.facts[op.id] ? String(op.id) : newId(s.facts, t.slice(0, 40));
+        s.facts[id] = { id, text: t, knownBy: knownBy(s, op.knownBy), at: s.clock.now, tags: Array.isArray(op.tags) ? op.tags.slice(0, 8).map(String) : [], keys: keyList(op.keys) };
+        if (op.about) s.facts[id].about = charId(s, op.about);
+        if (op.zone) {
+            if (op.zone !== 'any' && !ZONES.includes(op.zone)) fail(`zone must be any or one of: ${ZONES.join(', ')}`);
+            s.facts[id].zone = op.zone;
+        }
+        return id;
+    },
+    'fact.reveal'(s, op) {
+        const id = lookup(s.facts, op.fact) ?? fail(`Unknown fact "${op.fact}"`);
+        const f = s.facts[id];
+        if (f.knownBy.includes('all')) return;
+        for (const who of knownBy(s, op.to)) if (!f.knownBy.includes(who)) f.knownBy.push(who);
+        if (f.knownBy.includes('all')) f.knownBy = ['all'];
+    },
+    'fact.set'(s, op) {
+        const id = lookup(s.facts, op.fact) ?? fail(`Unknown fact "${op.fact}"`);
+        if (op.text !== undefined) s.facts[id].text = text(op.text, 'text', { max: 1500 });
+        if (op.knownBy !== undefined) s.facts[id].knownBy = knownBy(s, op.knownBy);
+        if (op.keys !== undefined) s.facts[id].keys = keyList(op.keys);
+    },
+    'fact.remove'(s, op) {
+        const id = lookup(s.facts, op.fact) ?? fail(`Unknown fact "${op.fact}"`);
+        delete s.facts[id];
+    },
+
+    // ---- threads, schedule, memories ----
+    'thread.add'(s, op) {
+        const title = text(op.title, 'title', { max: 200 });
+        if (Object.values(s.threads).some(t => t.status === 'open' && t.title.toLowerCase() === title.toLowerCase())) fail('That thread is already open');
+        const id = op.id && !s.threads[op.id] ? String(op.id) : newId(s.threads, title);
+        s.threads[id] = { id, title, detail: text(op.detail, 'detail', { optional: true }) ?? '', status: 'open', kind: text(op.kind, 'kind', { max: 30, optional: true }) ?? 'thread', at: s.clock.now };
+        return id;
+    },
+    'thread.set'(s, op) {
+        const id = lookup(s.threads, op.thread) ?? fail(`Unknown thread "${op.thread}"`);
+        const t = s.threads[id];
+        if (op.status !== undefined) {
+            if (!['open', 'done', 'dropped'].includes(op.status)) fail('status must be open, done or dropped');
+            t.status = op.status;
+        }
+        if (op.detail !== undefined) t.detail = text(op.detail, 'detail', { optional: true }) ?? '';
+        if (op.title !== undefined) t.title = text(op.title, 'title', { max: 200 });
+    },
+    'event.add'(s, op) {
+        const title = text(op.title, 'title', { max: 200 });
+        const at = time(op.at, 'at');
+        const id = op.id && !s.schedule[op.id] ? String(op.id) : newId(s.schedule, title);
+        s.schedule[id] = { id, title, at, detail: text(op.detail, 'detail', { optional: true }) ?? '', status: diffMinutes(at, s.clock.now) >= 0 ? 'due' : 'pending' };
+        return id;
+    },
+    'event.set'(s, op, ctx) {
+        const id = lookup(s.schedule, op.event) ?? fail(`Unknown event "${op.event}"`);
+        const e = s.schedule[id];
+        if (op.status !== undefined) {
+            if (!['pending', 'due', 'done', 'missed', 'cancelled'].includes(op.status)) fail('Bad event status');
+            const early = diffMinutes(s.clock.now, e.at);
+            if (ctx.src === 'model' && op.status === 'done' && early > 10) {
+                fail(`"${e.title}" is scheduled for ${e.at.slice(11, 16)}, ${Math.round(early)} min after the story clock. If the story has reached that time, advance the clock first; if it really happened early, approve this.`);
+            }
+            e.status = op.status;
+        }
+        if (op.at !== undefined) {
+            e.at = time(op.at, 'at');
+            if (e.status === 'due' && diffMinutes(e.at, s.clock.now) < 0) e.status = 'pending';
+        }
+        if (op.detail !== undefined) e.detail = text(op.detail, 'detail', { optional: true }) ?? '';
+        if (op.title !== undefined) e.title = text(op.title, 'title', { max: 200 });
+    },
+    'memory.add'(s, op) {
+        const t = text(op.text, 'text', { max: 600 });
+        if (s.memories.some(m => m.text.toLowerCase() === t.toLowerCase())) fail('Already remembered');
+        s.memories.push({ id: `m${s.memories.length + 1}-${fnv(`${s.clock.now}|${t}`)}`, at: s.clock.now, text: t, weight: op.weight != null ? num(op.weight, 'weight', { min: 1, max: 5, int: true }) : 2 });
+        if (s.memories.length > 500) s.memories.splice(0, s.memories.length - 500);
+    },
+    'memory.remove'(s, op) {
+        let i = s.memories.findIndex(m => m.id === op.memory);
+        // Before v0.39 the id ended in the time it was recorded, so a replay gave a different one:
+        // the number before the dash (its place when added) still finds it.
+        if (i < 0) { const n = /^(m\d+)-/.exec(String(op.memory ?? ''))?.[1]; if (n) i = s.memories.findIndex(m => m.id.startsWith(n + '-')); }
+        if (i < 0) fail('Unknown memory');
+        s.memories.splice(i, 1);
+    },
+    // ---- agreements & limits ----
+    'deal.propose'(s, op) {
+        const title = text(op.title, 'title', { max: 200 });
+        const by = charId(s, op.by);
+        const withList = op.with === 'present' || op.with == null
+            ? Object.values(s.characters).filter(c => c.id !== by && c.location && c.location === s.characters[by].location).map(c => c.id)
+            : [].concat(op.with).map(x => charId(s, x));
+        const parties = [...new Set([by, ...withList])];
+        if (parties.length < 2) fail('A proposal needs at least two people');
+        if (Object.values(s.deals ??= {}).some(d => d.status !== 'done' && d.status !== 'cancelled' && d.title.toLowerCase() === title.toLowerCase())) fail('That proposal is already open');
+        const id = op.id && !s.deals[op.id] ? String(op.id) : newId(s.deals, title);
+        const d = {
+            id, title, by, parties, at: s.clock.now, closed: null,
+            terms: termList(op.terms),
+            responses: Object.fromEntries(parties.map(p => [p, { answer: 'pending', at: null, impaired: false, note: '' }])),
+            history: [],
+        };
+        respond(s, d, by, 'yes', '', 'proposed');
+        s.deals[id] = d;
+        return id;
+    },
+    'deal.respond'(s, op) {
+        const d = dealOf(s, op.deal);
+        const who = charId(s, op.who);
+        if (!d.parties.includes(who)) d.parties.push(who);
+        if (!['yes', 'no', 'maybe'].includes(op.answer)) fail('answer must be yes, no or maybe');
+        respond(s, d, who, op.answer, text(op.note, 'note', { max: 300, optional: true }) ?? '');
+    },
+    'deal.withdraw'(s, op) {
+        const d = dealOf(s, op.deal);
+        const who = charId(s, op.who);
+        if (!d.parties.includes(who)) fail(`${s.characters[who].name} is not part of "${d.title}"`);
+        respond(s, d, who, 'withdrawn', text(op.note, 'note', { max: 300, optional: true }) ?? '', 'withdrew');
+    },
+    'deal.terms'(s, op) {
+        const d = dealOf(s, op.deal);
+        const by = op.by ? charId(s, op.by) : null;
+        const add = termList(op.add), remove = termList(op.remove).map(t => t.toLowerCase());
+        if (!add.length && !remove.length) fail('deal.terms needs add or remove');
+        d.terms = [...d.terms.filter(t => !remove.includes(t.toLowerCase())), ...add.filter(t => !d.terms.some(x => x.toLowerCase() === t.toLowerCase()))].slice(0, 20);
+        // Changed terms need fresh answers from everyone except the person who changed them.
+        for (const p of d.parties) if (p !== by && d.responses[p].answer !== 'no') d.responses[p] = { answer: 'pending', at: null, impaired: false, note: '' };
+        if (by) respond(s, d, by, 'yes', '', 'changed the terms');
+        else d.history.push({ at: s.clock.now, who: null, what: 'terms changed' });
+    },
+    'deal.close'(s, op) {
+        const d = dealOf(s, op.deal);
+        if (!['done', 'cancelled'].includes(op.status)) fail('status must be done or cancelled');
+        // Automatic tracking: "done" means carried out, which needs everyone's yes first.
+        if (op._src === 'model' && op.status === 'done') {
+            const missing = d.parties.filter(p => d.responses?.[p]?.answer !== 'yes');
+            if (missing.length) fail(`Not everyone has agreed yet (${missing.map(p => s.characters[p]?.name ?? p).join(', ')}); an agreement is done only once it has been carried out`);
+        }
+        d.closed = op.status;
+        d.history.push({ at: s.clock.now, who: null, what: op.status });
+    },
+    'deal.reopen'(s, op) {
+        const d = dealOf(s, op.deal);
+        d.closed = null;
+    },
+    'limit.set'(s, op) {
+        const who = charId(s, op.who);
+        const t = text(op.text, 'text', { max: 300 });
+        s.limits ??= {};
+        const existing = Object.values(s.limits).find(l => l.who === who && l.text.toLowerCase() === t.toLowerCase());
+        if (existing) {
+            if (op.firm !== undefined) existing.firm = !!op.firm;
+            return existing.id;
+        }
+        const id = newId(s.limits, `${s.characters[who].name.split(' ')[0]} ${t}`.slice(0, 40));
+        s.limits[id] = { id, who, text: t, firm: op.firm !== false, at: s.clock.now };
+        return id;
+    },
+    'limit.remove'(s, op) {
+        const id = lookup(s.limits ?? {}, op.limit) ?? Object.values(s.limits ?? {}).find(l => l.text.toLowerCase() === String(op.limit).toLowerCase())?.id;
+        if (!id) fail(`Unknown limit "${op.limit}"`);
+        delete s.limits[id];
+    },
+    'capacity.set'(s, op, ctx) {
+        if (ctx.src === 'model') fail('Capacity rules come from the campaign');
+        s.capacityWhen = op.when && typeof op.when === 'object' ? op.when : null;
+    },
+
+    'rule.set'(s, op, ctx) {
+        if (ctx.src === 'model') fail('Rules are changed by hand only');
+        const r = (s.ruleDefs || []).find(x => x.id === op.rule);
+        if (!r) fail(`Unknown rule "${op.rule}"`);
+        if (op.enabled !== undefined) r.enabled = !!op.enabled;
+    },
+    'notes.set'(s, op) {
+        s.notes = text(op.text, 'notes', { max: 4000, optional: true }) ?? '';
+    },
+};
+
+/** Trigger words: a fact with keys is only sent when one of them appears in recent messages. */
+function keyList(v) {
+    if (v == null || v === '') return [];
+    const list = Array.isArray(v) ? v : String(v).split(',');
+    return [...new Set(list.map(k => String(k).trim().toLowerCase()).filter(k => k.length >= 2 && k.length <= 40))].slice(0, 12);
+}
+
+function termList(v) {
+    if (v == null || v === '') return [];
+    return [].concat(v).map(t => String(t).trim()).filter(Boolean).map(t => t.slice(0, 200)).slice(0, 20);
+}
+
+function dealOf(s, ref) {
+    const id = lookup(s.deals ?? {}, ref);
+    if (!id) fail(`Unknown proposal "${ref}"`);
+    return s.deals[id];
+}
+
+/** Record an answer, flagging it when the campaign's capacity condition holds for that person. */
+function respond(s, d, who, answer, note, what = null) {
+    const impaired = answer === 'yes' && !!s.capacityWhen && conditionHolds(s, s.capacityWhen, who);
+    d.responses[who] = { answer, at: s.clock.now, impaired, note };
+    d.history.push({ at: s.clock.now, who, what: what ?? `answered ${answer}${impaired ? ' (while impaired)' : ''}` });
+    if (d.history.length > 30) d.history.splice(0, d.history.length - 30);
+}
+
+/** agreed | declined | withdrawn | pending | recheck | done | cancelled */
+export function dealStatus(d) {
+    if (d.closed) return d.closed;
+    const r = Object.values(d.responses);
+    if (r.some(x => x.answer === 'withdrawn')) return 'withdrawn';
+    if (r.some(x => x.answer === 'no')) return 'declined';
+    if (r.every(x => x.answer === 'yes')) return r.some(x => x.impaired) ? 'recheck' : 'agreed';
+    return 'pending';
+}
+
+function knownBy(s, v) {
+    if (v == null || v === 'all' || (Array.isArray(v) && v.includes('all'))) return ['all'];
+    const list = Array.isArray(v) ? v : [v];
+    if (!list.length) return ['all'];
+    return [...new Set(list.map(x => charId(s, x)))];
+}
+
+/** Ops the extraction model is allowed to emit. Everything else is user/campaign only. */
+export const MODEL_OPS = new Set([
+    'clock.advance', 'clock.set', 'weather.set',
+    'scene.set', 'place.add', 'place.set',
+    'char.add', 'char.set', 'char.move',
+    'item.add', 'item.move', 'item.set', 'item.remove',
+    'meter.add', 'meter.set',
+    'money.tx', 'debt.set',
+    'rel.set', 'rel.add',
+    'fact.add', 'fact.reveal',
+    'thread.add', 'thread.set',
+    'event.add', 'event.set',
+    'memory.add',
+    'deal.propose', 'deal.respond', 'deal.withdraw', 'deal.terms', 'deal.close',
+    'limit.set',
+    ...PRODUCTION_MODEL_OPS,
+    ...BODY_MODEL_OPS,
+    ...PHYSICAL_MODEL_OPS,
+    ...LIFE_MODEL_OPS,
+    ...KNOWLEDGE_MODEL_OPS,
+    ...BOND_MODEL_OPS,
+    ...MEDIA_MODEL_OPS,
+    ...FAN_MODEL_OPS,
+    ...MARKETING_MODEL_OPS,
+    ...BUSINESS_MODEL_OPS,
+    ...WORLD_MODEL_OPS,
+    ...RESIDENT_MODEL_OPS,
+    ...ECONOMY_MODEL_OPS,
+    ...SERVICE_MODEL_OPS,
+    ...CALENDAR_MODEL_OPS,
+    ...FLUID_MODEL_OPS,
+    ...GEAR_MODEL_OPS,
+]);
+
+for (const [k, fn] of Object.entries(PRODUCTION_OPS)) OPS[k] = (s, op, ctx) => fn(s, op, ctx, { dealStatus });
+Object.assign(OPS, KNOWLEDGE_OPS, BOND_OPS, MARKETING_OPS, UPKEEP_OPS, GAME_OPS, WORLD_OPS, RESIDENT_OPS, ECONOMY_OPS, CALENDAR_OPS, CITYLIFE_OPS, FLUID_OPS, VOICE_OPS, GEAR_OPS, TASK_OPS);
+bindGearOps(OPS);
+for (const [k, fn] of Object.entries(SERVICE_OPS)) OPS[k] = (s, op, ctx) => fn(s, op, ctx, { OPS });
+for (const [k, fn] of Object.entries(PHYSICAL_OPS)) OPS[k] = (s, op, ctx) => fn(s, op, ctx, { OPS });
+for (const [k, fn] of Object.entries(LIFE_OPS)) OPS[k] = (s, op, ctx) => fn(s, op, ctx, { OPS });
+for (const [k, fn] of Object.entries(MEDIA_OPS)) OPS[k] = (s, op, ctx) => fn(s, op, ctx, { OPS });
+for (const [k, fn] of Object.entries(FAN_OPS)) OPS[k] = (s, op, ctx) => fn(s, op, ctx, { OPS });
+for (const [k, fn] of Object.entries(BUSINESS_OPS)) OPS[k] = (s, op, ctx) => fn(s, op, ctx, { OPS });
+for (const [k, fn] of Object.entries(BODY_OPS)) OPS[k] = (s, op, ctx) => fn(s, op, ctx, { applyOp, fill });
+
+export const DEFAULT_LIMITS = { maxAdvanceMinutes: 24 * 60 };
+
+/**
+ * Apply one op in place. Returns {ok:true, id?} or {ok:false, reason}.
+ * A failed op leaves `s` untouched (handlers validate before mutating where it matters;
+ * for safety the caller can pass a scratch copy).
+ */
+export function applyOp(s, op, { src = 'user', limits = DEFAULT_LIMITS } = {}) {
+    if (!op || typeof op !== 'object' || Array.isArray(op)) return { ok: false, reason: 'Not an operation' };
+    const fn = OPS[op.op];
+    if (!fn) return { ok: false, reason: `Unknown operation "${op.op}"` };
+    if (src === 'model' && !MODEL_OPS.has(op.op)) return { ok: false, reason: `"${op.op}" is not allowed from automatic tracking` };
+    try {
+        const id = fn(s, { ...op, _src: src }, { src, limits });
+        return { ok: true, id };
+    } catch (e) {
+        return { ok: false, reason: String(e?.message || e) };
+    }
+}
+

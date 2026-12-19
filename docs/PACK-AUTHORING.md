@@ -1,0 +1,231 @@
+# Writing a pack
+
+A **pack** is reusable content that any campaign can include: kinds of gear and how they wear out, skilled jobs and their odds, meters, and guidance for the AI. A pack never names people or places. The campaign that includes it decides who owns what and where it is.
+
+The five packs in [`packs/`](../packs/) are complete, working examples. Each one has a `build-*.mjs` script and the `*.pack.json` it produces. This guide uses them throughout.
+
+- [What a pack is](#what-a-pack-is)
+- [Workflow](#workflow)
+- [Gear profiles](#gear-profiles)
+- [Skilled jobs](#skilled-jobs)
+- [Meters, timers and other ops](#meters-timers-and-other-ops)
+- [Guidance for the AI](#guidance-for-the-ai)
+- [Binding a pack in a campaign](#binding-a-pack-in-a-campaign)
+- [Testing a pack](#testing-a-pack)
+- [Checklist](#checklist)
+
+## What a pack is
+
+```json
+{
+  "format": "continuum-next/pack@1",
+  "id": "kitchen-garden",
+  "title": "Kitchen and herbs",
+  "version": "1.0.0",
+  "describe": "One paragraph: what it adds, in plain words.",
+  "ops": [ { "op": "gear.define", "...": "..." }, { "op": "task.define", "...": "..." } ],
+  "extractionNotes": "Guidance for the tracking model (optional).",
+  "promptNotes": "Guidance for the story model (optional).",
+  "macros": [],
+  "rules": []
+}
+```
+
+- `ops` run before the campaign's own ops when a chat starts. The full order is: packs, then the world, then the campaign. So a campaign can fit and adjust anything a pack defines.
+- `ops` may only use ops that make sense without a story yet: definitions such as `gear.define`, `task.define`, `meter.define` and `price.set`. Items and people belong to the campaign.
+- `version` follows semantic versioning. Raise it whenever the pack changes; campaigns embed a copy, so the version tells authors which copy they have.
+- Text is plain English, written for the AI to read: short, concrete, physical.
+
+## Workflow
+
+Write the pack as a small Node script that builds the JSON, as the included packs do. A script lets you use helpers, comment your sources, and regenerate after a change.
+
+```bash
+node packs/build-my-pack.mjs        # writes packs/my-pack.pack.json
+node --test tests/my-pack.test.js   # your tests
+npm test                            # everything
+```
+
+The skeleton of a build script:
+
+```js
+// Builds my-pack.pack.json. Sources for lives and prices: <say where numbers come from>.
+import fs from 'fs';
+const $ = d => Math.round(d * 100);                       // dollars → cents
+const part = (id, name, by, life, symptom, failure, fix, extra = {}) => ({ id, name, by, life, symptom, failure, fix, ...extra });
+const fix = (work, hours, parts, shop, difficulty, tools, skill = '') => ({ work, hours, partsCents: $(parts), shopCents: $(shop), skill, difficulty, tools });
+
+const pack = {
+    format: 'continuum-next/pack@1', id: 'my-pack', title: 'My pack', version: '1.0.0',
+    describe: '…',
+    ops: [ /* gear.define, task.define, meter.define … */ ],
+    extractionNotes: '…',
+    promptNotes: '…',
+};
+fs.writeFileSync(new URL('./my-pack.pack.json', import.meta.url), JSON.stringify(pack, null, 2) + '\n');
+```
+
+## Gear profiles
+
+`gear.define` describes a *kind* of thing, such as a compact sedan, a laptop or a potted herb. The campaign then fits real items with it (`gear.fit`). A profile has **stats** (readings that go up and down) and **parts** (things that wear out).
+
+```json
+{
+  "op": "gear.define", "id": "running-shoes", "name": "Running shoes", "kind": "fitness",
+  "words": ["running shoes", "sneakers", "go for a run", "jog", "jogging"],
+  "stats": [],
+  "parts": [
+    { "id": "cushion", "name": "Cushioning", "by": "miles", "life": 400,
+      "symptom": "the cushioning is going flat: knees notice after a few miles",
+      "failure": "the midsoles are dead: shins and knees ache after runs",
+      "failRate": 0.3,
+      "fix": { "work": "buy new running shoes", "hours": 0, "partsCents": 0, "shopCents": 13000, "skill": "", "difficulty": 0, "tools": "nothing" } }
+  ],
+  "describe": "Running shoes: miles run wear them out."
+}
+```
+
+### Profile fields
+
+| Field | Meaning |
+|---|---|
+| `id`, `name`, `kind` | Identity. `id` is what campaigns and jobs refer to. |
+| `words` | Words and phrases that mean the scene is about this kind of gear. When recent messages contain one, the item's full readings go into the prompt. Each word may be inflected ("run" also matches "runs", "running"). **Avoid everyday words**: "split", "run" and "lift" fire on "split the rent", "run out" and "lift her bag". Prefer phrases. |
+| `stats` | Up to 12 readings (see below). |
+| `parts` | Up to 30 wearing parts (see below). |
+| `fuelStat`, `fuelPrice` | The stat that is "fuel", and the name of the price (`price.set`) it costs per unit. A stat with id `fuel` is the fuel stat by default. |
+| `economy` | `{ city, highway }` miles per unit of fuel, for vehicles (used by `travel`). |
+| `alwaysOn` | The thing runs all the time (a home server): its `hours` parts wear with the clock unless switched off (`gear.set on:false`). |
+| `describe` | One or two sentences for the AI and the panel. |
+
+### Stats
+
+```json
+{ "id": "water", "name": "Soil moisture", "unit": "%", "max": 100, "min": 0,
+  "perDay": -30, "low": 25, "lowText": "dry soil: needs watering", "unitCents": 0 }
+```
+
+| Field | Meaning |
+|---|---|
+| `id`, `name`, `unit`, `min`, `max` | The reading. `unit` `"%"` prints without a space and without "of max". |
+| `low`, `lowText` | At or below `low` the reading is mentioned unprompted, with `lowText` (default "running low"). At its minimum without a `lowText` it says "none left". |
+| `perDay` | Changes by itself each day: negative drains (soil drying, milk spoiling), positive grows (a plant growing). Applied in steps of at most six hours. |
+| `while`, `elsePerDay` | `perDay` applies only while another stat holds, `{ "stat": "water", "atLeast": 15 }` (or `below`). Otherwise `elsePerDay` applies. This is how a plant recovers when watered and wilts when dry. |
+| `zeroText` | Logged once when the stat reaches its minimum ("the herbs have died"). While at zero, `ready` text is suppressed. |
+| `ready`, `readyText` | At or above `ready` it is mentioned unprompted ("full enough to harvest"). |
+| `unitCents` or `price` | What `gear.fill` pays per unit: a fixed price, or the name of a world price. |
+
+### Parts
+
+| Field | Meaning |
+|---|---|
+| `by` | What wears it: `miles`, `hours`, `uses` or `days`. `days` age with the clock; `hours` with `gear.use hours` (or the clock, for always-on gear); `uses` with `gear.use uses` or a job's `wear`; `miles` with `travel` or a job's `wear`. |
+| `life` | Expected life in that unit. |
+| `warnAt`, `failAt` | Fractions of life where it becomes "soon" (default 0.85) and "failing" (default 1.5). At 1.0 it is "due". |
+| `symptom` | What people notice when it comes due, written as something felt, heard or seen. |
+| `failure` | What happens if it fails outright. Past its life, every stretch of use has a growing chance to fail, scaled by `failRate` (default 0.6). The chance is settled by a hash, so a replay gives the same result. |
+| `blocks` | A failure stops the thing working (a dead battery). |
+| `fix` | `{ work, hours, partsCents, shopCents, skill, difficulty, tools }`. A shop does it for `shopCents`; a person with `skill` can try it themselves (cost `partsCents`, with odds as for skilled jobs). Leave `skill` empty when the fix is simply buying a new one. |
+
+Pick lives from ordinary guidance (manufacturer intervals, common rules of thumb) and say where they came from in a comment. Write symptoms as the story would show them: "the brakes squeal at every stop", not "brake wear 85%".
+
+## Skilled jobs
+
+`task.define` describes something a person can try that may go well or badly: a repair, a recipe, a workout. The outcome of each person's *next* try is settled in advance and shown to the AI, so the story tells what already happened instead of deciding it.
+
+```json
+{
+  "op": "task.define", "id": "bake-bread", "name": "Bake bread from scratch",
+  "skill": "baking", "difficulty": 40, "hours": 4, "tools": "", "partsCents": 0,
+  "consumes": { "flour": 1.5, "yeast": 1 },
+  "timer": { "what": "Dough rising", "minutes": 90, "overAfter": 90, "done": "doubled: ready to shape", "over": "over-proofed: it will collapse in the oven" },
+  "good": "a crackling crust and an open crumb",
+  "botched": "dense and pale; it rose too little",
+  "words": ["bread", "dough", "loaf", "knead", "focaccia"]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `skill` | The skill it uses. It becomes a hidden 0–100 meter (`skill-<name>`) when first used. |
+| `difficulty` | 0–100. Odds of a good result are `0.6 + (level − difficulty) / 80`, clamped to 15–97%. So a skill equal to the difficulty succeeds 60% of the time. |
+| `hours`, `tools`, `partsCents`, `shopCents` | Time, what is needed, material cost, and what a professional charges (for `by: "shop"`). |
+| `good`, `botched` | The two outcomes, as the story would show them. A botch should be a plausible setback, not a disaster. |
+| `words` | When recent messages mention one, the job and each present person's settled outcome go into the prompt. Same advice as for gear words. |
+| `consumes` | Gear stats a try uses up, such as `{ "flour": 1.5 }`. Taken from the named item first, then any gear holding that stat. A try is refused if there isn't enough. |
+| `timer` | Starts a timer when the job is done: `minutes` until done, `overAfter` minutes past done before it spoils, and `done` and `over` texts. |
+| `effects`, `botchedEffects` | Meter changes for whoever did it, such as `{ "energy": -20, "soreness": 18 }`, plus extra on a botch. Meters the campaign lacks are skipped. |
+| `habit` | Names of habits this counts toward, such as `["gym session", "lifting"]`. The doer's habit with one of these names is marked done. |
+| `wear` | `{ "profile", "by", "amount" }`: wears the doer's own item of that profile (or a shared one), for example 3.1 miles on running shoes. |
+
+Doing a job (`task.do`) records the result, practises the skill, and applies `consumes`, `timer`, `effects`, `habit` and `wear`. The tracker sends `task.do` when the story shows someone doing it.
+
+## Meters, timers and other ops
+
+- **Meters** (`meter.define`): a pack may define a meter its jobs affect, like `soreness` in `fitness-outdoors`. Give it bands with short, physical texts and a `decayPerHour` back to `rest`.
+- **Timers** (`timer.start`, `timer.stop`): the tracker may start a timer for anything timed that isn't a listed job (a marinade). Jobs start their own.
+- **Prices** (`price.set`): a pack may set reference prices its gear uses (`fuelPrice`, a stat's `price`). Prefer `unitCents` on the stat if the price is the pack's own.
+
+Every op and its fields: [OPS-REFERENCE.md](OPS-REFERENCE.md).
+
+## Guidance for the AI
+
+- `extractionNotes` go to the **tracking** model. Say exactly which op to send for which event in the story, and what *not* to send. For example: "One of the listed workouts actually done is task.do with who (it already changes energy and soreness, wears the gear and counts the habit; send no meter.add, skill.practice or habit.done for it)." The tracker follows these literally.
+- `promptNotes` go to the **story** model with every reply. Keep them to one or two sentences about how readings should show up in the story.
+
+## Binding a pack in a campaign
+
+A campaign lists whole pack files and then fits its own items:
+
+```js
+import kitchenPack from './packs/kitchen-garden.pack.json' with { type: 'json' };
+// campaign.packs = [kitchenPack]
+// campaign.start.ops:
+{ op: 'item.add', name: 'Herb pots', kind: 'equipment', owner: 'Robin', at: 'Kitchen' }
+{ op: 'gear.fit', item: 'Herb pots', profile: 'herb-pots', stats: { water: 60, health: 85, growth: 50 }, parts: { soil: 200 } }
+{ op: 'skill.set', who: 'Robin', skill: 'gardening', level: 48, note: 'grows herbs' }
+```
+
+- `gear.fit` stats default to each stat's max (or min); `parts` give how much of each part's life is already used.
+- Fit only what the story establishes. If a setting doesn't have a grill, don't place the pack's grill; an unused profile costs nothing.
+- Existing chats pick up new packs, profiles, jobs and geared items with **Setup → Update rules and buttons**.
+
+## Testing a pack
+
+Write a test with a tiny made-up campaign (never real story content). The included `tests/kitchen.test.js` and `tests/fitness.test.js` are good templates:
+
+```js
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'fs';
+import { applyOp } from '../src/state/ops.js';
+import { buildBase } from '../src/campaign.js';
+import { gearLines, taskLines } from '../src/state/gear.js';
+
+const pack = JSON.parse(fs.readFileSync(new URL('../packs/my-pack.pack.json', import.meta.url), 'utf8'));
+const M = { src: 'model', limits: { maxAdvanceMinutes: 1e9 } };
+const base = () => buildBase({ format: 'continuum-next/campaign@1', id: 't', title: 'T', version: '1.0.0', packs: [pack],
+    start: { time: '2026-10-05T09:00:00', ops: [ { op: 'place.add', name: 'Home', kind: 'room' },
+        { op: 'char.add', name: 'Robin Hale', location: 'Home' }, { op: 'scene.set', location: 'Home' } /* fit items here */ ] } });
+
+test('wears out and says so', () => {
+    const s = base();
+    assert.ok(applyOp(s, { op: 'clock.advance', minutes: 30 * 1440 }, M).ok);
+    assert.match(gearLines(s, 'the thing').join('\n'), /what the story should notice/);
+});
+```
+
+Test at least:
+- the readings over time
+- one job's effect on stats and meters
+- that the trigger words fire on the topic and not on everyday sentences
+
+## Checklist
+
+- [ ] No people, places or story names in the pack. Those belong to the campaign.
+- [ ] Every number has a plausible source, noted in a comment in the build script.
+- [ ] Symptoms, failures and job outcomes read as things the story can show.
+- [ ] Trigger words are specific phrases, tested against everyday sentences.
+- [ ] `extractionNotes` say which op to send for each event and which not to send.
+- [ ] Tests pass: `npm test`.
+- [ ] `version` raised; a line in CHANGELOG.md; the pack added to the table in the README.

@@ -1,0 +1,160 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildBase, CAMPAIGN_FORMAT } from '../src/campaign.js';
+import { applyOp } from '../src/state/ops.js';
+import { renderPrompt } from '../src/render.js';
+import { openStatus, parseHours, habitCount } from '../src/state/life.js';
+
+// Monday, October 5, 2026, 9:30 AM
+function base(extra = []) {
+    return buildBase({
+        format: CAMPAIGN_FORMAT, id: 'life', title: 'L', version: '1.0.0',
+        start: { time: '2026-10-05T09:30', ops: [
+            { op: 'place.add', name: 'Apartment' },
+            { op: 'place.add', name: 'Living room', parent: 'Apartment' },
+            { op: 'place.add', name: 'Entry hall', parent: 'Apartment' },
+            { op: 'place.add', name: 'Harbor Row' },
+            { op: 'place.add', name: 'Brass Rail', parent: 'Harbor Row', kind: 'bar', hours: '16–01' },
+            { op: 'place.add', name: 'Pier café', parent: 'Harbor Row', hours: 'Open 07:00–17:00.' },
+            { op: 'place.add', name: 'Temp desk', hours: '08:00–17:00 weekdays' },
+            { op: 'place.add', name: 'Night Owl', hours: '24h' },
+            { op: 'place.add', name: 'Pineglass Manor', hours: 'Private' },
+            { op: 'char.add', name: 'Sam Carter', player: true, location: 'Living room' },
+            { op: 'char.add', name: 'Robin Hale', location: 'Living room' },
+            { op: 'scene.set', location: 'Living room' },
+            { op: 'account.add', name: 'Robin checking', cents: 13658, owner: 'Robin' },
+            ...extra,
+        ] },
+    });
+}
+const ok = (s, op, src = 'model') => { const r = applyOp(s, op, { src }); assert.equal(r.ok, true, `${JSON.stringify(op)}: ${r.reason}`); return r; };
+const no = (s, op, src = 'model') => { const r = applyOp(s, op, { src }); assert.equal(r.ok, false, `${JSON.stringify(op)} should fail`); return r; };
+const text = (s, recent = '') => renderPrompt(s, { budget: 8000, recentText: recent }).text;
+const id = (s, name) => Object.values(s.places).find(p => p.name === name).id;
+
+test('opening hours: daytime, weekdays only, past midnight, 24h, private', () => {
+    const s = base();
+    assert.equal(openStatus(s, id(s, 'Pier café')).text, 'open now, closes 5:00 PM');
+    assert.equal(openStatus(s, id(s, 'Brass Rail')).text, 'closed now, opens 4:00 PM');
+    assert.equal(openStatus(s, id(s, 'Night Owl')).text, 'open 24 hours');
+    assert.match(openStatus(s, id(s, 'Pineglass Manor')).text, /private/);
+    // Brass Rail at 12:30 AM Tuesday: still open from Monday night
+    assert.equal(openStatus(s, id(s, 'Brass Rail'), '2026-10-06T00:30').text, 'open now, closes 1:00 AM');
+    // Temp desk on Saturday morning: closed until Monday
+    assert.equal(openStatus(s, id(s, 'Temp desk'), '2026-10-10T09:00').text, 'closed now, opens 8:00 AM Monday');
+    // Pier café after closing: opens tomorrow
+    assert.equal(openStatus(s, id(s, 'Pier café'), '2026-10-05T18:00').text, 'closed now, opens 7:00 AM tomorrow');
+    assert.throws(() => parseHours('whenever'), /Cannot read opening hours/);
+    no(s, { op: 'place.set', place: 'Pier café', hours: 'sometimes' });
+});
+
+test('the prompt shows hours for the place you are in and places just mentioned, nothing else', () => {
+    const s = base();
+    let t = text(s, 'Want to get a drink at the Brass Rail later?');
+    assert.match(t, /- Brass Rail \(Harbor Row\): closed now, opens 4:00 PM/);
+    assert.doesNotMatch(t, /Pier café/);
+    ok(s, { op: 'char.move', char: 'Robin', to: 'Pier café' });
+    ok(s, { op: 'char.move', char: 'Sam', to: 'Pier café' });
+    ok(s, { op: 'scene.set', location: 'Pier café' });
+    t = text(s);
+    assert.match(t, /- Here — Pier café \(Harbor Row\): open now, closes 5:00 PM/);
+});
+
+test('monthly bills become debts on their day; automatic payments come out of the account', () => {
+    const s = base();
+    ok(s, { op: 'bill.set', name: 'Internet', cents: 7900, day: 12, hour: 9 }, 'campaign');
+    ok(s, { op: 'bill.set', name: 'Phone plan', cents: 4500, day: 6, account: 'Robin checking', autopay: true }, 'campaign');
+    no(s, { op: 'bill.set', name: 'Gym', cents: 3000, day: 1 }); // the model cannot add bills
+    ok(s, { op: 'clock.advance', minutes: 24 * 60 }, 'user');      // Tue 9:30: phone plan paid
+    assert.equal(s.accounts['robin-checking'].cents, 13658 - 4500);
+    assert.ok(!Object.values(s.debts).some(d => d.name === 'Internet'));
+    ok(s, { op: 'clock.set', time: '2026-10-12T10:00' }, 'user');
+    const net = Object.values(s.debts).find(d => d.name === 'Internet');
+    assert.equal(net.cents, 7900);
+    assert.equal(net.due, '2026-10-12T09:00:00');
+    ok(s, { op: 'clock.set', time: '2026-11-12T10:00' }, 'user');   // a month later it adds up
+    assert.equal(Object.values(s.debts).find(d => d.name === 'Internet').cents, 15800);
+    assert.equal(s.accounts['robin-checking'].cents, 13658 - 4500 * 2);
+});
+
+test('orders: paid when ordered, arrive on their own as items at the door, then shown until taken in', () => {
+    const s = base();
+    ok(s, { op: 'order.add', items: ['Waterproof sheets', 'Ring light'], from: 'Byte Market', cents: 6400, account: 'Robin checking', arrives: '2026-10-07T14:00', to: 'Entry hall' });
+    assert.equal(s.accounts['robin-checking'].cents, 13658 - 6400);
+    assert.match(text(s), /Delivery on the way: Waterproof sheets, Ring light from Byte Market, arrives Wednesday, October 7, 2026, 2:00 PM \(in 2 days\)/);
+    no(s, { op: 'order.set', order: 'waterproof-sheets', status: 'arrived' });
+    no(s, { op: 'order.add', items: ['Lamp'], arrives: '2026-10-01T10:00' });
+    ok(s, { op: 'clock.set', time: '2026-10-07T15:00' }, 'user');
+    const it = Object.values(s.items).find(i => i.name === 'Ring light');
+    assert.equal(it.holder.type, 'place');
+    assert.equal(s.places[it.holder.ref].name, 'Entry hall');
+    assert.match(text(s), /Delivered and waiting at Entry hall: Waterproof sheets, Ring light from Byte Market/);
+    ok(s, { op: 'order.set', order: 'waterproof-sheets', status: 'received' });
+    assert.doesNotMatch(text(s), /Delivered and waiting/);
+});
+
+test('texts: future texts arrive on time; the AI sees its own unread texts but not the player\'s', () => {
+    const s = base();
+    ok(s, { op: 'text.add', from: 'Nina Park', to: 'Robin', text: 'Brunch Saturday? I need gossip.', at: '2026-10-05T11:00' }, 'campaign');
+    assert.doesNotMatch(text(s), /Nina/);
+    ok(s, { op: 'text.add', from: 'Marcus Reed', to: 'Sam', text: 'You alive?' });
+    let t = text(s);
+    assert.match(t, /Sam's phone has 1 unread text \(from Marcus Reed\); only Sam decides when to read them/);
+    assert.doesNotMatch(t, /You alive\?/);
+    ok(s, { op: 'clock.set', time: '2026-10-05T11:05' }, 'user');
+    t = text(s);
+    assert.match(t, /Unread text on Robin's phone from Nina Park \(11:00 AM\): "Brunch Saturday\? I need gossip\."/);
+    ok(s, { op: 'text.read', who: 'Robin' });
+    ok(s, { op: 'text.add', from: 'Robin', to: 'Nina Park', text: 'Yes. Bring the gossip.' });
+    t = text(s);
+    assert.doesNotMatch(t, /Unread text on Robin/);
+    assert.match(t, /Text Nina Park → Robin Hale \(11:00 AM\): "Brunch Saturday/);
+    assert.match(t, /Text Robin Hale → Nina Park \(11:05 AM\): "Yes\. Bring the gossip\."/);
+    no(s, { op: 'text.add', from: 'Robin', to: 'Nina Park', text: 'Yes. Bring the gossip.' }); // no duplicates
+});
+
+test('habits: counted per week, reset on Monday, never counted twice within the hour; player habits stay out', () => {
+    const s = base();
+    ok(s, { op: 'habit.set', id: 'robin-gym', who: 'Robin', what: 'gym', perWeek: 5 }, 'campaign');
+    ok(s, { op: 'habit.set', id: 'sam-weights', who: 'Sam', what: 'weights', perWeek: 3 }, 'campaign');
+    no(s, { op: 'habit.set', who: 'Robin', what: 'run' });
+    assert.match(text(s), /Robin's usual week: gym 0 of 5 this week. A real part of their life/);
+    assert.doesNotMatch(text(s), /weights/);
+    ok(s, { op: 'habit.done', habit: 'robin-gym' });
+    no(s, { op: 'habit.done', habit: 'robin-gym' });
+    ok(s, { op: 'clock.set', time: '2026-10-07T08:00' }, 'user');
+    ok(s, { op: 'habit.done', habit: 'robin-gym' });
+    assert.equal(habitCount(s, s.habits['robin-gym']), 2);
+    assert.match(text(s), /gym 2 of 5 this week/);
+    ok(s, { op: 'clock.set', time: '2026-10-12T08:00' }, 'user'); // next Monday
+    assert.equal(habitCount(s, s.habits['robin-gym']), 0);
+});
+
+test('habits with usual days and hours: a cue when it is time, none once done, and a note when falling behind', () => {
+    const s = base();
+    ok(s, { op: 'habit.set', id: 'robin-yoga', who: 'Robin', what: 'yoga', perWeek: 5, days: [1, 2, 3, 4, 5], hours: { from: 18, to: 20 } }, 'campaign');
+    ok(s, { op: 'clock.set', time: '2026-10-05T12:00' }, 'user');
+    assert.doesNotMatch(text(s), /usual time for Robin's yoga/);
+    assert.match(text(s), /yoga 0 of 5 this week \(weekdays 6 PM–8 PM\)/);
+    ok(s, { op: 'clock.set', time: '2026-10-05T18:15' }, 'user');
+    assert.match(text(s), /Routine \(their real routine; let it show\):\n- It is the usual time for Robin's yoga \(weekdays 6 PM–8 PM\); 0 of 5 this week\. Robin would normally go/);
+    ok(s, { op: 'habit.done', habit: 'robin-yoga' });
+    assert.doesNotMatch(text(s), /usual time for Robin's yoga/);
+    // Wednesday night, only 1 of 5 done and two weekdays left: behind.
+    ok(s, { op: 'clock.set', time: '2026-10-07T21:00' }, 'user');
+    assert.match(text(s), /Robin is behind this week on yoga \(1 of 5, 2 usual days left\)/);
+});
+
+test('campaign corrections reword a chat\u2019s starting limits and facts on refresh (store)', async () => {
+    const md = {};
+    globalThis.SillyTavern = { getContext: () => ({ chatMetadata: md, chat: [], extensionSettings: {}, saveSettingsDebounced() {}, saveMetadata: async () => {}, getCurrentChatId: () => 'x' }) };
+    const store = await import('../src/store.js');
+    const { buildBase: bb } = await import('../src/campaign.js');
+    const camp = { format: 'continuum-next/campaign@1', id: 'fix-test', title: 'Fix test', version: '1.0.0', start: { time: '2026-10-05T09:00', ops: [
+        { op: 'char.add', name: 'Robin Hale' }, { op: 'limit.set', who: 'Robin', text: 'No old wording here', firm: true }, { op: 'fact.add', text: 'Robin: No old wording here.', knownBy: 'all' }] } };
+    store.enable({ base: bb(camp), campaign: camp });
+    await store.refreshCampaign({ ...camp, version: '1.0.1', corrections: [{ from: 'No old wording here', to: 'New wording' }] });
+    const s = store.current().state;
+    assert.deepEqual(Object.values(s.limits).map(l => l.text), ['New wording']);
+    assert.ok(Object.values(s.facts).some(f => f.text === 'Robin: New wording.'));
+});

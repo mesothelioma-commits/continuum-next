@@ -1,0 +1,214 @@
+// Response style: presets, measurement of recent replies, and the guidance text
+// sent to the AI. Pure module. Only enumerated choices and bounded numbers
+// reach the prompt, never free text from the reply itself (except short repeated
+// phrases quoted back so the model can avoid them).
+
+export const CHOICES = {
+    description: ['Minimal', 'Light', 'Moderate', 'Detailed', 'Immersive'],
+    emotion: ['Understated', 'Natural', 'Expressive', 'Introspective'],
+    pace: ['Rapid', 'Natural', 'Deliberate', 'Slow'],
+    initiative: ['Reactive', 'Balanced', 'Proactive', 'Highly proactive'],
+    ending: ['Natural', 'Prefer actions or statements', 'Question when it fits', 'Leave an opening for the player'],
+};
+
+const P = (min, max, pmin, pmax, dialogue, description, emotion, pace = 'Natural', initiative = 'Balanced') =>
+    ({ min, max, pmin, pmax, dialogue, description, emotion, pace, initiative });
+
+export const PRESETS = {
+    Brief: P(60, 150, 1, 3, 60, 'Light', 'Natural', 'Rapid'),
+    Conversational: P(150, 250, 3, 5, 70, 'Moderate', 'Natural'),
+    Balanced: P(200, 320, 4, 6, 50, 'Moderate', 'Natural'),
+    Detailed: P(260, 380, 4, 7, 45, 'Detailed', 'Expressive', 'Deliberate'),
+    Extended: P(350, 550, 5, 9, 40, 'Immersive', 'Expressive', 'Deliberate'),
+    'Dialogue-heavy': P(150, 280, 3, 6, 80, 'Light', 'Natural'),
+};
+
+export function defaultStyle(preset = 'Balanced') {
+    const p = PRESETS[preset] ?? PRESETS.Balanced;
+    return {
+        enabled: true,
+        preset: PRESETS[preset] ? preset : 'Balanced',
+        ...p,
+        ending: 'Natural',
+        guardPlayer: true,
+        watchLength: true,
+        watchRepetition: true,
+        watchQuestions: true,
+        watchDialogue: true,
+        window: 5,
+        custom: '',
+        avoid: [],
+    };
+}
+
+const int = (v, lo, hi, d) => (Number.isFinite(+v) ? Math.min(hi, Math.max(lo, Math.round(+v))) : d);
+const pick = (v, list, d) => (list.includes(v) ? v : d);
+
+/** Coerce anything (old saves, campaign files, form input) into a valid style. */
+export function normalizeStyle(v = {}) {
+    const d = defaultStyle(v.preset);
+    const s = { ...d };
+    s.enabled = v.enabled !== false;
+    s.preset = PRESETS[v.preset] || v.preset === 'Custom' ? v.preset : d.preset;
+    s.min = int(v.min, 0, 2000, d.min);
+    s.max = int(v.max, 0, 3000, d.max);
+    if (s.max && s.min > s.max) [s.min, s.max] = [s.max, s.min];
+    s.pmin = int(v.pmin, 0, 30, d.pmin);
+    s.pmax = int(v.pmax, 0, 40, d.pmax);
+    if (s.pmax && s.pmin > s.pmax) [s.pmin, s.pmax] = [s.pmax, s.pmin];
+    s.dialogue = int(v.dialogue, 0, 100, d.dialogue);
+    for (const k of Object.keys(CHOICES)) s[k] = pick(v[k], CHOICES[k], d[k]);
+    for (const k of ['guardPlayer', 'watchLength', 'watchRepetition', 'watchQuestions', 'watchDialogue']) s[k] = v[k] === undefined ? d[k] : !!v[k];
+    s.window = int(v.window, 3, 20, 5);
+    s.custom = typeof v.custom === 'string' ? v.custom.slice(0, 600) : '';
+    s.avoid = phraseList(v.avoid);
+    return s;
+}
+
+/** Banned words/phrases: from a list or a comma/newline separated string. */
+export function phraseList(v) {
+    const list = Array.isArray(v) ? v : typeof v === 'string' ? v.split(/[,\n]/) : [];
+    return [...new Set(list.map(x => String(x).trim()).filter(x => x && x.length <= 60))].slice(0, 80);
+}
+
+export function applyPreset(style, preset) {
+    if (!PRESETS[preset]) return { ...style, preset: 'Custom' };
+    return { ...style, ...PRESETS[preset], preset };
+}
+
+// ---------- measurement ----------
+
+const WORD = /[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu;
+export const words = t => String(t ?? '').match(WORD) || [];
+const QUOTE = /["“”«»]([^"“”«»]{1,2000})["“”«»]/g;
+
+export function measureOne(text) {
+    const t = String(text ?? '').trim();
+    const n = words(t).length;
+    const paragraphs = t.split(/\n\s*\n|\n(?=\s*[*"“])/).map(x => x.trim()).filter(Boolean).length;
+    const spoken = [...t.matchAll(QUOTE)].map(m => m[1]).join(' ');
+    const dialogue = n ? Math.round(100 * words(spoken).length / n) : 0;
+    const closingQuestion = /\?["”*_)\s]*$/.test(t);
+    // sentence openings outside dialogue
+    const narration = t.replace(QUOTE, ' ').toLowerCase();
+    const openings = narration.split(/[.!?\n]+/).map(x => words(x)).filter(w => w.length >= 4).map(w => w.slice(0, 3).join(' '));
+    const grams = new Set();
+    const w = words(t.toLowerCase());
+    for (let i = 0; i + 5 <= w.length; i++) grams.add(w.slice(i, i + 5).join(' '));
+    // How spoken lines start: a one- or two-word opener ("Right.", "God.", "Okay so") said again and again.
+    const speech = [...t.matchAll(QUOTE)].map(m => m[1].trim());
+    const speechOpeners = speech.flatMap(q => q.split(/(?<=[.!?])\s+/).slice(0, 2)).map(x => /^([A-Za-z']+)[.,!—–-]/.exec(x)?.[1]?.toLowerCase()).filter(Boolean);
+    // Short action beats that come back ("she tips her head").
+    const beats = (t.match(/\*[^*]{4,60}\*/g) ?? []).map(b => words(b.toLowerCase()).slice(0, 4).join(' ')).filter(b => b.split(' ').length >= 3);
+    const british = (t.match(BRITISH) ?? []).map(x => x.toLowerCase());
+    return { words: n, paragraphs, dialogue, closingQuestion, openings, grams: [...grams], speechOpeners, beats, british };
+}
+
+// Common British words and phrasing, for stories set in the US (style text says American).
+const BRITISH = /\b(flat|mum|mate|brilliant|bloody|reckon|cheers|proper|fortnight|whilst|sorted|telly|quid|innit|knackered|loo|different to|losing the plot|mind you|queue|trousers|cuppa|rubbish|bin|garden|holiday|post office|uni|maths|pavement|lift|fancy|cheeky|lovely|ta)\b/gi;
+
+const COMMON = new Set(['she looks at him', 'he looks at her', 'she looks at you', 'for a moment', 'one of them']);
+
+/** Measure the last `window` replies and decide which corrections apply. */
+export function measure(replies, style, { never = [], american = false } = {}) {
+    const recentReplies = replies.slice(-style.window);
+    const rows = recentReplies.map(measureOne).filter(r => r.words > 0);
+    const cues = [];
+    // Banned phrases are checked from the first reply on.
+    if (style.avoid?.length) {
+        const low = recentReplies.slice(-3).join('\n').toLowerCase();
+        const used = style.avoid.filter(p => low.includes(p.toLowerCase()));
+        if (used.length) cues.push({ kind: 'avoid', text: `Recent replies used banned phrasing: ${used.map(p => `"${p}"`).join(', ')}. Do not use it again.` });
+    }
+    // Things a character would never say (quoted in their voice sheet), in recent dialogue.
+    if (never.length) {
+        const spoken = recentReplies.slice(-3).map(t => [...String(t).matchAll(QUOTE)].map(m => m[1]).join(' ').toLowerCase()).join('\n');
+        const hit = never.filter(n => new RegExp(`(^|[^\\p{L}])${n.phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\p{L}])`, 'u').test(spoken));
+        if (hit.length) cues.push({ kind: 'never', text: `Out of voice: recent dialogue had ${hit.slice(0, 4).map(n => `${n.who} saying "${n.phrase}"`).join(', ')}, which their voice sheet says they never say. Keep to the voice sheet.` });
+    }
+    if (rows.length < 3) return { rows, cues };
+    const recent = rows.slice(-3);
+    const avg = k => Math.round(recent.reduce((a, r) => a + r[k], 0) / recent.length);
+
+    if (style.watchLength && style.min && style.max) {
+        if (recent.every(r => r.words < style.min * 0.8)) cues.push({ kind: 'length', text: `Recent replies have run short (about ${avg('words')} words). Develop the moment more fully, toward ${style.min}–${style.max} words.` });
+        else if (recent.every(r => r.words > style.max * 1.25)) cues.push({ kind: 'length', text: `Recent replies have run long (about ${avg('words')} words). Tighten toward ${style.min}–${style.max} words.` });
+    }
+    if (style.watchQuestions && recent.every(r => r.closingQuestion)) {
+        cues.push({ kind: 'questions', text: 'The last several replies all ended on a question. End this one on an action, a statement or a moment instead.' });
+    }
+    if (style.watchDialogue) {
+        const d = avg('dialogue');
+        if (d < style.dialogue - 25) cues.push({ kind: 'dialogue', text: `Recent replies were mostly narration (about ${d}% dialogue). Let the characters talk more.` });
+        else if (d > style.dialogue + 25) cues.push({ kind: 'dialogue', text: `Recent replies were almost all dialogue (about ${d}%). Ground them with a little more action and setting.` });
+    }
+    if (style.watchRepetition) {
+        const count = (key) => {
+            const m = new Map();
+            for (const r of rows) for (const k of new Set(r[key])) m.set(k, (m.get(k) || 0) + 1);
+            return [...m].filter(([k, n]) => n >= 3 && !COMMON.has(k)).sort((a, b) => b[1] - a[1]).map(([k]) => k);
+        };
+        const openings = count('openings').slice(0, 4);
+        const phrases = count('grams').filter(g => !openings.some(o => g.startsWith(o))).slice(0, 4);
+        if (openings.length) cues.push({ kind: 'repetition', text: `Vary sentence openings; recent replies keep starting with: ${openings.map(o => `"${o}…"`).join(', ')}.` });
+        if (phrases.length) cues.push({ kind: 'repetition', text: `Avoid reusing these recent phrases: ${phrases.map(p => `"${p}"`).join(', ')}.` });
+        // Spoken tics: the same opener in most recent replies ("Right." every time).
+        const tics = count('speechOpeners').filter(w => !['i', 'you', 'we', 'it', 'the', 'a', 'and', 'but', 'so', 'yes', 'no', 'yeah'].includes(w)).slice(0, 4);
+        if (tics.length) cues.push({ kind: 'repetition', text: `In dialogue, stop opening lines with ${tics.map(w => `"${w[0].toUpperCase() + w.slice(1)}."`).join(', ')}: recent replies keep doing it, and it is turning into a verbal tic. Let each line start the way that character naturally would.` });
+        const beats = count('beats').slice(0, 3);
+        if (beats.length) cues.push({ kind: 'repetition', text: `The same gestures keep coming back (${beats.map(b => `"${b}…"`).join(', ')}). Use different body language, or none.` });
+    }
+    // Dialect drift: a US story whose characters start sounding British.
+    if (american || /american|\bus\b|u\.s\./i.test(`${style.custom ?? ''} ${style.description ?? ''}`)) {
+        const used = [...new Set(rows.slice(-style.window).flatMap(r => r.british ?? []))];
+        if (used.length >= 2) cues.push({ kind: 'dialect', text: `Keep American English: recent replies slipped into British words and phrasing (${used.slice(0, 6).map(w => `"${w}"`).join(', ')}). Use the American way of saying it ("apartment", "different from", "mom").` });
+    }
+    return { rows, cues };
+}
+
+// ---------- guidance ----------
+
+const DESC = {
+    Minimal: 'Minimal description; only what matters to the action.',
+    Light: 'Light description; a detail or two to ground the scene.',
+    Moderate: 'Moderate description of actions, setting and body language.',
+    Detailed: 'Detailed description of actions, setting, sensations and body language.',
+    Immersive: 'Rich, immersive sensory description.',
+};
+const EMO = {
+    Understated: 'Emotion shown through small actions and subtext rather than stated.',
+    Natural: 'Natural emotional expression.',
+    Expressive: 'Expressive emotion, clearly visible in voice and body.',
+    Introspective: 'Include the character’s inner thoughts and feelings.',
+};
+const PACE = {
+    Rapid: 'Keep the pace quick; cover one beat and hand back.',
+    Natural: 'Natural pacing.',
+    Deliberate: 'Deliberate pacing; let moments breathe.',
+    Slow: 'Slow pacing; stay inside the current moment, do not skip ahead.',
+};
+const INIT = {
+    Reactive: 'Characters mostly respond to the player rather than steering the scene.',
+    Balanced: 'Characters respond and occasionally bring up their own ideas.',
+    Proactive: 'Characters pursue their own goals and introduce ideas or complications.',
+    'Highly proactive': 'Characters actively drive the scene with their own goals, plans and surprises.',
+};
+const END = {
+    Natural: '',
+    'Prefer actions or statements': 'End on an action or statement rather than a question.',
+    'Question when it fits': 'A closing question is fine when it fits naturally.',
+    'Leave an opening for the player': 'End at a natural point where the player can respond.',
+};
+
+export function renderStyle(style, { playerName = '', cues = [] } = {}) {
+    if (!style?.enabled) return '';
+    const lines = [];
+    if (style.min && style.max) lines.push(`Length: about ${style.min}–${style.max} words${style.pmin && style.pmax ? ` in ${style.pmin}–${style.pmax} paragraphs` : ''}.`);
+    lines.push(`Dialogue: roughly ${style.dialogue}% of the reply is spoken dialogue.`);
+    lines.push(DESC[style.description], EMO[style.emotion], PACE[style.pace], INIT[style.initiative], END[style.ending]);
+    if (style.guardPlayer && playerName) lines.push(`Never write ${playerName}'s actions, dialogue, thoughts or decisions; only react to what ${playerName} has done.`);
+    if (style.avoid?.length) lines.push(`Never use these words or phrases: ${style.avoid.join(', ')}.`);
+    if (style.custom) lines.push(style.custom);
+    for (const c of cues) lines.push(`Correction: ${c.text}`);
+    return `[Reply style]\n${lines.filter(Boolean).join('\n')}`;
+}

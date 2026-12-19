@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Continuum Next campaign",
+  "description": "A data-only campaign module. The engine validates every op when the campaign is imported; this schema checks the outer shape for editors.",
+  "type": "object",
+  "required": ["format", "id", "title", "version"],
+  "properties": {
+    "format": { "const": "continuum-next/campaign@1" },
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,63}$" },
+    "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "world": {
+      "description": "The world this campaign is set in: its id, and the oldest version it works with.",
+      "type": "object",
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,63}$" },
+        "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" }
+      }
+    },
+    "author": { "type": "string", "maxLength": 20000 },
+    "description": { "type": "string", "maxLength": 20000 },
+    "promptNotes": { "type": "string", "maxLength": 20000, "description": "Sent with every reply." },
+    "extractionNotes": { "type": "string", "maxLength": 20000, "description": "Sent to the tracker." },
+    "start": {
+      "type": "object",
+      "properties": {
+        "time": { "type": "string", "description": "Story start, e.g. 2026-10-05T09:15" },
+        "ops": { "type": "array", "items": { "$ref": "#/$defs/op" } }
+      }
+    },
+    "actions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "label"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,63}$" },
+          "label": { "type": "string", "minLength": 1, "maxLength": 40 },
+          "minutes": { "type": "number", "minimum": 0, "maximum": 1440 },
+          "draft": { "type": "string", "maxLength": 1000 },
+          "ops": { "type": "array", "items": { "$ref": "#/$defs/op" } }
+        }
+      }
+    },
+    "rules": { "type": "array", "items": { "type": "object" } },
+    "macros": { "type": "array", "items": { "type": "object", "properties": { "cooldown": { "type": "number", "minimum": 0, "maximum": 10080 } } } },
+    "capacity": { "type": "object" },
+    "style": { "type": "object" }
+  },
+  "$defs": {
+    "op": {
+      "type": "object",
+      "required": ["op"],
+      "properties": { "op": { "type": "string", "pattern": "^[a-z]+(\\.[a-zA-Z]+)?$" } }
+    }
+  }
+}

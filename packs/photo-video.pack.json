@@ -1,0 +1,543 @@
+{
+  "format": "continuum-next/pack@1",
+  "id": "photo-video",
+  "title": "Photo and video gear",
+  "version": "1.0.0",
+  "describe": "Creator gear: a tripod with a phone clamp, a ring light, a portable hard drive, a used mirrorless camera and a microphone kit, each with wearing parts, symptoms and failures; and ten skilled jobs (lighting, framing, photo sets, handheld filming, audio, editing, color, blurring faces or tattoos, retouching, exporting) settled by skill against difficulty. Uses the skills photography, film, editing, lighting and audio. Bind it in the campaign with gear.fit on the gear they own.",
+  "ops": [
+    {
+      "op": "gear.define",
+      "id": "tripod",
+      "name": "Tripod",
+      "kind": "camera support",
+      "words": [
+        "tripod",
+        "phone clamp",
+        "phone mount"
+      ],
+      "stats": [],
+      "parts": [
+        {
+          "id": "locks",
+          "name": "Leg locks",
+          "by": "uses",
+          "life": 800,
+          "symptom": "a leg lock slips: the shot sags slowly unless it is tightened hard",
+          "failure": "a leg lock has cracked: one leg will not hold its height",
+          "fix": {
+            "work": "replace the tripod",
+            "hours": 0.1,
+            "partsCents": 3500,
+            "shopCents": 3500,
+            "skill": "",
+            "difficulty": 0,
+            "tools": "nothing"
+          },
+          "failRate": 0.5
+        },
+        {
+          "id": "clamp",
+          "name": "Phone clamp",
+          "by": "uses",
+          "life": 600,
+          "symptom": "the phone clamp spring is weak: the phone tilts in landscape",
+          "failure": "the phone clamp has snapped",
+          "fix": {
+            "work": "new phone clamp",
+            "hours": 0.1,
+            "partsCents": 1200,
+            "shopCents": 1200,
+            "skill": "",
+            "difficulty": 0,
+            "tools": "nothing"
+          },
+          "blocks": true,
+          "failRate": 0.6
+        }
+      ],
+      "describe": "A budget tripod with a phone clamp: each setup counts as a use (gear.use uses)."
+    },
+    {
+      "op": "gear.define",
+      "id": "ring-light",
+      "name": "Ring light",
+      "kind": "light",
+      "words": [
+        "ring light",
+        "ring-light",
+        "ringlight",
+        "lighting",
+        "catchlight"
+      ],
+      "stats": [],
+      "parts": [
+        {
+          "id": "leds",
+          "name": "LEDs",
+          "by": "hours",
+          "life": 15000,
+          "symptom": "a few LEDs have dimmed: the ring lights unevenly and casts a slight green tint",
+          "failure": "a section of the ring is dead: a dark arc in every catchlight",
+          "fix": {
+            "work": "replace the ring light",
+            "hours": 0.1,
+            "partsCents": 4000,
+            "shopCents": 4000,
+            "skill": "",
+            "difficulty": 0,
+            "tools": "nothing"
+          },
+          "failRate": 0.3
+        },
+        {
+          "id": "cable",
+          "name": "USB cable and switch",
+          "by": "days",
+          "life": 1460,
+          "symptom": "it flickers when the cable is touched",
+          "failure": "it will not turn on",
+          "fix": {
+            "work": "replace the cable and switch",
+            "hours": 0.5,
+            "partsCents": 800,
+            "shopCents": 2500,
+            "skill": "soldering",
+            "difficulty": 15,
+            "tools": "a soldering iron and heat-shrink"
+          },
+          "blocks": true,
+          "failRate": 0.5
+        },
+        {
+          "id": "clamp",
+          "name": "Stand clamp",
+          "by": "uses",
+          "life": 700,
+          "symptom": "the clamp droops: the light slowly tips forward",
+          "failure": "the clamp has stripped: the light will not stay up",
+          "fix": {
+            "work": "new light stand",
+            "hours": 0.1,
+            "partsCents": 2000,
+            "shopCents": 2000,
+            "skill": "",
+            "difficulty": 0,
+            "tools": "nothing"
+          },
+          "failRate": 0.5
+        }
+      ],
+      "describe": "A small USB ring light on a stand: hours lit (gear.use hours), setups (gear.use uses)."
+    },
+    {
+      "op": "gear.define",
+      "id": "portable-drive",
+      "name": "Portable hard drive",
+      "kind": "storage",
+      "words": [
+        "external drive",
+        "external disk",
+        "hard drive",
+        "backup",
+        "back up",
+        "footage",
+        "storage",
+        "transfer",
+        "copy the files"
+      ],
+      "stats": [
+        {
+          "id": "free",
+          "name": "Space free",
+          "unit": "GB",
+          "max": 1000,
+          "min": 0,
+          "low": 100
+        }
+      ],
+      "parts": [
+        {
+          "id": "drive",
+          "name": "Drive mechanism",
+          "by": "hours",
+          "life": 20000,
+          "symptom": "it clicks now and then and copies stall",
+          "failure": "the drive is not recognized: anything only on it is gone",
+          "fix": {
+            "work": "replace the drive",
+            "hours": 0.2,
+            "partsCents": 6000,
+            "shopCents": 6000,
+            "skill": "",
+            "difficulty": 0,
+            "tools": "nothing"
+          },
+          "failRate": 0.35
+        },
+        {
+          "id": "cable",
+          "name": "USB cable",
+          "by": "days",
+          "life": 1460,
+          "symptom": "it disconnects if the cable is nudged mid-copy",
+          "failure": "the cable has failed: the drive will not mount",
+          "fix": {
+            "work": "new USB cable",
+            "hours": 0.1,
+            "partsCents": 900,
+            "shopCents": 900,
+            "skill": "",
+            "difficulty": 0,
+            "tools": "nothing"
+          },
+          "blocks": true,
+          "failRate": 0.5
+        }
+      ],
+      "describe": "A 1 TB portable hard drive: hours spinning (gear.use hours); the space free is a reading (gear.set stats free). About 1 GB per minute of 1080p phone video, 3–4 GB per minute of 4K."
+    },
+    {
+      "op": "gear.define",
+      "id": "mirrorless-camera",
+      "name": "Mirrorless camera",
+      "kind": "camera",
+      "words": [
+        "camera",
+        "mirrorless",
+        "lens",
+        "shutter",
+        "sensor",
+        "sd card",
+        "viewfinder",
+        "autofocus"
+      ],
+      "stats": [
+        {
+          "id": "card",
+          "name": "SD card free",
+          "unit": "GB",
+          "max": 128,
+          "min": 0,
+          "low": 10
+        }
+      ],
+      "parts": [
+        {
+          "id": "shutter",
+          "name": "Shutter",
+          "by": "uses",
+          "life": 100000,
+          "symptom": "the shutter sounds a little rough",
+          "failure": "the shutter has failed: error on every shot",
+          "fix": {
+            "work": "replace the shutter",
+            "hours": 2,
+            "partsCents": 18000,
+            "shopCents": 35000,
+            "skill": "photography",
+            "difficulty": 80,
+            "tools": "a camera repair bench (a shop job)"
+          },
+          "failRate": 0.3
+        },
+        {
+          "id": "sensor",
+          "name": "Sensor dust",
+          "by": "days",
+          "life": 120,
+          "symptom": "dust spots show in skies and walls at small apertures",
+          "failure": "dark spots on every frame",
+          "fix": {
+            "work": "clean the sensor",
+            "hours": 0.5,
+            "partsCents": 1500,
+            "shopCents": 6000,
+            "skill": "photography",
+            "difficulty": 45,
+            "tools": "a sensor swab kit and a blower"
+          },
+          "failRate": 0.4
+        },
+        {
+          "id": "battery",
+          "name": "Battery",
+          "by": "uses",
+          "life": 400,
+          "symptom": "the battery drains in about forty minutes of video",
+          "failure": "the battery will not hold a charge",
+          "fix": {
+            "work": "new battery",
+            "hours": 0.1,
+            "partsCents": 4500,
+            "shopCents": 4500,
+            "skill": "",
+            "difficulty": 0,
+            "tools": "nothing"
+          },
+          "failRate": 0.5
+        },
+        {
+          "id": "card",
+          "name": "SD card",
+          "by": "days",
+          "life": 1460,
+          "symptom": "the card throws the odd write error",
+          "failure": "card error: the last clips are corrupt",
+          "fix": {
+            "work": "new SD card",
+            "hours": 0.1,
+            "partsCents": 2500,
+            "shopCents": 2500,
+            "skill": "",
+            "difficulty": 0,
+            "tools": "nothing"
+          },
+          "failRate": 0.4
+        }
+      ],
+      "describe": "A used mirrorless camera: shots and battery charges are uses (gear.use uses); the sensor gathers dust with time."
+    },
+    {
+      "op": "gear.define",
+      "id": "microphone-kit",
+      "name": "Microphone kit",
+      "kind": "audio",
+      "words": [
+        "mic",
+        "microphone",
+        "lav",
+        "lavalier",
+        "audio"
+      ],
+      "stats": [],
+      "parts": [
+        {
+          "id": "cable",
+          "name": "Mic cable",
+          "by": "uses",
+          "life": 500,
+          "symptom": "it crackles when the cable moves",
+          "failure": "it cuts out: no sound",
+          "fix": {
+            "work": "repair the cable",
+            "hours": 0.5,
+            "partsCents": 500,
+            "shopCents": 2500,
+            "skill": "soldering",
+            "difficulty": 20,
+            "tools": "a soldering iron, heat-shrink and wire strippers"
+          },
+          "failRate": 0.5
+        },
+        {
+          "id": "windscreen",
+          "name": "Foam windscreen",
+          "by": "days",
+          "life": 365,
+          "symptom": "the foam is crumbling: breathy pops on every p and b",
+          "failure": "the foam is gone: harsh pops and breath noise",
+          "fix": {
+            "work": "new windscreens",
+            "hours": 0.1,
+            "partsCents": 600,
+            "shopCents": 600,
+            "skill": "",
+            "difficulty": 0,
+            "tools": "nothing"
+          },
+          "failRate": 0.5
+        }
+      ],
+      "describe": "A lavalier or phone microphone kit: each session is a use (gear.use uses)."
+    },
+    {
+      "op": "task.define",
+      "id": "light-setup",
+      "name": "Set up lighting for a shoot",
+      "skill": "lighting",
+      "difficulty": 25,
+      "hours": 0.5,
+      "tools": "the lights they have",
+      "partsCents": 0,
+      "good": "even, flattering light with no harsh shadows",
+      "botched": "shadows under the eyes and a hot spot on the skin until someone moves the light",
+      "words": [
+        "set up the light",
+        "set up lighting",
+        "lighting",
+        "ring light",
+        "key light"
+      ]
+    },
+    {
+      "op": "task.define",
+      "id": "frame-shot",
+      "name": "Frame and focus the shot",
+      "skill": "photography",
+      "difficulty": 15,
+      "hours": 0.1,
+      "tools": "a camera or phone",
+      "partsCents": 0,
+      "good": "sharp, well framed, nothing important cut off",
+      "botched": "focus hunts and the frame cuts off the top of a head; it needs reframing",
+      "words": [
+        "framing",
+        "frame the shot",
+        "camera angle",
+        "in focus",
+        "out of focus"
+      ]
+    },
+    {
+      "op": "task.define",
+      "id": "photo-set",
+      "name": "Shoot a photo set",
+      "skill": "photography",
+      "difficulty": 20,
+      "hours": 1,
+      "tools": "a camera or phone",
+      "partsCents": 0,
+      "good": "a handful of keepers with real life in them",
+      "botched": "mostly soft or awkward frames; one or two are usable",
+      "words": [
+        "photo set",
+        "photoshoot",
+        "photo shoot",
+        "take photos",
+        "take pictures"
+      ]
+    },
+    {
+      "op": "task.define",
+      "id": "handheld",
+      "name": "Film handheld",
+      "skill": "film",
+      "difficulty": 30,
+      "hours": 0.25,
+      "tools": "a camera or phone",
+      "partsCents": 0,
+      "good": "steady, smooth footage",
+      "botched": "shaky footage that is hard to watch in places",
+      "words": [
+        "handheld",
+        "hand-held",
+        "pov",
+        "filming by hand"
+      ]
+    },
+    {
+      "op": "task.define",
+      "id": "audio",
+      "name": "Record clean audio",
+      "skill": "audio",
+      "difficulty": 30,
+      "hours": 0.25,
+      "tools": "a microphone or phone",
+      "partsCents": 0,
+      "good": "clear voices with no hum or echo",
+      "botched": "room echo and a fridge hum under everything",
+      "words": [
+        "record audio",
+        "audio",
+        "sound check",
+        "mic check"
+      ]
+    },
+    {
+      "op": "task.define",
+      "id": "edit-video",
+      "name": "Edit a video (cut, trim, titles)",
+      "skill": "editing",
+      "difficulty": 25,
+      "hours": 3,
+      "tools": "a computer and the editing software",
+      "partsCents": 0,
+      "good": "a tight, watchable cut",
+      "botched": "a jump cut in the wrong place and audio drifting out of sync in one stretch; it needs another pass",
+      "words": [
+        "edit",
+        "editing",
+        "cut the video",
+        "timeline",
+        "rough cut"
+      ]
+    },
+    {
+      "op": "task.define",
+      "id": "color",
+      "name": "Color-correct footage",
+      "skill": "editing",
+      "difficulty": 40,
+      "hours": 1,
+      "tools": "a computer and the editing software",
+      "partsCents": 0,
+      "good": "natural skin tones that match from shot to shot",
+      "botched": "skin goes orange in one shot and grey in the next",
+      "words": [
+        "color correct",
+        "color-correct",
+        "color grade",
+        "grading",
+        "white balance"
+      ]
+    },
+    {
+      "op": "task.define",
+      "id": "blur",
+      "name": "Blur a face or tattoo through an edit",
+      "skill": "editing",
+      "difficulty": 45,
+      "hours": 1,
+      "tools": "a computer and the editing software",
+      "partsCents": 0,
+      "good": "the blur tracks cleanly through every movement",
+      "botched": "the blur slips for a few frames and what it hides shows",
+      "words": [
+        "blur",
+        "pixelate",
+        "censor",
+        "hide the tattoo",
+        "hide her face",
+        "hide his face"
+      ]
+    },
+    {
+      "op": "task.define",
+      "id": "retouch",
+      "name": "Retouch photos",
+      "skill": "photography",
+      "difficulty": 35,
+      "hours": 1.5,
+      "tools": "a computer and photo software",
+      "partsCents": 0,
+      "good": "clean, natural-looking edits",
+      "botched": "over-smoothed skin that looks plastic",
+      "words": [
+        "retouch",
+        "touch up",
+        "lightroom",
+        "photoshop"
+      ]
+    },
+    {
+      "op": "task.define",
+      "id": "export",
+      "name": "Export and back up a video",
+      "skill": "editing",
+      "difficulty": 10,
+      "hours": 0.5,
+      "tools": "a computer and the drive",
+      "partsCents": 0,
+      "good": "exported cleanly and copied to the drive",
+      "botched": "the export fails partway and has to run again",
+      "words": [
+        "export",
+        "render",
+        "back it up",
+        "upload"
+      ]
+    }
+  ],
+  "extractionNotes": "Shoots: each time the tripod or ring light is set up is gear.use uses 1 on it; hours a light is actually on, a drive copying or a camera filming are gear.use hours. A space or card reading the text states is gear.set stats (free or card, in GB). One of the listed skilled jobs actually done (lighting set up, a video edited, a blur done) is task.do; do not add skill.practice for it.",
+  "promptNotes": "Creator gear behaves as its readings say: a slipping tripod sags, a dim ring light tints, a nearly full drive cannot take a long shoot. A skilled job listed as settled goes the way it says."
+}

@@ -1,0 +1,269 @@
+# Operation reference
+
+Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.45.2). Do not edit by hand: change the code or its doc comments and regenerate.
+
+Every change to the story state is an **op**: a JSON object with an `"op"` name and fields. Campaigns, packs, buttons, hand edits and the AI tracker all send ops, and `applyOp` in `src/state/ops.js` validates each one before it changes anything. See [ARCHITECTURE.md](ARCHITECTURE.md) for how ops flow, and [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) for worked examples of most of them.
+
+Columns:
+- **Fields**: the fields the op's code reads. Not all are required; the examples in the authoring guide show typical use.
+- **AI may send**: whether the tracking model may propose it. Ops marked "no" are for campaigns, packs, buttons and hand edits only; the tracker's proposals of them are refused.
+- **Guide**: whether [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) has an example.
+
+152 ops in 21 modules; 110 may be sent by the AI tracker.
+
+## `src/state/ops.js`
+
+| Op | Fields | AI may send | Guide | What it does |
+|---|---|---|---|---|
+| `clock.advance` | `minutes` | yes | yes |  |
+| `clock.set` | `time` | yes | yes |  |
+| `clock.pause` | `paused` | no | yes |  |
+| `weather.set` | `text` | yes | yes |  |
+| `place.add` | `name`, `id`, `parent`, `kind`, `detail`, `hours` | yes | yes |  |
+| `place.set` | `place`, `name`, `detail`, `kind`, `hours`, `parent` | yes | yes |  |
+| `place.remove` | `place` | no | yes |  |
+| `scene.set` | `location`, `summary` | yes | yes |  |
+| `char.add` | `name`, `id`, `player`, `location` | yes | yes |  |
+| `char.set` | `char`, `name`, `player`, `appearance`, `posture`, `activity`, `location` | yes | yes |  |
+| `char.move` | `char`, `to`, `posture` | yes | yes |  |
+| `char.remove` | `char` | no | yes |  |
+| `item.add` | `name`, `wornBy`, `carriedBy`, `condition`, `id`, `kind`, `detail`, `owner`, `qty` | yes | yes |  |
+| `item.move` | `from`, `wornBy`, `carriedBy`, `item` | yes | yes |  |
+| `item.set` | `item`, `name`, `owner`, `qty` | yes | yes |  |
+| `item.remove` | `item` | yes | yes |  |
+| `meter.define` | `name`, `id`, `min`, `max`, `scope`, `rest`, `decayPerHour`, `unit`, `hidden`, `private`, `bands`, `describe`, `holdDuring` | no | yes |  |
+| `meter.add` | `meter`, `owner`, `delta` | yes | yes |  |
+| `meter.set` | `meter`, `owner`, `value` | yes | yes |  |
+| `account.add` | `name`, `id`, `owner`, `cents` | no | yes |  |
+| `account.set` | `account`, `name`, `cents`, `owner` | no | yes |  |
+| `money.tx` | `account`, `cents`, `memo` | yes | yes |  |
+| `debt.set` | `debt`, `cents`, `due`, `owner`, `name` | yes | yes |  |
+| `debt.remove` | `debt` | no | yes |  |
+| `rel.set` | `from`, `to`, `summary`, `values` | yes | yes |  |
+| `rel.add` | `from`, `to`, `key`, `delta` | yes | yes |  |
+| `fact.add` | `text`, `id`, `knownBy`, `tags`, `keys`, `about`, `zone` | yes | yes |  |
+| `fact.reveal` | `fact`, `to` | yes | yes |  |
+| `fact.set` | `fact`, `text`, `knownBy`, `keys` | no | yes |  |
+| `fact.remove` | `fact` | no | yes |  |
+| `thread.add` | `title`, `id`, `detail`, `kind` | yes | yes |  |
+| `thread.set` | `thread`, `status`, `detail`, `title` | yes | yes |  |
+| `event.add` | `title`, `at`, `id`, `detail` | yes | yes |  |
+| `event.set` | `event`, `status`, `at`, `detail`, `title` | yes | yes |  |
+| `memory.add` | `text`, `weight` | yes | yes |  |
+| `memory.remove` | `memory` | no | yes |  |
+| `deal.propose` | `title`, `by`, `with`, `id`, `terms` | yes | yes |  |
+| `deal.respond` | `deal`, `who`, `answer`, `note` | yes | yes |  |
+| `deal.withdraw` | `deal`, `who`, `note` | yes | yes |  |
+| `deal.terms` | `deal`, `by`, `add`, `remove` | yes | yes |  |
+| `deal.close` | `deal`, `status` | yes | yes |  |
+| `deal.reopen` | `deal` | no | yes |  |
+| `limit.set` | `who`, `text`, `firm` | yes | yes |  |
+| `limit.remove` | `limit` | no | yes |  |
+| `capacity.set` | `when` | no | — |  |
+| `rule.set` | `rule`, `enabled` | no | — |  |
+| `notes.set` | `text` | no | yes |  |
+
+## `src/state/production.js`
+
+| Op | Fields | AI may send | Guide | What it does |
+|---|---|---|---|---|
+| `outlet.add` | `name`, `id`, `registered`, `handle`, `feePct`, `holdHours`, `settleHour`, `minPayoutCents`, `payoutAccount`, `priceCents`, `detail`, `metrics` | no | yes |  |
+| `outlet.set` | `outlet`, `registered`, `handle`, `priceCents`, `autoPromote`, `subPriceCents`, `feePct`, `holdHours`, `settleHour`, `minPayoutCents`, `payoutAccount` | yes | yes |  |
+| `outlet.metric` | `outlet`, `key`, `value`, `delta` | yes | yes |  |
+| `project.add` | `title`, `id`, `stage`, `kind`, `participants`, `deal`, `notes`, `script` | yes | yes |  |
+| `project.set` | `project`, `title`, `priceCents`, `notes`, `script`, `access`, `kind`, `deal`, `participants`, `stage` | yes | yes |  |
+| `project.record` | `on`, `project`, `title`, `kind` | yes | yes |  |
+| `project.asset` | `project`, `kind`, `label`, `detail` | yes | yes |  |
+| `project.release` | `project`, `outlet`, `access`, `priceCents`, `title` | yes | yes |  |
+| `promo.run` | `outlet`, `project`, `sites`, `by` | yes | yes | Posts on other sites point people to a release (default: the newest one). |
+| `sale.record` | `project`, `outlet`, `count`, `priceCents`, `memo` | yes | yes |  |
+| `outlet.payout` | `outlet` | no | yes |  |
+
+## `src/state/knowledge.js`
+
+| Op | Fields | AI may send | Guide | What it does |
+|---|---|---|---|---|
+| `belief.set` | `who`, `text`, `belief`, `certainty`, `source`, `wrong`, `truth`, `fact` | yes | yes |  |
+| `belief.drop` | `who`, `belief` | yes | yes |  |
+| `fact.change` | `fact`, `text`, `toldTo` | yes | yes | A fact changed. Only `toldTo` (default: everyone present) learn the new version. |
+| `belief.confirm` | `who`, `belief` | yes | yes | The belief turns out true and is now known: it becomes (or joins) a fact. |
+
+## `src/state/bonds.js`
+
+| Op | Fields | AI may send | Guide | What it does |
+|---|---|---|---|---|
+| `milestone.config` | `track`, `watch` | no | yes | Campaign or hand: the status track and the firsts the tracker should watch for. |
+| `rel.status` | `status`, `because`, `declared`, `since` | yes | yes |  |
+| `milestone.add` | `what`, `before`, `at`, `when` | yes | yes |  |
+| `milestone.remove` | `what` | no | — |  |
+| `drive.set` | `who`, `drive`, `name`, `remove`, `level`, `grow`, `floor`, `act` | no | yes | Campaign or hand: define a drive. |
+| `drive.shift` | `who`, `drive`, `delta`, `why` | yes | yes | A drive is fed (negative) or stirred up (positive) by what happened. |
+
+## `src/state/marketing.js`
+
+| Op | Fields | AI may send | Guide | What it does |
+|---|---|---|---|---|
+| `marketing.config` | `outlet`, `off`, `sites`, `default`, `ads`, `phrases` | no | yes | Campaign or hand: known sites, ad products, post phrases. |
+| `ads.set` | `outlet`, `on`, `auto`, `account` | yes | yes | Opt in or out of paid ads (any time), choose which run on every release, and the account that pays. |
+| `ad.run` | `outlet`, `ad`, `project` | yes | yes | Buy one ad now (paid ads must be switched on). Default: the newest release. |
+
+## `src/state/body.js`
+
+| Op | Fields | AI may send | Guide | What it does |
+|---|---|---|---|---|
+| `upkeep.config` | `rules`, `sleep` | no | yes |  |
+| `mark.add` | `where`, `on`, `what`, `hours`, `clearedBy` | yes | yes |  |
+| `mark.clear` | `mark`, `on`, `by`, `what`, `where` | yes | yes |  |
+| `cycle.set` | `cycle`, `day1`, `length`, `private`, `owner`, `name`, `phases`, `id` | no | yes |  |
+| `cycle.start` | `cycle`, `owner` | yes | yes |  |
+| `trait.set` | `who`, `group`, `name`, `value`, `keys`, `zone`, `shared` | yes | yes |  |
+| `trait.remove` | `who`, `group`, `name`, `id` | no | yes |  |
+| `macro` | `id` | yes | yes |  |
+
+## `src/state/games.js`
+
+| Op | Fields | AI may send | Guide | What it does |
+|---|---|---|---|---|
+| `game.hand` | `game`, `summary`, `winners`, `stake` | no | — | The line the button puts into the player's message. */ export function handLine(result, stake) { return `[Cards dealt by the table, fixed: ${result.summary}${stake ? ` Stake: ${stake}.` : ''}]`; } export const GAME_OPS = { /** Record a hand the player dealt with the button. Never from automatic tracking. |
+
+## `src/state/cityops.js`
+
+| Op | Fields | AI may send | Guide | What it does |
+|---|---|---|---|---|
+| `city.event` | `text`, `place`, `at`, `from` | yes | yes | A noticeable public happening in the city: a closure, an opening, a fire, a festival. |
+
+## `src/state/residents.js`
+
+| Op | Fields | AI may send | Guide | What it does |
+|---|---|---|---|---|
+| `resident.add` | `name`, `id`, `inWorld` | yes | yes | A person who lives in the world. The tracker adds people the story introduces who could be met again. |
+| `resident.set` | `resident`, `routine`, `ties`, `about`, `name` | yes | yes |  |
+| `resident.note` | `resident`, `text`, `at`, `from` | yes | yes | Something noticeable that happened to or about a resident: they remember it, and so does the world. |
+
+## `src/state/economy.js`
+
+| Op | Fields | AI may send | Guide | What it does |
+|---|---|---|---|---|
+| `venue.offer` | `place`, `item`, `cents`, `remove`, `note` | yes | yes | A price the story establishes at a venue ("a pint is $8 here"). cents null removes it. |
+| `venue.set` | `place`, `priceLevel` | yes | yes |  |
+| `price.set` | `item`, `cents`, `remove`, `per`, `note`, `where` | yes | yes | A typical price around town: rent, a coffee, a ferry fare. |
+| `job.add` | `title`, `place`, `id`, `payCents`, `shiftHours`, `schedule`, `about`, `payday`, `open` | yes | yes | A job going in the world (a posting, an offer, an agency's standing work). |
+| `job.set` | `job`, `title`, `payCents`, `shiftHours`, `payday`, `open` | yes | yes |  |
+| `job.take` | `job`, `who`, `account` | yes | yes | Someone is hired. |
+| `job.leave` | `job`, `who` | yes | yes |  |
+| `job.shift` | `job`, `who`, `hours` | yes | yes | A shift actually worked. Pay goes in now, or on Friday's payday for weekly jobs. |
+
+## `src/state/calendar.js`
+
+| Op | Fields | AI may send | Guide | What it does |
+|---|---|---|---|---|
+| `calendar.add` | `title`, `when`, `id`, `place`, `from`, `to`, `about`, `price` | yes | yes | A public event: recurring or once. |
+| `calendar.set` | `event`, `off`, `cancel`, `when`, `about`, `place` | yes | yes | Change an event, call off one date, or end it. |
+| `climate.set` | `months`, `seed` | no | yes | Monthly normals: { "10": { high: 59, low: 47, rain: 0.55, note: "..." } } (°F, chance of rain). |
+| `news.add` | `headline`, `text`, `at`, `place`, `from` | yes | yes | A local news story. |
+
+## `src/state/citylife.js`
+
+| Op | Fields | AI may send | Guide | What it does |
+|---|---|---|---|---|
+| `citylife.start` | `since`, `off`, `trips`, `rate` | no | yes | A Monday 00:00 on or before t. */ function mondayOf(t) { const d = new Date(toMs(t)); const back = (d.getUTCDay() + 6) % 7; return addMinutes(`${String(t).slice(0, 10)}T00:00:00`, -back * 1440); } function worldKey(s) { return s.campaign?.world?.id ?? s.campaign?.id ?? 'world'; } export const CITYLIFE_OPS = { /** The world says from when its city has a life (and may name trips its people take). |
+
+## `src/state/fluids.js`
+
+| Op | Fields | AI may send | Guide | What it does |
+|---|---|---|---|---|
+| `fluid.set` | `who`, `kind`, `typical`, `low`, `high`, `label`, `recoverHours`, `bladder`, `dryHours`, `dries`, `verb`, `often` | no | yes |  |
+| `fluid.release` | `who`, `kind`, `ml`, `where`, `on`, `clearedBy` | yes | yes | Someone releases a fluid onto a person, thing or place. ml only when the story states it. |
+
+## `src/state/voice.js`
+
+| Op | Fields | AI may send | Guide | What it does |
+|---|---|---|---|---|
+| `voice.set` | `who`, `clear`, `dialect`, `manner`, `names`, `upset`, `phrases`, `never`, `examples` | no | yes | { who, dialect?, manner?, names?, upset?, phrases?[], never?[], examples?[], clear? } |
+
+## `src/state/gear.js`
+
+| Op | Fields | AI may send | Guide | What it does |
+|---|---|---|---|---|
+| `gear.define` | `id`, `stats`, `parts`, `name`, `kind`, `economy`, `fuelStat`, `fuelPrice`, `describe`, `words`, `alwaysOn` | no | yes | { id, name, kind?, stats:[{id,name,unit,max?,min?,fuel?}], parts:[{id,name,by,life,warnAt?,failAt?,symptom?,failure?,blocks?,fix:{work,hours,partsCents,shopCents,skill,difficulty,tools}}], economy?:{city,highway}, fuelStat? } |
+| `gear.fit` | `item`, `profile`, `stats`, `parts`, `notes` | no | yes | { item, profile, stats:{id:value}, parts:{id:used}, notes? } |
+| `gear.set` | `item`, `stats`, `stat`, `value`, `part`, `used`, `failed`, `notes`, `on` | yes | yes | By hand or from the story: { item, stats?:{id:value}, part?, used?, failed?, notes? } |
+| `gear.fill` | `item`, `stat`, `amount`, `cents`, `payFrom` | yes | yes | Fuel up or top off: { item, amount? (default: to full), payFrom?, cents? (per unit; default the price list) } |
+| `gear.service` | `item`, `part`, `by`, `outcome`, `payFrom` | yes | yes | A part fixed: { item, part, by?:'shop'\|person, payFrom?, outcome?:'good'\|'botched' } |
+| `gear.use` | `item`, `hours`, `uses` | yes | yes | Use that wears parts without travel: { item, hours?, uses? } |
+| `skill.set` | `who`, `skill`, `level`, `note`, `last` | no | yes | Use that wears parts without travel: { item, hours?, uses? } */ 'gear.use'(s, op) { const it = gearItem(s, op.item); if (op.hours) wear(s, it, 'hours', num(op.hours, 'hours', { min: 0, max: 48 }), `${s.clock.now}\|h`); if (op.uses) wear(s, it, 'uses', num(op.uses, 'uses', { min: 0, max: 100 }), `${s.clock.now}\|u`); }, /** { who, skill, level, note? } by hand or campaign |
+| `skill.practice` | `who`, `skill`, `hours` | yes | yes | { who, skill, hours } |
+| `travel.map` | `coords`, `road`, `local`, `fares`, `who`, `to`, `by`, `miles`, `payFrom` | no | yes | { who, skill, hours } */ 'skill.practice'(s, op) { const who = charId(s, op.who), name = str(op.skill, 40) \|\| fail('Missing skill'); practice(s, who, name, num(op.hours, 'hours', { min: 0.1, max: 12 })); }, /** World map: { coords:{place:[x,y]} (miles), road?, local?, fares?:{bus,ferry,rideshareBase,ridesharePerMile} } |
+| `travel` | `who`, `to`, `by`, `miles`, `payFrom` | yes | yes | People go somewhere: { who, to, by: vehicle item \| walk \| bike \| bus \| rideshare \| ferry, payFrom?, miles? } |
+| `task.define` | `id`, `name`, `skill`, `difficulty`, `hours`, `tools`, `partsCents`, `shopCents`, `good`, `botched`, `words`, `consumes`, `timer`, `effects`, `botchedEffects`, `wear`, `habit` | no | yes | The settled roll for this person's next try at this job. */ function taskRoll(s, def, who) { const tries = (s.taskLog ?? []).filter(x => x.task === def.id && x.who === who).length; const odds = taskOdds(skillLevel(s, who, def.skill), def.difficulty); return rnd(`${def.id}\|${who}\|${tries}`) < odds ? 'good' : 'botched'; } export const TASK_OPS = { /** { id, name, skill, difficulty, hours, tools?, partsCents?, shopCents?, good?, botched?, words? } |
+| `task.do` | `task`, `by`, `who`, `item`, `outcome`, `hours`, `payFrom` | yes | yes | { task, who \| by:'shop', item?, payFrom?, hours?, outcome?:'good'\|'botched' } |
+| `timer.start` | `who` | yes | yes | A kitchen timer: { what, minutes, overAfter?, done?, over?, who? } |
+| `timer.stop` | `what` | yes | yes | A kitchen timer: { what, minutes, overAfter?, done?, over?, who? } */ 'timer.start'(s, op) { startTimer(s, { ...timerDef(op), who: op.who ? charId(s, op.who) : null }); }, /** { what } taken out, finished or called off |
+
+## `src/state/services.js`
+
+| Op | Fields | AI may send | Guide | What it does |
+|---|---|---|---|---|
+| `service.list` | `name`, `outlet`, `business`, `stamp`, `kind`, `owners`, `ownersKnown`, `about`, `place`, `subCents`, `ppv`, `menu` | no | — | A service run in another story (from the world history). |
+| `service.use` | `action`, `by`, `service`, `cents`, `text`, `kind`, `item` | yes | yes | Someone uses a service: subscribe, unsubscribe, buy, tip, message, request, book. |
+| `service.reply` | `to`, `service`, `text`, `cents`, `kind` | no | — | The owners' answer, arriving in the story of the person who used the service. |
+
+## `src/state/physical.js`
+
+| Op | Fields | AI may send | Guide | What it does |
+|---|---|---|---|---|
+| `body.set` | `who`, `values`, `field`, `value`, `unit` | no | yes |  |
+| `physical.config` | `erectMeter`, `erectAt`, `intimateNote` | no | yes |  |
+| `pos.set` | `who`, `to` | yes | yes |  |
+| `contact.set` | `a`, `b`, `kind`, `minutes` | yes | yes |  |
+| `contact.end` | `a`, `b`, `kind` | yes | yes |  |
+| `wear.set` | `item`, `open`, `sheer`, `covers` | yes | yes |  |
+| `wear.off` | `who`, `keep` | yes | — | Someone takes off everything (a shower, bed). keep: words for what stays on (earrings, piercing jewelry). |
+| `light.set` | `place`, `light` | yes | yes |  |
+
+## `src/state/life.js`
+
+| Op | Fields | AI may send | Guide | What it does |
+|---|---|---|---|---|
+| `bill.set` | `name`, `bill`, `id`, `remove`, `cents`, `every`, `day`, `hour`, `account`, `autopay`, `debt`, `graceDays`, `owner`, `next` | no | yes |  |
+| `order.add` | `items`, `item`, `arrives`, `to`, `cents`, `account`, `from` | yes | yes |  |
+| `order.set` | `order`, `status`, `arrives` | yes | yes |  |
+| `text.add` | `from`, `to`, `text`, `at`, `read` | yes | yes |  |
+| `text.read` | `who`, `from` | yes | yes |  |
+| `habit.set` | `who`, `what`, `id`, `remove`, `perWeek`, `when`, `place`, `private`, `days`, `hours` | no | yes |  |
+| `habit.done` | `habit` | yes | yes |  |
+
+## `src/state/media.js`
+
+| Op | Fields | AI may send | Guide | What it does |
+|---|---|---|---|---|
+| `audience.config` | `outlet`, `off` | no | yes | Campaign or hand: an outlet's audience model. |
+| `project.quality` | `project`, `quality` | yes | yes |  |
+| `camera.set` | `camera`, `name`, `remove`, `holder`, `place`, `target`, `shot`, `project`, `on`, `photo` | yes | yes |  |
+| `privacy.set` | `who`, `because` | yes | yes | Who may be shown. Set by the campaign, by hand, or by the tracker when someone states it (needs because). |
+
+## `src/state/fans.js`
+
+| Op | Fields | AI may send | Guide | What it does |
+|---|---|---|---|---|
+| `fans.config` | `outlet`, `off`, `menu`, `phrases` | no | yes | Campaign or hand: a platform's fan simulation. |
+| `fans.read` | `what`, `outlet` | yes | yes | The characters open the inbox or the comments (marks them read). |
+| `comment.add` | `outlet`, `project`, `id`, `user`, `kind`, `text`, `reply`, `by` | yes | yes | A comment the story quotes that the simulation has not produced. |
+| `message.add` | `outlet`, `user`, `text`, `reply`, `by` | yes | — | A message the story reads out that is not in the inbox (and, optionally, the answer). |
+| `fans.focus` | `clear`, `item` | yes | yes | Someone brings a comment, message or request into the scene (shows it on a phone, reads it out): its full text goes to the story until they are done with it. |
+| `fan.dm` | `to`, `user`, `text`, `by` | yes | yes | Someone messages a fan privately (a commenter, or anyone who wrote in). They answer later. |
+| `fan.block` | `user`, `item`, `undo` | yes | yes | Block a fan: their comments and messages are hidden from now on. |
+| `fans.draft` | `item`, `clear`, `text`, `by` | yes | yes | Exact words someone proposes for a reply, not sent yet. |
+| `comment.set` | `comment`, `reply`, `replace`, `by`, `pinned`, `removed`, `read` | yes | yes |  |
+| `message.reply` | `message`, `text`, `reply`, `replace`, `by` | yes | yes |  |
+| `request.answer` | `request`, `text`, `by`, `answer`, `callAt`, `priceCents` | yes | yes | Answer a custom request or call: accept, decline, or counter with a price. |
+| `request.deliver` | `request`, `minutes` | yes | yes | The finished item is sent, or the call took place: the fan pays. |
+
+## `src/state/business.js`
+
+| Op | Fields | AI may send | Guide | What it does |
+|---|---|---|---|---|
+| `business.add` | `name`, `tiers`, `askConvert`, `viewerRate`, `id`, `client`, `kind`, `handle`, `person`, `about`, `place`, `knownBy`, `owner` | yes | yes | A business in the world. Perks (tiers) and rates are set by the campaign or by hand. |
+| `business.set` | `business`, `owner`, `handle`, `client`, `knownBy`, `tiers`, `referrals`, `remove` | yes | yes |  |
+| `business.tag` | `business` | yes | yes | They name a business in a reply to a fan (item) or on a release (project). The business is not notified; the fan now knows who to look up. A fan told twice counts once. |
+| `business.buy` | `business`, `what`, `priceCents`, `perk`, `account` | yes | yes | They pay a business for something (a tattoo). The best unused perk applies: a discount lowers the price, a free one makes it cost nothing. Money leaves the account. |

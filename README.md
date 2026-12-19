@@ -1,0 +1,154 @@
+# Continuum Next
+
+> [!IMPORTANT]
+> **This plugin is AI-generated.** Nearly all of its code, tests and documentation were written by an AI model (Anthropic's Claude, working in Claude Code), directed, play-tested and reviewed by a human. Read the code before you trust it with anything that matters, the same as any third-party extension. See [AI generation](#ai-generation) below.
+
+> [!WARNING]
+> **For adults.** Continuum Next is a general roleplay engine. It can also track intimate contact, arousal and consent for mature stories. Those features only act when a story uses them. No explicit story content ships with the plugin.
+
+Continuum Next is a [SillyTavern](https://github.com/SillyTavern/SillyTavern) extension that keeps a roleplay's world consistent. It tracks:
+
+- the in-story clock, weather and schedule
+- places, and who and what is where
+- clothing, objects and their wear
+- needs and other meters
+- money, debts and work
+- relationships, and who knows what
+- agreements and consent
+- habits, skills, gear and much more
+
+Before every AI reply it adds a compact, relevance-ranked summary of that state to the prompt. After every AI reply it asks a model what changed. It validates every proposed change in code before accepting it.
+
+Everything is client-side: no server plugin, no restart.
+
+## Contents
+
+- [How it works](#how-it-works)
+- [Install](#install)
+- [Quick start](#quick-start)
+- [What it tracks](#what-it-tracks)
+- [Campaigns, worlds and packs](#campaigns-worlds-and-packs)
+- [Documentation](#documentation)
+- [Making packs and modules with an AI](#making-packs-and-modules-with-an-ai)
+- [Develop](#develop)
+- [AI generation](#ai-generation)
+- [License](#license)
+
+## How it works
+
+1. **The state is derived, never stored as one blob.** It is the campaign's starting state plus the changes ("ops") recorded for each message currently in the chat, in order. So:
+   - **Swipe:** the state follows the visible swipe, and swiping back restores it with no new call.
+   - **Delete** a message: its changes disappear.
+   - **Edit** a message: it is re-tracked, and your hand edits on it are kept.
+   - **Branch:** each branch carries its own copy.
+2. **After each AI reply,** a short extra call asks a model (the story model, or a cheaper one you choose) what changed. The answer comes back as structured ops.
+3. **The model proposes; code decides.** Every op is validated by `applyOp`. Anything that doesn't check out goes to the **Review** queue instead of being guessed, such as an unknown item, a backward clock or an oversized time jump.
+4. **Before each generation,** the state is rendered into a prompt block, trimmed to a budget by relevance to the last few messages.
+5. **You can see and edit everything by hand** in the side panel.
+
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains each step in detail.
+
+## Install
+
+SillyTavern → **Extensions** → **Install extension** → paste this repository's URL:
+
+```
+https://github.com/mesothelioma-commits/continuum-next
+```
+
+Or copy this folder to `data/<user>/extensions/continuum-next` and hard-refresh the browser (Ctrl+Shift+R).
+
+Requirements:
+- a recent SillyTavern (1.12 or later)
+- any chat model, the same one you write with or a separate one for tracking
+- for pictures only: SillyTavern's Image Generation extension
+
+## Quick start
+
+1. Open a chat. Open **Continuum Next** from the wand menu, or type `/cn`.
+2. In **Setup**, pick a campaign (or *Empty world*) and press **Turn on**. It does nothing in chats where it is off.
+3. Play. The **Prompt** tab shows exactly what is sent and what the tracker returned. **Review** shows anything the tracker wasn't sure about.
+
+[docs/USER-GUIDE.md](docs/USER-GUIDE.md) covers every tab and setting.
+
+## What it tracks
+
+| Area | Examples |
+|---|---|
+| Time and place | Clock with time jumps, weather and climate, schedule and appointments, opening hours, travel time |
+| People | Positions, posture, clothing by body zone, measurements turned into physical facts, contact, sight lines |
+| Knowledge | Facts with who knows them, beliefs that can be wrong or outdated, where people last saw things |
+| Needs and meters | Energy, hunger, intoxication, soreness, or any meter a campaign defines, with bands and decay |
+| Money | Accounts, debts, bills, payments, wages and shifts, prices, platform fees and payouts |
+| Relationships | Values both ways, a status track that moves one step at a time, firsts that never replay, drives |
+| Agreements | Proposals, answers, terms, limits, and capacity to consent (for example when drunk) |
+| Daily life | Weekly habits with usual times and places, texts, deliveries, recurring bills |
+| Gear and skills | Equipment that wears out part by part, fuel and supplies, kitchen timers, skills that grow with practice and rust, skilled jobs whose outcome is settled before the story tells it |
+| Creative business | Productions, cameras and framing, releases, audience growth, fans, marketing |
+| A shared world | Residents, businesses, a city calendar, news, and a world history several stories can share |
+
+## Campaigns, worlds and packs
+
+- A **campaign** is one JSON file with no code: a starting world written as a list of ops, plus rules, action buttons and guidance for the tracker. See [docs/CAMPAIGN-AUTHORING.md](docs/CAMPAIGN-AUTHORING.md) and [examples/](examples/).
+- A **world** is a shared setting: places, residents, prices, a calendar. Several campaigns can use the same world.
+- A **pack** is reusable content a campaign includes, such as gear profiles, skilled jobs and meters. Packs never name people or places; the campaign binds them. See [docs/PACK-AUTHORING.md](docs/PACK-AUTHORING.md).
+
+Packs included in [`packs/`](packs/):
+
+| Pack | What it adds |
+|---|---|
+| `car-workshop` | A compact sedan with fuel, mileage and 11 wearing parts; repairs and travel |
+| `computers-electronics` | Desktop, laptop, always-on home server, smartphone; 12 skilled jobs |
+| `photo-video` | Tripod, ring light, portable drive, mirrorless camera, microphone kit; 10 skilled jobs |
+| `kitchen-garden` | Potted herbs that dry out and grow, a pantry that runs out and spoils, oven, knife, grill, kitchen timers; 11 skilled jobs |
+| `fitness-outdoors` | Muscle soreness, yoga mat, running shoes, hiking boots; 10 workout jobs that count toward habits |
+
+The **Author** tab builds campaigns inside SillyTavern. You can start from the world of the chat you are playing.
+
+## Documentation
+
+| Document | For |
+|---|---|
+| [USER-GUIDE.md](docs/USER-GUIDE.md) | Players: every tab, setting and workflow |
+| [CAMPAIGN-AUTHORING.md](docs/CAMPAIGN-AUTHORING.md) | Writing campaigns and worlds, with examples of the ops |
+| [PACK-AUTHORING.md](docs/PACK-AUTHORING.md) | Writing packs: gear, parts, stats, skilled jobs, timers |
+| [AI-AUTHORING.md](docs/AI-AUTHORING.md) | Having an AI assistant write packs, campaigns or engine modules, with ready prompts |
+| [EXTENDING-THE-ENGINE.md](docs/EXTENDING-THE-ENGINE.md) | Adding a new engine module (a family of ops) end to end |
+| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the engine works inside |
+| [OPS-REFERENCE.md](docs/OPS-REFERENCE.md) | Every op, generated from the code |
+| [CHANGELOG.md](CHANGELOG.md) | What changed in each version |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Ground rules for changes, by people or AI |
+| [AGENTS.md](AGENTS.md) | Instructions an AI coding agent reads first |
+
+## Making packs and modules with an AI
+
+This project was built with an AI, and it is meant to be extended the same way. [docs/AI-AUTHORING.md](docs/AI-AUTHORING.md) has:
+- prompts you can give an assistant for a new pack, campaign or engine module
+- what the assistant must check before handing work back
+- the mistakes AI authors make most often here
+
+Coding agents such as Claude Code, Codex or Cursor read [AGENTS.md](AGENTS.md) automatically.
+
+## Develop
+
+```bash
+npm test                          # 240+ unit tests (Node 20+, no dependencies)
+node tools/release-check.mjs      # what a release contains, private-word scan, tests, regression
+node tools/gen-ops-reference.mjs  # regenerate docs/OPS-REFERENCE.md after changing ops
+bash tools/deploy.sh              # copy to a SillyTavern host over SSH (HOST=, ST_DIR=, or tools/deploy.local.env)
+```
+
+There are no build steps and no dependencies. The code is plain ES modules, loaded by SillyTavern as is.
+
+## AI generation
+
+This repository is an experiment in building a substantial, dependable plugin almost entirely with an AI model:
+
+- **Who wrote what.** Anthropic's Claude wrote the code, tests, packs and documentation in Claude Code sessions. A human set the goals, play-tested every version in real chats, reported problems and approved each design decision.
+- **How it is checked.** Every change runs the unit tests, a private-content scan, and a regression replay of a long real chat, to confirm nothing changed that wasn't meant to.
+- **What that means for you.** The code has not had a line-by-line human audit. It runs only in your browser and calls only your own SillyTavern server and the model you configure, but read it before relying on it.
+- **Reporting problems.** Bugs are welcome as issues. Include the Prompt tab's output and the Review queue if tracking went wrong.
+
+## License
+
+[MIT](LICENSE).

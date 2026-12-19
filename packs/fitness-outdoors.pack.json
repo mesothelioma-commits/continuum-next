@@ -1,0 +1,459 @@
+{
+  "format": "continuum-next/pack@1",
+  "id": "fitness-outdoors",
+  "title": "Fitness and outdoors",
+  "version": "1.0.1",
+  "describe": "Muscle soreness that builds with hard exercise and fades over a day or two; a yoga mat, running shoes and hiking boots that wear out with use; and ten skilled jobs (yoga sessions, advanced poses, gym sessions, heavy lifts, 5 km and long runs, day hikes, summit hikes, rain hikes, partner stretching) that cost energy, build soreness, wear the gear and count toward the person's exercise habits. Skills: yoga, strength, running, hiking.",
+  "ops": [
+    {
+      "op": "meter.define",
+      "id": "soreness",
+      "name": "Muscle soreness",
+      "min": 0,
+      "max": 100,
+      "rest": 0,
+      "decayPerHour": 1.2,
+      "bands": [
+        {
+          "atLeast": 0,
+          "text": ""
+        },
+        {
+          "atLeast": 20,
+          "text": "a little stiff"
+        },
+        {
+          "atLeast": 45,
+          "text": "sore: feels it climbing stairs and sitting down"
+        },
+        {
+          "atLeast": 70,
+          "text": "very sore: moves carefully"
+        }
+      ],
+      "describe": "Muscle soreness after hard exercise; fades by itself over a day or two."
+    },
+    {
+      "op": "gear.define",
+      "id": "yoga-mat",
+      "name": "Yoga mat",
+      "kind": "fitness",
+      "words": [
+        "yoga mat"
+      ],
+      "stats": [],
+      "parts": [
+        {
+          "id": "surface",
+          "name": "Surface",
+          "by": "uses",
+          "life": 500,
+          "symptom": "the grip is wearing thin: hands slide in down dog",
+          "failure": "the surface is worn through and slippery",
+          "fix": {
+            "work": "replace the mat",
+            "hours": 0,
+            "partsCents": 0,
+            "shopCents": 4500,
+            "skill": "",
+            "difficulty": 0,
+            "tools": "nothing"
+          },
+          "failRate": 0.3
+        }
+      ],
+      "describe": "A yoga mat: each session is a use."
+    },
+    {
+      "op": "gear.define",
+      "id": "running-shoes",
+      "name": "Running shoes",
+      "kind": "fitness",
+      "words": [
+        "running shoes",
+        "sneakers",
+        "go for a run",
+        "jog",
+        "jogging"
+      ],
+      "stats": [],
+      "parts": [
+        {
+          "id": "cushion",
+          "name": "Cushioning",
+          "by": "miles",
+          "life": 400,
+          "symptom": "the cushioning is going flat: knees notice after a few miles",
+          "failure": "the midsoles are dead: shins and knees ache after runs",
+          "fix": {
+            "work": "buy new running shoes",
+            "hours": 0,
+            "partsCents": 0,
+            "shopCents": 13000,
+            "skill": "",
+            "difficulty": 0,
+            "tools": "nothing"
+          },
+          "failRate": 0.3
+        }
+      ],
+      "describe": "Running shoes: miles run wear them out."
+    },
+    {
+      "op": "gear.define",
+      "id": "hiking-boots",
+      "name": "Hiking boots",
+      "kind": "outdoor",
+      "words": [
+        "hiking boots",
+        "boots",
+        "hike",
+        "trail",
+        "trailhead"
+      ],
+      "stats": [],
+      "parts": [
+        {
+          "id": "tread",
+          "name": "Tread",
+          "by": "uses",
+          "life": 300,
+          "symptom": "the tread is wearing smooth: slick on wet rock and roots",
+          "failure": "the tread is bald: slipping on every wet slope",
+          "fix": {
+            "work": "resole or replace the boots",
+            "hours": 0,
+            "partsCents": 0,
+            "shopCents": 16000,
+            "skill": "",
+            "difficulty": 0,
+            "tools": "nothing"
+          },
+          "failRate": 0.3
+        },
+        {
+          "id": "waterproofing",
+          "name": "Waterproofing",
+          "by": "days",
+          "life": 365,
+          "symptom": "wet grass soaks through by midday",
+          "failure": "they leak: wet socks within the hour",
+          "fix": {
+            "work": "re-treat the waterproofing",
+            "hours": 0.5,
+            "partsCents": 1200,
+            "shopCents": 0,
+            "skill": "",
+            "difficulty": 5,
+            "tools": "waterproofing wax or spray"
+          },
+          "failRate": 0.4
+        }
+      ],
+      "describe": "Hiking boots: each hike is a use; waterproofing wears with time."
+    },
+    {
+      "op": "task.define",
+      "id": "yoga-class",
+      "name": "Yoga session",
+      "skill": "yoga",
+      "difficulty": 15,
+      "hours": 1.25,
+      "tools": "",
+      "partsCents": 0,
+      "effects": {
+        "energy": -10,
+        "soreness": 4
+      },
+      "good": "loose, warm and calm afterwards",
+      "botched": "a wobbly balance pose and a laugh; still a good session",
+      "words": [
+        "yoga",
+        "flow class",
+        "vinyasa"
+      ],
+      "habit": [
+        "yoga"
+      ],
+      "wear": {
+        "profile": "yoga-mat",
+        "by": "uses",
+        "amount": 1
+      }
+    },
+    {
+      "op": "task.define",
+      "id": "advanced-pose",
+      "name": "Advanced yoga pose (inversion, full split, deep backbend)",
+      "skill": "yoga",
+      "difficulty": 65,
+      "hours": 0.25,
+      "tools": "",
+      "partsCents": 0,
+      "effects": {
+        "energy": -3
+      },
+      "good": "held cleanly, steady and controlled",
+      "botched": "falls out of it; a tweaked hamstring",
+      "words": [
+        "headstand",
+        "handstand",
+        "the splits",
+        "full split",
+        "backbend",
+        "inversion",
+        "crow pose"
+      ],
+      "botchedEffects": {
+        "soreness": 25
+      }
+    },
+    {
+      "op": "task.define",
+      "id": "gym-session",
+      "name": "Gym session (strength and cardio)",
+      "skill": "strength",
+      "difficulty": 20,
+      "hours": 1.25,
+      "tools": "",
+      "partsCents": 0,
+      "effects": {
+        "energy": -20,
+        "soreness": 18
+      },
+      "good": "a solid workout; pleasantly worked",
+      "botched": "a sluggish session; cut short",
+      "words": [
+        "gym",
+        "workout",
+        "work out",
+        "lifting",
+        "weights",
+        "squats",
+        "deadlift"
+      ],
+      "habit": [
+        "gym session",
+        "lifting",
+        "moderate weights",
+        "weights"
+      ]
+    },
+    {
+      "op": "task.define",
+      "id": "heavy-lift",
+      "name": "Heavy lift (a personal best)",
+      "skill": "strength",
+      "difficulty": 60,
+      "hours": 0.25,
+      "tools": "",
+      "partsCents": 0,
+      "effects": {
+        "energy": -8,
+        "soreness": 10
+      },
+      "good": "a clean new personal best",
+      "botched": "the form breaks down: a tweaked lower back",
+      "words": [
+        "personal best",
+        "max out",
+        "one rep max",
+        "heavy set"
+      ],
+      "botchedEffects": {
+        "soreness": 30
+      }
+    },
+    {
+      "op": "task.define",
+      "id": "run-5k",
+      "name": "Run 5 km",
+      "skill": "running",
+      "difficulty": 25,
+      "hours": 0.5,
+      "tools": "",
+      "partsCents": 0,
+      "effects": {
+        "energy": -18,
+        "soreness": 12
+      },
+      "good": "an easy rhythm the whole way",
+      "botched": "a side stitch at the halfway mark; walks some of it",
+      "words": [
+        "go for a run",
+        "a run",
+        "jog",
+        "jogging",
+        "5k",
+        "running route"
+      ],
+      "habit": [
+        "walks, occasional runs",
+        "running"
+      ],
+      "wear": {
+        "profile": "running-shoes",
+        "by": "miles",
+        "amount": 3.1
+      }
+    },
+    {
+      "op": "task.define",
+      "id": "long-run",
+      "name": "Long run (10 miles)",
+      "skill": "running",
+      "difficulty": 60,
+      "hours": 1.75,
+      "tools": "",
+      "partsCents": 0,
+      "effects": {
+        "energy": -40,
+        "soreness": 30
+      },
+      "good": "strong to the end",
+      "botched": "hits the wall at mile seven and limps home",
+      "words": [
+        "long run",
+        "10 miles",
+        "half marathon"
+      ],
+      "habit": [
+        "walks, occasional runs",
+        "running"
+      ],
+      "wear": {
+        "profile": "running-shoes",
+        "by": "miles",
+        "amount": 10
+      },
+      "botchedEffects": {
+        "soreness": 15
+      }
+    },
+    {
+      "op": "task.define",
+      "id": "day-hike",
+      "name": "Day hike",
+      "skill": "hiking",
+      "difficulty": 25,
+      "hours": 4,
+      "tools": "",
+      "partsCents": 0,
+      "effects": {
+        "energy": -30,
+        "soreness": 18
+      },
+      "good": "good pace, great views, back before dark",
+      "botched": "a wrong fork adds an hour and a sore ankle",
+      "words": [
+        "hike",
+        "hiking",
+        "trail",
+        "trailhead"
+      ],
+      "habit": [
+        "hiking"
+      ],
+      "wear": {
+        "profile": "hiking-boots",
+        "by": "uses",
+        "amount": 1
+      },
+      "botchedEffects": {
+        "soreness": 12
+      }
+    },
+    {
+      "op": "task.define",
+      "id": "summit-hike",
+      "name": "Steep summit hike",
+      "skill": "hiking",
+      "difficulty": 60,
+      "hours": 7,
+      "tools": "",
+      "partsCents": 0,
+      "effects": {
+        "energy": -50,
+        "soreness": 35
+      },
+      "good": "the summit, and the legs to get back down",
+      "botched": "turns back short of the top, legs shaking",
+      "words": [
+        "summit",
+        "peak",
+        "scramble",
+        "ridge hike"
+      ],
+      "habit": [
+        "hiking"
+      ],
+      "wear": {
+        "profile": "hiking-boots",
+        "by": "uses",
+        "amount": 1
+      },
+      "botchedEffects": {
+        "soreness": 15
+      }
+    },
+    {
+      "op": "task.define",
+      "id": "trail-in-rain",
+      "name": "Hike in the rain",
+      "skill": "hiking",
+      "difficulty": 45,
+      "hours": 3,
+      "tools": "",
+      "partsCents": 0,
+      "effects": {
+        "energy": -30,
+        "soreness": 15
+      },
+      "good": "wet, muddy and happy",
+      "botched": "a slide on wet rock: a muddy fall and a bruised hip",
+      "words": [
+        "rain hike",
+        "hike in the rain",
+        "muddy trail"
+      ],
+      "habit": [
+        "hiking"
+      ],
+      "wear": {
+        "profile": "hiking-boots",
+        "by": "uses",
+        "amount": 1
+      },
+      "botchedEffects": {
+        "soreness": 15
+      }
+    },
+    {
+      "op": "task.define",
+      "id": "spot-stretch",
+      "name": "Partner stretching or assisted yoga",
+      "skill": "yoga",
+      "difficulty": 30,
+      "hours": 0.5,
+      "tools": "",
+      "partsCents": 0,
+      "effects": {
+        "soreness": -15
+      },
+      "good": "a deep, relieving stretch",
+      "botched": "pushed a little too far: a twinge",
+      "words": [
+        "partner stretch",
+        "stretch me",
+        "help me stretch",
+        "assisted stretch",
+        "stretching"
+      ],
+      "botchedEffects": {
+        "soreness": 20
+      }
+    }
+  ],
+  "extractionNotes": "Fitness: one of the listed workouts actually done is task.do with who (it already changes energy and soreness, wears the gear and counts the habit; send no meter.add, skill.practice or habit.done for it). Massage, a hot bath or rest days lower soreness with meter.add (soreness, negative).",
+  "promptNotes": "Soreness and energy are real: after a hard session people move a little differently and may skip the next one. Outdoor plans meet the actual weather."
+}

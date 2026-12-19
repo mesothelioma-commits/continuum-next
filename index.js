@@ -1,0 +1,152 @@
+// Continuum Next — entry point. Wires SillyTavern events to the state engine.
+// Runs entirely in the browser. Coexists with the original Continuum: every key,
+// element id and storage name here is distinct, and nothing runs in a chat
+// until it is turned on for that chat.
+
+import * as store from './src/store.js';
+import { applyInjection, setContextSize } from './src/inject.js';
+import { library } from './src/library.js';
+import { onTrackerChange, recordActions, scheduleTrack, track } from './src/tracker.js';
+import { messageKey } from './src/state/history.js';
+import { refresh, toast, toggle } from './src/ui/panel.js';
+import { scheduleHealthWarning } from './src/ui/health-tab.js';
+import { renderActionBar, setGenerating } from './src/ui/actionbar.js';
+import { refreshDesk } from './src/ui/fandesk.js';
+import { notifyFans } from './src/ui/notify.js';
+import { mountSettings } from './src/ui/settings.js';
+import { checkHandoff } from './src/continue.js';
+import { loadWorld, schedulePublish } from './src/worldsync.js';
+import { loadNews } from './src/newswriter.js';
+
+const TAG = '[Continuum Next]';
+let keysByIndex = [];
+
+function snapshotKeys() {
+    keysByIndex = (store.ctx().chat || []).map(messageKey);
+}
+
+function redrawNow() {
+    pending = null;
+    snapshotKeys();
+    refresh();
+    renderActionBar();
+    refreshDesk();
+    try { if (store.isActive()) notifyFans(store.chatId(), store.current()?.state); } catch (e) { console.warn(TAG, 'notify', e); }
+}
+
+// Several events arrive together around each message; one redraw after them is enough,
+// and it must not hold up SillyTavern while it sends the message.
+let pending = null;
+function redraw() {
+    snapshotKeys();
+    if (!pending) pending = setTimeout(redrawNow, 60);
+}
+
+// Called by SillyTavern before every generation (manifest: generate_interceptor).
+// `chat` is the message list the model will see; during a swipe it excludes the
+// message being replaced, so the state matches what the new reply follows.
+globalThis.continuumNextInterceptor = async function (chat, contextSize, _abort, type) {
+    try {
+        setContextSize(contextSize);
+        // The chat being generated for (a swipe excludes the reply it replaces).
+        if (store.isActive()) await checkHandoff(chat);
+        // Other stories set in the same world may have changed it (a quick check, at most every 30 s).
+        if (store.isActive()) await loadWorld().catch(() => {});
+        if (store.isActive()) await loadNews().catch(() => {});
+        applyInjection(store.isActive() ? chat : null);
+    } catch (e) {
+        console.error(TAG, 'injection failed', e);
+        store.ctx().setExtensionPrompt?.('continuum-next', '', 1, 1, false, 0);
+        store.ctx().setExtensionPrompt?.('continuum-next-style', '', 1, 0, false, 0);
+    }
+};
+
+function bind() {
+    const c = store.ctx();
+    const ev = c.eventTypes;
+    const on = (name, fn) => {
+        if (!ev[name]) return console.warn(TAG, `event ${name} not available`);
+        c.eventSource.on(ev[name], async (...args) => {
+            try { await fn(...args); } catch (e) { console.error(TAG, name, e); }
+        });
+    };
+
+    on('CHAT_CHANGED', () => {
+        store.invalidate();
+        applyInjection(); // clears our slot when this chat isn't tracked
+        redraw();
+        loadWorld({ force: true }).then(() => schedulePublish(3000)).catch(() => {});
+        loadNews({ force: true }).catch(() => {});
+    });
+    on('MESSAGE_SENT', async id => {
+        await recordActions(Number(id));
+        redraw();
+    });
+    on('MESSAGE_RECEIVED', (id, type) => {
+        if (['quiet', 'impersonate'].includes(type)) return;
+        scheduleTrack();
+    });
+    on('GENERATION_STARTED', (type, _o, dry) => { if (!dry && type !== 'quiet') setGenerating(true); });
+    on('GENERATION_STOPPED', () => setGenerating(false));
+    on('GENERATION_ENDED', () => { setGenerating(false); scheduleTrack(); });
+    on('MESSAGE_SWIPED', () => { store.invalidate(); redraw(); schedulePublish(); });
+    on('MESSAGE_DELETED', () => { store.invalidate(); redraw(); schedulePublish(); });
+    on('MESSAGE_EDITED', async id => {
+        const i = Number(id);
+        const oldKey = keysByIndex[i];
+        const m = store.meta();
+        if (!m?.enabled) return;
+        const wasTracked = !!(oldKey && m.turns[oldKey]?.tracked);
+        if (store.migrateTurn(oldKey, i)) await store.save();
+        store.invalidate();
+        const msg = (store.ctx().chat || [])[i];
+        if (wasTracked && msg && !msg.is_user && store.settings().autoTrack) await track(i, { force: true });
+        redraw();
+        schedulePublish();
+    });
+    // A tracked message may have changed the shared world.
+    onTrackerChange(() => { redraw(); schedulePublish(2500); scheduleHealthWarning(toast); });
+    window.addEventListener('cn:changed', () => { applyInjection(); redraw(); });
+}
+
+function mountMenu() {
+    const menu = document.getElementById('extensionsMenu');
+    if (!menu || document.getElementById('cn-wand')) return;
+    const item = document.createElement('div');
+    item.id = 'cn-wand';
+    item.className = 'list-group-item flex-container flexGap5';
+    item.innerHTML = '<div class="fa-solid fa-book-atlas extensionsMenuExtensionButton"></div><span>Continuum Next</span>';
+    item.addEventListener('click', () => toggle());
+    menu.appendChild(item);
+}
+
+function registerCommand() {
+    const c = store.ctx();
+    try {
+        if (c.SlashCommandParser?.addCommandObject && c.SlashCommand?.fromProps) {
+            c.SlashCommandParser.addCommandObject(c.SlashCommand.fromProps({
+                name: 'cn',
+                callback: () => { toggle(); return ''; },
+                helpString: 'Open or close the Continuum Next window.',
+            }));
+        }
+    } catch (e) {
+        console.warn(TAG, 'slash command not registered', e);
+    }
+}
+
+async function init() {
+    await library.load();
+    // The shared library on the server: every browser and web address sees the same campaigns.
+    library.sync().then(r => { if (r.pulled.length || r.pushed.length) redraw(); });
+    store.settings();
+    mountSettings();
+    mountMenu();
+    registerCommand();
+    bind();
+    applyInjection();
+    redraw();
+    console.log(TAG, 'loaded');
+}
+
+init().catch(e => console.error(TAG, 'failed to start', e));

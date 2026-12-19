@@ -1,0 +1,452 @@
+// Turn state into the text block injected into the prompt.
+// Sections carry a priority. When the block exceeds the character budget the
+// packer trims the least relevant lines of low-priority sections first, then
+// drops whole sections; "Now" is never dropped.
+
+import { diffMinutes, formatClock, formatLong, partOfDay, relative, toMs } from './clock.js';
+import { placePath } from './state/model.js';
+import { activeNotes } from './rules.js';
+import { dealStatus } from './state/ops.js';
+import { outletMoney } from './state/production.js';
+import { cyclePhase, marksOn } from './state/body.js';
+import { physicalLines } from './state/physical.js';
+import { arrivedTexts, habitCount, habitNow, habitWhen, openStatus, partyName } from './state/life.js';
+import { beliefLines } from './state/knowledge.js';
+import { bondLines } from './state/bonds.js';
+import { mediaLines } from './state/media.js';
+import { fanLines } from './state/fans.js';
+import { businessLines } from './state/business.js';
+import { cityLines } from './state/world.js';
+import { cityLifeLines } from './state/citylife.js';
+import { gearLines, skillLines, taskLines, timerLines, tripLines } from './state/gear.js';
+import { wetText } from './state/fluids.js';
+import { residentLines } from './state/residents.js';
+import { economyLines, offerText } from './state/economy.js';
+import { serviceLines } from './state/services.js';
+import { calendarLines } from './state/calendar.js';
+import { marketingLines } from './state/marketing.js';
+import { gameLines } from './state/games.js';
+import { playerId } from './state/model.js';
+
+const money = c => `${c < 0 ? '-' : ''}$${(Math.abs(c) / 100).toLocaleString('en-US', { minimumFractionDigits: Math.abs(c) % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
+
+export { money };
+
+function itemsHeldBy(s, type, ref) {
+    return Object.values(s.items).filter(i => i.holder?.type === type && i.holder.ref === ref);
+}
+
+function itemLabel(i) {
+    let t = i.name;
+    if (i.qty != null && i.qty !== 1) t += ` ×${i.qty}`;
+    const extra = [i.condition].filter(Boolean).join(', ');
+    return extra ? `${t} (${extra})` : t;
+}
+
+function meterLine(s, owner) {
+    const vals = s.meters[owner] || {};
+    const out = [];
+    const isPlayer = !!s.characters[owner]?.player;
+    for (const def of Object.values(s.meterDefs)) {
+        if (def.hidden || (def.private && isPlayer)) continue;
+        const v = vals[def.id];
+        if (typeof v !== 'number') continue;
+        const band = [...def.bands].reverse().find(b => v >= b.atLeast);
+        if (band) out.push(band.text);
+        else if (def.bands.length === 0) out.push(`${def.name} ${Math.round(v * 10) / 10}${def.unit ? ' ' + def.unit : ''}`);
+    }
+    return out;
+}
+
+/** Which characters the AI should "see" facts for: everyone who isn't the player. */
+function aiSide(s) {
+    return new Set(Object.values(s.characters).filter(c => !c.player).map(c => c.id));
+}
+
+/** Whole-word-ish match so "bra" doesn't fire on "brave". */
+export function keyHit(text, key) {
+    if (!text || !key) return false;
+    // "tattoos" should also fire on "tattoo"
+    if (key.length > 4 && key.endsWith('s') && keyHit(text, key.slice(0, -1))) return true;
+    let i = text.indexOf(key);
+    while (i >= 0) {
+        const before = text[i - 1], after = text[i + key.length];
+        const edge = c => c === undefined || !/[\p{L}\p{N}]/u.test(c);
+        if (edge(before) && (edge(after) || after === 's')) return true;
+        i = text.indexOf(key, i + 1);
+    }
+    return false;
+}
+
+const STOP = new Set('that this with from they them their there then than have been were what when where which while would could should about after again also before being both down each into just like more most much only other over same some such very will your yours mine ours here back said says says even still well want need know think looks look going really little right make made take took give gave come came feel felt down away onto upon'.split(' '));
+const stem = w => (w.length > 4 && w.endsWith('s') ? w.slice(0, -1) : w);
+
+/** Significant words of a text (lowercase, 4+ letters, no stopwords, light plural folding). */
+export function sigWords(text) {
+    return new Set((String(text ?? '').toLowerCase().match(/[\p{L}\p{N}']+/gu) || []).map(w => w.replace(/'s$/, '')).filter(w => w.length >= 4 && !STOP.has(w)).map(stem));
+}
+
+/** How related a line is to the current moment, 0..~3. */
+export function relevance(text, focus) {
+    if (!focus?.words?.size) return 0;
+    const w = sigWords(text);
+    if (!w.size) return 0;
+    let hits = 0;
+    for (const x of w) if (focus.words.has(x)) hits++;
+    let score = hits / Math.sqrt(w.size);
+    const low = String(text).toLowerCase();
+    if (focus.names.some(n => n && low.includes(n))) score += 0.5;
+    return score;
+}
+
+export function sections(s, opts = {}) {
+    const out = [];
+    const now = s.clock.now;
+    // trim: which end of the list to cut when space is short ('end' = last lines go first)
+    const add = (priority, title, lines, { trim = false } = {}) => {
+        lines = lines.filter(Boolean);
+        if (lines.length) out.push({ priority, title, lines, trim });
+    };
+    const loc0 = s.scene.location;
+    const focus = {
+        words: sigWords(`${opts.recentText ?? ''} ${loc0 ? placePath(s, loc0).join(' ') : ''}`),
+        names: Object.values(s.characters).filter(c => c.location && c.location === loc0).map(c => c.name.split(' ')[0].toLowerCase()),
+    };
+
+    // Time & place (always first)
+    const loc = s.scene.location;
+    add(0, 'Now', [
+        `Time: ${formatLong(now)} (${partOfDay(now)})${s.clock.weather ? ` · Weather: ${s.clock.weather}` : ''}`,
+        loc ? `Location: ${placePath(s, loc).join(', ')}` : '',
+        loc && s.places[loc]?.detail ? `In this room: ${s.places[loc].detail}` : '',
+        loc && s.places[loc]?.parent && s.places[loc].kind === 'room' ? (() => {
+            const rooms = Object.values(s.places).filter(p => p.parent === s.places[loc].parent && p.id !== loc && p.kind === 'room').map(p => p.name);
+            return rooms.length && rooms.length <= 12 ? `Other rooms of ${s.places[s.places[loc].parent].name}: ${rooms.join(', ')}` : '';
+        })() : '',
+        s.offscreen && diffMinutes(s.offscreen.at, now) <= 30 ? `During the time skip (${formatClock(s.offscreen.from)}–${formatClock(s.offscreen.at)}) they also ${s.offscreen.text}; treat it as done, off-screen.` : '',
+        // A scene summary goes stale: shown for 30 story minutes after it was set.
+        s.scene.summary && (!s.scene.summaryAt || diffMinutes(s.scene.summaryAt, now) <= 30) ? `Scene: ${s.scene.summary}` : '',
+    ]);
+
+    add(0, 'Cards', gameLines(s, at => diffMinutes(at, now)));
+
+    // Characters present, then elsewhere
+    const chars = Object.values(s.characters);
+    const here = chars.filter(c => loc && c.location === loc);
+    const away = chars.filter(c => !(loc && c.location === loc));
+    const charBlock = c => {
+        const worn = itemsHeldBy(s, 'worn', c.id).map(itemLabel);
+        const carried = itemsHeldBy(s, 'carried', c.id).map(itemLabel);
+        const bits = [
+            // Posture and activity not updated for a while may be out of date; say when they were true.
+            ...(() => {
+                const old = c.doingAt && diffMinutes(c.doingAt, now) >= 6 ? ` (as of ${formatClock(c.doingAt)}; may have changed since)` : '';
+                return [c.posture && `posture: ${c.posture}${c.activity ? '' : old}`, c.activity && `doing: ${c.activity}${old}`];
+            })(),
+            c.mood && `mood: ${c.mood}`,
+            c.appearance && (!c.appearanceAt || diffMinutes(c.appearanceAt, now) <= 120) && `looks: ${c.appearance}`,
+            worn.length ? `wearing: ${worn.join(', ')}` : 'wearing: (nothing recorded)',
+            carried.length && `holding/carrying: ${carried.join(', ')}`,
+            ...meterLine(s, c.id),
+            ...Object.values(s.cycles ?? {}).filter(cy => cy.owner === c.id && !(cy.private && c.player)).map(cy => cyclePhase(s, cy)?.phase?.text).filter(Boolean),
+            marksOn(s, 'char', c.id).length && `on body: ${marksOn(s, 'char', c.id).map(m => `${m.what}${m.where ? ` (${m.where})` : ''}${m.drops ? ` — ${wetText(s, m)}` : ''}`).join('; ')}`,
+        ].filter(Boolean);
+        return `- ${c.name}${c.player ? ' (player)' : ''}: ${bits.join('; ')}`;
+    };
+    add(1, 'Present', here.map(charBlock));
+    // Someone in another room of the same home can be heard, called, or walk in.
+    const home = loc && s.places[loc]?.kind === 'room' ? s.places[loc].parent : null;
+    add(home ? 1 : 4, 'Elsewhere', away.map(c => {
+        const same = home && c.location && s.places[c.location]?.parent === home;
+        return `- ${c.name}: ${c.location ? placePath(s, c.location)[0] : 'location unknown'}${same ? ' (same home, another room: can be heard or called, cannot see in here)' : ''}${c.activity ? ` (${c.activity})` : ''}`;
+    }), { trim: 'end' });
+
+    // Items lying around the current place (and its sub-places, e.g. furniture)
+    if (loc) {
+        const inside = new Set([loc]);
+        let grew = true;
+        while (grew) {
+            grew = false;
+            for (const p of Object.values(s.places)) if (p.parent && inside.has(p.parent) && !inside.has(p.id)) { inside.add(p.id); grew = true; }
+        }
+        // Clothes put away in a room (a wardrobe) are listed only once someone has moved them.
+        const putAway = i => !i.movedAt && /garment|clothing|accessor|jewel|shoe|underwear|lingerie/i.test(i.kind ?? '');
+        const all = Object.values(s.items).filter(i => i.holder?.type === 'place' && inside.has(i.holder.ref));
+        const lying = all.filter(i => !putAway(i));
+        const stored = all.length - lying.length;
+        const byPlace = new Map();
+        for (const i of lying) {
+            const name = s.places[i.holder.ref]?.name ?? '?';
+            if (!byPlace.has(name)) byPlace.set(name, []);
+            byPlace.get(name).push(itemLabel(i));
+        }
+        const max = opts.maxRoomItems ?? 25;
+        add(3, 'Objects here', [...byPlace].map(([p, list]) => `- ${p}: ${list.slice(0, max).join(', ')}${list.length > max ? `, +${list.length - max} more` : ''}`)
+            .concat(stored ? [`- (plus ${stored} clothes and accessories put away)`] : []), { trim: 'end' });
+    }
+
+    // Schedule
+    const events = Object.values(s.schedule).filter(e => e.status === 'pending' || e.status === 'due')
+        .sort((a, b) => a.at.localeCompare(b.at));
+    const horizon = opts.scheduleHorizonHours ?? 72;
+    add(2, 'Schedule', events.filter(e => e.status === 'due' || diffMinutes(now, e.at) <= horizon * 60).map(e =>
+        e.status === 'due'
+            ? `- DUE NOW (since ${formatClock(e.at)}${diffMinutes(e.at, now) >= 1 ? `, ${relative(e.at, now).replace(/^in /, '')} ago` : ''}): ${e.title}${e.detail ? ` — ${e.detail}` : ''}. Characters who know about it should notice or respond to it.`
+            : `- ${e.title}: ${formatLong(e.at)} (${relative(now, e.at)})${e.detail ? ` — ${e.detail}` : ''}`)
+        .concat(events.some(e => e.status !== 'due' && diffMinutes(now, e.at) <= 180)
+            ? [`- It is ${formatClock(now)} now. Scheduled things happen at their time: do not start them early, count down faster than the clock, or treat them as minutes away when they are not. Only the player's own choice moves them earlier.`]
+            : []));
+
+    // Daily life: opening hours that matter now, deliveries, texts, habits
+    {
+        const lines = [];
+        const recent = String(opts.recentText ?? '').toLowerCase();
+        const seen = new Set();
+        const venue = (id, why) => {
+            if (seen.has(id)) return;
+            const st = openStatus(s, id);
+            if (!st) return;
+            seen.add(id);
+            const prices = why ? offerText(s.places[id]) : '';
+            lines.push(`- ${why}${s.places[id].name}${s.places[id].parent ? ` (${s.places[s.places[id].parent]?.name})` : ''}: ${st.text}${prices ? `; prices: ${prices}` : ''}`);
+        };
+        for (let p = s.scene.location; p; p = s.places[p]?.parent) venue(p, 'Here — ');
+        for (const p of Object.values(s.places)) {
+            if (seen.size >= 6) break;
+            if (p.hours && p.name.length > 3 && recent.includes(p.name.toLowerCase())) venue(p.id, '');
+        }
+        for (const o of Object.values(s.orders ?? {})) {
+            if (o.status === 'ordered') lines.push(`- Delivery on the way: ${o.items.join(', ')}${o.from ? ` from ${o.from}` : ''}, arrives ${formatLong(o.arrives)} (${relative(now, o.arrives)})`);
+            else if (o.status === 'arrived') lines.push(`- Delivered and waiting${o.to ? ` at ${s.places[o.to]?.name}` : ''}: ${o.items.join(', ')}${o.from ? ` from ${o.from}` : ''} (arrived ${relative(now, o.arrives).replace(/^in /, '')})`);
+        }
+        const player = playerId(s);
+        const herePeople = new Set(chars.filter(c => loc && c.location === loc).map(c => c.id));
+        const texts = arrivedTexts(s);
+        for (const id of herePeople) {
+            const unread = texts.filter(x => x.to === id && !x.read);
+            if (!unread.length) continue;
+            const who = s.characters[id].name.split(' ')[0];
+            if (id === player) lines.push(`- ${who}'s phone has ${unread.length} unread text${unread.length > 1 ? 's' : ''} (from ${[...new Set(unread.map(x => partyName(s, x.from)))].join(', ')}); only ${who} decides when to read them`);
+            else lines.push(...unread.slice(-3).map(x => `- Unread text on ${who}'s phone from ${partyName(s, x.from)} (${formatClock(x.at)}): "${x.text}"`));
+        }
+        // Recent texts someone here sent, or received and has read (last 24 hours).
+        const convo = texts.filter(x => diffMinutes(x.at, now) <= 24 * 60 && (herePeople.has(x.from) || (herePeople.has(x.to) && x.read)))
+            .slice(-4).map(x => `- Text ${partyName(s, x.from)} → ${partyName(s, x.to)} (${formatClock(x.at)}): "${x.text}"`);
+        lines.push(...convo);
+        const habits = Object.values(s.habits ?? {}).filter(h => h.who !== player && s.characters[h.who] && !h.private);
+        const byWho = new Map();
+        const routine = [];
+        for (const h of habits) {
+            const when = habitWhen(h), where = h.place ? s.places[h.place]?.name : '';
+            const at = [when, where].filter(Boolean).join(', ');
+            const st = habitNow(s, h);
+            const bit = h.perWeek ? `${h.what} ${st.done} of ${h.perWeek} this week${st.doneToday ? ' (done today)' : ''}${at ? ` (${at})` : ''}` : `${h.what}${at ? ` (${at})` : ''}`;
+            byWho.set(h.who, [...(byWho.get(h.who) ?? []), bit]);
+            const first = s.characters[h.who].name.split(' ')[0];
+            if (st.now) routine.push(`- It is the usual time for ${first}'s ${h.what}${at ? ` (${at})` : ''}${h.perWeek ? `; ${st.done} of ${h.perWeek} this week` : ''}. ${first} would normally go, or at least bring it up, unless something more pressing or more fun is happening; skipping it is a choice with a reason.`);
+            else if (st.behind && !st.doneToday) routine.push(`- ${first} is behind this week on ${h.what} (${st.done} of ${h.perWeek}, ${st.left} usual day${st.left === 1 ? '' : 's'} left) and notices it: restless, or planning to catch up.`);
+        }
+        for (const [who, bits] of byWho) lines.push(`- ${s.characters[who].name.split(' ')[0]}'s usual week: ${bits.join('; ')}. A real part of their life; it comes up in conversation and plans.`);
+        if (routine.length) add(1, 'Routine (their real routine; let it show)', routine);
+        add(2, 'Daily life', lines, { trim: 'end' });
+    }
+
+    // World meters
+    add(3, 'World', meterLine(s, 'world'));
+
+    // Money
+    const accounts = Object.values(s.accounts).map(a => `- ${a.name}: ${money(a.cents)}`);
+    const debts = Object.values(s.debts).filter(d => d.cents).map(d => `- Owes ${money(d.cents)}: ${d.name}${d.due ? ` (due ${formatLong(d.due)}, ${relative(now, d.due)})` : ''}`);
+    add(3, 'Money', [...accounts, ...debts]);
+
+    // Productions
+    const outlets = Object.values(s.outlets ?? {});
+    const projects = Object.values(s.projects ?? {});
+    const pname = id => s.characters[id]?.name ?? id;
+    add(0, 'Recording now', projects.filter(p => p.recording).map(p => `- The camera is ROLLING for "${p.title}" (since ${formatClock(p.recordingSince)})${p.participants.length ? ` — ${p.participants.map(pname).join(', ')}` : ''}.`));
+    add(2, 'Projects', projects.filter(p => !['archived'].includes(p.stage) && !p.recording).slice(-8).map(p => {
+        const d = p.deal && s.deals?.[p.deal];
+        const rel = p.release ? `released on ${s.outlets[p.release.outlet]?.name ?? '?'} ${formatLong(p.release.at)}, ${p.sales} sold` : p.stage;
+        return `- ${p.title} (${p.kind}): ${rel}${p.assets.length ? `; ${p.assets.length} file(s)` : ''}${!p.release && d ? `; release agreement ${dealStatus(d)}` : ''}${!p.release && !d ? '; no release agreement yet' : ''}`;
+    }));
+    add(3, 'Platforms', outlets.map(o => {
+        if (!o.registered) return `- ${o.name}: not registered`;
+        const m = outletMoney(o, now);
+        const metrics = Object.entries(o.metrics).map(([k, v]) => `${v.toLocaleString('en-US')} ${k}`).join(', ');
+        const cash = m.gross ? `; earned ${money(m.gross)} gross, ${money(m.holding)} still on hold, ${money(m.cleared)} cleared awaiting payout, ${money(m.paid)} paid out` : '';
+        return `- ${o.name}${o.handle ? ` (${o.handle})` : ''}: ${metrics || 'no audience yet'}${cash}`;
+    }));
+
+    // Relationships
+    const rels = Object.values(s.relationships).filter(r => s.characters[r.from] && s.characters[r.to]).map(r => {
+        // Zero means "none"; leaving those out keeps the line readable.
+        const vals = Object.entries(r.values).filter(([, v]) => v).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).map(([k, v]) => `${k} ${v}`).join(', ');
+        return `- ${s.characters[r.from].name} → ${s.characters[r.to].name}: ${[r.summary, vals].filter(Boolean).join(' · ')}`;
+    });
+    const media = mediaLines(s);
+    if (media.cams.length) add(1, 'Camera', media.cams, { trim: 'end' });
+    if (media.releases.length) add(3, 'Releases', media.releases, { trim: 'end' });
+    const mkt = marketingLines(s);
+    if (mkt.length) add(3, 'Marketing', mkt, { trim: 'end' });
+    const fans = fanLines(s, opts.recentText);
+    if (fans.length) add(2, 'Fans', fans, { trim: 'end' });
+    const shops = businessLines(s);
+    if (shops.length) add(3, 'Businesses they know', shops, { trim: 'end' });
+    const people = residentLines(s, opts.recentText);
+    if (people.named.length) add(2, `People in ${s.campaign?.world?.title ?? 'town'} mentioned lately`, people.named, { trim: 'end' });
+    if (people.around.length) add(2, 'Who may be around here now', people.around, { trim: 'end' });
+    const econ = economyLines(s, opts.recentText);
+    if (econ.work.length) add(1, 'Work', econ.work, { trim: 'end' });
+    if (econ.going.length) add(3, `Jobs going in ${s.campaign?.world?.title ?? 'town'}`, econ.going, { trim: 'end' });
+    if (econ.prices.length) add(3, 'Typical prices', econ.prices, { trim: 'end' });
+    const cal = calendarLines(s, opts.recentText);
+    const [today, tomorrow] = cal.weather ? cal.weather.split('; tomorrow: ') : [];
+    const calLines = [
+        ...(today && !s.clock.weather ? [`- ${today} (the story may vary it)`] : []),
+        ...(tomorrow ? [`- Forecast tomorrow: ${tomorrow}`] : []),
+        ...cal.today, ...(cal.coming.length ? ['Coming up:', ...cal.coming] : []),
+    ];
+    if (calLines.length) add(2, `${s.campaign?.world?.title ?? 'Town'} calendar`, calLines, { trim: 'end' });
+    if (cal.news.length) add(3, `Local news (what someone checking the news would see)`, cal.news, { trim: 'end' });
+    const services = serviceLines(s, opts.recentText);
+    if (services.length) add(2, `Sites and businesses in ${s.campaign?.world?.title ?? 'town'} anyone can use`, services, { trim: 'end' });
+    const gear = gearLines(s, opts.recentText), skills = skillLines(s, opts.recentText), trips = tripLines(s, opts.recentText), jobs = taskLines(s, opts.recentText);
+    if (gear.length) add(2, 'Vehicles and gear (actual readings; use them: what the gauges show, what it sounds like, what it costs)', gear, { trim: 'end' });
+    if (skills.length) add(2, 'Skills (how well each one actually does this; let results match)', skills, { trim: 'end' });
+    const timers = timerLines(s);
+    if (timers.length) add(1, 'Timers (real cooking times; things finish and spoil on the clock)', timers, { trim: 'end' });
+    if (jobs.length) add(2, 'Skilled jobs (already settled: if someone tries now, this is how it goes; let the story match)', jobs, { trim: 'end' });
+    if (trips.length) add(3, 'Getting there from here', trips, { trim: 'end' });
+    const life = cityLifeLines(s);
+    const city = [...cityLines(s), ...life.town];
+    if (city.length) add(3, `Around ${s.campaign?.world?.title ?? 'town'} lately (public; people may have heard)`, city, { trim: 'start' });
+    if (life.circle.length) add(3, 'In their circle lately', ['News from people they know, which they would have heard if they keep in touch. Bring it up only when it fits; never as a list.', ...life.circle], { trim: 'start' });
+    const bonds = bondLines(s);
+    if (bonds.milestones.length) add(1, 'Where they stand', ['Milestones already reached. Do not replay a first as if new, and do not move the relationship past its status unless both clearly choose to.', ...bonds.milestones], { trim: 'end' });
+    if (bonds.drives.length) add(2, 'What pulls at them', ['Reasons to take initiative when the moment allows. They can ignore them; never force one into the scene.', ...bonds.drives], { trim: 'end' });
+    add(3, 'Relationships', rels, { trim: 'end' });
+
+    // Threads / goals
+    add(2, 'Open threads', Object.values(s.threads).filter(t => t.status === 'open').map(t => `- ${t.title}${t.detail ? `: ${t.detail}` : ''}`), { trim: 'end' });
+
+    // Facts with visibility
+    const ai = aiSide(s);
+    const recent = String(opts.recentText ?? '').toLowerCase();
+    const triggered = f => !f.keys?.length || f.keys.some(k => keyHit(recent, k));
+    // Most relevant first, so trimming removes the least relevant.
+    const facts = Object.values(s.facts).filter(triggered).map((f, i) => {
+        let line;
+        if (f.knownBy.includes('all')) line = `- ${f.text}`;
+        else {
+            const knowers = f.knownBy.filter(id => ai.has(id)).map(id => s.characters[id]?.name).filter(Boolean);
+            if (!knowers.length) return null; // only the player knows: keep it out of the AI's view
+            line = `- (${knowers.join(', ')} ${knowers.length > 1 ? 'know' : 'knows'}) ${f.text}`;
+        }
+        // Recent facts matter most: a day old adds 0.5, a week old about 0.1 (v0.32.2; before,
+        // ties kept the oldest and the newest things the story established were cut first).
+        const hours = f.at ? Math.max(0, (toMs(s.clock.now) - toMs(f.at)) / 36e5) : 1e4;
+        return { line, i, score: relevance(f.text, focus) + (f.keys?.length ? 1 : 0) + 1 / (1 + hours / 24) };
+    }).filter(Boolean).sort((a, b) => b.score - a.score || b.i - a.i);
+    add(4, 'Established facts', facts.map(f => f.line), { trim: 'end' });
+
+    // Memories: importance + relevance to the moment + a little recency
+    const n = s.memories.length;
+    const mems = s.memories.map((m, i) => ({ m, score: m.weight + 4 * relevance(m.text, focus) + (n > 1 ? 0.5 * i / (n - 1) : 0) }))
+        .sort((a, b) => b.score - a.score).slice(0, opts.maxMemories ?? 12);
+    add(5, 'Memories', mems.map(x => `- ${x.m.text}`), { trim: 'end' });
+
+    // Beliefs, mistakes and things a character missed while out of the room
+    const believed = beliefLines(s, { words: [...focus.words] });
+    if (believed.length) add(1, 'What they believe', ['Write each character from what they believe, not from the truth; they act on mistakes until they find out.', ...believed.map(l => `- ${l}`)], { trim: 'end' });
+
+    // Physical presence: positions, what is uncovered, contact and what it physically means
+    const phys = physicalLines(s, { extra: opts.anticipate ?? [] });
+    add(1, 'Bodies and contact', [
+        ...phys.presence.map(l => `- ${l}`),
+        ...(phys.intimate ? [`${phys.aftermath ? 'Right after sex' : 'Sex is happening'}. ${s.physical?.intimateNote ?? 'Write the bodies concretely from the details below, as the one watching or touching meets them (what is seen, felt, tasted, smelled, heard), along with how bodies respond (wetness, hardness, fluids); do not skip past them or keep it vague.'}`] : []),
+        ...(phys.view.length ? [phys.intimate ? 'In view right now:' : 'In view right now (what the others can plainly see or feel; describe it when it matters, as it is):', ...phys.view.map(l => `- ${l}`)] : []),
+        ...(phys.fresh.length ? ['Just happened, still fresh (show it and the mess it leaves, not just that it happened):', ...phys.fresh.map(l => `- ${l}`)] : []),
+        ...(phys.notes.length || phys.just.length ? ['Physical reality (use it in the prose when it matters; describe, never recite numbers):', ...phys.just.map(l => `- ${l}`), ...phys.notes.map(l => `- ${l}`)] : []),
+    ]);
+
+    // Marks on things in this scene
+    const inScene = new Set([loc0, ...Object.values(s.places).filter(p => p.parent === loc0).map(p => p.id)]);
+    add(1, 'Marks on things here', Object.values(s.marks ?? {}).filter(m =>
+        (m.on.type === 'place' && inScene.has(m.on.ref)) ||
+        (m.on.type === 'item' && (s.items[m.on.ref]?.holder?.type !== 'place' || inScene.has(s.items[m.on.ref]?.holder?.ref)))).map(m =>
+        `- ${m.on.type === 'item' ? s.items[m.on.ref]?.name : s.places[m.on.ref]?.name}: ${m.what}${m.where ? ` (${m.where})` : ''}${m.drops ? ` — ${wetText(s, m)}` : ''}`));
+
+    // Character traits: AI-played characters fully; the player only for traits marked shared
+    const traitLines = [];
+    for (const [who, groups] of Object.entries(s.traits ?? {})) {
+        const c = s.characters[who];
+        if (!c) continue;
+        for (const [group, vals] of Object.entries(groups)) {
+            // keyed traits (like keyed facts) appear only when their trigger words come up
+            const shown = Object.entries(vals).filter(([, v]) => (!c.player || v.shared) && (!v.keys?.length || v.keys.some(k => keyHit(recent, k))));
+            if (shown.length) traitLines.push(`- ${c.name} — ${group}: ${shown.map(([k, v]) => `${k}: ${v.value}`).join('; ')}`);
+        }
+    }
+    add(3, 'Character traits', traitLines.map((l, i) => ({ l, i, sc: relevance(l, focus) })).sort((a, b) => b.sc - a.sc || a.i - b.i).map(x => x.l), { trim: 'end' });
+
+    // Summaries of messages the model can no longer see (oldest are trimmed first)
+    if (opts.chapters?.length) add(2, 'Earlier in the story (messages no longer in view)', opts.chapters.map(c => `- ${c}`), { trim: 'start' });
+
+    // Agreements and limits: consent-relevant, so high priority.
+    const name = id => s.characters[id]?.name ?? id;
+    const limits = Object.values(s.limits ?? {}).filter(l => s.characters[l.who]);
+    add(1, 'Limits', limits.map(l => `- ${name(l.who)}: ${l.text}${l.firm ? ' (firm)' : ' (soft; may change)'}`));
+    const LABEL = { agreed: 'AGREED', pending: 'PROPOSED, not agreed yet', recheck: 'AGREED WHILE IMPAIRED, needs a sober re-check', declined: 'DECLINED', withdrawn: 'WITHDRAWN' };
+    const deals = Object.values(s.deals ?? {}).map(d => ({ d, st: dealStatus(d) })).filter(({ st }) => LABEL[st]);
+    add(1, 'Agreements', deals.map(({ d, st }) => {
+        const who = d.parties.map(p => {
+            const r = d.responses[p];
+            return `${name(p)}: ${r.answer === 'pending' ? 'no answer yet' : r.answer}${r.impaired ? ' (impaired)' : ''}`;
+        }).join(', ');
+        return `- ${LABEL[st]}: ${d.title}${d.terms.length ? ` — terms: ${d.terms.join('; ')}` : ''} [${who}]`;
+    }));
+    add(1, 'Current conditions', activeNotes(s).map(n => `- ${n}`));
+    if (s.notes) add(1, 'Notes', [s.notes]);
+    return out;
+}
+
+/**
+ * Pack sections under a character budget. Lowest priority (highest number) goes first:
+ * trimmable sections lose lines one at a time down to one line, then the section is dropped.
+ * Returns the text, dropped section titles, and how many lines were trimmed per section.
+ */
+export function pack(secs, budget) {
+    const order = secs.map((x, i) => ({ ...x, lines: [...(x.lines ?? String(x.text).split('\n'))], i, alive: true }));
+    const size = x => x.title.length + 2 + x.lines.reduce((a, l) => a + l.length + 1, -1);
+    let total = order.reduce((a, x) => a + size(x) + 2, -2);
+    const dropped = [], trimmed = {};
+    const byDrop = [...order].sort((a, b) => b.priority - a.priority || b.i - a.i);
+    const cut = (x, floor) => {
+        while (total > budget && x.trim && x.lines.length > floor) {
+            const l = x.trim === 'start' ? x.lines.shift() : x.lines.pop();
+            total -= l.length + 1;
+            trimmed[x.title] = (trimmed[x.title] || 0) + 1;
+        }
+    };
+    // Pass 1: trim lists down to their few most relevant lines, lowest priority first.
+    for (const x of byDrop) if (x.priority > 0) cut(x, 3);
+    // Pass 2: trim to one line, then drop whole sections.
+    for (const x of byDrop) {
+        if (total <= budget || x.priority === 0) break; // never drop "Now"
+        cut(x, 1);
+        if (total > budget) {
+            total -= size(x) + 2;
+            x.alive = false;
+            dropped.push(x.title);
+        }
+    }
+    let text = order.filter(x => x.alive).map(x => `${x.title}:\n${x.lines.join('\n')}`).join('\n\n');
+    if (text.length > budget) text = text.slice(0, budget - 1) + '…';
+    return { text, dropped, trimmed };
+}
+
+export function renderPrompt(s, { budget = 4000, header, ...opts } = {}) {
+    const head = header ?? '[Story state — authoritative continuity notes. Keep the reply consistent with them (including how much time has passed); do not mention these notes.]';
+    const { text, dropped, trimmed } = pack(sections(s, opts), Math.max(200, budget - head.length - 1));
+    return { text: `${head}\n${text}`, dropped, trimmed };
+}

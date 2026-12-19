@@ -1,0 +1,238 @@
+// Automatic tracking: after an AI reply, ask the same model for state changes.
+
+import { buildExtractionPrompt, morningSync, parseOps, screen, sendGuard, skipSync } from './extract.js';
+import { applyOp } from './state/ops.js';
+import { clone, messageKey, offStory } from './state/history.js';
+import { ctx, meta, settings, setTurn, stateBefore, save, invalidate, turnFor } from './store.js';
+import { actionOpsFor, dealtOpsFor, matchActions } from './actions.js';
+import { applyJob, buildJobPrompt, cleanSummary, nextJob } from './chapters.js';
+import { cutoff } from './inject.js';
+import { callModel } from './model.js';
+import { writeFans } from './fanwriter.js';
+import { writeNews } from './newswriter.js';
+import { publicPart } from './state/world.js';
+import { formatLong } from './clock.js';
+
+const inFlight = new Set();
+let listeners = [];
+
+export function onTrackerChange(fn) {
+    listeners.push(fn);
+}
+
+function notify() {
+    for (const fn of listeners) try { fn(); } catch (e) { console.error('[Continuum Next]', e); }
+}
+
+export function busy() {
+    return inFlight.size > 0;
+}
+
+function generating() {
+    const sp = ctx().streamingProcessor;
+    return !!(sp && !sp.isFinished);
+}
+
+/** Which earlier messages to show the model with message `index`: the player message(s) right before it. */
+function exchange(chat, index) {
+    const out = [chat[index]];
+    for (let i = index - 1; i >= 0 && out.length < 3; i--) {
+        const m = chat[i];
+        if (offStory(m)) continue;
+        if (!m.is_user) break;
+        out.unshift(m);
+    }
+    return out;
+}
+
+/**
+ * Track message `index`. `force` re-runs even if it was tracked already.
+ * Returns {applied, review} or null when skipped.
+ */
+export async function track(index, { force = false } = {}) {
+    const m = meta();
+    const chat = ctx().chat || [];
+    const msg = chat[index];
+    if (!m?.enabled || offStory(msg) || msg.is_user || !String(msg.mes || '').trim()) return null;
+    const key = messageKey(msg);
+    if (inFlight.has(key)) return null;
+    if (!force && turnFor(index)?.tracked) return null;
+
+    inFlight.add(key);
+    notify();
+    try {
+        const before = stateBefore(index);
+        const msgs = exchange(chat, index);
+        const userMsgs = msgs.filter(x => x.is_user);
+        // Ops already recorded by action buttons in the player's message(s).
+        const already = [];
+        let timeSet = false;
+        for (const u of userMsgs) {
+            const t = m.turns[messageKey(u)];
+            for (const op of t?.ops || []) {
+                already.push(op);
+                if (op.op === 'clock.advance' || op.op === 'clock.set') timeSet = true;
+            }
+        }
+        const { systemPrompt, prompt } = buildExtractionPrompt(before, msgs, {
+            campaignNotes: m.campaign?.extractionNotes || '',
+            alreadyRecorded: already.map(({ src, ...o }) => o),
+        });
+
+        const raw = await callModel({ systemPrompt, prompt, maxTokens: settings().responseLength, purpose: 'track' });
+
+        // The chat may have changed while we waited (swipe, new chat). Keys keep this safe:
+        // we attach results to the message content we read, wherever it is now.
+        if (meta() !== m) return null;
+
+        let proposed, parseError = null;
+        try {
+            proposed = parseOps(raw);
+        } catch (e) {
+            proposed = [];
+            parseError = e.message;
+        }
+        const screened = screen(proposed, { timeAlreadySet: timeSet, already, state: before });
+        const dropped = screened.dropped;
+        const guarded = sendGuard(screened.keep, msgs.map(x => x.mes));
+        for (const n of guarded.notes) dropped.push({ op: { op: 'fans.draft', note: 'automatic correction' }, reason: n });
+        const skip = skipSync(before, guarded.ops, userMsgs.map(x => x.mes).join('\n'), { timeAlreadySet: timeSet });
+        if (skip.note) dropped.push({ op: { op: 'clock.set', note: 'automatic correction' }, reason: skip.note });
+        const sync = morningSync(before, skip.ops, msg.mes);
+        const keep = sync.ops;
+        if (sync.note) dropped.push({ op: { op: 'clock.set', note: 'automatic correction' }, reason: sync.note });
+
+        // Try them on the state as it was before this message.
+        const scratch = clone(before);
+        const limits = { maxAdvanceMinutes: settings().maxAdvanceMinutes };
+        const accepted = [], review = [...dropped];
+        const ahead = before.worldAhead ?? [];
+        for (const op of keep) {
+            // Another story set in the same world already wrote this place's or business's future.
+            const pub = ahead.length ? publicPart(scratch, op) : null;
+            const clash = pub?.entity && ahead.find(a => a.entity === pub.entity);
+            if (clash) {
+                review.push({ op, reason: `${clash.campaign || 'Another story'} in ${before.campaign?.world?.title ?? 'this world'} already has "${clash.text}" on ${formatLong(clash.at)}. This may contradict it: accept it by hand if it fits.` });
+                continue;
+            }
+            const r = applyOp(scratch, op, { src: 'model', limits });
+            if (r.ok) accepted.push({ ...op, src: 'model' });
+            else review.push({ op, reason: r.reason });
+        }
+
+        const idxNow = (ctx().chat || []).findIndex(x => messageKey(x) === key);
+        const record = { tracked: true, ops: accepted, rejectedCount: review.length };
+        if (idxNow >= 0) setTurn(idxNow, record);
+        else m.turns[key] = { ...record, at: Date.now() };
+
+        // Review queue entries remember which message they belong to.
+        m.review = (m.review || []).filter(r => r.key !== key);
+        for (const r of review) m.review.push({ key, op: r.op, reason: r.reason, at: Date.now() });
+        if (m.review.length > 100) m.review.splice(0, m.review.length - 100);
+
+        m.lastExtraction = { at: Date.now(), key, raw: String(raw).slice(0, 8000), parseError, accepted: accepted.length, review: review.length, call: m.usage?.last ?? null };
+        invalidate();
+        await save();
+        if (settings().toasts) {
+            if (parseError) toastr.warning(`Tracking failed to read the model's answer: ${parseError}`, 'Continuum Next');
+            else if (review.length) toastr.info(`${accepted.length} change(s) tracked, ${review.length} need review`, 'Continuum Next');
+        }
+        return { applied: accepted.length, review: review.length };
+    } catch (e) {
+        console.error('[Continuum Next] tracking failed', e);
+        if (meta() === m) {
+            m.lastExtraction = { at: Date.now(), key, raw: '', parseError: String(e?.message || e), accepted: 0, review: 0 };
+            await save();
+        }
+        if (settings().toasts) toastr.error(`Tracking failed: ${e?.message || e}`, 'Continuum Next');
+        return null;
+    } finally {
+        inFlight.delete(key);
+        notify();
+    }
+}
+
+let timer = null;
+
+/** Debounced: track the latest AI message once generation has finished. */
+export function scheduleTrack(delay = 600) {
+    clearTimeout(timer);
+    timer = setTimeout(async () => {
+        if (generating()) return scheduleTrack(1000);
+        if (!meta()?.enabled || !settings().autoTrack) return;
+        const chat = ctx().chat || [];
+        const i = chat.length - 1;
+        if (i <= 0) return; // never auto-track the greeting
+        const msg = chat[i];
+        if (offStory(msg) || msg.is_user) return;
+        await track(i);
+        await maintainChapters();
+        await writeFans();
+        await writeNews();
+    }, delay);
+}
+
+let summarizing = false;
+
+/**
+ * Write or merge story-so-far summaries for messages leaving the context.
+ * Runs a few jobs at most per call; each is one quiet call to the same model.
+ */
+export async function maintainChapters({ maxJobs = 3, force = false } = {}) {
+    const m = meta();
+    if (!m?.enabled || summarizing || (!settings().chapters && !force)) return 0;
+    summarizing = true;
+    notify();
+    let done = 0;
+    try {
+        for (let n = 0; n < maxJobs; n++) {
+            if (generating() || meta() !== m) break;
+            const chat = ctx().chat || [];
+            const job = nextJob(m.chapters, chat, force ? Math.max(cutoff(), chat.length) : cutoff(), { size: settings().chapterSize || 16 });
+            if (!job) break;
+            const { systemPrompt, prompt } = buildJobPrompt(job, chat);
+            const raw = await callModel({ systemPrompt, prompt, maxTokens: 400, purpose: 'summary' });
+            if (meta() !== m) break;
+            const now = ctx().chat || [];
+            // The covered messages must not have changed while we waited.
+            if (now.length <= job.end || now.slice(job.start, job.end + 1).some((x, i) => messageKey(x) !== messageKey(chat[job.start + i]))) break;
+            m.chapters = applyJob(m.chapters, now, job, cleanSummary(raw));
+            done++;
+            await save();
+        }
+    } catch (e) {
+        console.error('[Continuum Next] summary failed', e);
+        if (settings().toasts) toastr.warning(`Story summary failed: ${e?.message || e}`, 'Continuum Next');
+    } finally {
+        summarizing = false;
+        notify();
+    }
+    return done;
+}
+
+export function summarizingNow() {
+    return summarizing;
+}
+
+/** Record action-button lines in a player message. Called on MESSAGE_SENT. */
+export async function recordActions(index) {
+    const m = meta();
+    const msg = (ctx().chat || [])[index];
+    if (!m?.enabled || !msg?.is_user) return;
+    // Most messages carry no button line: then the state is not needed at all.
+    const actions = m.campaign?.actions || [];
+    const dealtOps = dealtOpsFor(msg.mes);
+    if (!dealtOps.length && !matchActions(msg.mes, actions).length) return;
+    const ops = [...actionOpsFor(msg.mes, actions, stateBefore(index)), ...dealtOps];
+    if (!ops.length) return;
+    const limits = { maxAdvanceMinutes: settings().maxAdvanceMinutes };
+    const scratch = clone(stateBefore(index));
+    const keep = [];
+    for (const op of ops) {
+        const r = applyOp(scratch, op, { src: 'action', limits });
+        if (r.ok) keep.push({ ...op, src: 'action' });
+        else m.review.push({ key: messageKey(msg), op, reason: r.reason, at: Date.now() });
+    }
+    setTurn(index, { tracked: true, ops: keep });
+    await save();
+}

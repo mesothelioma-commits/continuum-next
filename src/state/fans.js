@@ -1,0 +1,782 @@
+// Fans: comments on releases, an inbox of messages and tips, custom requests and paid calls.
+//
+// Everything here is simulated from the platform's numbers and seeded by ids, so it replays
+// exactly. The engine decides when something arrives and what kind it is; the words come
+// from the campaign's phrase lists (or the defaults below). The tracker records what the
+// characters do about it: reading, replying, accepting, declining, counter-offering,
+// delivering. Money goes through sale.record, so platform fees, holds and payouts apply.
+
+import { addMinutes, diffMinutes, formatLong, relative } from '../clock.js';
+import { hash } from './history.js';
+import { charId, fail, lookup } from './model.js';
+
+export const REQUEST_KINDS = { video: 'personal video', photos: 'photo set', audio: 'audio clip', message: 'personal message', videoCall: 'video call', audioCall: 'audio call' };
+export const CALL_KINDS = ['videoCall', 'audioCall'];
+export const COMMENT_KINDS = ['praise', 'request', 'question', 'critique', 'creepy'];
+
+// Rates: comments per view; messages per subscriber / follower per day. Shares split messages.
+export const FAN_DEFAULTS = {
+    commentRate: 0.02, dmPerSubDay: 0.03, dmPerFollowerDay: 0.004,
+    requestShare: 0.2, callShare: 0.06, tipShare: 0.2, tipMinCents: 300, tipMaxCents: 2500,
+    answerHours: 72, replyBoost: 0.02, replyBoostMax: 0.2,
+    // Retention: replies in the last 30 days cut subscriber cancellations, up to replyChurnCut
+    // (a share of the usual rate) at replyChurnFull replies; a reply to a subscriber counts double.
+    replyChurnCut: 0.15, replyChurnFull: 10,
+    // Word of mouth: a reply is sometimes shared, bringing a small wave of new viewers.
+    shareChance: 0.2, shareMin: 40, shareMax: 160,
+    // Regulars: fans who got a reply write again more often, and tip and ask more.
+    loyalPick: 0.35, loyalBoost: 1.6,
+    // Ignoring people: questions, requests and messages left unanswered past ignoreHours
+    // (within two weeks) each lower follows and subscriptions by ignorePenalty, up to ignoreMax.
+    ignoreHours: 48, ignorePenalty: 0.01, ignoreMax: 0.1,
+};
+const knob = (f, k) => f?.[k] ?? FAN_DEFAULTS[k];
+// Prices: min/max in cents and days to deliver; calls: per-minute price and length.
+export const MENU_DEFAULTS = {
+    video: { min: 6000, max: 20000, days: [3, 5] },
+    photos: { min: 2500, max: 6000, days: [1, 3] },
+    audio: { min: 1500, max: 4000, days: [1, 3] },
+    message: { min: 1000, max: 2500, days: [1, 2] },
+    videoCall: { perMin: [400, 800], minutes: [10, 30] },
+    audioCall: { perMin: [200, 400], minutes: [10, 30] },
+};
+// Placeholders: {name} a person in the video, {other} another, {title}, {handle},
+// {price}, {minutes}, {due}.
+export const PHRASE_DEFAULTS = {
+    praise: ['This is the one. {name} is unreal 😍', 'The chemistry here is real, you can tell', 'Watched it twice already', 'Finally something that doesn\'t feel fake', '{name}\'s laugh at the end 😭', 'Instant follow', 'More like this please'],
+    request: ['Do one in the shower next', 'Would love a longer version of this', 'Please do one with {name} in charge', 'Outdoor one when it gets warm?', 'More of {other} please, he\'s cute'],
+    question: ['Are you two together for real?', 'How long have you been making these?', 'Is there a longer cut?', 'Do you do customs?', 'What camera is this?'],
+    critique: ['Lighting could be better tbh', 'Too short for the price', 'Audio is a bit quiet', 'Hard to see in the middle part', 'Wish the camera was closer'],
+    creepy: ['What city are you in? 👀', '{name} send me something private', 'I\'d pay a lot to meet you', 'Show more of your face next time'],
+    message: ['Just wanted to say I love what you two do', 'Found you through a forum, so glad I did', 'Any plans for a new one this week?', 'You seem like genuinely nice people, keep going', 'Is {name} on any other sites?'],
+    tip: ['A little something for "{title}" 💜', 'For coffee. Keep it up', 'Because you deserve it', 'Tip for the last one, worth every cent'],
+    video: ['Could you make a video just for me? {name} saying my name, something slow and personal. I can pay {price}, no rush, {due} is fine.', 'Custom request: {name} and {other} together, about 10 minutes, made for me. Offering {price}. By {due}?'],
+    photos: ['Would you do a private photo set of {name}? Nothing you\'re not comfortable with. {price}, by {due}.', 'Photo set request, 10–15 pics, your choice of outfit. {price}?'],
+    audio: ['Could {name} record an audio clip for me? Just talking to me, five minutes. {price}.', 'Audio request: {name} whispering goodnight to me 🙈 {price} by {due}?'],
+    personal: ['Could {name} record a short personal message for my birthday? {price}.', 'A short "hi" video from {name} with my name in it? {price}, by {due}.'],
+    videoCall: ['Would you do a {minutes}-minute video call with {name}? I can pay {price} a minute.', 'Private video call? {minutes} minutes, {price}/min. Evenings work for me.'],
+    audioCall: ['Could I call {name} for {minutes} minutes? Just to talk. {price} a minute.', 'Phone call request: {minutes} min at {price}/min, whenever suits you.'],
+    accept: ['Deal 🙌 can\'t wait', 'Yes! That works for me', 'Perfect, thank you'],
+    dmReply: ['Oh wow, you actually messaged me! Hi 😊', 'Hey! Didn\'t expect a DM, that\'s really sweet', 'Hi! Honestly just a big fan of what you two make', 'Thanks for reaching out 💜 hope the next one comes soon'],
+    dmCreepy: ['Finally 😏 so what do I get for $50?', 'Where are you based? I\'m around Washington too', 'Send me something just for me. I\'ll make it worth it', 'Knew you\'d message. When can we meet?', 'Don\'t be shy. Show me what isn\'t in the videos'],
+    loyal: ['Me again 🙈 still thinking about "{title}"', 'Hi {name}! Regular here, just saying hi 💜', 'Back again. Any chance of another one soon?', 'You two made my week again', 'Still can\'t believe you answered me last time. Keep going!'],
+    thanks: ['Omg you actually replied 😭 thank you!', '{name} replied to me?? Made my week', 'Thank you! Can\'t wait for the next one', 'Aw, you two are the best 💜', 'That\'s so kind, thank you', 'Didn\'t expect an answer, that\'s really sweet'],
+    refuse: ['That\'s more than I can do, sorry', 'Too much for me, maybe another time', 'Ah, out of my budget. No worries'],
+    names: ['night_owl', 'quietfan', 'jt_moon', 'blue_hour', 'samwise_k', 'lowkey_lurker', 'mika.r', 'driftwood', 'coffee_cat', 'northern_d', 'patient_one', 'rainy_sunday', 'kestrel22', 'linen.and.ink', 'slowburn', 'atlas_m', 'minty', 'harbor_light', 'second_shift', 'jules_x'],
+};
+// The phrase list for each request kind ("message" requests use "personal").
+const REQ_PHRASES = { video: 'video', photos: 'photos', audio: 'audio', message: 'personal', videoCall: 'videoCall', audioCall: 'audioCall' };
+
+const rnd = key => parseInt(hash(String(key)), 36) / 2 ** 53;
+const pick = (arr, key) => arr[Math.floor(rnd(key) * arr.length) % arr.length];
+const between = (lo, hi, key, step = 1) => Math.round((lo + (hi - lo) * rnd(key)) / step) * step;
+export const usd = c => `$${(c / 100).toFixed(c % 100 ? 2 : 0)}`;
+const first = (s, id) => s.characters[id]?.name.split(' ')[0];
+
+function phrases(f, kind) {
+    const list = f.phrases?.[kind];
+    return Array.isArray(list) && list.length ? list : PHRASE_DEFAULTS[kind] ?? [];
+}
+
+/** First names of the people in a release: on camera, else its participants, else its agreement's parties. */
+function people(s, o, p) {
+    for (const ids of [Object.keys(p?.captured ?? {}), p?.participants ?? [], s.deals?.[p?.deal]?.parties ?? []]) {
+        const names = [...new Set(ids.filter(id => s.characters[id]).map(id => first(s, id)))];
+        if (names.length) return names;
+    }
+    return [];
+}
+/** Pick a phrase; when nobody is known, only phrases that do not need a name. */
+function phrase(f, kind, key, names) {
+    const list = phrases(f, kind);
+    const usable = names.length ? list : list.filter(t => !/\{(name|other)\}/.test(t));
+    return pick(usable.length ? usable : list, key);
+}
+
+function fill(t, vars) {
+    return String(t).replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m);
+}
+
+/** A fan name: sometimes a regular who has written before. */
+function fanName(s, o, key) {
+    const f = o.fans;
+    const regulars = f.regulars ?? [];
+    if (regulars.length && rnd(key + 'reg') < 0.3) return pick(regulars, key + 'who');
+    const names = phrases(f, 'names');
+    let n = pick(names, key + 'n');
+    if (rnd(key + 'num') < 0.5) n += Math.floor(rnd(key + 'd') * 90 + 10);
+    regulars.push(n);
+    if (regulars.length > 40) regulars.shift();
+    f.regulars = regulars;
+    return n;
+}
+
+const nextId = (s, p) => `${p}${(s.fanSeq = (s.fanSeq ?? 0) + 1)}`;
+/** Ids for items the story adds: never taken from the simulation's counter, so they shift nothing. */
+function storyId(s, p, seed) {
+    const taken = new Set(fanOutlets(s).flatMap(o => [...(o.inbox ?? []), ...(o.comments ?? [])].map(x => x.id)));
+    let id = `${p}${hash(`${seed}|${s.clock.now}`).slice(0, 5)}`, k = 2;
+    while (taken.has(id)) id = `${id.slice(0, 6)}${k++}`;
+    return id;
+}
+
+/** Engagement: replying to fans makes viewers a little more likely to follow and subscribe. */
+export function engagement(s, o, at = s.clock.now) {
+    const f = o.fans;
+    if (!f) return 1;
+    const boost = f.replyBoost ? Math.min(f.replyBoostMax ?? 0.2, f.replyBoost * repliesWithin(f, at, 7)) : 0;
+    const cost = Math.min(knob(f, 'ignoreMax'), knob(f, 'ignorePenalty') * ignored(o, at).length);
+    return Math.max(0.5, 1 + boost - cost);
+}
+
+function repliesWithin(f, at, days) {
+    const from = addMinutes(at, -days * 24 * 60);
+    return (f.replies ?? []).filter(t => diffMinutes(from, t) > 0 && diffMinutes(t, at) >= 0).length;
+}
+
+/** Questions, requests and messages nobody answered, older than ignoreHours and under two weeks old. */
+export function ignored(o, at) {
+    const f = o.fans;
+    const lo = knob(f, 'ignoreHours') * 60, hi = 14 * 24 * 60;
+    const age = x => diffMinutes(x.at, at);
+    const out = [];
+    for (const c of o.comments ?? []) if (['question', 'request'].includes(c.kind) && !c.reply && !c.removed && age(c) >= lo && age(c) < hi) out.push(c);
+    for (const m of o.inbox ?? []) {
+        if (m.reply || m.about || m.kind === 'tip' || age(m) < lo || age(m) >= hi) continue;
+        if (!m.req || ['new', 'expired'].includes(m.req.status)) out.push(m);
+    }
+    return out;
+}
+
+/** Subscriber cancellations are multiplied by this (replies in the last 30 days keep people). */
+export function retention(s, o, at = s.clock.now) {
+    const f = o.fans;
+    if (!f) return 1;
+    const from = addMinutes(at, -30 * 24 * 60);
+    const n = repliesWithin(f, at, 30) + (f.subReplies ?? []).filter(t => diffMinutes(from, t) > 0 && diffMinutes(t, at) >= 0).length;
+    return 1 - knob(f, 'replyChurnCut') * Math.min(1, n / knob(f, 'replyChurnFull'));
+}
+
+/** For the fan desk: what answering (or not) is doing right now. */
+export function communityLine(s, o) {
+    const f = o.fans;
+    if (!f) return '';
+    const now = s.clock.now;
+    const week = repliesWithin(f, now, 7);
+    const boost = f.replyBoost ? Math.min(f.replyBoostMax ?? 0.2, f.replyBoost * week) : 0;
+    const ig = ignored(o, now).length;
+    const cost = Math.min(knob(f, 'ignoreMax'), knob(f, 'ignorePenalty') * ig);
+    const keep = 1 - retention(s, o, now);
+    const shares = (o.promos ?? []).filter(w => w.share && diffMinutes(w.at, now) < 7 * 24 * 60);
+    const pct = v => `${Math.round(v * 100)}%`;
+    return [
+        `${week} repl${week === 1 ? 'y' : 'ies'} this week (follows and subscriptions +${pct(boost)})`,
+        ig ? `${ig} left unanswered (−${pct(cost)})` : 'nothing left unanswered',
+        keep ? `cancellations −${pct(keep)}` : '',
+        shares.length ? `${shares.length} shared repl${shares.length === 1 ? 'y' : 'ies'} this week, about ${shares.reduce((a, w) => a + w.total, 0)} new viewers` : '',
+        Object.keys(f.loyal ?? {}).length ? `${Object.keys(f.loyal).length} regular${Object.keys(f.loyal).length === 1 ? '' : 's'} you have answered` : '',
+    ].filter(Boolean).join(' · ');
+}
+
+/** Views arrive on a release: some viewers comment. Called from the audience simulation. */
+export function fanComments(s, o, p, w, views, subShare, at) {
+    const f = o.fans;
+    if (!f?.commentRate || views <= 0) return;
+    w.cm = (w.cm ?? 0) + views * f.commentRate;
+    const due = Math.floor(w.cm) - (w.cmn ?? 0);
+    w.cmn = Math.floor(w.cm);
+    const q = p.quality ?? 5;
+    const weights = { praise: 4 + q * 0.4, request: 1.5, question: 1.2, critique: Math.max(0.3, 2 - q * 0.15), creepy: 0.8 };
+    const sum = Object.values(weights).reduce((a, b) => a + b, 0);
+    const names = people(s, o, p);
+    for (let i = 0; i < Math.min(due, 20); i++) {
+        const id = nextId(s, 'c');
+        const key = `${o.id}|${id}`;
+        let r = rnd(key + 'k') * sum, kind = 'praise';
+        for (const [k, wgt] of Object.entries(weights)) { if ((r -= wgt) < 0) { kind = k; break; } }
+        const forSubs = p.release.access === 'subscribers';
+        const badge = rnd(key + 'b') < subShare ? 'subscriber' : (!forSubs && rnd(key + 'buy') < 0.25 ? 'buyer' : null);
+        const name = names.length ? pick(names, key + 'p') : (o.handle ?? o.name);
+        const other = names.find(x => x !== name) ?? name;
+        const text = fill(phrase(f, kind, key + 't', names), { name, other, title: p.release.title ?? p.title, handle: o.handle ?? o.name });
+        const user = fanName(s, o, key);
+        const hide = f.blocked?.[user] ? { blocked: true, read: true } : { read: false };
+        (o.comments ??= []).push({ id, at, project: p.id, user, kind, badge, text, ...hide });
+    }
+    if (o.comments?.length > 300) o.comments.splice(0, o.comments.length - 300);
+}
+
+function newestRelease(s, o) {
+    return Object.values(s.projects ?? {}).filter(p => p.release?.outlet === o.id).sort((a, b) => a.release.at.localeCompare(b.release.at)).at(-1);
+}
+
+function menuOf(f) {
+    const menu = {};
+    for (const [k, def] of Object.entries(MENU_DEFAULTS)) {
+        const v = f.menu?.[k];
+        if (v === false || v === null) continue;
+        menu[k] = { ...def, ...(v ?? {}) };
+    }
+    return menu;
+}
+
+function dueText(at) {
+    return formatLong(at).replace(/, \d{4}/, '');
+}
+
+/** One new message: a note, a tip, or a request. */
+function newMessage(s, o, at, OPS) {
+    const f = o.fans;
+    const id = nextId(s, 'm');
+    const key = `${o.id}|${id}`;
+    const p = newestRelease(s, o);
+    const names = people(s, o, p);
+    const name = names.length ? pick(names, key + 'p') : (o.handle ?? o.name), other = names.find(x => x !== name) ?? name;
+    const vars = { name, other, title: p ? (p.release.title ?? p.title) : '', handle: o.handle ?? o.name };
+    // Fans who got a reply come back more often, and tip and ask more.
+    const loyal = Object.keys(f.loyal ?? {});
+    const isLoyal = loyal.length > 0 && rnd(key + 'loyal') < knob(f, 'loyalPick');
+    const user = isLoyal ? pick(loyal, key + 'lw') : fanName(s, o, key);
+    const lb = isLoyal ? knob(f, 'loyalBoost') : 1;
+    if (f.blocked?.[user]) {
+        // Blocked: the message is kept (so ids stay put on replay) but never shown, and pays nothing.
+        (o.inbox ??= []).push({ id, at, user, kind: 'message', text: '', read: true, blocked: true });
+        trimInbox(o);
+        return;
+    }
+    const shares = { call: f.callShare * lb, req: f.requestShare * lb, tip: f.tipShare * lb };
+    const menu = menuOf(f);
+    const calls = CALL_KINDS.filter(k => menu[k]);
+    const works = Object.keys(menu).filter(k => !CALL_KINDS.includes(k));
+    const r = rnd(key + 'k');
+    const m = { id, at, user, kind: 'message', text: '', read: false, ...(isLoyal ? { regular: true } : {}) };
+    if (r < shares.call && calls.length) {
+        const kind = pick(calls, key + 'c'), d = menu[kind];
+        const minutes = between(d.minutes[0], d.minutes[1], key + 'min', 5);
+        const perMin = between(d.perMin[0], d.perMin[1], key + 'pm', 50);
+        const date = addMinutes(at, (1 + Math.floor(rnd(key + 'day') * 3)) * 1440).slice(0, 10);
+        const callAt = `${date}T${String(19 + Math.floor(rnd(key + 'h') * 4)).padStart(2, '0')}:00:00`;
+        m.kind = 'request';
+        m.req = { kind, minutes, perMinCents: perMin, priceCents: perMin * minutes, callAt, status: 'new' };
+        m.text = fill(phrase(f, REQ_PHRASES[kind], key + 't', names), { ...vars, minutes, price: usd(perMin) });
+    } else if (r < shares.call + shares.req && works.length) {
+        const wts = { video: 0.35, photos: 0.25, audio: 0.15, message: 0.25 };
+        const avail = works.map(k => [k, wts[k] ?? 0.2]);
+        let x = rnd(key + 'w') * avail.reduce((a, [, v]) => a + v, 0), kind = avail[0][0];
+        for (const [k, v] of avail) { if ((x -= v) < 0) { kind = k; break; } }
+        const d = menu[kind];
+        const price = between(d.min, d.max, key + 'pr', 500);
+        const due = addMinutes(at, between(d.days[0], d.days[1], key + 'dd') * 1440);
+        m.kind = 'request';
+        m.req = { kind, priceCents: price, due, status: 'new' };
+        m.text = fill(phrase(f, REQ_PHRASES[kind], key + 't', names), { ...vars, price: usd(price), due: dueText(due) });
+    } else if (r < shares.call + shares.req + shares.tip) {
+        const tip = between(f.tipMinCents, f.tipMaxCents, key + 'tip', 100);
+        m.kind = 'tip';
+        m.tipCents = tip;
+        m.text = fill(phrase(f, 'tip', key + 't', names), vars);
+        OPS['sale.record'](s, { outlet: o.id, count: 1, priceCents: tip, memo: `tip from ${user}` }, { src: 'campaign' });
+    } else {
+        m.text = fill(phrase(f, isLoyal ? 'loyal' : 'message', key + 't', names), vars);
+    }
+    (o.inbox ??= []).push(m);
+    trimInbox(o);
+}
+
+function trimInbox(o) {
+    if (o.inbox.length <= 150) return;
+    const open = x => x.req && ['new', 'countered', 'accepted'].includes(x.req.status);
+    while (o.inbox.length > 150) {
+        const i = o.inbox.findIndex(x => !open(x) && x.read);
+        o.inbox.splice(i >= 0 ? i : o.inbox.findIndex(x => !open(x)), 1);
+    }
+}
+
+/**
+ * A fan whose comment or message got a reply sometimes writes back, a while later.
+ * Seeded by ids, so replaying the chat gives the same answer.
+ */
+function followUps(s, o, to) {
+    const f = o.fans;
+    for (const x of [...(o.inbox ?? []), ...(o.comments ?? [])]) {
+        if (!(x.reply || x.outbound) || !x.replyAt || x.followed) continue;
+        const key = `${o.id}|${x.id}|thanks`;
+        const at = addMinutes(x.replyAt, between(30, 360, key + 'w', 5));
+        if (diffMinutes(at, to) < 0) continue;
+        x.followed = true;
+        if (f.blocked?.[x.user] || rnd(key) >= (x.outbound ? 0.85 : 0.55)) continue;
+        const name = String(x.replyBy ?? '').split(' ')[0] || (o.handle ?? o.name);
+        const list = isCreep(o, x.user) ? 'dmCreepy' : x.outbound ? 'dmReply' : 'thanks';
+        // Its own id: taking the next number would renumber everything after it on replay.
+        o.inbox.push({ id: `${x.id}r`, at, user: x.user, kind: 'message', about: x.id, text: fill(pick(phrases(f, list), key + 't'), { name, handle: o.handle ?? o.name }), read: false });
+        trimInbox(o);
+    }
+}
+
+/** A fan who has left a creepy comment. */
+function isCreep(o, user) {
+    return (o.comments ?? []).some(c => c.user === user && c.kind === 'creepy');
+}
+
+/** Fan answers to counter-offers, expiry of unanswered requests, missed deadlines. */
+function lifecycle(s, o, to) {
+    const f = o.fans;
+    o.inbox ??= [];
+    followUps(s, o, to);
+    for (const m of o.inbox ?? []) {
+        const r = m.req;
+        if (!r) continue;
+        if (r.status === 'new' && diffMinutes(m.at, to) > f.answerHours * 60) r.status = 'expired';
+        else if (r.status === 'countered' && diffMinutes(r.answerAt, to) >= 0) {
+            const key = `${o.id}|${m.id}|counter`;
+            const flex = 0.15 + rnd(key) * 0.6;
+            const asked = CALL_KINDS.includes(r.kind) ? r.perMinCents : r.priceCents;
+            const yes = r.counterCents <= asked * (1 + flex);
+            if (yes) {
+                if (CALL_KINDS.includes(r.kind)) { r.perMinCents = r.counterCents; r.priceCents = r.counterCents * r.minutes; } else r.priceCents = r.counterCents;
+            }
+            r.status = yes ? 'accepted' : 'refused';
+            o.inbox.push({ id: nextId(s, 'm'), at: r.answerAt, user: m.user, kind: 'message', about: m.id, text: pick(phrases(f, yes ? 'accept' : 'refuse'), key + 't'), read: false });
+            trimInbox(o);
+        } else if (r.status === 'accepted') {
+            if (CALL_KINDS.includes(r.kind) ? diffMinutes(addMinutes(r.callAt, 120), to) > 0 : diffMinutes(r.due, to) > 0) r.status = 'missed';
+        }
+    }
+}
+
+/** Story time passes: messages, tips and requests arrive in proportion to the audience. */
+export function simulateFans(s, o, from, to, OPS) {
+    const f = o.fans;
+    if (!f) return;
+    const mins = diffMinutes(from, to);
+    if (mins <= 0) return;
+    const m = o.metrics ?? {};
+    f.carry = (f.carry ?? 0) + mins / 1440 * ((m.subscribers ?? 0) * f.dmPerSubDay + (m.followers ?? 0) * f.dmPerFollowerDay);
+    const n = Math.floor(f.carry);
+    f.carry -= n;
+    for (let i = 0; i < Math.min(n, 25); i++) newMessage(s, o, addMinutes(from, Math.round(mins * (i + 1) / (Math.min(n, 25) + 1))), OPS);
+    lifecycle(s, o, to);
+}
+
+// ---------- ops ----------
+function fanOutlets(s) {
+    return Object.values(s.outlets ?? {}).filter(o => o.fans);
+}
+function outletFor(s, ref) {
+    if (ref) {
+        const id = lookup(s.outlets ?? {}, ref) ?? fail(`Unknown outlet "${ref}"`);
+        if (!s.outlets[id].fans) fail(`${s.outlets[id].name} has no fan simulation`);
+        return s.outlets[id];
+    }
+    const list = fanOutlets(s);
+    if (!list.length) fail('No platform has a fan simulation');
+    return list[0];
+}
+/** Find a message, comment or request by id, or by the fan's name (newest first). */
+function find(s, listName, ref, filter = () => true) {
+    const r = String(ref ?? '').trim();
+    if (!r) fail('Say which one (id)');
+    for (const o of fanOutlets(s)) {
+        const hit = (o[listName] ?? []).find(x => x.id === r && filter(x));
+        if (hit) return { o, x: hit };
+    }
+    const low = r.toLowerCase().replace(/^@/, '');
+    for (const o of fanOutlets(s)) {
+        const hit = [...(o[listName] ?? [])].reverse().find(x => x.user.toLowerCase() === low && filter(x));
+        if (hit) return { o, x: hit };
+    }
+    fail(`Nothing matching "${r}"`);
+}
+const say = (v, name, max = 600) => {
+    const t = String(v ?? '').trim();
+    if (!t) fail(`Missing ${name}`);
+    return t.slice(0, max);
+};
+const cents = (v, name) => {
+    const n = Math.round(Number(v));
+    if (!Number.isFinite(n) || n <= 0 || n > 1e7) fail(`${name} must be a positive number of cents`);
+    return n;
+};
+/** A character's name for "by" (a name the story uses that is not a character is kept as given). */
+function byName(s, who) {
+    if (!who) return null;
+    const id = charId(s, who, { required: false });
+    return id ? s.characters[id].name : String(who).slice(0, 40);
+}
+function setReply(s, o, x, text, by) {
+    x.reply = text;
+    x.replyAt = s.clock.now;
+    x.read = true;
+    if (by) x.replyBy = byName(s, by);
+    else if (x.draft?.by && x.draft.text === text) x.replyBy = x.draft.by;
+    delete x.draft;
+    noteReply(s, o);
+    afterReply(s, o, x);
+}
+
+/** What a reply sets going: a regular, a subscriber kept, and sometimes word of mouth. */
+function afterReply(s, o, x) {
+    const f = o.fans;
+    if (x.user && x.user !== 'anonymous') {
+        f.loyal ??= {};
+        f.loyal[x.user] = (f.loyal[x.user] ?? 0) + 1;
+        const names = Object.keys(f.loyal);
+        if (names.length > 60) delete f.loyal[names[0]];
+    }
+    if (x.badge === 'subscriber') { (f.subReplies ??= []).push(s.clock.now); if (f.subReplies.length > 100) f.subReplies.shift(); }
+    // Word of mouth: the fan shares it ("they actually answered me"). Pinned and longer replies travel further.
+    const key = `${o.id}|${x.id}|share`;
+    const chance = knob(f, 'shareChance') * (x.pinned ? 2 : 1) + (String(x.reply ?? '').length >= 80 ? 0.1 : 0);
+    if (rnd(key) >= chance) return;
+    const p = x.project ? s.projects?.[x.project] : newestRelease(s, o);
+    if (!p?.release || p.release.outlet !== o.id) return;
+    const total = Math.round(between(knob(f, 'shareMin'), knob(f, 'shareMax'), key + 'v') * (0.5 + (p.quality ?? 5) / 10));
+    (o.promos ??= []).push({ at: s.clock.now, project: p.id, site: 'Word of mouth', by: 'share', text: `${x.user} shared your reply`, total, subTotal: 0,
+        conv: { follow: 1.5, sub: 1.5, buy: 1.2 }, views: 0, followers: 0, subs: 0, buys: 0, grossCents: 0, done: false, promo: true, share: true });
+    x.shared = total;
+}
+/** A message, request or comment by id (or the fan's name, newest first). */
+function findAny(s, ref) {
+    const r = String(ref ?? '').trim();
+    if (!r) fail('Say which one (id)');
+    for (const list of ['inbox', 'comments']) {
+        for (const o of fanOutlets(s)) {
+            const hit = (o[list] ?? []).find(x => x.id === r);
+            if (hit) return { o, x: hit, list };
+        }
+    }
+    for (const list of ['comments', 'inbox']) {
+        try { return { ...find(s, list, r), list }; } catch { /* try the other list */ }
+    }
+    fail(`Nothing matching "${r}"`);
+}
+function noteReply(s, o) {
+    (o.fans.replies ??= []).push(s.clock.now);
+    if (o.fans.replies.length > 100) o.fans.replies.shift();
+}
+
+export const FAN_OPS = {
+    /** Campaign or hand: a platform's fan simulation. */
+    'fans.config'(s, op, ctx) {
+        if (ctx.src === 'model') fail('Fan settings are set by the campaign or by hand');
+        const id = lookup(s.outlets ?? {}, op.outlet) ?? fail(`Unknown outlet "${op.outlet}"`);
+        const o = s.outlets[id];
+        if (op.off) { delete o.fans; return; }
+        const f = (o.fans ??= { ...FAN_DEFAULTS });
+        for (const k of Object.keys(FAN_DEFAULTS)) {
+            if (op[k] === undefined || op[k] === null) continue;
+            const v = Number(op[k]);
+            if (!Number.isFinite(v) || v < 0) fail(`${k} must be a number ≥ 0`);
+            f[k] = v;
+        }
+        if (op.menu !== undefined) {
+            if (op.menu && typeof op.menu !== 'object') fail('menu must be an object');
+            for (const k of Object.keys(op.menu ?? {})) if (!MENU_DEFAULTS[k]) fail(`Unknown request kind "${k}"`);
+            f.menu = op.menu ? structuredClone(op.menu) : undefined;
+        }
+        if (op.phrases !== undefined) {
+            if (op.phrases && typeof op.phrases !== 'object') fail('phrases must be an object of lists');
+            for (const [k, v] of Object.entries(op.phrases ?? {})) if (!Array.isArray(v) || v.some(x => typeof x !== 'string')) fail(`phrases.${k} must be a list of text`);
+            f.phrases = op.phrases ? structuredClone(op.phrases) : undefined;
+        }
+    },
+    /** The characters open the inbox or the comments (marks them read). */
+    'fans.read'(s, op) {
+        const what = op.what ?? 'all';
+        if (!['all', 'inbox', 'comments'].includes(what)) fail('what must be all, inbox or comments');
+        const list = op.outlet ? [outletFor(s, op.outlet)] : fanOutlets(s);
+        if (!list.length) fail('No platform has a fan simulation');
+        for (const o of list) {
+            if (what !== 'comments') for (const m of o.inbox ?? []) m.read = true;
+            if (what !== 'inbox') for (const c of o.comments ?? []) c.read = true;
+        }
+    },
+    /** A comment the story quotes that the simulation has not produced. */
+    'comment.add'(s, op, ctx) {
+        const o = outletFor(s, op.outlet);
+        const p = op.project ? s.projects?.[lookup(s.projects ?? {}, op.project)] : newestRelease(s, o);
+        if (!p?.release || p.release.outlet !== o.id) fail(`Comments need a release on ${o.name}`);
+        // The shared counter, as always: chats already recorded rely on these ids. A repair by
+        // hand may name its own id, so the simulated ones after it keep theirs.
+        const fixed = ctx?.src !== 'model' && /^a\w{1,12}$/.test(op.id ?? '') && !(o.comments ?? []).some(c => c.id === op.id);
+        const id = fixed ? op.id : nextId(s, 'c');
+        const x = { id, at: s.clock.now, project: p.id, user: say(op.user ?? 'anonymous', 'user', 40), kind: COMMENT_KINDS.includes(op.kind) ? op.kind : 'praise', badge: null, text: say(op.text, 'text', 300), read: true, added: true };
+        (o.comments ??= []).push(x);
+        if (o.comments.length > 300) o.comments.shift();
+        if (op.reply) setReply(s, o, x, say(op.reply, 'reply', 300), op.by);
+        return id;
+    },
+    /** A message the story reads out that is not in the inbox (and, optionally, the answer). */
+    'message.add'(s, op) {
+        const o = outletFor(s, op.outlet);
+        const id = storyId(s, 'n', `${op.user}|${op.text}`);
+        const x = { id, at: s.clock.now, user: say(op.user ?? 'anonymous', 'user', 40), kind: 'message', text: say(op.text, 'text', 600), read: true, added: true };
+        (o.inbox ??= []).push(x);
+        trimInbox(o);
+        if (op.reply) setReply(s, o, x, say(op.reply, 'reply', 600), op.by);
+        return id;
+    },
+    /**
+     * Someone brings a comment, message or request into the scene (shows it on a phone,
+     * reads it out): its full text goes to the story until they are done with it.
+     */
+    'fans.focus'(s, op) {
+        const list = fanOutlets(s);
+        if (op.clear) { for (const o of list) delete o.fans.focus; return; }
+        const { o, x } = findAny(s, op.item);
+        x.read = true;
+        o.fans.focus = [{ id: x.id, at: s.clock.now }, ...(o.fans.focus ?? []).filter(f => f.id !== x.id)].slice(0, 3);
+        return x.id;
+    },
+    /** Someone messages a fan privately (a commenter, or anyone who wrote in). They answer later. */
+    'fan.dm'(s, op) {
+        const ref = String(op.to ?? op.user ?? '').trim();
+        if (!ref) fail('Say who to message (a comment id or the fan\'s name)');
+        let src = null;
+        try { src = findAny(s, ref); } catch { /* by name below */ }
+        const user = src?.x.user;
+        if (!user) fail(`No fan called "${ref}" has written`);
+        const o = src.o;
+        if (o.fans.blocked?.[user]) fail(`${user} is blocked`);
+        let id = `${src.x.id}d`, k = 2;
+        while ((o.inbox ?? []).some(m => m.id === id)) id = `${src.x.id}d${k++}`;
+        (o.inbox ??= []).push({ id, at: s.clock.now, user, kind: 'dm', outbound: true, about: src.x.id, text: say(op.text, 'text', 600), replyAt: s.clock.now, read: true, ...(op.by ? { by: byName(s, op.by) } : {}) });
+        trimInbox(o);
+        return id;
+    },
+    /** Block a fan: their comments and messages are hidden from now on. */
+    'fan.block'(s, op) {
+        const ref = String(op.user ?? op.item ?? '').trim();
+        let user = null, o = null;
+        try { const hit = findAny(s, ref); user = hit.x.user; o = hit.o; } catch { fail(`No fan matching "${ref}"`); }
+        if (op.undo) { delete o.fans.blocked?.[user]; return; }
+        (o.fans.blocked ??= {})[user] = s.clock.now;
+        for (const x of [...(o.inbox ?? []), ...(o.comments ?? [])]) if (x.user === user) { x.blocked = true; x.read = true; }
+        if (o.fans.focus) o.fans.focus = o.fans.focus.filter(f => [...o.inbox, ...o.comments].find(x => x.id === f.id)?.user !== user);
+        delete o.fans.loyal?.[user];
+    },
+    /** Exact words someone proposes for a reply, not sent yet. */
+    'fans.draft'(s, op) {
+        const { x } = findAny(s, op.item);
+        if (x.reply && !x.req) fail('That one has already been answered');
+        if (op.clear) { delete x.draft; return x.id; }
+        x.draft = { text: say(op.text, 'text', 600), by: byName(s, op.by), at: s.clock.now };
+        return x.id;
+    },
+    'comment.set'(s, op, ctx) {
+        const { o, x } = find(s, 'comments', op.comment);
+        if (op.reply !== undefined && ctx?.src === 'model' && x.reply && x.reply !== op.reply && !op.replace) fail(`${x.id} (${x.user}: "${preview(x.text)}") was already answered: "${preview(x.reply)}". If the story answers a different comment, find its id; if it is not listed, use comment.add with its words and the reply`);
+        if (op.reply !== undefined) { setReply(s, o, x, say(op.reply, 'reply', 300), op.by); }
+        if (op.pinned !== undefined) x.pinned = !!op.pinned;
+        if (op.removed !== undefined) x.removed = !!op.removed;
+        if (op.read !== undefined) x.read = !!op.read;
+        return x.id;
+    },
+    'message.reply'(s, op, ctx) {
+        const { o, x } = find(s, 'inbox', op.message);
+        if (ctx?.src === 'model' && x.reply && x.reply !== (op.text ?? op.reply) && !op.replace) fail(`${x.id} (${x.user}) was already answered: "${preview(x.reply)}". If the story answers a different message, find its id; if it is not listed, use message.add with its words and the reply`);
+        setReply(s, o, x, say(op.text ?? op.reply, 'text'), op.by);
+        return x.id;
+    },
+    /** Answer a custom request or call: accept, decline, or counter with a price. */
+    'request.answer'(s, op) {
+        const { x } = find(s, 'inbox', op.request, m => m.req);
+        const r = x.req;
+        if (r.status !== 'new') fail(`That request is ${r.status}; only new requests can be answered`);
+        x.read = true;
+        // What they wrote back with the answer, and who wrote it.
+        if (op.text) { setReply(s, find(s, 'inbox', x.id).o, x, say(op.text, 'text'), op.by); x.followed = true; }
+        if (op.answer === 'accept') {
+            r.status = 'accepted';
+            if (op.callAt && CALL_KINDS.includes(r.kind)) r.callAt = String(op.callAt).slice(0, 19);
+        } else if (op.answer === 'decline') r.status = 'declined';
+        else if (op.answer === 'counter') {
+            r.counterCents = cents(op.priceCents, CALL_KINDS.includes(r.kind) ? 'priceCents (per minute)' : 'priceCents');
+            r.status = 'countered';
+            r.answerAt = addMinutes(s.clock.now, between(120, 480, `${x.id}|wait`, 10));
+        } else fail('answer must be accept, decline or counter');
+    },
+    /** The finished item is sent, or the call took place: the fan pays. */
+    'request.deliver'(s, op, ctx, { OPS }) {
+        const { o, x } = find(s, 'inbox', op.request, m => m.req);
+        const r = x.req;
+        if (r.status !== 'accepted') fail(`That request is ${r.status}; only accepted requests can be delivered`);
+        let gross = r.priceCents;
+        if (CALL_KINDS.includes(r.kind)) {
+            const early = diffMinutes(s.clock.now, r.callAt);
+            if (ctx.src === 'model' && early > 15) fail(`The call is booked for ${formatLong(r.callAt)}. Advance the clock first, or move it with request.answer before accepting`);
+            const minutes = op.minutes != null ? Math.round(Number(op.minutes)) : r.minutes;
+            if (!Number.isFinite(minutes) || minutes <= 0 || minutes > r.minutes * 2) fail(`minutes must be 1–${r.minutes * 2}`);
+            r.minutesDone = minutes;
+            gross = minutes * r.perMinCents;
+        }
+        OPS['sale.record'](s, { outlet: o.id, count: 1, priceCents: gross, memo: `${REQUEST_KINDS[r.kind]} for ${x.user}` }, { src: 'campaign' });
+        r.status = 'delivered';
+        r.paidCents = gross;
+        r.deliveredAt = s.clock.now;
+    },
+};
+export const FAN_MODEL_OPS = ['fans.read', 'fans.focus', 'fans.draft', 'fan.dm', 'fan.block', 'comment.add', 'message.add', 'comment.set', 'message.reply', 'request.answer', 'request.deliver'];
+
+// ---------- reading ----------
+export function unread(o) {
+    return {
+        inbox: (o.inbox ?? []).filter(m => !m.read),
+        comments: (o.comments ?? []).filter(c => !c.read && !c.removed),
+    };
+}
+export function openRequests(o) {
+    return (o.inbox ?? []).filter(m => m.req && ['new', 'countered', 'accepted'].includes(m.req.status));
+}
+export function requestText(m, now = null) {
+    const r = m.req;
+    const what = REQUEST_KINDS[r.kind];
+    const price = CALL_KINDS.includes(r.kind) ? `${r.minutes} min at ${usd(r.perMinCents)}/min (${usd(r.priceCents)})` : usd(r.priceCents);
+    const at = CALL_KINDS.includes(r.kind) ? r.callAt : r.due;
+    const soon = now && ['new', 'countered', 'accepted'].includes(r.status) ? ` (${relative(now, at)})` : '';
+    const when = `${CALL_KINDS.includes(r.kind) ? 'call' : 'due'} ${formatLong(at)}${soon}`;
+    const state = { new: 'not answered yet', countered: `they asked ${usd(r.counterCents)}${CALL_KINDS.includes(r.kind) ? '/min' : ''}, waiting for the answer`, accepted: 'accepted, still to do' }[r.status] ?? r.status;
+    return `${m.user}: ${what}, ${price}, ${when}; ${state}`;
+}
+const preview = t => (t.length > 70 ? t.slice(0, 67).trimEnd() + '…' : t);
+function itemLine(s, o, m) {
+    const user = m.who ? `${m.user} (${m.who})` : m.user;
+    if (m.notice) return `${user} ${m.notice}: "${m.text}"`;
+    if (m.kind === 'tip') return `tip ${usd(m.tipCents)} from ${user}: "${m.text}"`;
+    if (m.req) return `${REQUEST_KINDS[m.req.kind]} request from ${user} (${CALL_KINDS.includes(m.req.kind) ? `${m.req.minutes} min at ${usd(m.req.perMinCents)}/min, ${formatLong(m.req.callAt)}` : `${usd(m.req.priceCents)}, by ${formatLong(m.req.due)}`}): "${m.text}"`;
+    return `${user}: "${m.text}"`;
+}
+function commentLine(s, c) {
+    const p = s.projects?.[c.project];
+    return `${c.user}${c.badge ? ` (${c.badge})` : ''} on "${p ? (p.release?.title ?? p.title) : '?'}": "${c.text}"`;
+}
+
+/** Narration for the message box: what opening the inbox shows. */
+export function inboxLine(s) {
+    const parts = [];
+    for (const o of fanOutlets(s)) {
+        const u = unread(o).inbox;
+        if (!u.length) { parts.push(`${o.name}: no new messages`); continue; }
+        parts.push(`${o.name}, ${u.length} new: ${u.slice(-8).map(m => itemLine(s, o, m)).join('; ')}${u.length > 8 ? ` (and ${u.length - 8} older)` : ''}`);
+        const open = openRequests(o).filter(m => !u.includes(m));
+        if (open.length) parts.push(`Still open: ${open.map(requestText).join('; ')}`);
+    }
+    return parts.length ? `*I open the inbox. ${parts.join('. ')}.*` : '';
+}
+
+/** The line for the message box when the player shows one item to the others, and its op. */
+export function showLine(s, id) {
+    const { o, x } = findAny(s, id);
+    const player = Object.values(s.characters).find(c => c.player);
+    const others = Object.values(s.characters).filter(c => !c.player && c.location && c.location === (player?.location ?? s.scene?.location)).map(c => c.name.split(' ')[0]);
+    const to = others.length ? `show ${others.join(' and ')}` : 'read';
+    const what = x.req ? `the ${REQUEST_KINDS[x.req.kind]} request from ${x.user} (${requestText(x).replace(/^[^:]*: [^,]*, /, '').replace(/; .*$/, '')}): "${x.text}"`
+        : x.project ? `the comment from ${commentLine(s, x).replace(/^[^ ]+ (\([^)]*\) )?on /, `${x.user} on `)}`
+        : x.kind === 'tip' ? `the ${usd(x.tipCents)} tip from ${x.user}: "${x.text}"` : `the message from ${x.user}: "${x.text}"`;
+    return { line: `*I ${to} ${what}*`, op: { op: 'fans.focus', item: x.id, outlet: o.id } };
+}
+
+/** For the stats line: new comments and a few of them. */
+export function commentSummary(s, o) {
+    if (!o.fans) return '';
+    const u = unread(o).comments;
+    if (!u.length) return 'no new comments';
+    return `${u.length} new comment${u.length === 1 ? '' : 's'}, newest: ${u.slice(-3).reverse().map(c => commentLine(s, c)).join('; ')}`;
+}
+
+const FOCUS_HOURS = 3;
+/** The items someone brought into the scene in the last few hours, newest first. */
+export function focused(s, o) {
+    return (o.fans?.focus ?? []).filter(f => diffMinutes(f.at, s.clock.now) < FOCUS_HOURS * 60)
+        .map(f => [...(o.inbox ?? []), ...(o.comments ?? [])].find(x => x.id === f.id)).filter(Boolean);
+}
+function focusLine(s, o, x) {
+    const what = x.req ? `request from ${x.user}: ${requestText(x, s.clock.now)}. Their words: "${x.text}"`
+        : x.project ? `comment by ${commentLine(s, x)}` : `${x.kind === 'tip' ? 'tip message' : 'message'} from ${itemLine(s, o, x)}`;
+    const about = x.about ? [...(o.inbox ?? []), ...(o.comments ?? [])].find(y => y.id === x.about) : null;
+    const thread = about?.outbound ? ` (it answers their private message: "${about.text}")` : about?.reply ? ` (it answers their reply: "${about.reply}")` : '';
+    const state = x.reply ? ` They already replied${x.replyBy ? ` (${x.replyBy})` : ''}: "${x.reply}".`
+        : x.draft ? ` Draft reply so far${x.draft.by ? ` (${x.draft.by}'s words)` : ''}, not sent: "${x.draft.text}".` : ' Not answered yet.';
+    return `  · ${what}${thread}.${state}`;
+}
+
+/** Prompt lines: notifications (previews only), and what the characters have read. */
+/**
+ * While the characters are on the page: the comments and messages that exist, for the note
+ * that rides on the player's message (the model follows that one). Null when not on the page.
+ */
+export function pageNote(s, recentText = '') {
+    const list = fanOutlets(s);
+    const names = list.flatMap(o => [o.name, o.handle]).filter(Boolean).map(n => n.toLowerCase());
+    const low = String(recentText).toLowerCase();
+    const onPage = /\b(comments?|inbox|dms?|scroll\w*|the page|dashboard|notifications?)\b/.test(low) || names.some(n => low.includes(n));
+    if (!list.some(o => o.fans.focus?.length) && !onPage) return null;
+    const lines = [];
+    for (const o of list) {
+        const waiting = [...(o.comments ?? []).filter(c => !c.removed && !c.blocked && !c.reply), ...(o.inbox ?? []).filter(m => !m.blocked && !m.outbound && !m.reply && (m.kind !== 'tip' || !m.read) && (!m.req || m.req.status === 'new'))]
+            .sort((a, b) => b.at.localeCompare(a.at)).slice(0, 8);
+        lines.push(`On ${o.name} right now${waiting.length ? `, unanswered (newest first):` : ': nothing is waiting for an answer.'}`);
+        for (const x of waiting) lines.push(`- ${x.project ? 'comment' : x.req ? 'request' : x.kind === 'tip' ? 'tip' : 'message'} from ${x.user}${x.who ? ` (${x.who})` : ''}: "${x.kind === 'tip' ? `${usd(x.tipCents)}: ` : ''}${x.text}"`);
+    }
+    lines.push('These are the only comments and messages on the page. When anyone reads, scrolls or answers, use only these, word for word. Never invent a comment, message, question or request; if they look for more, there is nothing else.');
+    return lines.join('\n');
+}
+const PAGE_TALK = /\b(comments?|inbox|messages?|dms?|scroll\w*|the page|dashboard|repl(y|ies)|notifications?|fans?)\b/i;
+export function fanLines(s, recentText = '') {
+    const lines = [];
+    for (const o of fanOutlets(s)) {
+        if (o.fans.focus?.length || PAGE_TALK.test(recentText)) {
+            // Reading the page: these are the comments and messages there are. Nothing else is on it.
+            const waiting = [...(o.comments ?? []).filter(c => !c.removed && !c.blocked && !c.reply), ...(o.inbox ?? []).filter(m => !m.req && !m.blocked && !m.outbound && !m.reply && m.kind !== 'tip')]
+                .sort((a, b) => b.at.localeCompare(a.at)).slice(0, 10);
+            if (waiting.length) {
+                lines.push(`- On ${o.name} now, still unanswered (these are the only comments and messages there are; read and answer from these, never make others up):`);
+                for (const x of waiting) lines.push(`  · ${x.project ? `comment on "${s.projects?.[x.project]?.release?.title ?? s.projects?.[x.project]?.title ?? ''}"` : 'message'} from ${x.user}${x.who ? ` (${x.who})` : ''}: "${x.text}"`);
+            } else lines.push(`- On ${o.name} now: nothing left unanswered. Do not make up comments or messages.`);
+        }
+        const f = focused(s, o);
+        if (f.length) {
+            const where = Object.values(s.characters).find(c => c.player)?.location ?? s.scene?.location;
+            const here = Object.values(s.characters).filter(c => !c.player && c.location && c.location === where).map(c => c.name.split(' ')[0]);
+            lines.push(`- ${o.name}, open on the screen and being talked about now:`);
+            for (const x of f) lines.push(focusLine(s, o, x));
+            if (here.length) lines.push(`  (${here.join(' and ')} ${here.length === 1 ? 'has' : 'have'} a real opinion about ${f.length === 1 ? 'it' : 'these'}: what it says about the fan, whether to answer, and the actual words to write back, in their own voice. They can suggest wording, change the draft, argue for accepting, declining or a counter price, or type and send the reply when holding the phone. A reply is only sent when the story shows it sent.)`);
+        }
+        // A shared reply is news the characters would see on the dashboard.
+        for (const w of (o.promos ?? []).filter(w => w.share && diffMinutes(w.at, s.clock.now) < 24 * 60).slice(-2)) lines.push(`- ${w.text} on ${o.name}; new viewers are coming in from it.`);
+        const u = unread(o);
+        const reqs = u.inbox.filter(m => m.req).length, tips = u.inbox.filter(m => m.kind === 'tip').length;
+        if (u.inbox.length || u.comments.length) {
+            lines.push(`- ${o.name} notifications on their phones: ${[u.inbox.length && `${u.inbox.length} unread message${u.inbox.length === 1 ? '' : 's'}${reqs ? ` (${reqs} request${reqs === 1 ? '' : 's'})` : ''}${tips ? ` (${tips} tip${tips === 1 ? '' : 's'})` : ''}`, u.comments.length && `${u.comments.length} new comment${u.comments.length === 1 ? '' : 's'}`].filter(Boolean).join(', ')}.`);
+            for (const m of u.inbox.slice(-3).reverse()) lines.push(`  · lock-screen preview, ${formatLong(m.at).replace(/^.*?, \d{4}, /, '')}: ${m.user}${m.named ? ' (a real name, not a handle)' : ''}: "${preview(m.kind === 'tip' ? `Sent you ${usd(m.tipCents)}: ${m.text}` : m.text)}"`);
+        }
+        const open = openRequests(o).filter(m => m.read);
+        for (const m of open) lines.push(`- Request: ${requestText(m, s.clock.now)}. Their words: "${m.text}"${m.reply ? ` They answered${m.replyBy ? ` (${m.replyBy})` : ''}: "${m.reply}"` : ''}`);
+        const read = (o.inbox ?? []).filter(m => m.read && !m.req && !m.blocked && diffMinutes(m.at, s.clock.now) < 48 * 60).slice(-4);
+        for (const m of read) lines.push(m.outbound ? `- Private message sent to ${m.user}${m.by ? ` by ${m.by}` : ''}: "${m.text}"` : `- Read message: ${itemLine(s, o, m)}${m.reply ? ` (they replied: "${m.reply}")` : ''}`);
+        const blocked = Object.keys(o.fans.blocked ?? {});
+        if (blocked.length) lines.push(`- Blocked on ${o.name}: ${blocked.slice(-6).join(', ')}`);
+        const comments = (o.comments ?? []).filter(c => c.read && !c.removed && !c.blocked && diffMinutes(c.at, s.clock.now) < 72 * 60).slice(-4);
+        if (comments.length) lines.push(`- Comments they have read: ${comments.map(c => `${commentLine(s, c)}${c.reply ? ` (replied: "${c.reply}")` : ''}${c.pinned ? ' [pinned]' : ''}`).join('; ')}`);
+    }
+    if (lines.length) lines.push('(They know a message or comment only once they have read it; previews show only on a phone they look at. Requests and calls pay only when delivered.)');
+    return lines;
+}
+
+/** For the tracker: ids of what can be answered or replied to. */
+export function fanStateLine(s) {
+    const bits = [];
+    for (const o of fanOutlets(s)) {
+        const u = unread(o);
+        const open = openRequests(o).map(m => `[${m.id}] ${requestText(m, s.clock.now)}`);
+        const recent = (o.inbox ?? []).filter(m => !m.req && !m.blocked && !m.outbound).slice(-8).map(m => `[${m.id}] ${m.user}: "${preview(m.text)}"${m.reply ? ' (answered)' : m.read ? '' : ' (unread)'}`);
+        // Every comment still waiting for an answer (newest 20), plus the newest answered ones.
+        const waiting = (o.comments ?? []).filter(c => !c.removed && !c.blocked && !c.reply).slice(-20);
+        const done = (o.comments ?? []).filter(c => !c.removed && c.reply).slice(-4);
+        const comments = [...done, ...waiting].sort((a, b) => a.at.localeCompare(b.at)).map(c => `[${c.id}] ${c.user}: "${preview(c.text)}"${c.reply ? ` (answered: "${preview(c.reply)}")` : c.read ? '' : ' (unread)'}`);
+        const focus = focused(s, o).map(x => `[${x.id}] ${x.user}${x.reply ? ' (replied)' : x.draft ? ` (draft: "${preview(x.draft.text)}")` : ''}`);
+        if (focus.length) bits.push(`${o.name} open on screen now: ${focus.join(' | ')}`);
+        bits.push(`${o.name}: ${u.inbox.length} unread messages, ${u.comments.length} unread comments${open.length ? `; requests: ${open.join(' | ')}` : ''}${recent.length ? `; recent messages: ${recent.join(', ')}` : ''}${comments.length ? `; recent comments: ${comments.join(' | ')}` : ''}`);
+    }
+    return bits.length ? 'Fans: ' + bits.join(' || ') : '';
+}

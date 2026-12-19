@@ -1,0 +1,416 @@
+# Changelog
+
+## 0.45.2 (2026-12-18)
+- First public release on GitHub. The README marks the project as AI-generated and for adults.
+- New documentation:
+  - user guide
+  - architecture
+  - pack authoring
+  - building with an AI assistant, with ready prompts
+  - extending the engine
+  - a generated reference of every op (`tools/gen-ops-reference.mjs`)
+  - AGENTS.md for coding agents
+- A CI workflow runs the tests and checks that the ops reference is current.
+- The manifest links to the repository and credits AI generation. No behaviour changes.
+
+## 0.45.1 (2026-12-18)
+- Campaigns can carry `corrections: [{ from, to }]`, exact wording fixes that Update rules and buttons applies to a chat's starting limits, facts and character notes (for text an older campaign version gave the chat).
+
+## 0.45.0 (2026-12-18)
+- Habits can have usual days and hours (`days`, `hours`) and a place. When it is someone's usual time and they have not been yet, a "Routine" prompt block says so; when they have fallen behind for the week (more sessions left than usual days), it says that too. The weekly line now shows when and where, and no longer calls habits "not obligations".
+- Update rules and buttons brings habit times and places into existing chats.
+- Starting a campaign and Update rules and buttons now check the shared library for newer versions first; a tab left open no longer starts a chat from an old copy. The update toast shows the version.
+- Fitness-outdoors pack 1.0.1: gym sessions and runs also count toward "moderate weights", "weights", "running" and "walks, occasional runs" habits.
+
+## 0.44.0 (2026-12-18)
+- Fitness-outdoors pack 1.0.0: a muscle soreness meter that fades over a day or two; a yoga mat, running shoes (by miles) and hiking boots that wear out; ten skilled jobs (yoga session, advanced pose, gym session, heavy lift, 5 km run, long run, day hike, summit hike, rain hike, partner stretching). Skills: yoga, strength, running, hiking.
+- Jobs can change the doer's meters (`effects`, plus `botchedEffects` on a botch), count toward their habit (`habit`), and wear the doer's own gear (`wear: {profile, by, amount}`).
+- Fix: skills first created by `skill.set` (the kitchen and fitness skills) were listed on the character's line in the prompt; they are hidden like the others now. Existing chats are fixed by Update rules and buttons.
+
+## 0.43.0 (2026-12-18)
+- Kitchen-garden pack 1.0.0: potted herbs that dry out, wilt, recover and grow on the clock; a pantry and fridge (groceries that partly spoil, baking staples) restocked at per-unit prices; an oven, a chef's knife and a gas grill with wearing parts; 11 skilled jobs (cookies, bread, cake, pastry, quick meal, dinner, cooking for guests, tricky sauces, grilling, harvesting and propagating herbs). Skills: baking, cooking, grilling, gardening.
+- Gear stats can change by themselves each day (`perDay`), optionally only while another stat holds (`while`, `elsePerDay`), with `lowText`, `zeroText` and a `ready` level that is mentioned unprompted.
+- `gear.fill` works for any stat, paying the stat's own price (`price` name or `unitCents`).
+- Jobs can use up gear stats (`consumes`; a try is refused when there is not enough) and start a kitchen timer.
+- Kitchen timers: `timer.start` / `timer.stop`, and a "Timers" prompt block that counts down, says when something is done and when it has been left too long.
+- Update rules and buttons now adds geared items new in the campaign to existing chats.
+
+## 0.42.0
+- **Photo and video gear pack** (`packs/photo-video.pack.json`): a tripod with a phone clamp, a ring light, a portable hard drive, a used mirrorless camera and a microphone kit, each with wearing parts, symptoms and failures; and ten skilled jobs: setting up lighting, framing and focus, a photo set, handheld filming, clean audio, editing, color correction, blurring a face or tattoo through an edit, retouching, and exporting. It uses the skills photography, film, editing, lighting and audio.
+- Gear the scene is about gets a line even when nothing is wrong ("in good working order", or "works; showing its age" with the worn parts).
+- Trigger phrases match inflected words too ("frames the shot" finds "frame the shot").
+- A part replaced by simply buying a new one needs no skill, so it no longer names one in the scene.
+
+## 0.41.1
+Fixes from a Day One chat audit:
+- A tracked scene made of several existing places ("Living room / Robin's bedroom doorway") no longer becomes a new place, which left everyone listed as elsewhere. The scene stays where the player is.
+- A watched first that the story shows (a kiss between two people) but the tracker did not record is recorded once by the engine. Firsts from before the story ("kissed in high school") do not count.
+- The tracker records the player character's own yes to a proposal ("sounds like a good idea", or willingly doing what was proposed).
+- An agreed payment plan now changes the debt: the next installment's amount and date, and a debt for each later one.
+
+## 0.41.0
+- **Computers and electronics pack** (`packs/computers-electronics.pack.json`): a gaming desktop, a laptop, a home server and a smartphone, each with wearing parts (dust, thermal paste, fans, power supply, drives, batteries, hinges, chargers, charging ports, screens), symptoms, failures and shop or by-hand repairs; and twelve skilled jobs: soldering a kit or surface-mount parts, cable repair, building or upgrading a PC, a clean OS install, a home server, the home network, smart-home automation, a phone screen, data recovery and diagnosis.
+- **Skilled jobs.** `task.define` (pack or campaign: skill, difficulty, hours, tools, parts and shop prices, what happens when it goes right or wrong) and `task.do` (from the story: who did it, or a shop). Whether a try goes right is settled before the story tells it: when the scene is about a job, the prompt says how it goes if each person present tries now, and `task.do` records that same result unless the text plainly shows otherwise. A job done is practice. The Items tab lists the jobs with a button per person.
+- **Gear for more than cars.** A gear profile can name the `words` that make a scene about it (so computers are not shown when someone drives), run `alwaysOn` (a home server wears by the clock; `gear.set` `on: false` switches it off), and give a stat a `low` mark that shows on its own ("Storage free 30 GB of 512, running low"). Two devices with one name are told apart by owner.
+- The tracker is told the parts of each piece of gear and the skilled jobs it can record.
+
+## 0.40.0
+- **Packs.** Ready-made content any campaign can carry (`packs: [...]` in the campaign file, format `continuum-next/pack@1`): their ops run before the campaign's own start ops, and their happenings, rules and notes join the campaign's. Updating a chat to a campaign version with a new pack brings it in. The first one, `packs/car-workshop.pack.json`, is a high-mileage 2000s compact sedan.
+- **Gear.** `gear.define` gives a kind of thing its stats (fuel, odometer…) and parts that wear by miles, hours, uses or days, each with the symptom it shows when due, what happens if it fails (some stop it from being used), and how it is fixed: at a shop or by hand, with prices, hours, tools, a skill and a difficulty. `gear.fit` puts it on an item with current readings. The story records `gear.fill` (fuel, paid from an account at the price list's price), `gear.service` (by a shop or a person; by hand, skill against difficulty decides whether it goes right, and it is practice), `gear.set` (something broke, or a reading) and `gear.use`. The prompt shows the readings in plain words ("about a quarter tank, about 90 mi of range"), problems and their symptoms always, and, when the scene is about it, what is due soon and what fixing it costs. The Items tab shows each part's wear with Shop / By hand / Broke buttons.
+- **Skills** are the campaign's `skill-…` meters: `skill.practice` raises one with diminishing returns, a skill left alone for a month slowly rusts (never below 70% of its best), and the scene names a skill when it is in play (beginner, learning, competent, skilled, expert, master).
+- **Travel.** A world map (`travel.map`: district coordinates in miles, road factor, fares) gives distances; `travel` moves people by car, bus, rideshare, ferry, bike or on foot, with time by mode and rush hour. By car it uses fuel by the car's economy, adds miles, wears parts (a part past its life may fail on the way), refuses a trip the tank cannot make or a car that cannot be driven, and parks it at the destination's own parking. When the text names a place, the prompt gives the trip times from here.
+
+## 0.39.0
+- **Faster long chats.** The state is still derived by replaying the chat, but snapshots are kept along the way (every 50 messages, newest ten, plus the last two messages). A new reply, a swipe or a retrack of the last reply now replays one message instead of the whole chat (about 25 times faster on a 600-message chat); an edit further back replays from the snapshot before it. A snapshot is used only when everything up to it is unchanged (starting state, world entries, time-jump limit, every message and its ops), so the result is always what a full replay gives; tests hold it to that.
+- Fixed: a memory removed by hand came back after the next replay, because a memory's id included the time it was recorded. Ids are now the same on every replay, and removals recorded before still find their memory.
+
+## 0.38.0
+- **Voice sheets.** A campaign (or you, in People → Voice) can give each character a short sheet for how they talk: dialect, manner, the names they use, how they get when upset, phrases that sound like them, things they never say, and example lines. The reply-style note carries the sheets of the characters the model writes (never the player's) from the first reply, so the voice holds from the start instead of being corrected after it drifts. A "never" entry written as a "quoted phrase" is checked against recent dialogue from the first reply on: if it turns up, the next reply gets a correction and the Health tab shows it. A voice in American English also turns on the British-drift check. Updating a chat to a newer campaign version brings in the campaign's voice sheets.
+
+## 0.37.1
+- Health: "Recent facts are being cut" no longer counts the campaign's starting facts (they come into the prompt when they are relevant), so a new chat does not raise a false alarm on day one.
+
+## 0.37.0
+- **Local news, written up.** After a reply, when the world has new headlines (from the campaign, a story or `news.add`) or a week with public happenings (venue news, closures), the model writes them up as short local-paper articles and a weekly "Around town" column, using only the facts given: no invented events, numbers, quotes or people, and no resident's private life. Articles go into one file per world on the server (`user/files/continuum-news-<world>.json`), so every story set in the world reads the same article and none is written twice. Each headline's one-line lede rides in the prompt's news lines; the City tab shows the articles. At most three per call, at most two tries per article; turn it off in Settings ("Let the model write up the town's news").
+
+## 0.36.1
+- Updating a chat to a newer campaign version now brings in the body fluid profiles it lacks (amounts and when each last happened stay as the chat has them), so the campaign's updated happenings work in a chat started on an older version.
+
+## 0.36.0
+- **Body fluids with amounts.** A character can have a profile per fluid (`fluid.set`: typical, low and high ml, how fast it refills, whether a fuller bladder means more, how fast it dries). `fluid.release` works out how much comes out from that profile (about half a second time soon after, more after a few days; the same amount on every replay) unless the story states one, and lands it as a mark that keeps its millilitres. More on the same spot adds up, it dries over time, and the prompt says how wet it is (a damp spot, a wet patch, soaked, drenched; on skin a trace, a little, wet, dripping; inside someone it stays and slowly leaks out). In an intimate scene the note says how much each person close to it would release now, and right after, how much did and where.
+
+## 0.35.0
+- **City life.** The world's residents and public places move on between scenes: dating, breakups and engagements between residents, trips and colds (away or sick people are not "around"), classes at real venues, pets, raises and rough weeks; venue news, and now and then a short renovation that closes the doors. It is deterministic per world and week, so every story set in the same world sees the same town, and a world can fix the start date (`citylife.start`). Canon is protected: never the story's characters, no moves or job changes for anyone tied to them, no partner for someone whose profile has one, and nothing for people a story added itself. Text never guesses anyone's pronouns.
+- The prompt gains "In their circle lately" (news the characters would have heard), "Now:" and "Lately:" for people mentioned, and venue news under the town's recent happenings. The City tab lists the city's life.
+
+## 0.34.1
+- A story started over in a new chat no longer sees its own site or business, listed by the earlier chat, as another story's (even under a name the earlier chat picked later). Fans are never routed to the old chat.
+- The release check also runs a maintainer's private regression replay when one sits beside the repo.
+
+## 0.34.0
+- **Health tab.** Long chats develop slow problems that only an audit used to find. The new Health tab checks the chat as it is now and says ok, watch or act, with a fix button where there is one:
+  - story summaries falling behind what the model can no longer see;
+  - recent facts cut from the prompt, and Continuum notes taking too much of the context;
+  - the voice drifting (tics, returning gestures, dialect) and replies shrinking;
+  - replies that were never tracked, refused time jumps, and a Review queue piling up;
+  - fan comments the story keeps inventing, and answers aimed at comments already answered;
+  - the clock falling behind a day the player named;
+  - a raised time-jump limit left on, protection switched off, shared files unavailable, and a slow replay.
+  When a check turns red while you play, a warning pops up once.
+- **Time skips the player writes.** When the player's message opens on a later day ("Time skip: Monday, October 12. At 7 PM we post…"), the clock now goes there first, before anything that happens then. Previously the tracker could add a day at a time and releases landed days early.
+- Fixed: a multi-day skip whose montage mentioned mornings was taken for waking up and cut to the next morning.
+- Fixed: lowering the time-jump limit after a skip undid the recorded skip on replay. The limit guards what tracking may record, not what it already did.
+
+## 0.33.3
+- The story kept making up fan comments even with the real ones listed in the background notes. While the characters are on the page (comments, inbox, DMs, scrolling, the dashboard, or the site's name in the last two messages), the unanswered comments and messages that exist (newest eight, in full) and the rule never to invent others now ride in the [This scene] note on the player's message, which the model follows.
+
+## 0.33.2
+- **Voice drift.** In a long chat the model copies its own recent habits until a character sounds like someone else. The style monitor now also catches:
+  - spoken tics: the same opener at the start of lines in most recent replies ("Right.", "God.");
+  - gestures that keep coming back ("she tips her head");
+  - British words and phrasing creeping into a story whose style asks for American speech.
+  When any of these show, the style note also recalls each character's own personality, in a word, from their traits.
+
+## 0.33.1
+- Fix: replies landed on the wrong fan comments. When the characters went through the page, the story had no list of the comments there and made some up; the tracker then put the answer on some other comment, sometimes over a reply already sent. Now:
+  - While the characters read the page, the story is shown the unanswered comments and messages that exist (newest ten), and told these are the only ones.
+  - The tracker sees every unanswered comment (not only the newest five) and each message's words, and must match the words the story shows.
+  - A comment or message the story reads out that is not on the page is recorded with its answer (`comment.add` / new `message.add` take `reply` and `by`).
+  - The tracker can no longer overwrite a reply that was sent (by hand still can).
+
+## 0.33.0
+- **Shared library.** The campaign library is also kept on the SillyTavern server (the user's files folder: `continuum-library.json` plus one file per campaign or world), so every browser and every web address sees the same campaigns: import once, play anywhere. On load the browser's library and the shared one are merged both ways; the newer version always wins and nothing is replaced by an older one. Removing a campaign removes it for every browser. Setup shows the shared library's status, with a *Check now* link. When the server cannot be reached, the browser's own copy is used as before.
+
+## 0.32.2
+- Fix: when the prompt had no room for every established fact, equally relevant facts kept the oldest and cut the newest, so the latest things a long story established (feelings said out loud, plans, agreements) were the first to go. Facts now rank by relevance plus how recent they are, newest first on ties.
+- The automatic prompt budget may now grow to 24,000 characters (was 16,000) on large context windows.
+
+## 0.32.1
+- The news leaves out a festival preview when a news story already covers it.
+
+## 0.32.0
+- **City calendar.** `calendar.add` / `calendar.set`: weekly, monthly, yearly and one-off public events with times, places and prices; a date can be called off. The prompt shows what is on here now, today's festivals and holidays, and the coming week when the talk turns to plans.
+- **Weather.** `climate.set` gives a world monthly normals; each date gets a forecast seeded by the date, the same in every story. Today's forecast shows when the story has set no weather, tomorrow's when plans come up.
+- **Local news.** `news.add`, plus the city's public happenings from every story and previews of coming festivals, shown when someone checks the news. Events, cancellations and news are shared through the world history; *Update from library* adds a newer world's calendar, climate and news.
+
+## 0.31.1
+- Fix: a pay-per-view release the tracker recorded with price 0 went out free even though the story had set a price. A 0 or missing price on a pay-per-view release now falls back to the project's price, then the outlet's. Chats replay with the right price.
+
+## 0.31.0
+- **Sites and businesses across stories.** Every story set in a shared world lists its fan sites and the businesses its characters own; any other story there can use them (`service.use`: subscribe, buy a video, tip, message, send a custom request, book). The use reaches the story that runs the service when its clock gets there, as an inbox item from a named person, a new subscriber or a sale, or a text to the business owner; the buyer pays from their own account.
+- The owners' replies, answers to requests and deliveries travel back the same way and arrive as messages from the site (a delivery is charged then).
+- **Locals find the site.** Now and then an adult resident of the world writes in under their real name: a message, a tip or a request. Only from when the chat is enabled or updated on, never back in time.
+- `business.add` / `business.set` take `owner`. The world catches up as the clock moves within a message, so a later op in the same message can use what arrived. The City tab lists the other stories' sites and businesses.
+
+## 0.30.1
+- *Update from library* also fills in venue descriptions, price levels and prices a newer world defines, where the chat has none of its own.
+
+## 0.30.0
+- **Venues and prices.** A venue can carry the prices the story establishes there (`venue.offer`) and a price level (`venue.set`); the scene's venue line in the prompt shows them with its opening hours. Typical prices around town (`price.set`: rent, a coffee, a fare) appear when their words come up.
+- **Work.** Jobs (`job.add`) can be taken (`job.take`), left (`job.leave`) and worked (`job.shift`): a worked shift pays into the worker's account at once, or on Friday's 17:00 payday for weekly jobs. The prompt always shows who works where; jobs going appear when the story talks about work, money or rent.
+- Prices, jobs and price levels are shared through the world history; a hire or a quit is shared when the worker is a resident. *Update from library* adds jobs and prices a newer world defines. The City tab lists work, jobs, typical prices and venue prices.
+
+## 0.29.1
+- Resident profiles in the prompt say how they relate to others ("Robin Hale's closest friend").
+
+## 0.29.0
+- **Residents.** A world (or campaign) can define the people who live in it (`resident.add`: age, job, look, manner, home, workplace, routine, ties to others). The prompt shows residents named in the recent messages, with what has lately happened to them, and those likely at the scene's place now (by routine, or their workplace during opening hours).
+- The tracker adds people the story introduces who could be met again, records established jobs, homes and looks (`resident.set`), and notes what noticeably happens to them (`resident.note`). All of it is shared through the world history, so the same person carries it into every campaign set in that world. Residents can be named by first name when only one has it.
+- *Update from library* adds residents a newer world or campaign defines.
+
+## 0.28.1
+- *Update rules & buttons from library* no longer goes back to an older campaign or world. Each web address keeps its own library in the browser, so the same SillyTavern opened by IP address and by domain name can hold different versions; updating from an older copy used to replace newer settings (off-screen upkeep, sex-scene guidance, milestones). It now stops with a message, and the Setup tab warns when this browser's copy is older than the chat's.
+
+## 0.28.0
+- **Shared world history.** Chats set in the same world now share what noticeably changes in it: public happenings (new `city.event` op), new businesses and venues, a business's person or closing, a venue's hours. Each chat writes its changes with their story time to one file in SillyTavern's user files folder (`user/files/continuum-world-<id>.json`), through SillyTavern's own file endpoints (no server plugin). Other chats take a change in when their clock reaches it; recent ones appear in the prompt under *Around <world> lately*.
+- Changes another story has already reached later than this chat are shown to the tracker as settled; a tracked change to the same place or business before then goes to Review.
+- Swiping, editing or deleting a message takes its changes back out of the file. A branch or a continued chat does not apply its own changes twice.
+- New *City* tab: the shared history, what is still ahead, and file status.
+- Fix: a business's person named by the tracker was rejected when the chat was replayed.
+
+## 0.27.0
+- **Worlds.** A shared setting can be its own file (`continuum-next/world@1`): places, businesses and city facts that many campaigns are set in. A campaign names its world (`"world": {"id", "version"}`); when a chat starts, the world's content comes first and the campaign's after it. A missing or too-old world is reported by name.
+- One import button takes campaigns, worlds, or a bundle of both (`continuum-next/bundle@1`). The Setup tab lists worlds and which campaign is set in which.
+- *Update rules & buttons from library* also brings in places and businesses added in a newer version of the chat's world.
+- `business.set` takes `knownBy`, so a campaign can say who in its story knows a business the world defines.
+
+## 0.26.0
+- **Scripts for recordings.** A project can hold the plan agreed for what happens on camera: roles, beats and how it ends. The tracker records it when the characters plan a shoot (`project.set` with `script`), and it can be typed in the project's card. While the camera is rolling, the scene note tells the model the characters are acting that plan and must keep to it, ending included, until the player steps out of it. Before, only "the camera is rolling" reached the model, so a character playing asleep could wake up mid-take.
+
+## 0.25.3
+- **Scene notes on the player's turn.** During sex or a close look, the *[This scene]* note is added to the end of the player's latest message, marked out of character, in the copy of the chat the prompt is built from. Some models (DeepSeek among them) give a system note little weight and follow the player's own turn. The saved chat is unchanged. Setting: "add the scene notes to the end of your latest message" (on by default).
+- While a scene note is active, the usual Length and Dialogue lines are left out of the reply style, so they don't contradict it.
+
+## 0.25.2
+- A close look at someone's bare body also sets the reply's length (300 words or more) and keeps dialogue to a fifth, as during sex. Otherwise the usual dialogue share kept such replies short when the other person is silent.
+
+## 0.25.1
+- **Naked by description.** When the tracker writes that someone is naked (in their posture or look, or "finds Robin naked" in the scene summary) without recording the undressing, their clothes come off. Jewelry stays. "Half naked" and similar phrases don't count.
+- **Seen from behind.** Turned away no longer hides the hips of someone lying down with legs drawn up or apart, bent forward, or on all fours.
+- **A close look gets its details.** When the player's message looks at, or films, someone's bare sex or breasts, a *[This scene]* block lists the body details there (piercings, grooming) and asks for them in the reply, even when no sex is happening.
+- **Nakedness goes stale.** Known nakedness lasts 4 story hours. After that, with no clothing tracked, clothing is unknown again instead of "naked" for days. Jewelry alone no longer counts as clothing.
+
+## 0.25.0
+- **The model writes fan words.** The simulation still decides who writes, when, what kind of item it is, and any prices or deadlines. Its phrase text becomes the gist. After tracking (and when the fan desk opens), a background call rewrites new, unread items from the last two story days into words real fans would post: varied, explicit where it fits, about specific moments of the videos. Up to 8 items per call, two batches at most per turn.
+- The first time fans talk about a video, one extra call describes what viewers saw, from the chat messages written while it was recorded. Fans use that description.
+- Words are kept in the chat record (`fanText`), not as ops, and are laid over the state by item id and signature. A replay that produces a different item shows its own gist. A request whose words lose its price is rejected, and the gist stays. Items already read never change.
+- Setting: "Let the model write new fan comments and messages" (on by default). Cost appears as "Fan words" in Model & cost.
+
+## 0.24.1
+- Fan desk: Post (tag), Tag on this release, Counter and the price fields did nothing in SillyTavern, because the page replaces the browser's `CSS` object, so `CSS.escape` is missing. The desk now finds its fields without it.
+
+## 0.24.0
+- **Businesses work by word of mouth.** Naming a business to a fan only tells that fan who to look up. The business never sees the site, so it never replies, follows back or reposts.
+- A referral counts only when someone actually goes: about a quarter of the fans who asked and were told, and a small share of a tagged release's later viewers, get work done there 1–6 weeks later. A fan told twice counts once.
+- Reaching a perk tier sends a phone text from the business to its client (`client`, default the player). The perk applies when they pay (`business.buy`).
+- New campaign knobs per business: `askConvert` (default 0.25), `viewerRate` (0.0015). `reach` is gone. The tracker may record the person's name once the story establishes it (`business.set` with `person`).
+- The fan desk Businesses tab shows times named, people who looked the business up, people who got work done there, and the next perk.
+
+## 0.23.1
+- The fan desk lists up to 100 items per tab (was 40), so older comments can still be answered and tagged.
+
+## 0.23.0
+- **Businesses.** A business in the world (`business.add`: name, kind, person, handle, place, about, knownBy, reach, perk tiers) can be tagged in a reply to a fan or on a release (`business.tag`). Tagged, it reacts after a few hours: it may follow back, thank them in the inbox, and repost the release to its own followers ("Shared by @handle" in the traffic report).
+- **Referrals and perks.** A tagged reply sends a few people there over about three days, and a tagged release sends a share of the views it gets afterwards. A business tagged again within a week sends fewer. Reaching a tier unlocks its perk (a free touch-up, a discount), and the business sends an inbox message about it. `business.buy` pays a business from an account, and the best unused perk applies by itself.
+- The story sees the businesses the characters know, how many people they sent and the perks earned. The tracker can introduce a new business, tag one when the story posts the tag, and record paying one.
+- **Fan desk:** a 🏷 Tag button on comments and messages posts a reply with the tag. A Businesses tab shows referrals, the next perk and earned perks, and can tag a release.
+
+## 0.22.0
+- **Replying to fans matters more.** Four effects, all tunable in `fans.config`:
+  - **Retention.** Replies in the last 30 days cut subscriber cancellations by up to `replyChurnCut` (15%) at `replyChurnFull` (10) replies. A reply to a subscriber counts double.
+  - **Word of mouth.** A reply is sometimes shared (`shareChance` 20%, doubled for a pinned comment, +10% for a reply of 80+ characters). A sharing fan brings a small wave of new viewers (`shareMin`–`shareMax`, 40–160, scaled by quality). The wave shows as "Word of mouth" in the traffic report, and the story hears about it.
+  - **Regulars.** Fans who got a reply write `loyalPick` (35%) of new messages, and tip and ask for requests `loyalBoost` (1.6×) as often, with their own phrases (`loyal`).
+  - **Ignoring people.** Questions, requests and messages left unanswered past `ignoreHours` (48 h), up to two weeks old, each lower follows and subscriptions by `ignorePenalty` (1%), up to `ignoreMax` (10%).
+  - The fan desk and the Business tab show a one-line summary: replies this week, unanswered, cancellations cut, shares, regulars.
+- **Private messages.** `fan.dm` sends a fan a private message (from a comment, or anyone who wrote in), and they usually answer a while later. A fan who left a creepy comment answers in kind (`dmCreepy`), others with `dmReply`. The fan desk has ✉ Message on each comment.
+- **Blocking.** `fan.block` hides a fan's comments and messages from then on, and they can't be messaged. Their later messages are kept hidden, so ids don't shift on replay. The fan desk has 🚫 Block.
+- The tracker records a private message only when the story actually sends it.
+
+## 0.21.5
+- **Fan desk fix.** The desk uses a plain solid background. A layer in the theme's tint did not paint over the page under SillyTavern's transformed root element.
+
+## 0.21.4
+- **Fan desk fix.** SillyTavern puts a transform on the page's root element, which is 0 px tall. A fixed element pinned to all four edges therefore came out 0 px high, and its contents spilled over the chat with no background. The desk is now sized from the screen (100vw × 100dvh).
+
+## 0.21.3
+- The fan desk carries its own styles and a solid background color, so a phone holding an old copy of style.css still shows it opaque and on top.
+
+## 0.21.2
+- **Fan desk fix.** The desk has a solid background (a see-through theme tint let the chat show through) and sits above SillyTavern's top bar.
+- **Replies are sent when the story sends them.** If the tracker records a reply or a request answer where nothing in the messages is sent ("I'll do it", talking it over), it becomes a draft instead. The review queue notes it, and the reply is recorded when the story shows it sent.
+- **Deadlines in view.** Open requests show how long is left ("due Thursday 8:25 PM (in 1 day)"). When someone promises to make an accepted request at a set time ("I'll record it tonight"), the tracker is told to add it to the schedule.
+
+## 0.21.1
+- **Fan desk.** A 💬 Fans button in the action bar (with a count of what needs attention) opens a pop-up for requests, the inbox and comments. It fills the screen on phones and is a centered window on wide screens. It has one list at a time, a "Needs attention / All" filter and large buttons. Reply, send or discard a draft, accept, decline, counter, mark delivered, pin or delete. "👁 Show in chat" puts the line in your message and closes the desk. Replies written here are recorded as the player's.
+
+## 0.21.0
+- **Answering fans together.** Each comment, message and request in the Business tab has a 👁 Show button. It adds a line to your message ("*I show Robin the comment from …*"). When you send it, the full text goes to the story for three hours, with a note that the others have their own opinion: whether to answer, what to say, accept, decline or counter.
+- **Drafts.** When a character suggests the words of a reply, the tracker keeps them as a draft (`fans.draft`) instead of sending them. The panel shows each draft with Send and Discard, and the reply form starts with the draft's words. A request can be accepted or declined with the draft sent along.
+- **Who replied.** Replies record `by`, shown in the panel and the story ("↳ Robin: …").
+- **Fans write back.** About half the fans who get a reply answer a few hours later (`thanks` phrases). Their messages take their own ids, so replaying a chat does not renumber anything.
+
+## 0.20.6
+- **Faster on phones in long chats.** Rebuilding the state replays every message. The same message list was rebuilt several times per turn (the prompt, the style block, the tracker). The last few results are now kept, so a turn rebuilds about twice instead of about six times.
+- A sent message without a button line no longer rebuilds the state at all.
+- The window redraws once after a burst of events, and no longer holds up SillyTavern while it sends.
+- The item list builds its "where" choices once instead of once per row.
+
+## 0.20.5
+- An upkeep rule can be marked `awake`. It then does not apply to a skip that is a night's sleep, so nobody "eats something" in their sleep.
+
+## 0.20.4
+- **`wear.off`.** Someone takes off everything they wear, except what `keep` names (for example earrings). A campaign's shower happening can use it, so nobody showers in their underwear.
+- **Cleaning clears room marks.** When a mark was put on the room because the thing itself was not tracked ("Sam's bed sheets" on the bedroom), clearing that thing clears the mark too.
+- **Waking in the morning.** When the reply shows someone waking after a skip of four hours or more, and the clock would land outside 5–11 AM, the skip becomes a clock.set to 7:30 AM the next morning. The review queue notes it. The tracker is also told to set the clock to the time they wake.
+- **Climaxes are not double-counted.** A meter change that a happening in the same answer already makes (arousal after an orgasm) is dropped. The tracker is told to record a climax only where it happens, and only once.
+- **Declared relationships.** `rel.status` may skip steps with `declared: true`, when both say it outright ("we're a couple").
+
+## 0.20.3
+- **Sex-scene instructions moved to the end of the prompt.** The writing note used to sit deep inside the long state block, and the model mostly ignored it. During sex (and right after) a *[This scene]* block now follows the reply-style note. It holds:
+  - the campaign's writing note
+  - a length of at least the style's maximum (300 words or more), mostly physical description, with dialogue at most a fifth
+  - the details to use now: body-response conditions, fresh fluids, and what is in view
+- **Arousal can hold during sex.** A meter with `holdDuring` (a list of contact kinds) does not fade while its owner is in that kind of contact.
+- **Rule condition `inContact`.** `{"char":"Name","inContact":["oral","intercourse"]}` is true while that person is in one of those kinds of contact.
+- **Old posture and activity are dated.** When a character's posture or activity was last recorded six or more story minutes ago, the prompt says when it was true and that it may have changed.
+
+## 0.20.2
+- **Explicit-scene note from the campaign.** `physical.config` takes `intimateNote`, the campaign's own wording for how sex scenes are written. While sex is going on, or a fluid or mark is fresh, it replaces the engine's plain default.
+- **Fresh fluids are shown.** Marks from the last ten story minutes on anyone or anything in the scene are listed under *Just happened, still fresh*. The AI is told to show them and the mess they leave. The sex-scene note stays on through the aftermath.
+
+## 0.20.1
+- **Oral sex and intercourse bare the hips.** Whatever covered the genitals comes off, or a robe or dress opens, even when the prose skips over it. Body details such as piercings and grooming then reach the prompt. For oral, `a` is whose mouth it is and `b` is whose genitals.
+- **Sex scenes ask for concrete bodies.** While oral sex, intercourse or a hand on a breast or penis is going on (or the player's message starts it), the AI is told to write the bodies from the listed details: what is seen, felt, tasted, smelled and heard, and how bodies respond.
+- **Contact lasts.** The tracker often gave a contact only the minutes that had just passed, so it ended before the next reply. Contact from the tracker now lasts at least its usual length, unless `contact.end` stops it.
+- The player's message can anticipate oral sex and intercourse, as it already could hugs and kisses.
+
+## 0.20.0
+- **Body details in view.** Piercings, grooming, tattoos and other body details used to reach the AI only for ten minutes after first being seen, or when their trigger words came up. Now they are listed under *In view right now* for as long as that area is bare in front of someone else, or under their hand. The most intimate details come first. Grooming and other traits can be given a body `zone` by the campaign. The player's visible details are included, because the other character can see them.
+- **Outfit changes.** When the tracker dresses someone, it takes off what the new item replaces (bra for bra, robe for robe), and getting dressed takes off a towel. The tracker is told to add a garment the story names rather than put on a different one.
+- **Looks fade.** A look the tracker writes ("towel wrapped around her") is shown for two story hours, then dropped. Looks set by the campaign or by hand stay.
+- **Hands.** Cups, glasses, food, cards and similar things in someone's hand are put down where they are after half an hour. Phones, bags and keys stay with their owner.
+- **Off-screen upkeep** (`upkeep.config`). A time skip takes care of the bathroom, drinks and meals, and a skip across the night counts as sleep. The AI is told what was done off-screen.
+- **Rooms.** The prompt names what is in the current room and the other rooms of the home. Someone in another room of the same home is shown as within earshot, but unable to see in. Clothes put away in a room are summed up instead of listed one by one.
+- **Contact and needs guidance.** The tracker is told which contact kind fits (a hand around a penis is `hand-penis`, not `touch`) and how to record meals, drinks, bathroom trips and sleep.
+- **No double counting.** When the tracker repeats a meter change that an action button already recorded (a shot), the repeat is dropped.
+- **🃏 Deal a hand.** A new action-bar button deals a fair hand: five-card draw, Texas hold'em, high card, or dice. Pick the players and an optional stake. The result goes into your message and is recorded, and the AI is told to narrate it without changing who won. The prompt keeps a tally of hands won for the evening.
+- Milestones from the day before read "yesterday", not "today".
+
+## 0.19.3
+- Housekeeping: a code comment no longer names a campaign character.
+
+## 0.19.2
+- **Posting limits.** Promotion sites can have a weekly posting limit (`limitPerWeek`). The posting agent keeps to it and skips the site that week. Breaking a limit by hand gets the account banned from that site for 30 days, and posts there reach nobody. The AI is told each site's limits and any bans. The Business tab shows bans and the posts the agent skipped.
+- The tracker must name promotion sites. A description such as "the sites on the list" is rejected, with the known sites suggested. When the posting agent posts an older video (a test run, a repost), the tracker records it as a promotion by the agent.
+- Fan comments and messages use the names of the people in a release: those on camera, else its participants, else the parties to its release agreement. If nobody is known, only lines without a name are used. Before, they could show the channel's name instead.
+
+## 0.19.1
+- **Posting often is modelled per audience.** Your other releases in the past week used to shrink a new release's whole wave. Now each audience has its own setting:
+  - **strangers** (`crowding`): your own videos compete for the platform's "new" feed
+  - **followers** (`followerFatigue`): busy feeds, so people skip some posts
+  - **subscriber views** (`subFatigue`)
+  - **subscriber pay-per-view buying** (`ppvFatigue`): only so much money to spend
+
+  The defaults behave exactly as before. The Business tab's audience summary explains the settings in plain words.
+
+## 0.19.0
+- **Per-site promotion.** Every promotion post is tracked on its own, whether posted by hand, by the posting agent or as an ad. Each post has its own text, and the views, followers, subscribers, sales, comments and money it brought in. Sites have profiles: big general boards bring many views that rarely convert, while niche forums bring fewer that convert well. Each site's audience tires of repeat posts on its own, so spreading posts across sites keeps reach up.
+- **Paid ads (optional).** Campaigns offer ad products with a cost, reach and conversion.
+  - Switch paid ads on or off at any time.
+  - Buy one now, or choose ads to run automatically on every release.
+  - Ads are paid from the platform's payout account. An automatic ad the account can't pay for is skipped and noted.
+- **Marketing analytics.** The Business tab gets a Marketing section:
+  - ad switches and costs
+  - the posting agent's sites, with add and remove buttons
+  - totals by site, a breakdown by video, and a post log
+- **📈 Check marketing** button: puts where the traffic comes from into your message.
+- The tracker records decisions to switch ads on or off and ads actually bought. The AI is told the known sites and ad options, and what was posted in the last day.
+
+## 0.18.0
+- **Fans.** Platforms can have a fan simulation:
+  - **Comments** on releases: praise, requests, questions, criticism, and creepy ones.
+  - **An inbox** of messages and **tips**. Tips are paid at once.
+  - **Custom requests** for personal videos, photo sets, audio clips and personal messages, each with a price and a deadline.
+  - **Paid video and audio calls**, charged per minute.
+
+  Requests can be accepted, declined or answered with a counter-offer, and the fan replies a few hours later. Accepted work pays when it is delivered, and calls pay when they take place. All of it replays exactly and goes through the platform's fees and payouts.
+- **Notifications.** The AI sees lock-screen previews of unread messages, and the full text only after the characters open the inbox. A pop-up tells you when something new arrives.
+- **📥 Inbox** button: puts new messages, tips and requests into your message and marks them read. **📊 Check the stats** now includes new comments and marks them read.
+- Business tab: a Fans section per platform with requests (Accept, Decline, Counter, Delivered, Call done), the inbox with replies, and comments with Reply, Pin and Delete.
+- Replying to fans slightly raises follow and subscribe rates for a week.
+- The tracker records reading, replies, decisions on requests and deliveries, and comments the story quotes. It can't invent messages, tips or requests.
+
+## 0.17.0
+- **Subscriptions and pay-per-view.** Each release is either for subscribers (included in the monthly subscription) or pay-per-view (everyone buys it, subscribers too, and they buy far more often than strangers). Subscribers watch every new release. Regular posts for subscribers keep them; a month without one loses more.
+- **Promotion.** `promo.run` records promotion posts on other sites, which bring a wave of new viewers over a day or two; promoting again within a week reaches fewer. A posting agent (`outlet.set autoPromote`) promotes every new release by itself.
+- The tracker records how a release is sold, promotion posts and a running posting agent. The AI sees each release's type, the subscriber count, the subscription price and how long since the last post for subscribers.
+- Business tab: choose how a release is sold, promote a release, set the posting agent's sites, and read the platform's rules in plain words.
+- "Update rules & buttons from library" now brings a campaign's newer audience settings into existing chats (numbers already earned are kept; a subscription price set in the chat still applies).
+- The stats line names each release's type and the subscribers it brought.
+
+## 0.16.3
+- **📊 Check the stats** button above the message box (when a platform is registered): puts what the dashboards show right now into your message (views, followers, subscribers, each release's views and sales, earnings after fees and what is on hold), so you can read it out in the story. Comments are not simulated; the AI invents those.
+- Business tab: subscription price per month for platforms with an audience simulation (0 means subscribers pay nothing).
+
+## 0.16.2
+Fixes from a chat audit:
+- When the tracker misses the player character following someone ("I follow her"), a touch or position with a person in the scene now brings the player into it, instead of refusing every touch and position after that. AI characters are never moved this way.
+- Someone whose last worn item comes off is now known to be bare: cameras, the prompt and pictures no longer treat them as "clothing unknown". An appearance of "naked"/"nude" counts too.
+- A released project can't be renamed by the tracker or recorded into again: a new video is a new project.
+- The tracker can't pick up a stained item as if it were clean, or take a worn item off one person to dress another; names like "Towel [id]" are cleaned up.
+- Happenings can have a `cooldown`: the tracker can't record a second shower or nap minutes after the first.
+- New contact kinds: `oral`, `intercourse`.
+- Tracker guidance: movement in the player's own message, new projects for new recordings, "the camera" means the one already set up, orgasm only for whoever climaxes, marks only for things physically on someone or something.
+
+## 0.16.0
+- **Author tab:** write a campaign in the panel: start blank, from a library campaign, or from the current chat's world (choose which parts; story-in-progress business such as agreements, projects and cameras is never taken). Edit details, the starting world, action buttons, AI notes, rules and happenings. **Check** builds the opening world and lists problems; buttons that fail at the start get a warning. Save to the library or download the file. The draft is kept in the browser.
+- `src/author.js`: `campaignFromState`, `tryCampaign`, `blankCampaign` (pure, tested).
+- JSON schema for campaign files (`schema/campaign.schema.json`), CONTRIBUTING, this changelog.
+- `tools/release-check.mjs`: lists what a release contains, scans it for private words, runs the tests.
+- `tools/deploy.sh` reads its target from `HOST`/`ST_DIR` or `tools/deploy.local.env`; `tools/audit-chat.mjs` works with any campaign.
+
+## 0.15.0
+- **Continue in a new chat:** summarize, carry the story state over, quote the last exchange word for word until the first reply in the new chat.
+
+## 0.14.x
+- **Scene Director:** picture prompts from the tracked scene (views, framing, visible clothing and tattoos) through SillyTavern's Image Generation.
+- Fixes: stale poses, duplicate items, curly-quote names, camera photos, agreement closing rules.
+
+## 0.13.0
+- Separate tracking model (any Connection Manager profile), with fallback; timing, token and cost display.
+
+## 0.12.0
+- Audience and camera: platforms, releases, what is in frame while recording.
+
+## 0.11.0
+- Relationship milestones and status track; drives.
+
+## 0.10.0
+- Knowledge: beliefs, blind spots, outdated knowledge.
+
+## 0.9.0
+- Daily life: bills, habits, texts, orders, opening hours.
+
+## 0.8.x
+- Physical presence: body measurements, positions, contact, clothing coverage, light.
+
+## 0.7.0
+- Body: traits, marks, cycles, happenings (macros).
+
+## 0.6.0
+- Context: budgeted prompt block, chapter summaries.
+
+## 0.5.0
+- Business: projects, outlets, payouts.
+
+## 0.4.0
+- Agreements and limits.
+
+## 0.3.0
+- Reply style controls and presets.
+
+## 0.2.0
+- Declarative campaign rules.
+
+## 0.1.0
+- Core: derived state from per-message ops, validation and review queue, places, characters, items, meters, money, facts, threads, schedule, action buttons, campaign import.

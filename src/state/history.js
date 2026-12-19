@@ -1,0 +1,159 @@
+// Story state is never stored directly. It is derived:
+//   state = base + ops of every message currently in the chat, in order.
+// Ops are keyed by a hash of each message's content, so swipes, edits,
+// deletions and branches all "just work": whatever is in the chat right now
+// determines the state, and switching back to an old swipe restores its ops.
+
+import { applyOp, DEFAULT_LIMITS } from './ops.js';
+import { runRules } from '../rules.js';
+import { physicalPass } from './physical.js';
+import { knowledgePass } from './knowledge.js';
+import { cameraPass } from './media.js';
+import { aheadOf, catchUp, entryId, pendingEntries, publicPart } from './world.js';
+
+/** cyrb53: small, fast, stable string hash. */
+export function hash(str, seed = 0) {
+    let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
+    for (let i = 0; i < str.length; i++) {
+        const ch = str.charCodeAt(i);
+        h1 = Math.imul(h1 ^ ch, 2654435761);
+        h2 = Math.imul(h2 ^ ch, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+
+/** Identity of a chat message's current content (the visible swipe). */
+/** Is this chat message a generated picture rather than story text? */
+export function isImageMessage(msg) {
+    const media = msg?.extra?.media;
+    if (!Array.isArray(media) || !media.length) return false;
+    if (!media.every(x => x?.source === 'generated')) return false;
+    const text = String(msg.mes ?? '').trim();
+    return !text || media.some(x => x?.title && (text === String(x.title).trim() || text.includes(String(x.title).trim())));
+}
+
+/** Messages that are not part of the story: system notes and generated pictures. */
+export const offStory = msg => !msg || !!msg.is_system || isImageMessage(msg);
+
+export function messageKey(msg) {
+    if (!msg) return null;
+    return hash(`${msg.is_user ? 'u' : msg.is_system ? 's' : 'a'}|${msg.name ?? ''}|${msg.mes ?? ''}`);
+}
+
+export function clone(x) {
+    return typeof structuredClone === 'function' ? structuredClone(x) : JSON.parse(JSON.stringify(x));
+}
+
+/**
+ * Replay ops over a base state.
+ * @param base      starting state (not mutated)
+ * @param chat      array of SillyTavern messages
+ * @param turns     { [messageKey]: { ops: [{...op, src}] } }
+ * @returns { state, rows: [{index, key, applied, conflicts:[{op, reason}]}] }
+ */
+export function derive(base, chat, turns, limits = DEFAULT_LIMITS, { world = null, chatId = null, cache = null } = {}) {
+    // Shared world history: other stories' changes arrive when this story's clock reaches them.
+    let queue = world ? pendingEntries(world, chatId) : [];
+    const apply = (s, op, o) => applyOp(s, op, { ...o, limits });
+    // Snapshots (see deriveCache): the state after a message only depends on the starting state,
+    // the world's entries, the limit and every message up to it with its ops. Each message's
+    // fingerprint chains all of that, so a snapshot whose fingerprint still matches is exactly
+    // what a full replay would produce there, and the replay goes on from it.
+    const keys = [], chain = [];
+    let start = 0, state = null, rows = [];
+    if (cache) {
+        const root = hash(`${hash(JSON.stringify(base))}|${limits?.maxAdvanceMinutes}|${chatId}|${queue.map(e => `${e.id}:${e.at}:${e.status ?? ''}`).join(',')}`);
+        if (cache.root !== root) { cache.root = root; cache.points = []; }
+        let sig = root;
+        for (let i = 0; i < chat.length; i++) {
+            const msg = chat[i];
+            if (offStory(msg)) { chain.push(sig); keys.push(null); continue; }
+            const key = messageKey(msg);
+            const turn = turns?.[key];
+            sig = hash(`${sig}|${i}|${key}|${turn ? (turn.ops?.length ? JSON.stringify(turn.ops) : '0') : '-'}`);
+            chain.push(sig); keys.push(key);
+        }
+        const hit = [...cache.points].reverse().find(p => p.i < chat.length && chain[p.i] === p.sig);
+        if (hit) {
+            state = clone(hit.state);
+            rows = hit.rows.slice();
+            start = hit.i + 1;
+            queue = queue.filter(e => !state.worldSeen?.[e.id]);
+        }
+    }
+    if (!state) {
+        state = clone(base);
+        if (queue.length) catchUp(state, queue, apply);
+        // A scene summary from before v0.12.1 has no time: it dates from the starting state.
+        if (state.scene?.summary && !state.scene.summaryAt) state.scene.summaryAt = state.clock.now;
+    }
+    const last = chat.length - 1;
+    const keep = i => {
+        if (!cache) return;
+        // Every 50 messages (the newest ten of those), and the last two: a new reply or a swipe
+        // of the last one replays one message; an edit further back replays from the one before it.
+        const every = i => i % 50 === 49;
+        if (!every(i) && i < last - 1) return;
+        if (cache.points.some(p => p.i === i && p.sig === chain[i])) return;
+        cache.points = cache.points.filter(p => p.i !== i && (every(p.i) || p.i >= last - 3));
+        cache.points.push({ i, sig: chain[i], state: clone(state), rows: rows.slice() });
+        cache.points.sort((a, b) => a.i - b.i);
+        const marks = cache.points.filter(p => every(p.i) && p.i < last - 3);
+        if (marks.length > 10) cache.points = cache.points.filter(p => !marks.slice(0, marks.length - 10).includes(p));
+    };
+    for (let i = start; i < chat.length; i++) {
+        const msg = chat[i];
+        if (offStory(msg)) { keep(i); continue; }
+        const key = keys[i] ?? messageKey(msg);
+        const turn = turns?.[key];
+        if (!turn?.ops?.length) {
+            rows.push({ index: i, key, applied: 0, conflicts: [], tracked: !!turn, ...rec(state) });
+            keep(i);
+            continue;
+        }
+        let applied = 0;
+        const conflicts = [], shared = [];
+        for (const op of turn.ops) {
+            const pub = world || state.campaign?.world ? publicPart(state, op) : null;
+            const wid = pub && entryId(key, pub.op);
+            // Already here from the world history (a branch or a continued chat): not twice.
+            if (wid && state.worldSeen?.[wid]) { applied++; continue; }
+            // The time-jump limit guards what tracking may record, not what it already did:
+            // lowering it after a time skip must not undo the skip on replay.
+            const r = applyOp(state, op, { src: op.src || 'user', limits: { ...limits, maxAdvanceMinutes: Infinity } });
+            if (r.ok) {
+                applied++;
+                if (wid) { (state.worldSeen ??= {})[wid] = 1; shared.push({ id: wid, at: state.clock.now, ...pub }); }
+            } else conflicts.push({ op, reason: r.reason });
+            // The world catches up as the clock moves, so a later op can use what arrived.
+            if (queue.length && r.ok) catchUp(state, queue, apply);
+        }
+        runRules(state, { limits });
+        physicalPass(state);
+        knowledgePass(state);
+        cameraPass(state);
+        if (queue.length) catchUp(state, queue, apply);
+        rows.push({ index: i, key, applied, conflicts, tracked: true, ...rec(state), ...(shared.length ? { world: shared } : {}) });
+        keep(i);
+    }
+    if (world) state.worldAhead = aheadOf(queue);
+    return { state, rows };
+}
+
+// Which projects are being recorded after a message (for what fans saw in a video).
+function rec(state) {
+    const on = Object.values(state.projects ?? {}).filter(p => p.recording).map(p => p.id);
+    return on.length ? { recording: on, now: state.clock.now } : { now: state.clock.now };
+}
+
+/** Drop turns for messages that no longer exist anywhere (keeps metadata small). */
+export function prune(turns, keepKeys, maxOrphans = 400) {
+    const orphans = Object.keys(turns).filter(k => !keepKeys.has(k));
+    if (orphans.length <= maxOrphans) return 0;
+    orphans.sort((a, b) => (turns[a].at ?? 0) - (turns[b].at ?? 0));
+    const drop = orphans.slice(0, orphans.length - maxOrphans);
+    for (const k of drop) delete turns[k];
+    return drop.length;
+}
