@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.53.0 (2026-12-19)
+- Story dashboard, step 3: chat inside the dashboard. On a phone or a foldable's front screen, Chat (or "Continue the chat" on the latest-message tile) opens the chat full-screen with the dashboard's bar still below it; on an open foldable or a computer the middle column is the chat itself. It is SillyTavern's own chat moved into the dashboard while it is shown and put back when you leave or close, so sending, swipes, editing, the message menus and the action bar all work as usual. Redraws while you play change only the tiles around it: what you are typing, the keyboard and the scroll position stay.
+
 ## 0.52.2 (2026-12-19)
 - The campaign's sex-scene note (`physical.config` intimateNote) now arrives with the foreplay that starts it ("Sex is starting"), not one reply later: when someone is being touched while their hips are bare (or legs spread with only thin fabric over them), or when the player's message mentions underwear coming off, inner thighs, nudity or genitals alongside touching or kissing. A reply written in that gap called a character's pussy "the wet of her" because the note was not yet in the prompt.
 

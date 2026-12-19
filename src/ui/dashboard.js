@@ -12,7 +12,7 @@ import { fanCount, openDesk } from './fandesk.js';
 import { toggle as togglePanel } from './panel.js';
 
 let root = null;
-let view = 'home'; // home, money or edit
+let view = 'home'; // home, chat (phone screens), money or edit
 const form = { pay: null, payAccount: '', payAmount: '', from: '', to: '', moveAmount: '', error: {}, busy: false };
 let layout = 'front';
 
@@ -138,6 +138,14 @@ button.cn-tile { text-align: left; width: 100%; display: block; }
 .cn-err { flex-basis: 100%; color: #FF9F8F; font-size: 13px; font-weight: 600; }
 .cn-neg { color: #FF9F8F; } .cn-pos { color: #9FD8B0; }
 .cn-note { font-size: 12px; padding: 0 4px; }
+
+.cn-chatslot { display: flex; min-height: 0; min-width: 0; border-radius: 22px; border: 1px solid #3A3134; background: #1A1517; overflow: hidden; }
+.cn-dash-grid > .cn-chatslot { height: 100%; }
+.cn-dash.cn-chatmode .cn-dash-body { display: flex; overflow: hidden; padding: 0 6px 6px; }
+.cn-dash.cn-chatmode .cn-chatslot { flex: 1; border-radius: 18px; }
+#sheld.cn-hosted { position: relative !important; top: auto !important; left: auto !important; right: auto !important; bottom: auto !important; transform: none !important;
+  width: 100% !important; max-width: 100% !important; height: 100% !important; max-height: 100% !important; min-height: 0 !important; margin: 0 !important; z-index: auto !important; resize: none !important; flex: 1; }
+#sheld.cn-hosted #cn-actionbar .cn-act-dash { display: none; }
 @media (prefers-reduced-motion: no-preference) { .cn-tile, .cn-gold, .cn-navb { transition: filter .12s, background-color .15s; } }
 `;
 
@@ -179,7 +187,8 @@ export function openDash() {
         root.addEventListener('change', onChange);
         root.addEventListener('input', onInput);
         window.addEventListener('resize', () => { if (isDashOpen() && layoutFor(window.innerWidth) !== layout) render(); });
-        document.addEventListener('keydown', e => { if (e.key === 'Escape' && isDashOpen()) closeDash(); });
+        // Escape inside the chat belongs to SillyTavern (it cancels an edit); elsewhere it closes the dashboard.
+        document.addEventListener('keydown', e => { if (e.key === 'Escape' && isDashOpen() && !e.target.closest?.('#sheld') && !document.querySelector('dialog[open]')) closeDash(); });
     }
     view = 'home';
     root.hidden = false;
@@ -187,7 +196,8 @@ export function openDash() {
 }
 
 export function closeDash() {
-    if (root) root.hidden = true;
+    releaseChat();
+    if (root) { root.hidden = true; delete root.dataset.view; }
 }
 
 export function toggleDash() {
@@ -207,7 +217,6 @@ function render() {
     const wide = layout !== 'front';
     const tabs = wide ? `<nav class="cn-dash-tabs" aria-label="Dashboard">
         <button class="cn-dash-tab ${view === 'home' ? 'on' : ''}" data-d="home">${icon('home', 18)}Home</button>
-        <button class="cn-dash-tab" data-d="chat">${icon('chat', 18)}Chat</button>
         ${s ? `<button class="cn-dash-tab ${view === 'money' ? 'on' : ''}" data-d="money">${icon('money', 18)}Money</button>` : ''}
         ${s && studioModel(s) ? `<button class="cn-dash-tab" data-d="fans">${icon('fans', 18)}Fans${badge()}</button>` : ''}
         <button class="cn-dash-tab" data-d="panel">${icon('panel', 18)}Tracker</button></nav>` : '';
@@ -219,29 +228,90 @@ function render() {
     if (!s) body = `<div class="cn-empty"><p>Continuum Next is not on for this chat.</p><button class="cn-gold" data-d="panel">Open Continuum Next</button></div>`;
     else if (view === 'edit') body = editView();
     else if (view === 'money') body = moneyView(s);
+    else if (view === 'chat') body = CHAT_ANCHOR;
     else {
         const list = tileOrder(saved(), layout);
         const m = models(s);
         if (!wide) body = `<div class="cn-dash-col">${list.map(id => tile(id, m)).join('')}</div>`;
         else {
             const c = columns(list, layout);
-            body = `<div class="cn-dash-grid"><div class="cn-dash-col">${c.left.map(id => tile(id, m)).join('')}</div>
-                ${chatColumn(m)}<div class="cn-dash-col">${c.right.map(id => tile(id, m)).join('')}</div></div>`;
+            body = `<div class="cn-dash-grid"><div class="cn-dash-col" data-col="left">${c.left.map(id => tile(id, m)).join('')}</div>
+                ${hasChat() ? CHAT_ANCHOR : chatColumn(m)}<div class="cn-dash-col" data-col="right">${c.right.map(id => tile(id, m)).join('')}</div></div>`;
         }
     }
     const nav = wide ? '' : `<nav class="cn-dash-nav" aria-label="Dashboard">
         <button class="cn-navb ${view === 'home' ? 'on' : ''}" data-d="home" ${view === 'home' ? 'aria-current="page"' : ''}>${icon('home')}Home</button>
-        <button class="cn-navb" data-d="chat">${icon('chat')}Chat</button>
+        <button class="cn-navb ${view === 'chat' ? 'on' : ''}" data-d="chat" ${view === 'chat' ? 'aria-current="page"' : ''}>${icon('chat')}Chat</button>
         ${s ? `<button class="cn-navb ${view === 'money' ? 'on' : ''}" data-d="money" ${view === 'money' ? 'aria-current="page"' : ''}>${icon('money')}Money</button>` : ''}
         ${s && studioModel(s) ? `<button class="cn-navb" data-d="fans">${icon('fans')}Fans${badge()}</button>` : ''}
         <button class="cn-navb" data-d="panel">${icon('panel')}Tracker</button></nav>`;
-    const key = `${layout}:${view}`;
+    const key = `${layout}:${view}:${!!s}`;
+    const wantChat = body.includes(CHAT_ANCHOR);
+    root.classList.toggle('cn-chatmode', view === 'chat');
+    // The chat is already in place: redraw around it, never through it, so typing, the phone's
+    // keyboard and the scroll position are left alone while replies and tracker updates arrive.
+    if (wantChat && root.dataset.view === key && slot && root.contains(slot)) {
+        const t = document.createElement('template');
+        t.innerHTML = head + `<main>${body}</main>` + nav;
+        root.querySelector('.cn-dash-head').replaceWith(t.content.querySelector('.cn-dash-head'));
+        const oldNav = root.querySelector('.cn-dash-nav'), newNav = t.content.querySelector('.cn-dash-nav');
+        if (oldNav && newNav) oldNav.replaceWith(newNav);
+        for (const col of t.content.querySelectorAll('[data-col]')) {
+            const mine = root.querySelector(`[data-col="${col.dataset.col}"]`);
+            if (mine) { const y = mine.scrollTop; mine.innerHTML = col.innerHTML; mine.scrollTop = y; }
+        }
+        return;
+    }
     const top = root.dataset.view === key ? root.querySelector('.cn-dash-body')?.scrollTop ?? 0 : 0;
     root.dataset.view = key;
+    const chatY = slot ? document.getElementById('chat')?.scrollTop : null;
+    slot?.remove(); // keep the borrowed chat out of the rebuild; it goes back in below, in the same moment
     root.innerHTML = head + `<main class="cn-dash-body">${body}</main>` + nav;
     root.querySelector('.cn-dash-body').scrollTop = top;
-    const log = root.querySelector('.cn-chatlog');
-    if (log) log.scrollTop = log.scrollHeight;
+    const anchor = root.querySelector('[data-chat-anchor]');
+    if (anchor) hostChat(anchor, chatY);
+    else releaseChat();
+}
+
+// ---------- the chat inside the dashboard ----------
+// SillyTavern's own chat area (#sheld: the messages, the message box, the action bar) is moved in while
+// the dashboard shows it and put back where it was afterwards, so sending, swipes, editing and the
+// message menus all work as usual. Nothing is copied or rebuilt.
+const CHAT_ANCHOR = '<div data-chat-anchor></div>';
+let slot = null, home = null, sheldStyle = null;
+
+const hasChat = () => !!document.getElementById('sheld') && !!document.getElementById('send_form');
+
+function hostChat(anchor, keepY) {
+    const sh = document.getElementById('sheld');
+    if (!sh) { anchor.outerHTML = '<div class="cn-empty">The chat is not available.</div>'; return; }
+    if (!home) {
+        home = document.createComment('continuum-next: the chat goes back here');
+        sh.parentNode.insertBefore(home, sh);
+        sheldStyle = sh.getAttribute('style');
+    }
+    if (!slot) { slot = document.createElement('section'); slot.className = 'cn-chatslot'; slot.setAttribute('aria-label', 'Chat'); }
+    if (sh.parentNode !== slot) slot.appendChild(sh);
+    sh.classList.add('cn-hosted');
+    sh.removeAttribute('style'); // a moved or resized SillyTavern window keeps its place in inline styles
+    anchor.replaceWith(slot);
+    const chat = document.getElementById('chat');
+    if (chat) chat.scrollTop = keepY ?? chat.scrollHeight;
+}
+
+function releaseChat() {
+    const sh = document.getElementById('sheld') ?? slot?.querySelector('#sheld');
+    if (home && sh) {
+        const y = document.getElementById('chat')?.scrollTop;
+        home.parentNode.insertBefore(sh, home);
+        sh.classList.remove('cn-hosted');
+        if (sheldStyle != null) sh.setAttribute('style', sheldStyle);
+        const chat = document.getElementById('chat');
+        if (chat && y != null) chat.scrollTop = y;
+    }
+    home?.remove();
+    home = null;
+    slot?.remove();
 }
 
 function badge() {
@@ -295,7 +365,7 @@ function tile(id, m) {
             const x = m.latest;
             return `<section class="cn-tile"><div class="cn-kicker">Latest</div>
                 ${x ? `<div class="cn-chat-text"><span class="cn-chat-who">${esc(x.name)}:</span> ${esc(x.text)}</div>` : '<div class="cn-chat-text cn-dmuted">No messages yet.</div>'}
-                <button class="cn-gold" data-d="chat">${icon('chat', 18)} Open chat</button></section>`;
+                <button class="cn-gold" data-d="chat">${icon('chat', 18)} Continue the chat</button></section>`;
         }
         case 'studio': {
             const x = m.studio;
@@ -446,7 +516,8 @@ function onClick(e) {
     const b = e.target.closest('[data-d]');
     if (!b || b.disabled) return;
     const d = b.dataset.d;
-    if (d === 'close' || d === 'chat') return closeDash();
+    if (d === 'close') return closeDash();
+    if (d === 'chat') { view = layout === 'front' ? 'chat' : 'home'; render(); return document.getElementById('send_textarea')?.focus({ preventScroll: true }); }
     if (d === 'home') { view = 'home'; return render(); }
     if (d === 'edit') { view = view === 'edit' ? 'home' : 'edit'; return render(); }
     if (d === 'money') { view = 'money'; return render(); }
