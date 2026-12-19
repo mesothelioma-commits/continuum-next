@@ -158,3 +158,15 @@ test('campaign corrections reword a chat\u2019s starting limits and facts on ref
     assert.deepEqual(Object.values(s.limits).map(l => l.text), ['New wording']);
     assert.ok(Object.values(s.facts).some(f => f.text === 'Robin: New wording.'));
 });
+
+test('refresh gives an upcoming event the campaign\u2019s current wording (store)', async () => {
+    const md = {};
+    globalThis.SillyTavern = { getContext: () => ({ chatMetadata: md, chat: [], extensionSettings: {}, saveSettingsDebounced() {}, saveMetadata: async () => {}, getCurrentChatId: () => 'y' }) };
+    const store = await import('../src/store.js');
+    const { buildBase: bb } = await import('../src/campaign.js');
+    const ev = detail => ({ format: 'continuum-next/campaign@1', id: 'ev-test', title: 'Event test', version: '1.0.0', start: { time: '2026-10-05T09:00', ops: [
+        { op: 'char.add', name: 'Robin Hale' }, { op: 'event.add', title: 'Robin calls the clinic', at: '2026-10-05T10:00', detail }] } });
+    store.enable({ base: bb(ev('Outcome unknown')), campaign: ev('Outcome unknown') });
+    await store.refreshCampaign({ ...ev('Her checkup booking'), version: '1.0.1' });
+    assert.equal(Object.values(store.current().state.schedule)[0].detail, 'Her checkup booking');
+});

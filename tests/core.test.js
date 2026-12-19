@@ -45,7 +45,7 @@ test('waiting past an appointment makes it due', () => {
     const s = world();
     applyOp(s, { op: 'clock.advance', minutes: 50 }, { src: 'model' });
     assert.equal(s.schedule['agency-call'].status, 'due');
-    assert.match(renderPrompt(s).text, /DUE NOW \(since 10:00 AM, 5 min ago\): Agency call/);
+    assert.match(renderPrompt(s).text, /Agency call[^\n]*: due at 10:00 AM, 5 min ago, and it has not happened yet\. The people it involves have not forgotten it: in this reply they do it/);
 });
 
 test('meters clamp and decay with time', () => {
@@ -199,4 +199,24 @@ test('relationship values stay within -100..100', () => {
     applyOp(s, { op: 'rel.set', from: 'Robin', to: 'Sam', values: { trust: 98 } });
     applyOp(s, { op: 'rel.add', from: 'Robin', to: 'Sam', key: 'trust', delta: 3 }, { src: 'model' });
     assert.equal(s.relationships['robin-hale>sam-carter'].values.trust, 100);
+});
+
+test('a long-overdue event says they are running late, and is kept on a tight budget', () => {
+    const s = buildBase({ format: 'continuum-next/campaign@1', id: 'due-test', title: 'T', version: '1.0.0', start: { time: '2026-10-05T09:00:00', ops: [
+        { op: 'place.add', name: 'Home', kind: 'room' }, { op: 'char.add', name: 'Robin Hale', location: 'Home' }, { op: 'scene.set', location: 'Home' },
+        { op: 'event.add', title: 'Robin calls the clinic', at: '2026-10-05T10:00', detail: 'to book a checkup' },
+        ...Array.from({ length: 60 }, (_, i) => ({ op: 'fact.add', text: `Filler fact number ${i} about the flat and the weather and other things.` }))] } });
+    assert.ok(applyOp(s, { op: 'clock.advance', minutes: 80 }, { src: 'model' }).ok);
+    const t = renderPrompt(s, { budget: 1500 }).text;
+    assert.match(t, /Robin calls the clinic \(to book a checkup\): due at 10:00 AM, 20 min ago[^\n]*running late/);
+});
+
+test('an event overdue for days is a loose end, not an order for this reply', () => {
+    const s = buildBase({ format: 'continuum-next/campaign@1', id: 'due-test-2', title: 'T', version: '1.0.0', start: { time: '2026-10-05T09:00:00', ops: [
+        { op: 'place.add', name: 'Home', kind: 'room' }, { op: 'char.add', name: 'Robin Hale', location: 'Home' }, { op: 'scene.set', location: 'Home' },
+        { op: 'event.add', title: 'Robin posts the video', at: '2026-10-05T10:00' }] } });
+    assert.ok(applyOp(s, { op: 'clock.advance', minutes: 1440 }, { src: 'user' }).ok);
+    const t = renderPrompt(s).text;
+    assert.match(t, /Robin posts the video: was due Monday, October 5, 2026, 10:00 AM, 23 h ago[^\n]*bring it up when it fits/);
+    assert.doesNotMatch(t, /in this reply they do it/);
 });

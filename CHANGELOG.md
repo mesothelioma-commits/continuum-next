@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.45.3 (2026-12-18)
+- Events that are due now get their own "Due now" block at the top of the prompt, which the budget never drops.
+  - For the first three hours, the people involved must deal with it in the reply: do it, or notice the time and say why it waits. After 15 minutes it adds that they know they're running late.
+  - After three hours it becomes a loose end, with its date, to bring up when it fits.
+  - Before, a due event was one passive "should notice" line in the middle of the schedule. A play test passed a 10 AM call with no mention of it.
+- Update rules and buttons now gives upcoming and due events the campaign's current wording. A chat started on an older campaign version kept "Outcome unknown until it happens" after the campaign had corrected it.
+
 ## 0.45.2 (2026-12-18)
 - First public release on GitHub. The README marks the project as AI-generated and for adults.
 - New documentation:

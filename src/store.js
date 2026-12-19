@@ -332,6 +332,12 @@ export async function refreshCampaign(c) {
             if (p.priceLevel && !mine.priceLevel) mine.priceLevel = p.priceLevel;
             if (p.offers) { mine.offers ??= {}; for (const [k, o] of Object.entries(p.offers)) if (!mine.offers[k]) mine.offers[k] = o; }
         }
+        // Scheduled events (v0.45.3): one still to come or due takes the campaign's current wording,
+        // so a chat started on an older version doesn't keep text the campaign has since corrected.
+        for (const [k, e] of Object.entries(fresh.schedule ?? {})) {
+            const mine = base.schedule?.[k];
+            if (mine && mine.title === e.title && (mine.status === 'pending' || mine.status === 'due') && e.detail != null) mine.detail = e.detail;
+        }
         // Calendar, climate and news (v0.32): events and stories the chat lacks are added.
         base.calendar ??= {};
         for (const [k, e] of Object.entries(fresh.calendar ?? {})) if (!base.calendar[k]) base.calendar[k] = e;

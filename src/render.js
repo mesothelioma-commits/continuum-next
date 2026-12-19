@@ -189,10 +189,18 @@ export function sections(s, opts = {}) {
     const events = Object.values(s.schedule).filter(e => e.status === 'pending' || e.status === 'due')
         .sort((a, b) => a.at.localeCompare(b.at));
     const horizon = opts.scheduleHorizonHours ?? 72;
-    add(2, 'Schedule', events.filter(e => e.status === 'due' || diffMinutes(now, e.at) <= horizon * 60).map(e =>
-        e.status === 'due'
-            ? `- DUE NOW (since ${formatClock(e.at)}${diffMinutes(e.at, now) >= 1 ? `, ${relative(e.at, now).replace(/^in /, '')} ago` : ''}): ${e.title}${e.detail ? ` — ${e.detail}` : ''}. Characters who know about it should notice or respond to it.`
-            : `- ${e.title}: ${formatLong(e.at)} (${relative(now, e.at)})${e.detail ? ` — ${e.detail}` : ''}`)
+    // v0.45.3: something due is never dropped, and the story is told to act on it. A passive
+    // "should notice" line, buried mid-block, let a 10 AM call slide by during a long talk.
+    add(0, 'Due now', events.filter(e => e.status === 'due').map(e => {
+        const late = diffMinutes(e.at, now);
+        const what = `- ${e.title}${e.detail ? ` (${e.detail})` : ''}`;
+        const ago = late >= 1 ? `, ${relative(e.at, now).replace(/^in /, '')} ago` : '';
+        // Within three hours it is pressing; after that it is a loose end to bring up when it fits.
+        if (late < 180) return `${what}: due at ${formatClock(e.at)}${ago}, and it has not happened yet. The people it involves have not forgotten it: in this reply they do it, or notice the time and say why it waits${late >= 15 ? ' (they are running late and know it)' : ''}. Only the player's character may decide to drop it.`;
+        return `${what}: was due ${formatLong(e.at)}${ago}, and still has not happened. The people it involves remember it: bring it up when it fits (do it, set a new time, or let the player's character drop it).`;
+    }));
+    add(2, 'Schedule', events.filter(e => e.status !== 'due' && diffMinutes(now, e.at) <= horizon * 60).map(e =>
+            `- ${e.title}: ${formatLong(e.at)} (${relative(now, e.at)})${e.detail ? ` — ${e.detail}` : ''}`)
         .concat(events.some(e => e.status !== 'due' && diffMinutes(now, e.at) <= 180)
             ? [`- It is ${formatClock(now)} now. Scheduled things happen at their time: do not start them early, count down faster than the clock, or treat them as minutes away when they are not. Only the player's own choice moves them earlier.`]
             : []));
