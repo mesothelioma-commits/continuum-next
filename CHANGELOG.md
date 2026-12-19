@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.54.0 (2026-12-19)
+- Story dashboard, step 4: the fan desk inside the dashboard. Fans (bottom bar, top tabs, the studio tile or the action bar's Fans button while the dashboard is open) shows the desk in the dashboard; on an open foldable or a computer the chat stays beside it. "Show in chat" puts the line in your message and, on a phone screen, switches to the chat. Replies you are writing survive redraws. Outside the dashboard the desk opens as before.
+- The studio tile shows the channel's handle, followers, subscribers, views, earnings (on hold, cleared, paid out), videos out, what is recording now, and what is waiting (requests, messages, comments).
+
 ## 0.53.1 (2026-12-19)
 - Fixes for the chat inside the dashboard: it went missing when the window widened from foldable to computer size with the chat open, and leaving it scrolled the chat back to the top.
 

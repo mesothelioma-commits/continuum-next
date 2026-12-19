@@ -55,6 +55,10 @@ const CSS = `/* Fan desk: full-screen on phones, a centered window on wide scree
     font-size: 1em;
 }
 .cn-fandesk[hidden] { display: none; }
+/* Inside the story dashboard: fills its panel, in the dashboard's colors. */
+.cn-fandesk.cn-fd-embedded { position: relative !important; top: auto !important; left: auto !important; transform: none !important; width: 100% !important; height: 100% !important;
+    z-index: auto !important; border: 1px solid #3A3134 !important; border-radius: 22px !important; box-shadow: none !important; background: #1A1517 !important; color: #FFF4E4; overflow: hidden; flex: 1; min-height: 0; }
+.cn-fd-embedded .cn-fd-head { padding-top: 10px; }
 @media (min-width: 800px) {
     .cn-fandesk { top: 5vh; left: 50%; transform: translateX(-50%); width: 720px; height: 90vh; border: 1px solid var(--SmartThemeBorderColor, #444); border-radius: 12px; box-shadow: 0 8px 40px rgba(0, 0, 0, 0.5); }
 }
@@ -96,25 +100,57 @@ function addStyle() {
     if (el.textContent !== CSS) el.textContent = CSS;
 }
 
+// v0.54: the story dashboard can hold the desk in one of its own panels (embedded) instead of as a
+// pop-up. Then closing it and "Show in chat" go back to the dashboard, which decides what to show.
+let embed = null; // { onClose, onShow } while the dashboard holds the desk
+
+function ensureRoot() {
+    if (root) return;
+    root = document.createElement('div');
+    root.id = 'cn-fandesk';
+    root.className = 'cn-fandesk';
+    // Solid and on top even if no stylesheet applies.
+    Object.assign(root.style, { position: 'fixed', zIndex: '30000', background: '#2b2b2e' });
+    document.body.appendChild(root);
+    root.addEventListener('click', onClick);
+    root.addEventListener('input', e => { if (e.target.dataset.fdText) typed[e.target.dataset.fdText] = e.target.value; });
+}
+
 export function openDesk(which) {
     addStyle();
     writeFans().catch(() => {});
-    if (!root) {
-        root = document.createElement('div');
-        root.id = 'cn-fandesk';
-        root.className = 'cn-fandesk';
-        // Solid and on top even if no stylesheet applies.
-        Object.assign(root.style, { position: 'fixed', zIndex: '30000', background: '#2b2b2e' });
-        document.body.appendChild(root);
-        root.addEventListener('click', onClick);
-        root.addEventListener('input', e => { if (e.target.dataset.fdText) typed[e.target.dataset.fdText] = e.target.value; });
-    }
+    ensureRoot();
+    if (embed) unmountDesk();
     if (which) tab = which;
     root.hidden = false;
     renderDesk();
 }
 
+/** The desk as an element for the dashboard to place; `onClose` and `onShow` say what to do instead of hiding. */
+export function mountDesk({ onClose, onShow } = {}) {
+    addStyle();
+    writeFans().catch(() => {});
+    ensureRoot();
+    embed = { onClose, onShow };
+    root.classList.add('cn-fd-embedded');
+    root.removeAttribute('style');
+    root.hidden = false;
+    renderDesk();
+    return root;
+}
+
+/** Back to a hidden pop-up, ready for openDesk. */
+export function unmountDesk() {
+    if (!root || !embed) return;
+    embed = null;
+    root.classList.remove('cn-fd-embedded');
+    Object.assign(root.style, { position: 'fixed', zIndex: '30000', background: '#2b2b2e' });
+    root.hidden = true;
+    document.body.appendChild(root);
+}
+
 export function closeDesk() {
+    if (embed) return embed.onClose?.();
     if (root) root.hidden = true;
 }
 
@@ -310,7 +346,7 @@ function field(attr, value) {
 
 async function onClick(e) {
     const t = e.target.closest('[data-fd]');
-    if (!t) { if (e.target === root) closeDesk(); return; }
+    if (!t) { if (e.target === root && !embed) closeDesk(); return; }
     e.preventDefault();
     const id = t.dataset.id;
     switch (t.dataset.fd) {
@@ -327,7 +363,8 @@ async function onClick(e) {
                 registerDealt(line, op);
                 ta.value = appendLine(ta.value, line);
                 ta.dispatchEvent(new Event('input', { bubbles: true }));
-                closeDesk();
+                if (embed?.onShow) embed.onShow();
+                else closeDesk();
                 ta.focus();
             } catch (err) { toast('warning', err.message); }
             return;

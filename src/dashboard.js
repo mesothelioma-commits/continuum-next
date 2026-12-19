@@ -8,6 +8,8 @@ import { playerId } from './state/model.js';
 import { dealStatus, factLive } from './state/ops.js';
 import { habitNow, habitWhen } from './state/life.js';
 import { isPermission } from './render.js';
+import { openRequests, unread } from './state/fans.js';
+import { outletMoney } from './state/production.js';
 
 /** Every tile there is. `fixed`: always shown (it cannot be turned off). */
 export const TILES = {
@@ -200,7 +202,19 @@ export function studioModel(s, cfg = {}) {
     const o = Object.values(s.outlets ?? {}).find(x => x.fans);
     if (!o) return null;
     const v = cfg.art?.studio;
-    return { id: o.id, name: o.name, live: !!o.registered, art: typeof v === 'string' ? url(cfg.art, v) : null };
+    const m = o.metrics ?? {};
+    const cash = Array.isArray(o.receipts) ? outletMoney(o, s.clock.now) : { gross: 0, holding: 0, cleared: 0, paid: 0 };
+    const u = unread(o);
+    const mine = Object.values(s.projects ?? {}).filter(p => p.release?.outlet === o.id || !p.release);
+    const released = Object.values(s.projects ?? {}).filter(p => p.release?.outlet === o.id);
+    return {
+        id: o.id, name: o.name, handle: o.handle ?? '', live: !!o.registered, art: typeof v === 'string' ? url(cfg.art, v) : null,
+        followers: m.followers ?? 0, subscribers: m.subscribers ?? 0, views: m.views ?? 0,
+        gross: cash.gross ?? 0, holding: cash.holding ?? 0, cleared: cash.cleared ?? 0, paid: cash.paid ?? 0,
+        waiting: { requests: openRequests(o).filter(x => x.req?.status === 'new').length, inbox: u.inbox.filter(x => !x.req).length, comments: u.comments.length },
+        recording: mine.find(p => p.recording)?.title ?? null,
+        releases: released.length,
+    };
 }
 
 // ---------- money ----------

@@ -111,6 +111,8 @@ test('studio: the channel with fans and its picture', () => {
     const x = studioModel(s, { art: ART });
     assert.equal(x?.name, 'Harbor Cam');
     assert.equal(x.art, '/user/files/art/studio.webp');
+    assert.deepEqual([x.followers, x.subscribers, x.views, x.gross, x.releases, x.recording], [0, 0, 0, 0, 0, null]);
+    assert.deepEqual(x.waiting, { requests: 0, inbox: 0, comments: 0 });
 });
 
 test('latest message: the last real message, actions unstarred, cut at a word', () => {

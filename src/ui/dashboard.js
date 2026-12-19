@@ -8,11 +8,11 @@ import { formatClock, toMs } from '../clock.js';
 import { library } from '../library.js';
 import { TILES, bondModel, columns, dollars, latestModel, metersModel, moneyModel, moveOps, payOps, recentModel, toCents, todayModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, sceneModel, studioModel, tileOrder, toggleTile } from '../dashboard.js';
 import { addAction } from './actionbar.js';
-import { fanCount, openDesk } from './fandesk.js';
+import { fanCount, mountDesk, unmountDesk } from './fandesk.js';
 import { toggle as togglePanel } from './panel.js';
 
 let root = null;
-let view = 'home'; // home, chat (phone screens), money or edit
+let view = 'home'; // home, chat (phone screens), money, fans or edit
 const form = { pay: null, payAccount: '', payAmount: '', from: '', to: '', moveAmount: '', error: {}, busy: false };
 let layout = 'front';
 
@@ -143,9 +143,21 @@ button.cn-tile { text-align: left; width: 100%; display: block; }
 .cn-dash-grid > .cn-chatslot { height: 100%; }
 .cn-dash.cn-chatmode .cn-dash-body { display: flex; overflow: hidden; padding: 0 6px 6px; }
 .cn-dash.cn-chatmode .cn-chatslot { flex: 1; border-radius: 18px; }
+.cn-dash.cn-chatmode .cn-dash-body > * { flex: 1; min-width: 0; }
 #sheld.cn-hosted { position: relative !important; top: auto !important; left: auto !important; right: auto !important; bottom: auto !important; transform: none !important;
   width: 100% !important; max-width: 100% !important; height: 100% !important; max-height: 100% !important; min-height: 0 !important; margin: 0 !important; z-index: auto !important; resize: none !important; flex: 1; }
 #sheld.cn-hosted #cn-actionbar .cn-act-dash { display: none; }
+
+.cn-stats { display: flex; gap: 8px; }
+.cn-stats > div { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 14px; background: #1A0B10cc; border: 1px solid #5A2434; }
+.cn-stats b { display: block; font-size: 18px; } .cn-stats span { font-size: 11px; color: #CDBFAE; text-transform: uppercase; letter-spacing: .08em; }
+.cn-rec { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; padding: 2px 10px; border-radius: 10px; background: #5A1020; color: #FFD0D8; font-size: 12px; font-weight: 700; }
+.cn-rec i { width: 8px; height: 8px; border-radius: 50%; background: #FF4D6A; }
+.cn-waiting { font-size: 13px; font-weight: 700; color: #FFD58A; }
+.cn-fans-col { display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; flex: 1; height: 100%; }
+.cn-fans-top .cn-studio { min-height: 0; }
+.cn-dash-front .cn-fans-top .cn-stats, .cn-dash-front .cn-fans-top .cn-dmuted { display: none; }
+.cn-dash .cn-fans-grid { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
 @media (prefers-reduced-motion: no-preference) { .cn-tile, .cn-gold, .cn-navb { transition: filter .12s, background-color .15s; } }
 `;
 
@@ -173,7 +185,8 @@ export function isDashOpen() {
     return !!root && !root.hidden;
 }
 
-export function openDash() {
+/** Open the dashboard, or switch it to a view if it is open ('home', 'chat', 'money', 'fans'). */
+export function openDash(which = null) {
     addStyle();
     if (!root) {
         root = document.createElement('div');
@@ -188,15 +201,17 @@ export function openDash() {
         root.addEventListener('input', onInput);
         window.addEventListener('resize', () => { if (isDashOpen() && layoutFor(window.innerWidth) !== layout) render(); });
         // Escape inside the chat belongs to SillyTavern (it cancels an edit); elsewhere it closes the dashboard.
-        document.addEventListener('keydown', e => { if (e.key === 'Escape' && isDashOpen() && !e.target.closest?.('#sheld') && !document.querySelector('dialog[open]')) closeDash(); });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape' && isDashOpen() && !e.target.closest?.('#sheld, #cn-fandesk') && !document.querySelector('dialog[open]')) closeDash(); });
     }
-    view = 'home';
+    view = which && ['home', 'chat', 'money', 'fans'].includes(which) ? which : (isDashOpen() ? view : 'home');
+    if (view === 'chat' && layoutFor(window.innerWidth) !== 'front') view = 'home';
     root.hidden = false;
     render();
 }
 
 export function closeDash() {
     releaseChat();
+    if (deskEl) { unmountDesk(); deskEl = null; }
     if (root) { root.hidden = true; delete root.dataset.view; }
 }
 
@@ -218,7 +233,7 @@ function render() {
     const tabs = wide ? `<nav class="cn-dash-tabs" aria-label="Dashboard">
         <button class="cn-dash-tab ${view === 'home' ? 'on' : ''}" data-d="home">${icon('home', 18)}Home</button>
         ${s ? `<button class="cn-dash-tab ${view === 'money' ? 'on' : ''}" data-d="money">${icon('money', 18)}Money</button>` : ''}
-        ${s && studioModel(s) ? `<button class="cn-dash-tab" data-d="fans">${icon('fans', 18)}Fans${badge()}</button>` : ''}
+        ${s && studioModel(s) ? `<button class="cn-dash-tab ${view === 'fans' ? 'on' : ''}" data-d="fans">${icon('fans', 18)}Fans${badge()}</button>` : ''}
         <button class="cn-dash-tab" data-d="panel">${icon('panel', 18)}Tracker</button></nav>` : '';
     const head = `<header class="cn-dash-head">
         <div class="cn-dash-brand"><b>CONTINUUM</b><span>${esc(title)}</span></div>${tabs}
@@ -229,7 +244,12 @@ function render() {
     else if (view === 'edit') body = editView();
     else if (view === 'money') body = moneyView(s);
     else if (view === 'chat') body = CHAT_ANCHOR;
-    else {
+    else if (view === 'fans') {
+        const card = `<div class="cn-dash-col cn-fans-top" data-col="studio">${tile('studio', { studio: studioModel(s, cfg()) })}</div>`;
+        body = wide && hasChat()
+            ? `<div class="cn-dash-grid cn-fans-grid"><div class="cn-fans-col">${card}${DESK_ANCHOR}</div>${CHAT_ANCHOR}</div>`
+            : `<div class="cn-fans-col">${card}${DESK_ANCHOR}</div>`;
+    } else {
         const list = tileOrder(saved(), layout);
         const m = models(s);
         if (!wide) body = `<div class="cn-dash-col">${list.map(id => tile(id, m)).join('')}</div>`;
@@ -243,14 +263,15 @@ function render() {
         <button class="cn-navb ${view === 'home' ? 'on' : ''}" data-d="home" ${view === 'home' ? 'aria-current="page"' : ''}>${icon('home')}Home</button>
         <button class="cn-navb ${view === 'chat' ? 'on' : ''}" data-d="chat" ${view === 'chat' ? 'aria-current="page"' : ''}>${icon('chat')}Chat</button>
         ${s ? `<button class="cn-navb ${view === 'money' ? 'on' : ''}" data-d="money" ${view === 'money' ? 'aria-current="page"' : ''}>${icon('money')}Money</button>` : ''}
-        ${s && studioModel(s) ? `<button class="cn-navb" data-d="fans">${icon('fans')}Fans${badge()}</button>` : ''}
+        ${s && studioModel(s) ? `<button class="cn-navb ${view === 'fans' ? 'on' : ''}" data-d="fans" ${view === 'fans' ? 'aria-current="page"' : ''}>${icon('fans')}Fans${badge()}</button>` : ''}
         <button class="cn-navb" data-d="panel">${icon('panel')}Tracker</button></nav>`;
     const key = `${layout}:${view}:${!!s}`;
-    const wantChat = body.includes(CHAT_ANCHOR);
-    root.classList.toggle('cn-chatmode', view === 'chat');
-    // The chat is already in place: redraw around it, never through it, so typing, the phone's
-    // keyboard and the scroll position are left alone while replies and tracker updates arrive.
-    if (wantChat && root.dataset.view === key && slot && root.contains(slot)) {
+    const wantChat = body.includes(CHAT_ANCHOR), wantDesk = body.includes(DESK_ANCHOR);
+    root.classList.toggle('cn-chatmode', view === 'chat' || view === 'fans');
+    // The chat (and the fan desk) are already in place: redraw around them, never through them, so
+    // typing, the phone's keyboard and scroll positions are left alone while replies and tracker
+    // updates arrive. The fan desk redraws its own contents.
+    if ((wantChat || wantDesk) && root.dataset.view === key && (!wantChat || (slot && root.contains(slot))) && (!wantDesk || (deskEl && root.contains(deskEl)))) {
         const t = document.createElement('template');
         t.innerHTML = head + `<main>${body}</main>` + nav;
         root.querySelector('.cn-dash-head').replaceWith(t.content.querySelector('.cn-dash-head'));
@@ -266,12 +287,26 @@ function render() {
     root.dataset.view = key;
     const chatY = slot?.isConnected ? chatEl()?.scrollTop ?? null : null;
     slot?.remove(); // keep the borrowed chat out of the rebuild; it goes back in below, in the same moment
+    if (deskEl?.parentNode && root.contains(deskEl)) deskEl.remove();
     root.innerHTML = head + `<main class="cn-dash-body">${body}</main>` + nav;
     root.querySelector('.cn-dash-body').scrollTop = top;
     const anchor = root.querySelector('[data-chat-anchor]');
     if (anchor) hostChat(anchor, chatY);
     else releaseChat(chatY);
+    const deskAnchor = root.querySelector('[data-desk-anchor]');
+    if (deskAnchor) {
+        deskEl = mountDesk({
+            onClose: () => { view = 'home'; render(); },
+            // "Show in chat": the line is in the message box; show the chat (on wide screens it is already beside the desk).
+            onShow: () => { if (layout === 'front') { view = 'chat'; render(); } },
+        });
+        deskAnchor.replaceWith(deskEl);
+    } else if (deskEl) { unmountDesk(); deskEl = null; }
 }
+
+// ---------- the fan desk inside the dashboard ----------
+const DESK_ANCHOR = '<div data-desk-anchor></div>';
+let deskEl = null;
 
 // ---------- the chat inside the dashboard ----------
 // SillyTavern's own chat area (#sheld: the messages, the message box, the action bar) is moved in while
@@ -374,11 +409,18 @@ function tile(id, m) {
         case 'studio': {
             const x = m.studio;
             if (!x) return '';
-            const n = fanCount();
-            return `<button class="cn-tile cn-studio" data-d="fans"${bg(x.art, 'linear-gradient(90deg,#1c0a12f2 0%,#1c0a12b8 55%,#1c0a1250 100%)')}>
-                <div><div class="cn-kicker">Studio</div><div class="cn-studio-name">${esc(x.name)}</div>
-                <div class="cn-dmuted">${x.live ? 'Live' : 'Not launched yet'}${n ? ` · ${n} waiting` : ''}</div></div>
-                <span class="cn-gold" style="display:inline-flex;align-items:center;gap:8px;align-self:flex-start">${icon('fans', 18)}Fan desk${n ? ` <span class="cn-badge">${n}</span>` : ''}</span></button>`;
+            const n = x.waiting.requests + x.waiting.inbox + x.waiting.comments;
+            const num = v => v.toLocaleString('en-US');
+            const waiting = [[x.waiting.requests, 'request'], [x.waiting.inbox, 'message'], [x.waiting.comments, 'comment']].filter(([c]) => c).map(([c, w]) => `${c} ${w}${c === 1 ? '' : 's'}`);
+            const inner = `<div><div class="cn-kicker">Studio${x.handle ? ` · ${esc(x.handle)}` : ''}</div><div class="cn-studio-name">${esc(x.name)}</div>
+                <div class="cn-dmuted">${x.live ? 'Live' : 'Not launched yet'}${x.releases ? ` · ${x.releases} video${x.releases === 1 ? '' : 's'} out` : ''}</div>
+                ${x.recording ? `<div class="cn-rec"><i></i>Recording: ${esc(x.recording)}</div>` : ''}</div>
+                <div class="cn-stats"><div><b>${num(x.followers)}</b><span>followers</span></div><div><b>${num(x.subscribers)}</b><span>subscribers</span></div><div><b>${num(x.views)}</b><span>views</span></div></div>
+                <div class="cn-dmuted">Earned ${esc(dollars(x.gross))}${x.holding ? ` · ${esc(dollars(x.holding))} on hold` : ''}${x.cleared ? ` · ${esc(dollars(x.cleared))} cleared` : ''}${x.paid ? ` · ${esc(dollars(x.paid))} paid out` : ''}</div>
+                ${waiting.length ? `<div class="cn-waiting">Waiting: ${esc(waiting.join(' · '))}</div>` : ''}`;
+            if (view === 'fans') return `<section class="cn-tile cn-studio"${bg(x.art, 'linear-gradient(90deg,#1c0a12f2 0%,#1c0a12b8 55%,#1c0a1250 100%)')}>${inner}</section>`;
+            return `<button class="cn-tile cn-studio" data-d="fans"${bg(x.art, 'linear-gradient(90deg,#1c0a12f2 0%,#1c0a12b8 55%,#1c0a1250 100%)')}>${inner}
+                <span class="cn-gold" style="align-self:flex-start">${icon('fans', 18)}Fan desk${n ? ` <span class="cn-badge">${n}</span>` : ''}</span></button>`;
         }
         case 'actions': {
             if (!m.actions.length) return '';
@@ -527,7 +569,7 @@ function onClick(e) {
     if (d === 'money') { view = 'money'; return render(); }
     if (d === 'pay-open') { form.pay = form.pay === b.dataset.id ? null : b.dataset.id; form.payAmount = ''; form.error = {}; return render(); }
     if (d === 'pay' || d === 'move') return moneyAction(d);
-    if (d === 'fans') return openDesk();
+    if (d === 'fans') { view = 'fans'; return render(); }
     if (d === 'panel') { closeDash(); return togglePanel(true); }
     if (d === 'up' || d === 'down') return save(moveTile(saved(), layout, b.dataset.id, d === 'up' ? -1 : 1));
     if (d === 'reset') { const next = { ...saved() }; delete next[layout]; return save(next); }
