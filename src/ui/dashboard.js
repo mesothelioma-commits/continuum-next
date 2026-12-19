@@ -264,13 +264,13 @@ function render() {
     }
     const top = root.dataset.view === key ? root.querySelector('.cn-dash-body')?.scrollTop ?? 0 : 0;
     root.dataset.view = key;
-    const chatY = slot ? document.getElementById('chat')?.scrollTop : null;
+    const chatY = slot?.isConnected ? chatEl()?.scrollTop ?? null : null;
     slot?.remove(); // keep the borrowed chat out of the rebuild; it goes back in below, in the same moment
     root.innerHTML = head + `<main class="cn-dash-body">${body}</main>` + nav;
     root.querySelector('.cn-dash-body').scrollTop = top;
     const anchor = root.querySelector('[data-chat-anchor]');
     if (anchor) hostChat(anchor, chatY);
-    else releaseChat();
+    else releaseChat(chatY);
 }
 
 // ---------- the chat inside the dashboard ----------
@@ -282,8 +282,12 @@ let slot = null, home = null, sheldStyle = null;
 
 const hasChat = () => !!document.getElementById('sheld') && !!document.getElementById('send_form');
 
+// While the dashboard rebuilds, the chat sits in the detached slot, where getElementById cannot see it.
+const sheldEl = () => document.getElementById('sheld') ?? slot?.querySelector('#sheld') ?? null;
+const chatEl = () => sheldEl()?.querySelector('#chat') ?? null;
+
 function hostChat(anchor, keepY) {
-    const sh = document.getElementById('sheld');
+    const sh = sheldEl();
     if (!sh) { anchor.outerHTML = '<div class="cn-empty">The chat is not available.</div>'; return; }
     if (!home) {
         home = document.createComment('continuum-next: the chat goes back here');
@@ -295,18 +299,18 @@ function hostChat(anchor, keepY) {
     sh.classList.add('cn-hosted');
     sh.removeAttribute('style'); // a moved or resized SillyTavern window keeps its place in inline styles
     anchor.replaceWith(slot);
-    const chat = document.getElementById('chat');
+    const chat = chatEl();
     if (chat) chat.scrollTop = keepY ?? chat.scrollHeight;
 }
 
-function releaseChat() {
-    const sh = document.getElementById('sheld') ?? slot?.querySelector('#sheld');
+function releaseChat(keepY = null) {
+    const sh = sheldEl();
     if (home && sh) {
-        const y = document.getElementById('chat')?.scrollTop;
+        const y = keepY ?? (sh.isConnected ? chatEl()?.scrollTop : null);
         home.parentNode.insertBefore(sh, home);
         sh.classList.remove('cn-hosted');
         if (sheldStyle != null) sh.setAttribute('style', sheldStyle);
-        const chat = document.getElementById('chat');
+        const chat = chatEl();
         if (chat && y != null) chat.scrollTop = y;
     }
     home?.remove();

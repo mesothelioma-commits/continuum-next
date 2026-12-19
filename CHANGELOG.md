@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.53.1 (2026-12-19)
+- Fixes for the chat inside the dashboard: it went missing when the window widened from foldable to computer size with the chat open, and leaving it scrolled the chat back to the top.
+
 ## 0.53.0 (2026-12-19)
 - Story dashboard, step 3: chat inside the dashboard. On a phone or a foldable's front screen, Chat (or "Continue the chat" on the latest-message tile) opens the chat full-screen with the dashboard's bar still below it; on an open foldable or a computer the middle column is the chat itself. It is SillyTavern's own chat moved into the dashboard while it is shown and put back when you leave or close, so sending, swipes, editing, the message menus and the action bar all work as usual. Redraws while you play change only the tiles around it: what you are typing, the keyboard and the scroll position stay.
 
