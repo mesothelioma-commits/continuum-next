@@ -7,6 +7,7 @@
 import { offStory } from '../state/history.js';
 import { appendLine, registerDealt, removeLastLine } from '../actions.js';
 import { fanCount, openDesk } from './fandesk.js';
+import { openDash } from './dashboard.js';
 import { GAMES, handLine, playHand } from '../state/games.js';
 import { commitOps, ctx, current, isActive, meta, settings } from '../store.js';
 import { inboxLine, unread } from '../state/fans.js';
@@ -83,7 +84,8 @@ export function renderActionBar() {
     </div>` : '';
     const extra = cards + cardForm;
     if (!actions.length) { bar.innerHTML = retry + stats + mkt + inbox + desk + extra; return; }
-    bar.innerHTML = retry + stats + mkt + inbox + desk + extra + `<button class="menu_button cn-act-toggle" data-a="toggle">${open ? '−' : '＋'} Actions</button>` +
+    const dash = `<button class="menu_button cn-act-dash" data-a="dash" title="Open the story dashboard: time, what's next, money, the main character and the studio">▦ Dashboard</button>`;
+    bar.innerHTML = dash + retry + stats + mkt + inbox + desk + extra + `<button class="menu_button cn-act-toggle" data-a="toggle">${open ? '−' : '＋'} Actions</button>` +
         (open ? actions.map(a => `<button class="menu_button cn-act" data-a="add" data-id="${esc(a.id)}" title="${esc(a.draft || '')}">${esc(a.label)}</button>`).join('') +
             `<button class="menu_button cn-act" data-a="undo" title="Remove the last action line from the draft">Undo action</button>` : '');
 }
@@ -110,6 +112,7 @@ function onClick(e) {
     }
     if (b.dataset.a === 'deal') return deal();
     if (b.dataset.a === 'desk') return openDesk();
+    if (b.dataset.a === 'dash') return openDash();
     if (!ta) return;
     if (b.dataset.a === 'stats') {
         const s = current()?.state ?? {};
@@ -133,10 +136,7 @@ function onClick(e) {
         return;
     }
     if (b.dataset.a === 'add') {
-        const a = (meta()?.campaign?.actions || []).find(x => x.id === b.dataset.id);
-        if (!a?.draft) return;
-        setDraft(appendLine(ta.value, a.draft));
-        added.push(a.draft);
+        if (!addAction(b.dataset.id)) return;
     } else if (b.dataset.a === 'undo') {
         while (added.length) {
             const d = added.pop();
@@ -145,6 +145,16 @@ function onClick(e) {
         }
     }
     ta.focus();
+}
+
+/** Put a campaign action's line into the message box (the action bar and the dashboard). */
+export function addAction(id) {
+    const ta = textarea();
+    const a = (meta()?.campaign?.actions || []).find(x => x.id === id);
+    if (!ta || !a?.draft) return false;
+    setDraft(appendLine(ta.value, a.draft));
+    added.push(a.draft);
+    return true;
 }
 
 /** Deal one hand from the form; the line goes into the draft and is recorded when sent. */

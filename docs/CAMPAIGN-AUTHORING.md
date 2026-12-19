@@ -688,6 +688,35 @@ Give a platform a fan simulation and its audience starts talking back:
 
 A condition that names something that doesn't exist is simply false; it never raises an error.
 
+## Story dashboard
+
+The story dashboard (engine 0.51) shows tiles drawn from the state. A campaign can tune it with an optional `dashboard` object:
+
+```json
+"dashboard": {
+  "focus": "Robin Hale",
+  "objective": { "debt": "rent", "title": "Keep the apartment", "label": "Primary objective" },
+  "art": {
+    "base": "/user/files/continuum-art/my-campaign/",
+    "places": {
+      "living-room": { "day": "living-day.webp", "night": "living-night.webp" },
+      "harbor-gym": "gym.webp",
+      "boardwalk": { "night": "boardwalk-night.webp" }
+    },
+    "fallback": { "day": "city-day.webp", "night": "city-night.webp" },
+    "characters": { "Robin Hale": "robin.webp" },
+    "studio": "studio.webp"
+  }
+}
+```
+
+- `focus`: the character on the portrait tile. Default: the first character who is not the player.
+- `objective`: the debt (by id or name) the objective tile tracks against the characters' own accounts. Default: the debt with the soonest due date.
+- `art.places`: keys are place ids. The scene tile uses the scene's place, else the nearest place above it that has a picture (room, then home, then district), else `fallback`. Day is 7 AM to 7 PM by the story clock. A place with only a `night` picture passes daytime to the place above it.
+- `art.characters`: keys are character names or ids. `art.studio`: the studio tile's picture.
+- Files are plain names (letters, digits, `.`, `-`, `_`; `.webp`, `.png`, `.jpg` or `.avif`) inside `base`, a folder path served by SillyTavern such as `/user/files/…/`. Put the pictures in `data/default-user/user/files/` on the server. Leave the left third of place pictures dark and empty: the time is drawn there.
+- Pictures are art for the screen. They do not change the story; the written descriptions stay the canon.
+
 ## Reply style
 
 A campaign can set a default reply style for the chats that use it. Players can still change it per chat in the **Style** tab.

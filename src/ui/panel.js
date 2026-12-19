@@ -1281,7 +1281,7 @@ async function enableChat(campaignId) {
             const c = library.playable(campaignId);
             if (!c) throw new Error('Campaign not found in library');
             base = buildBase(c);
-            campaign = { id: c.id, title: c.title, version: c.version, actions: c.actions || [], extractionNotes: c.extractionNotes || '', promptNotes: c.promptNotes || '', style: c.style || null };
+            campaign = { id: c.id, title: c.title, version: c.version, actions: c.actions || [], extractionNotes: c.extractionNotes || '', promptNotes: c.promptNotes || '', style: c.style || null, dashboard: c.dashboard || null };
         }
         await store.enable({ base, campaign });
         store.invalidate();

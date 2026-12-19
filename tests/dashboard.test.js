@@ -1,0 +1,128 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildBase, CAMPAIGN_FORMAT, checkCampaign } from '../src/campaign.js';
+import { applyOp } from '../src/state/ops.js';
+import { columns, latestModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, sceneArt, studioModel, sceneModel, spanText, tileOrder, toggleTile } from '../src/dashboard.js';
+
+function base(time = '2026-10-05T09:46') {
+    return buildBase({
+        format: CAMPAIGN_FORMAT, id: 'dash', title: 'D', version: '1.0.0',
+        start: { time, ops: [
+            { op: 'place.add', name: 'Harbor Town' },
+            { op: 'place.add', name: 'Harbor View', parent: 'Harbor Town' },
+            { op: 'place.add', name: 'Living room', parent: 'Harbor View', kind: 'room' },
+            { op: 'place.add', name: 'Pantry', parent: 'Harbor View', kind: 'room' },
+            { op: 'char.add', name: 'Sam Carter', player: true, location: 'Living room' },
+            { op: 'char.add', name: 'Robin Hale', location: 'Living room' },
+            { op: 'scene.set', location: 'Living room' },
+            { op: 'milestone.config', track: ['best friends', 'friends with benefits'], keep: ['best friends'] },
+            { op: 'rel.status', between: ['Robin', 'Sam'], status: 'friends with benefits' },
+            { op: 'account.add', name: 'Sam checking', owner: 'Sam', cents: 20000 },
+            { op: 'account.add', name: 'Robin cash', owner: 'Robin', cents: 5000 },
+            { op: 'account.add', name: 'Card', cents: -900 },
+            { op: 'debt.set', debt: 'Rent', cents: 250000, due: '2026-10-19T17:00' },
+            { op: 'event.add', title: 'Robin calls the agency', at: '2026-10-05T10:00' },
+        ] },
+    });
+}
+const ART = { base: '/user/files/art/', places: { 'living-room': { day: 'living-day.webp', night: 'living-night.webp' }, 'harbor-view': 'home.webp' }, fallback: { day: 'sky-day.webp', night: 'sky-night.webp' }, characters: { 'Robin Hale': 'robin.webp' }, studio: 'studio.webp' };
+
+test('layouts by width: a wide foldable front screen, open, and a computer', () => {
+    assert.equal(layoutFor(476), 'front');
+    assert.equal(layoutFor(932), 'open');
+    assert.equal(layoutFor(1440), 'desk');
+});
+
+test('tiles: saved order is cleaned, moved, turned off; the chat tile cannot be removed', () => {
+    assert.deepEqual(tileOrder({ front: ['next', 'bogus', 'next'] }, 'front'), ['next', 'chat']);
+    let saved = moveTile({}, 'front', 'portrait', -1);
+    assert.deepEqual(tileOrder(saved, 'front').slice(0, 2), ['portrait', 'scene']);
+    assert.deepEqual(moveTile(saved, 'front', 'portrait', -1), saved); // already first
+    saved = toggleTile(saved, 'front', 'objective', false);
+    assert.ok(!tileOrder(saved, 'front').includes('objective'));
+    assert.deepEqual(toggleTile(saved, 'front', 'chat', false), saved);
+    saved = toggleTile(saved, 'front', 'objective', true);
+    assert.equal(tileOrder(saved, 'front').at(-1), 'objective');
+    assert.deepEqual(tileOrder(saved, 'open'), tileOrder({}, 'open')); // each layout keeps its own
+});
+
+test('wide layouts put the chat in the middle and the portrait on the right', () => {
+    const c = columns(tileOrder({}, 'desk'), 'desk');
+    assert.ok(!c.left.includes('chat') && !c.right.includes('chat'));
+    assert.deepEqual(c.right, ['portrait', 'studio']);
+    assert.deepEqual(columns(['scene', 'chat'], 'front'), { main: ['scene', 'chat'] });
+});
+
+test('scene art: the room, else the place above it, else the fallback; day or night by the clock', () => {
+    const s = base();
+    assert.equal(sceneArt(s, ART), '/user/files/art/living-day.webp');
+    applyOp(s, { op: 'clock.advance', minutes: 12 * 60 }, { src: 'user' });
+    assert.equal(sceneArt(s, ART), '/user/files/art/living-night.webp');
+    applyOp(s, { op: 'scene.set', location: 'Pantry' }, { src: 'user' });
+    assert.equal(sceneArt(s, ART), '/user/files/art/home.webp');
+    const nightOnly = { ...ART, places: { ...ART.places, pantry: { night: 'pantry-night.webp' } } };
+    assert.equal(sceneArt(s, nightOnly), '/user/files/art/pantry-night.webp');
+    applyOp(s, { op: 'clock.advance', minutes: 12 * 60 }, { src: 'user' });
+    assert.equal(sceneArt(s, nightOnly), '/user/files/art/home.webp'); // daytime: the place above
+    s.scene.location = null;
+    assert.equal(sceneArt(s, ART), '/user/files/art/sky-day.webp');
+    applyOp(s, { op: 'clock.advance', minutes: 12 * 60 }, { src: 'user' });
+    assert.equal(sceneArt(s, ART), '/user/files/art/sky-night.webp');
+    assert.equal(sceneArt(s, null), null);
+    const m = sceneModel(base(), { art: ART });
+    assert.equal(m.time, '9:46 AM');
+    assert.equal(m.place, 'Harbor View · Living room');
+});
+
+test('next on the clock counts down and drops what is done', () => {
+    const s = base();
+    const n = nextModel(s);
+    assert.deepEqual([n.title, n.at, n.left, n.big, n.unit], ['Robin calls the agency', '10:00 AM', 14, '14', 'min']);
+    applyOp(s, { op: 'event.set', event: 'Robin calls the agency', status: 'done' }, { src: 'user' });
+    assert.equal(nextModel(s), null);
+});
+
+test('objective: the due debt against the characters’ own money', () => {
+    const o = objectiveModel(base());
+    assert.equal(o.owed, 250000);
+    assert.equal(o.onHand, 25000); // the unowned card does not count
+    assert.equal(o.pct, 10);
+    assert.equal(o.leftText, '14d 7h 14m left');
+    assert.equal(o.title, 'Pay rent');
+    assert.equal(objectiveModel(base(), { objective: { debt: 'rent', title: 'Keep the apartment', label: 'Primary objective' } }).title, 'Keep the apartment');
+    assert.equal(spanText(59), '59m');
+});
+
+test('portrait: the main character, both statuses, and the campaign’s picture', () => {
+    const p = portraitModel(base(), { art: ART });
+    assert.equal(p.name, 'Robin Hale');
+    assert.equal(p.status, 'best friends + friends with benefits');
+    assert.equal(p.here, true);
+    assert.equal(p.art, '/user/files/art/robin.webp');
+});
+
+test('studio: the channel with fans and its picture', () => {
+    const s = base();
+    assert.equal(studioModel(s, { art: ART }), null);
+    applyOp(s, { op: 'outlet.add', name: 'Harbor Cam' }, { src: 'campaign' });
+    assert.equal(studioModel(s, { art: ART }), null); // no fans set up yet
+    assert.equal(applyOp(s, { op: 'fans.config', outlet: 'Harbor Cam', dmPerSubDay: 0.5 }, { src: 'campaign' }).ok, true);
+    const x = studioModel(s, { art: ART });
+    assert.equal(x?.name, 'Harbor Cam');
+    assert.equal(x.art, '/user/files/art/studio.webp');
+});
+
+test('latest message: the last real message, actions unstarred, cut at a word', () => {
+    const m = latestModel([{ name: 'Robin', mes: '*She waves.* Hi there' }, { is_system: true, mes: 'x' }]);
+    assert.deepEqual(m, { name: 'Robin', user: false, text: 'She waves. Hi there' });
+    assert.ok(latestModel([{ name: 'R', mes: 'word '.repeat(100) }], 40).text.endsWith('…'));
+    assert.equal(latestModel([]), null);
+});
+
+test('campaign dashboard settings are checked', () => {
+    const c = { format: CAMPAIGN_FORMAT, id: 'dash', title: 'D', version: '1.0.0', start: { ops: [] } };
+    assert.deepEqual(checkCampaign({ ...c, dashboard: { focus: 'Robin Hale', art: ART, objective: { debt: 'rent' } } }), []);
+    assert.ok(checkCampaign({ ...c, dashboard: 'x' }).length);
+    assert.ok(checkCampaign({ ...c, dashboard: { art: { base: 'javascript:alert(1)//' } } }).length);
+    assert.ok(checkCampaign({ ...c, dashboard: { art: { places: { a: 'x"onerror=1.webp' } } } }).length);
+});

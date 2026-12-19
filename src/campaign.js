@@ -122,6 +122,7 @@ export function checkCampaign(c) {
     if (c.capacity != null && (typeof c.capacity !== 'object' || Array.isArray(c.capacity))) errs.push('capacity must be a rule condition object');
     errs.push(...checkMacros(c.macros));
     if (c.style != null && (typeof c.style !== 'object' || Array.isArray(c.style))) errs.push('style must be an object (see docs)');
+    errs.push(...checkDashboard(c.dashboard));
     if (c.actions != null) {
         if (!Array.isArray(c.actions)) errs.push('actions must be an array');
         else c.actions.forEach((a, i) => {
@@ -165,6 +166,38 @@ export function withPacks(c) {
         promptNotes: join(c.promptNotes, packs.map(p => p.promptNotes).filter(Boolean).join('\n')),
     };
 }
+// Dashboard settings (v0.51): pictures and what the main tiles follow. Picture names end up in
+// page styles, so only plain file names and folder paths are allowed: no quotes, brackets or schemes.
+const ART_FILE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,100}\.(webp|png|jpe?g|avif)$/;
+const ART_BASE = /^\/[A-Za-z0-9._\/-]{0,200}\/$/;
+function checkDashboard(d) {
+    if (d == null) return [];
+    if (typeof d !== 'object' || Array.isArray(d)) return ['dashboard must be an object (see docs)'];
+    const errs = [];
+    if (d.focus != null && !str(d.focus, 80)) errs.push('dashboard.focus must be a character name');
+    if (d.objective != null) {
+        const o = d.objective;
+        if (typeof o !== 'object' || Array.isArray(o)) errs.push('dashboard.objective must be an object');
+        else for (const k of ['debt', 'title', 'label']) if (o[k] != null && !str(o[k], 80)) errs.push(`dashboard.objective.${k} must be text (max 80)`);
+    }
+    const a = d.art;
+    if (a == null) return errs;
+    if (typeof a !== 'object' || Array.isArray(a)) return [...errs, 'dashboard.art must be an object'];
+    if (a.base != null && !(typeof a.base === 'string' && ART_BASE.test(a.base) && !a.base.includes('..'))) errs.push('dashboard.art.base must be a folder path like /user/files/art/');
+    const file = (v, where) => {
+        const list = typeof v === 'string' ? [v] : v && typeof v === 'object' && !Array.isArray(v) ? [v.day, v.night].filter(x => x != null) : null;
+        if (!list || !list.length || list.some(f => typeof f !== 'string' || !ART_FILE.test(f))) errs.push(`${where} must be an image file name, or { day, night } file names`);
+    };
+    for (const k of ['places', 'characters']) {
+        if (a[k] == null) continue;
+        if (typeof a[k] !== 'object' || Array.isArray(a[k])) { errs.push(`dashboard.art.${k} must be an object`); continue; }
+        for (const [id, v] of Object.entries(a[k])) file(v, `dashboard.art.${k}.${id}`);
+    }
+    if (a.fallback != null) file(a.fallback, 'dashboard.art.fallback');
+    if (a.studio != null) file(a.studio, 'dashboard.art.studio');
+    return errs;
+}
+
 export const PACK_FORMAT = 'continuum-next/pack@1';
 
 export function buildBase(c) {

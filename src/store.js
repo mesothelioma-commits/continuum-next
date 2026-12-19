@@ -277,7 +277,7 @@ export async function refreshCampaign(c) {
         throw new Error(`This chat already uses ${had.title ?? c.title} ${had.version}, and this browser's library has the older ${c.version}. Nothing was changed. Import the newer campaign file in this browser first (each web address keeps its own library).`);
     if (had?.world?.version && c.world?.version && compareVersions(c.world.version, had.world.version) < 0)
         throw new Error(`This chat already uses ${had.world.title} ${had.world.version}, and this browser's library has the older ${c.world.version}. Nothing was changed. Import the newer world file in this browser first.`);
-    m.campaign = { ...(m.campaign || {}), id: c.id, title: c.title, version: c.version, actions: c.actions || [], extractionNotes: c.extractionNotes || '', promptNotes: c.promptNotes || '', style: c.style || null };
+    m.campaign = { ...(m.campaign || {}), id: c.id, title: c.title, version: c.version, actions: c.actions || [], extractionNotes: c.extractionNotes || '', promptNotes: c.promptNotes || '', style: c.style || null, dashboard: c.dashboard || null };
     const base = clone(m.base);
     // Locals who find the characters' sites on their own (v0.31): from now on, never back in time.
     if (!base.localFansFrom) { try { base.localFansFrom = current().state.clock.now; } catch { base.localFansFrom = base.clock.now; } }

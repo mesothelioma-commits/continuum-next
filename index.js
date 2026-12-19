@@ -12,6 +12,7 @@ import { refresh, toast, toggle } from './src/ui/panel.js';
 import { scheduleHealthWarning } from './src/ui/health-tab.js';
 import { renderActionBar, setGenerating } from './src/ui/actionbar.js';
 import { refreshDesk } from './src/ui/fandesk.js';
+import { refreshDash, toggleDash } from './src/ui/dashboard.js';
 import { notifyFans } from './src/ui/notify.js';
 import { mountSettings } from './src/ui/settings.js';
 import { checkHandoff } from './src/continue.js';
@@ -31,6 +32,7 @@ function redrawNow() {
     refresh();
     renderActionBar();
     refreshDesk();
+    refreshDash();
     try { if (store.isActive()) notifyFans(store.chatId(), store.current()?.state); } catch (e) { console.warn(TAG, 'notify', e); }
 }
 
@@ -118,6 +120,12 @@ function mountMenu() {
     item.innerHTML = '<div class="fa-solid fa-book-atlas extensionsMenuExtensionButton"></div><span>Continuum Next</span>';
     item.addEventListener('click', () => toggle());
     menu.appendChild(item);
+    const dash = document.createElement('div');
+    dash.id = 'cn-dash-wand';
+    dash.className = 'list-group-item flex-container flexGap5';
+    dash.innerHTML = '<div class="fa-solid fa-table-cells-large extensionsMenuExtensionButton"></div><span>Story dashboard</span>';
+    dash.addEventListener('click', () => toggleDash());
+    menu.appendChild(dash);
 }
 
 function registerCommand() {
@@ -128,6 +136,11 @@ function registerCommand() {
                 name: 'cn',
                 callback: () => { toggle(); return ''; },
                 helpString: 'Open or close the Continuum Next window.',
+            }));
+            c.SlashCommandParser.addCommandObject(c.SlashCommand.fromProps({
+                name: 'cnd',
+                callback: () => { toggleDash(); return ''; },
+                helpString: 'Open or close the Continuum Next story dashboard.',
             }));
         }
     } catch (e) {
