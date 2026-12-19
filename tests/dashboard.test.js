@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildBase, CAMPAIGN_FORMAT, checkCampaign } from '../src/campaign.js';
 import { applyOp } from '../src/state/ops.js';
-import { columns, latestModel, recentModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, sceneArt, studioModel, sceneModel, spanText, tileOrder, toggleTile } from '../src/dashboard.js';
+import { bondModel, metersModel, moneyModel, moveOps, payOps, todayModel, toCents, columns, latestModel, recentModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, sceneArt, studioModel, sceneModel, spanText, tileOrder, toggleTile } from '../src/dashboard.js';
 
 function base(time = '2026-10-05T09:46') {
     return buildBase({
@@ -49,7 +49,8 @@ test('tiles: saved order is cleaned, moved, turned off; the chat tile cannot be 
 test('wide layouts put the chat in the middle and the portrait on the right', () => {
     const c = columns(tileOrder({}, 'desk'), 'desk');
     assert.ok(!c.left.includes('chat') && !c.right.includes('chat'));
-    assert.deepEqual(c.right, ['portrait', 'studio']);
+    assert.deepEqual(c.right, ['portrait', 'meters', 'bond', 'studio']);
+    assert.deepEqual(c.left, ['scene', 'next', 'objective', 'today', 'accounts', 'actions']);
     assert.deepEqual(columns(['scene', 'chat'], 'front'), { main: ['scene', 'chat'] });
 });
 
@@ -127,4 +128,58 @@ test('campaign dashboard settings are checked', () => {
     assert.ok(checkCampaign({ ...c, dashboard: 'x' }).length);
     assert.ok(checkCampaign({ ...c, dashboard: { art: { base: 'javascript:alert(1)//' } } }).length);
     assert.ok(checkCampaign({ ...c, dashboard: { art: { places: { a: 'x"onerror=1.webp' } } } }).length);
+});
+
+const run = (s, ops) => ops.forEach(op => assert.equal(applyOp(s, op, { src: 'user' }).ok, true, JSON.stringify(op)));
+
+test('money: people first, shared after, debts soonest first; paying and moving check the numbers', () => {
+    const s = base();
+    applyOp(s, { op: 'debt.set', debt: 'Card', cents: 47800, owner: 'Sam' }, { src: 'user' });
+    const m = moneyModel(s);
+    assert.deepEqual(m.people.map(p => [p.name, p.total]), [['Sam Carter', 20000], ['Robin Hale', 5000]]);
+    assert.deepEqual(m.shared.map(a => a.name), ['Card']);
+    assert.equal(m.onHand, 25000);
+    assert.deepEqual(m.debts.map(d => d.name), ['Rent', 'Card']); // the one with a due date first
+    assert.equal(toCents('$1,250.50'), 125050);
+    assert.ok(Number.isNaN(toCents('lots')));
+    assert.match(payOps(s, { debt: 'rent', account: 'sam-checking', cents: 30000 }).error, /has \$200/);
+    assert.match(payOps(s, { debt: 'rent', account: 'sam-checking', cents: 0 }).error, /amount/);
+    const pay = payOps(s, { debt: 'rent', account: 'sam-checking', cents: 15000 });
+    run(s, pay.ops);
+    assert.equal(s.debts.rent.cents, 235000);
+    assert.equal(s.accounts['sam-checking'].cents, 5000);
+    assert.equal(s.ledger.at(-1).memo, 'Paid rent');
+    assert.match(moveOps(s, { from: 'robin-cash', to: 'robin-cash', cents: 100 }).error, /different/);
+    run(s, moveOps(s, { from: 'robin-cash', to: 'sam-checking', cents: 2500 }).ops);
+    assert.deepEqual([s.accounts['robin-cash'].cents, s.accounts['sam-checking'].cents], [2500, 7500]);
+    assert.equal(moneyModel(s).ledger[0].memo, 'Moved from Robin cash');
+});
+
+test('today: the schedule, routines by where they stand, and timers', () => {
+    const s = base();
+    run(s, [
+        { op: 'event.add', title: 'Lunch', at: '2026-10-05T12:30' },
+        { op: 'event.add', title: 'Tomorrow thing', at: '2026-10-06T09:00' },
+        { op: 'habit.set', who: 'Robin', what: 'swim', perWeek: 3, days: [1, 3, 5], hours: { from: 9, to: 11 }, place: 'Harbor Town' },
+        { op: 'habit.set', who: 'Sam', what: 'weights', perWeek: 2, days: [2, 4] },
+    ]);
+    const t = todayModel(s);
+    assert.deepEqual(t.events.map(e => e.title), ['Robin calls the agency', 'Lunch']);
+    assert.deepEqual(t.routines.map(r => [r.who, r.what, r.state]), [['Robin', 'swim', 'now']]); // Sam's is not on Mondays
+});
+
+test('right now and you two: the main character’s meters, statuses, agreements and permissions', () => {
+    const s = base();
+    const m = metersModel(s);
+    assert.equal(m.name, 'Robin');
+    assert.ok(m.list.every(x => x.pct >= 0 && x.pct <= 100));
+    run(s, [
+        { op: 'deal.propose', title: 'Start a channel together', by: 'Robin', parties: ['Robin', 'Sam'] },
+        { op: 'fact.add', text: 'Sam gave Robin standing permission to film him whenever she likes', knownBy: 'all', tags: ['permission'] },
+    ]);
+    const b = bondModel(s);
+    assert.equal(b.names, 'Robin & Sam');
+    assert.equal(b.status, 'best friends + friends with benefits');
+    assert.deepEqual(b.deals.map(d => d.title), ['Start a channel together']);
+    assert.equal(b.permissions.length, 1);
 });

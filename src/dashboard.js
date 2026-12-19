@@ -5,6 +5,9 @@
 import { diffMinutes, formatClock, toMs } from './clock.js';
 import { statusText } from './state/bonds.js';
 import { playerId } from './state/model.js';
+import { dealStatus, factLive } from './state/ops.js';
+import { habitNow, habitWhen } from './state/life.js';
+import { isPermission } from './render.js';
 
 /** Every tile there is. `fixed`: always shown (it cannot be turned off). */
 export const TILES = {
@@ -15,6 +18,10 @@ export const TILES = {
     chat: { label: 'Latest message', note: 'Opens the chat', fixed: true },
     actions: { label: 'Quick actions', note: 'The campaign’s buttons' },
     studio: { label: 'Studio', note: 'The channel with fans; opens the fan desk' },
+    accounts: { label: 'Accounts', note: 'Every balance and debt; opens Money' },
+    today: { label: 'Today', note: 'Schedule, routines, timers' },
+    meters: { label: 'Right now', note: 'How the main character is doing: energy, hunger…' },
+    bond: { label: 'You two', note: 'Status, agreements, permissions' },
 };
 
 /**
@@ -28,9 +35,9 @@ export function layoutFor(width) {
 }
 
 export const DEFAULT_TILES = {
-    front: ['scene', 'portrait', 'next', 'objective', 'chat', 'studio', 'actions'],
-    open: ['scene', 'next', 'objective', 'actions', 'chat', 'portrait', 'studio'],
-    desk: ['scene', 'next', 'objective', 'actions', 'chat', 'portrait', 'studio'],
+    front: ['scene', 'portrait', 'next', 'objective', 'chat', 'today', 'meters', 'bond', 'studio', 'accounts', 'actions'],
+    open: ['scene', 'next', 'objective', 'today', 'actions', 'chat', 'portrait', 'meters', 'bond', 'studio', 'accounts'],
+    desk: ['scene', 'next', 'objective', 'today', 'accounts', 'actions', 'chat', 'portrait', 'meters', 'bond', 'studio'],
 };
 
 /** The tile list for a layout: the saved one, cleaned up (unknown tiles out, fixed tiles in). */
@@ -62,8 +69,9 @@ export function toggleTile(saved, layout, id, on) {
 export function columns(list, layout) {
     if (layout === 'front') return { main: list };
     const side = list.filter(id => id !== 'chat');
-    // Tall tiles (the portrait, the studio) go right, in the player's order; the rest go left.
-    const tall = id => id === 'portrait' || id === 'studio';
+    // Tiles about the main character and the channel go right, in the player's order; the rest go left.
+    const RIGHT = ['portrait', 'studio', 'meters', 'bond'];
+    const tall = id => RIGHT.includes(id);
     return { left: side.filter(id => !tall(id)), right: side.filter(tall) };
 }
 
@@ -193,4 +201,110 @@ export function studioModel(s, cfg = {}) {
     if (!o) return null;
     const v = cfg.art?.studio;
     return { id: o.id, name: o.name, live: !!o.registered, art: typeof v === 'string' ? url(cfg.art, v) : null };
+}
+
+// ---------- money ----------
+
+const owned = (s, a) => !!(a.owner && s.characters?.[a.owner]);
+
+/** Accounts by person (people first), debts soonest first, bills, and the latest entries. */
+export function moneyModel(s) {
+    const now = s.clock.now;
+    const accounts = Object.values(s.accounts ?? {});
+    const people = [...new Set(accounts.filter(a => owned(s, a)).map(a => a.owner))].map(id => {
+        const list = accounts.filter(a => a.owner === id);
+        return { id, name: s.characters[id].name, total: list.reduce((t, a) => t + a.cents, 0), accounts: list.map(a => ({ id: a.id, name: a.name, cents: a.cents })) };
+    });
+    const shared = accounts.filter(a => !owned(s, a)).map(a => ({ id: a.id, name: a.name, cents: a.cents }));
+    const debts = Object.values(s.debts ?? {}).filter(d => d.cents > 0)
+        .map(d => ({ id: d.id, name: d.name, cents: d.cents, owner: s.characters?.[d.owner]?.name ?? '', due: d.due, left: d.due ? diffMinutes(now, d.due) : null }))
+        .sort((a, b) => (a.left ?? Infinity) - (b.left ?? Infinity));
+    const bills = Object.values(s.bills ?? {}).map(b => ({ id: b.id, name: b.name, cents: b.cents, next: b.next, auto: !!b.autopay, account: s.accounts?.[b.account]?.name ?? '' }));
+    const ledger = (s.ledger ?? []).slice(-12).reverse().map(t => ({ at: t.at, account: s.accounts?.[t.account]?.name ?? t.account, cents: t.cents, memo: t.memo }));
+    return { people, shared, onHand: people.reduce((t, p) => t + Math.max(0, p.total), 0), debts, bills, ledger };
+}
+
+const toCents = v => { const n = Math.round(Number(String(v ?? '').replace(/[$,\s]/g, '')) * 100); return Number.isFinite(n) ? n : NaN; };
+export { toCents };
+
+/** Ops for paying (part of) a debt from an account, or { error } in plain words. */
+export function payOps(s, { debt, account, cents }) {
+    const d = s.debts?.[debt], a = s.accounts?.[account];
+    if (!d) return { error: 'Pick a debt.' };
+    if (!a) return { error: 'Pick the account it comes from.' };
+    if (!(cents > 0)) return { error: 'Enter an amount.' };
+    if (cents > d.cents) return { error: `Only ${dollars(d.cents)} is owed.` };
+    if (cents > a.cents) return { error: `${a.name} has ${dollars(Math.max(0, a.cents))}.` };
+    return { ops: [
+        { op: 'money.tx', account: a.id, cents: -cents, memo: `Paid ${d.name.toLowerCase()}` },
+        { op: 'debt.set', debt: d.id, cents: d.cents - cents },
+    ] };
+}
+
+/** Ops for moving money between two accounts, or { error }. */
+export function moveOps(s, { from, to, cents }) {
+    const a = s.accounts?.[from], b = s.accounts?.[to];
+    if (!a || !b) return { error: 'Pick both accounts.' };
+    if (a.id === b.id) return { error: 'Pick two different accounts.' };
+    if (!(cents > 0)) return { error: 'Enter an amount.' };
+    if (cents > a.cents) return { error: `${a.name} has ${dollars(Math.max(0, a.cents))}.` };
+    return { ops: [
+        { op: 'money.tx', account: a.id, cents: -cents, memo: `Moved to ${b.name}` },
+        { op: 'money.tx', account: b.id, cents, memo: `Moved from ${a.name}` },
+    ] };
+}
+
+export const dollars = c => `${c < 0 ? '-' : ''}$${(Math.abs(c) / 100).toLocaleString('en-US', { minimumFractionDigits: Math.abs(c) % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
+
+// ---------- today, the main character, the two of you ----------
+
+const sameDay = (a, b) => String(a).slice(0, 10) === String(b).slice(0, 10);
+
+/** Today's schedule (done ones too), routines and where they stand, and kitchen-style timers. */
+export function todayModel(s) {
+    const now = s.clock.now;
+    const events = Object.values(s.schedule ?? {}).filter(e => sameDay(e.at, now) && e.status !== 'cancelled')
+        .sort((a, b) => diffMinutes(b.at, a.at))
+        .map(e => ({ title: e.title, at: formatClock(e.at), done: e.status === 'done', missed: e.status === 'missed', past: diffMinutes(now, e.at) < 0 }));
+    const routines = Object.values(s.habits ?? {}).filter(h => (h.days?.length || h.hours) && s.characters?.[h.who]).map(h => {
+        const x = habitNow(s, h);
+        const onDay = !h.days?.length || h.days.includes(((new Date(toMs(now)).getUTCDay() + 6) % 7) + 1);
+        return { who: s.characters[h.who].name.split(' ')[0], what: h.what, when: habitWhen(h), state: x.doneToday ? 'done' : x.now ? 'now' : x.behind ? 'behind' : onDay ? 'later' : 'off', place: s.places?.[h.place]?.name ?? '' };
+    }).filter(r => r.state !== 'off');
+    const timers = (s.timers ?? []).map(t => ({ what: t.what, left: Math.round(diffMinutes(now, t.until)) })).filter(t => t.left > -180);
+    return { events, routines, timers };
+}
+
+/** The main character's visible meters, as bars with what the reading means. */
+export function metersModel(s, cfg = {}) {
+    const p = portraitModel(s, cfg);
+    if (!p) return null;
+    const id = Object.values(s.characters).find(c => c.name === p.name)?.id;
+    const vals = s.meters?.[id] ?? {};
+    const list = Object.values(s.meterDefs ?? {}).filter(d => !d.hidden && typeof vals[d.id] === 'number').map(d => {
+        const v = vals[d.id];
+        const band = [...(d.bands ?? [])].reverse().find(b => v >= b.atLeast);
+        const span = (d.max ?? 100) - (d.min ?? 0) || 1;
+        return { id: d.id, name: d.name, value: Math.round(v), pct: Math.max(0, Math.min(100, Math.round(((v - (d.min ?? 0)) / span) * 100))), text: band?.text ?? '' };
+    });
+    return { name: p.first, list };
+}
+
+/** The pair's statuses, agreements (open and agreed) and standing permissions. */
+export function bondModel(s, cfg = {}) {
+    const pid = playerId(s);
+    const p = portraitModel(s, cfg);
+    const c = p && Object.values(s.characters).find(x => x.name === p.name);
+    if (!c || !pid) return null;
+    const pair = new Set([c.id, pid]);
+    const bond = s.bonds?.[[c.id, pid].sort().join('+')];
+    const deals = Object.values(s.deals ?? {}).filter(d => d.parties?.some(x => pair.has(x)))
+        .map(d => ({ title: d.title, status: dealStatus(d) })).filter(d => ['agreed', 'pending', 'recheck'].includes(d.status)).reverse();
+    const permissions = Object.values(s.facts ?? {}).filter(f => factLive(s, f) && isPermission(f)).map(f => f.text);
+    return {
+        names: `${c.name.split(' ')[0]} & ${s.characters[pid].name.split(' ')[0]}`,
+        status: bond?.status ? statusText(s, bond) : '',
+        firsts: (bond?.firsts ?? []).filter(f => !f.before).map(f => f.what).slice(-3),
+        deals, permissions,
+    };
 }

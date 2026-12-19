@@ -4,14 +4,16 @@
 // (campaign actions go into the message box; the fan desk and the side panel open as usual).
 
 import * as store from '../store.js';
+import { formatClock, toMs } from '../clock.js';
 import { library } from '../library.js';
-import { TILES, columns, latestModel, recentModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, sceneModel, studioModel, tileOrder, toggleTile } from '../dashboard.js';
+import { TILES, bondModel, columns, dollars, latestModel, metersModel, moneyModel, moveOps, payOps, recentModel, toCents, todayModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, sceneModel, studioModel, tileOrder, toggleTile } from '../dashboard.js';
 import { addAction } from './actionbar.js';
 import { fanCount, openDesk } from './fandesk.js';
 import { toggle as togglePanel } from './panel.js';
 
 let root = null;
-let editing = false;
+let view = 'home'; // home, money or edit
+const form = { pay: null, payAccount: '', payAmount: '', from: '', to: '', moveAmount: '', error: {}, busy: false };
 let layout = 'front';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -28,6 +30,9 @@ const ICON = {
     close: '<path d="M6 6l12 12M18 6L6 18"/>',
     up: '<path d="M6 15l6-6 6 6"/>',
     down: '<path d="M6 9l6 6 6-6"/>',
+    money: '<path d="M3 7h18v10H3zM7 12h.01M17 12h.01"/><circle cx="12" cy="12" r="2.5"/>',
+    back: '<path d="M15 6l-6 6 6 6"/>',
+    check: '<path d="M5 12l5 5 9-10"/>',
     rain: '<path d="M7 16a4 4 0 0 1 .5-8A5.5 5.5 0 0 1 18 9a3.5 3.5 0 0 1 0 7zM9 19l-1 2M13 19l-1 2M17 19l-1 2"/>',
 };
 const icon = (n, size = 22) => `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[n]}</svg>`;
@@ -107,6 +112,32 @@ button.cn-tile { text-align: left; width: 100%; display: block; }
 .cn-edit-row input { width: 22px; height: 22px; accent-color: #F8CF88; }
 .cn-edit-row .cn-dash-iconbtn:disabled { opacity: .3; cursor: default; }
 .cn-empty { padding: 30px 10px; text-align: center; color: #CDBFAE; }
+
+.cn-dash-tab.on { background: #F8CF88; color: #241605; border-color: #FFE0A5; }
+.cn-big { font-size: 26px; font-weight: 800; margin: 2px 0; } .cn-big small { font-size: 13px; font-weight: 600; color: #CDBFAE; }
+.cn-sub { font-size: 12px; font-weight: 700; color: #CDBFAE; margin: 12px 0 4px; text-transform: uppercase; letter-spacing: .1em; }
+.cn-list { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.cn-list li { display: flex; gap: 10px; align-items: baseline; }
+.cn-when { flex: 0 0 auto; min-width: 64px; font-weight: 700; color: #FFE3AE; font-size: 13px; }
+.cn-done > span:last-child { color: #A99C8C; }
+.cn-tag { display: inline-flex; align-items: center; gap: 3px; padding: 1px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; border: 1px solid #4A3F42; color: #CDBFAE; vertical-align: 1px; }
+.cn-tag.ok { border-color: #4F7A5E; color: #9FD8B0; } .cn-tag.warn { border-color: #8A6A2E; color: #FFD58A; }
+.cn-meters { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.cn-meter { display: grid; grid-template-columns: 92px 1fr 30px; gap: 4px 10px; align-items: center; font-size: 13px; }
+.cn-meter b { text-align: right; font-size: 13px; } .cn-meter em { grid-column: 2 / 4; font-size: 12px; color: #CDBFAE; margin-top: -4px; }
+.cn-bar.thin { height: 8px; margin: 0; border-color: #3A3134; background: #262022; }
+.cn-money { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); max-width: 1100px; margin: 0 auto; }
+.cn-dash-open .cn-money, .cn-dash-desk .cn-money { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+.cn-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid #2E2629; }
+.cn-row:last-child { border-bottom: none; } .cn-row > span { flex: 1; min-width: 0; }
+.cn-debt { border-bottom: 1px solid #2E2629; } .cn-debt:last-child { border-bottom: none; } .cn-debt .cn-row { border: none; }
+.cn-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; padding: 6px 0 10px; }
+.cn-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: #CDBFAE; flex: 1 1 140px; }
+.cn-dash .cn-form select, .cn-dash .cn-form input { height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid #4A3F42; background: #262022; color: #FFF4E4; font: inherit; font-size: 16px; width: 100%; margin: 0; }
+.cn-dash .cn-form select:focus, .cn-dash .cn-form input:focus { outline: 2px solid #FFE0A5; outline-offset: 1px; }
+.cn-err { flex-basis: 100%; color: #FF9F8F; font-size: 13px; font-weight: 600; }
+.cn-neg { color: #FF9F8F; } .cn-pos { color: #9FD8B0; }
+.cn-note { font-size: 12px; padding: 0 4px; }
 @media (prefers-reduced-motion: no-preference) { .cn-tile, .cn-gold, .cn-navb { transition: filter .12s, background-color .15s; } }
 `;
 
@@ -146,10 +177,11 @@ export function openDash() {
         document.body.appendChild(root);
         root.addEventListener('click', onClick);
         root.addEventListener('change', onChange);
+        root.addEventListener('input', onInput);
         window.addEventListener('resize', () => { if (isDashOpen() && layoutFor(window.innerWidth) !== layout) render(); });
         document.addEventListener('keydown', e => { if (e.key === 'Escape' && isDashOpen()) closeDash(); });
     }
-    editing = false;
+    view = 'home';
     root.hidden = false;
     render();
 }
@@ -174,16 +206,19 @@ function render() {
     const title = s?.campaign?.title ?? 'Continuum Next';
     const wide = layout !== 'front';
     const tabs = wide ? `<nav class="cn-dash-tabs" aria-label="Dashboard">
+        <button class="cn-dash-tab ${view === 'home' ? 'on' : ''}" data-d="home">${icon('home', 18)}Home</button>
         <button class="cn-dash-tab" data-d="chat">${icon('chat', 18)}Chat</button>
+        ${s ? `<button class="cn-dash-tab ${view === 'money' ? 'on' : ''}" data-d="money">${icon('money', 18)}Money</button>` : ''}
         ${s && studioModel(s) ? `<button class="cn-dash-tab" data-d="fans">${icon('fans', 18)}Fans${badge()}</button>` : ''}
         <button class="cn-dash-tab" data-d="panel">${icon('panel', 18)}Tracker</button></nav>` : '';
     const head = `<header class="cn-dash-head">
         <div class="cn-dash-brand"><b>CONTINUUM</b><span>${esc(title)}</span></div>${tabs}
-        ${s ? `<button class="cn-dash-iconbtn ${editing ? 'on' : ''}" data-d="edit" aria-pressed="${editing}" aria-label="Choose and arrange tiles" title="Choose and arrange tiles">${icon('edit', 20)}</button>` : ''}
+        ${s ? `<button class="cn-dash-iconbtn ${view === 'edit' ? 'on' : ''}" data-d="edit" aria-pressed="${view === 'edit'}" aria-label="Choose and arrange tiles" title="Choose and arrange tiles">${icon('edit', 20)}</button>` : ''}
         <button class="cn-dash-iconbtn" data-d="close" aria-label="Close the dashboard" title="Close">${icon('close', 20)}</button></header>`;
     let body;
     if (!s) body = `<div class="cn-empty"><p>Continuum Next is not on for this chat.</p><button class="cn-gold" data-d="panel">Open Continuum Next</button></div>`;
-    else if (editing) body = editView();
+    else if (view === 'edit') body = editView();
+    else if (view === 'money') body = moneyView(s);
     else {
         const list = tileOrder(saved(), layout);
         const m = models(s);
@@ -195,13 +230,14 @@ function render() {
         }
     }
     const nav = wide ? '' : `<nav class="cn-dash-nav" aria-label="Dashboard">
-        <button class="cn-navb ${editing ? '' : 'on'}" data-d="home" aria-current="${editing ? 'false' : 'page'}">${icon('home')}Home</button>
+        <button class="cn-navb ${view === 'home' ? 'on' : ''}" data-d="home" ${view === 'home' ? 'aria-current="page"' : ''}>${icon('home')}Home</button>
         <button class="cn-navb" data-d="chat">${icon('chat')}Chat</button>
+        ${s ? `<button class="cn-navb ${view === 'money' ? 'on' : ''}" data-d="money" ${view === 'money' ? 'aria-current="page"' : ''}>${icon('money')}Money</button>` : ''}
         ${s && studioModel(s) ? `<button class="cn-navb" data-d="fans">${icon('fans')}Fans${badge()}</button>` : ''}
         <button class="cn-navb" data-d="panel">${icon('panel')}Tracker</button></nav>`;
-    const view = `${layout}:${editing}`;
-    const top = root.dataset.view === view ? root.querySelector('.cn-dash-body')?.scrollTop ?? 0 : 0;
-    root.dataset.view = view;
+    const key = `${layout}:${view}`;
+    const top = root.dataset.view === key ? root.querySelector('.cn-dash-body')?.scrollTop ?? 0 : 0;
+    root.dataset.view = key;
     root.innerHTML = head + `<main class="cn-dash-body">${body}</main>` + nav;
     root.querySelector('.cn-dash-body').scrollTop = top;
     const log = root.querySelector('.cn-chatlog');
@@ -217,6 +253,7 @@ function models(s) {
     const c = cfg();
     return {
         scene: sceneModel(s, c), next: nextModel(s), objective: objectiveModel(s, c), portrait: portraitModel(s, c),
+        money: moneyModel(s), today: todayModel(s), meters: metersModel(s, c), bond: bondModel(s, c),
         latest: latestModel(store.ctx().chat), recent: layout === 'front' ? [] : recentModel(store.ctx().chat), studio: studioModel(s, c), actions: store.meta()?.campaign?.actions ?? [],
     };
 }
@@ -239,10 +276,11 @@ function tile(id, m) {
         case 'objective': {
             const x = m.objective;
             if (!x) return '';
-            return `<button class="cn-tile cn-obj ${x.overdue ? 'late' : ''}" data-d="panel" aria-label="${esc(`${x.title}: ${money(x.onHand)} of ${money(x.owed)} on hand. Open the tracker`)}">
+            const tag = view === 'money' ? 'section' : 'button';
+            return `<${tag} class="cn-tile cn-obj ${x.overdue ? 'late' : ''}" ${tag === 'button' ? `data-d="money" aria-label="${esc(`${x.title}: ${money(x.onHand)} of ${money(x.owed)} on hand. Open Money`)}"` : ''}>
                 <div class="cn-kicker">${esc(x.label)}</div><div class="cn-obj-title">${esc(x.title)}</div>
                 <div class="cn-bar" role="progressbar" aria-valuenow="${x.pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${x.pct}%"></i></div>
-                <div class="cn-muted">${x.paid ? 'Paid' : `${money(x.onHand)} of ${money(x.owed)} on hand`}${x.dueText ? ` · Due ${esc(x.dueText)}` : ''}${x.leftText && !x.paid ? ` · <b style="color:#FFE3AE">${esc(x.leftText)}</b>` : ''}</div></button>`;
+                <div class="cn-muted">${x.paid ? 'Paid' : `${money(x.onHand)} of ${money(x.owed)} on hand`}${x.dueText ? ` · Due ${esc(x.dueText)}` : ''}${x.leftText && !x.paid ? ` · <b style="color:#FFE3AE">${esc(x.leftText)}</b>` : ''}</div></${tag}>`;
         }
         case 'portrait': {
             const x = m.portrait;
@@ -274,8 +312,111 @@ function tile(id, m) {
                 <div class="cn-muted">Adds a line to your message.</div>
                 <div class="cn-acts">${m.actions.map(a => `<button class="cn-ghost" data-d="act" data-id="${esc(a.id)}" title="${esc(a.draft ?? '')}">${esc(a.label)}</button>`).join('')}</div></section>`;
         }
+        case 'accounts': {
+            const x = m.money;
+            return `<button class="cn-tile" data-d="money" aria-label="Accounts: ${esc(dollars(x.onHand))} on hand. Open Money">
+                <div class="cn-kicker">Accounts</div><div class="cn-big">${esc(dollars(x.onHand))} <small>on hand</small></div>
+                <div class="cn-muted">${x.people.map(p => `${esc(p.name.split(' ')[0])} ${esc(dollars(p.total))}`).join(' · ')}</div>
+                ${x.debts.length ? `<div class="cn-muted">Owed: ${x.debts.slice(0, 3).map(d => `${esc(d.name)} ${esc(dollars(d.cents))}`).join(' · ')}</div>` : ''}</button>`;
+        }
+        case 'today': {
+            const x = m.today;
+            const ev = x.events.map(e => `<li class="${e.done || e.missed ? 'cn-done' : ''}"><span class="cn-when">${esc(e.at)}</span><span>${esc(e.title)}${e.done ? ` <span class="cn-tag ok">${icon('check', 12)} done</span>` : e.missed ? ' <span class="cn-tag">missed</span>' : ''}</span></li>`).join('');
+            const STATE = { now: ['now', 'warn'], done: ['done', 'ok'], behind: ['behind', 'warn'], later: ['later', ''] };
+            const ro = x.routines.map(r => `<li><span class="cn-when">${esc(r.who)}</span><span>${esc(r.what)} <span class="cn-muted">${esc(r.when)}</span> <span class="cn-tag ${STATE[r.state][1]}">${STATE[r.state][0]}</span></span></li>`).join('');
+            const ti = x.timers.map(t => `<li><span class="cn-when">⏲</span><span>${esc(t.what)} <span class="cn-muted">${t.left > 0 ? `${t.left} min left` : 'done'}</span></span></li>`).join('');
+            return `<section class="cn-tile"><div class="cn-kicker">Today</div>
+                ${ev ? `<ul class="cn-list">${ev}</ul>` : '<div class="cn-muted">Nothing on the schedule today.</div>'}
+                ${ro ? `<div class="cn-sub">Routines</div><ul class="cn-list">${ro}</ul>` : ''}${ti ? `<div class="cn-sub">Timers</div><ul class="cn-list">${ti}</ul>` : ''}</section>`;
+        }
+        case 'meters': {
+            const x = m.meters;
+            if (!x?.list.length) return '';
+            return `<section class="cn-tile"><div class="cn-kicker">${esc(x.name)} right now</div>
+                <div class="cn-meters">${x.list.map(v => `<div class="cn-meter"><span>${esc(v.name)}</span><div class="cn-bar thin" role="meter" aria-label="${esc(v.name)}" aria-valuenow="${v.value}" aria-valuemin="0" aria-valuemax="100"><i style="width:${v.pct}%"></i></div><b>${v.value}</b>${v.text ? `<em>${esc(v.text)}</em>` : ''}</div>`).join('')}</div></section>`;
+        }
+        case 'bond': {
+            const x = m.bond;
+            if (!x) return '';
+            return `<section class="cn-tile"><div class="cn-kicker">${esc(x.names)}</div>
+                ${x.status ? `<div>${x.status.split(' + ').map(t => `<span class="cn-pill">${esc(t)}</span>`).join('')}</div>` : ''}
+                ${x.firsts.length ? `<div class="cn-muted" style="margin-top:6px">Firsts: ${esc(x.firsts.join(' · '))}</div>` : ''}
+                ${x.deals.length ? `<div class="cn-sub">Agreements</div><ul class="cn-list">${x.deals.slice(0, 5).map(d => `<li><span>${esc(d.title)} <span class="cn-tag ${d.status === 'agreed' ? 'ok' : 'warn'}">${d.status === 'agreed' ? 'agreed' : d.status === 'recheck' ? 'ask again' : 'open'}</span></span></li>`).join('')}</ul>` : ''}
+                ${x.permissions.length ? `<div class="cn-sub">Standing permissions</div><ul class="cn-list">${x.permissions.slice(0, 4).map(t => `<li><span>${esc(t.length > 160 ? `${t.slice(0, 159)}…` : t)}</span></li>`).join('')}</ul>` : ''}</section>`;
+        }
         default: return '';
     }
+}
+
+/** The Money screen: the objective, every account, debts with Pay, moving money, bills and the latest entries. */
+function moneyView(s) {
+    const x = moneyModel(s);
+    const m = { objective: objectiveModel(s, cfg()) };
+    const all = [...x.people.flatMap(p => p.accounts), ...x.shared];
+    const opt = (sel, list) => list.map(a => `<option value="${esc(a.id)}" ${a.id === sel ? 'selected' : ''}>${esc(a.name)} (${esc(dollars(a.cents))})</option>`).join('');
+    const payable = all.filter(a => a.cents > 0);
+    const err = k => (form.error[k] ? `<div class="cn-err" role="alert">${esc(form.error[k])}</div>` : '');
+    const acct = a => `<div class="cn-row"><span>${esc(a.name)}</span><b class="${a.cents < 0 ? 'cn-neg' : ''}">${esc(dollars(a.cents))}</b></div>`;
+    const debts = x.debts.map(d => {
+        const open = form.pay === d.id;
+        const due = d.due ? `due ${new Date(toMs(d.due)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}${d.left < 0 ? ' · overdue' : ''}` : 'no due date';
+        return `<div class="cn-debt ${open ? 'open' : ''}"><div class="cn-row"><span><b>${esc(d.name)}</b><br><span class="cn-muted">${esc([d.owner, due].filter(Boolean).join(' · '))}</span></span>
+            <b>${esc(dollars(d.cents))}</b><button class="cn-ghost" data-d="pay-open" data-id="${esc(d.id)}" aria-expanded="${open}">${open ? 'Cancel' : 'Pay'}</button></div>
+            ${open ? `<div class="cn-form"><label>From<select data-f="payAccount">${opt(form.payAccount, payable)}</select></label>
+            <label>Amount<input data-f="payAmount" inputmode="decimal" placeholder="${esc((Math.min(d.cents, payable.find(a => a.id === (form.payAccount || payable[0]?.id))?.cents ?? 0) / 100).toFixed(2))}" value="${esc(form.payAmount)}"></label>
+            <button class="cn-gold" data-d="pay" ${form.busy ? 'disabled' : ''}>Pay</button>${err('pay')}</div>` : ''}</div>`;
+    }).join('');
+    const bills = x.bills.map(b => `<div class="cn-row"><span>${esc(b.name)}<br><span class="cn-muted">${b.next ? `next ${esc(new Date(toMs(b.next)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }))}` : ''}${b.auto ? ` · paid automatically from ${esc(b.account)}` : ' · added to what is owed'}</span></span><b>${esc(dollars(b.cents))}</b></div>`).join('');
+    const ledger = x.ledger.map(t => `<div class="cn-row"><span>${esc(t.memo || t.account)}<br><span class="cn-muted">${esc(t.account)} · ${esc(formatShort(t.at))}</span></span><b class="${t.cents < 0 ? 'cn-neg' : 'cn-pos'}">${t.cents > 0 ? '+' : ''}${esc(dollars(t.cents))}</b></div>`).join('');
+    return `<div class="cn-money">
+      <div class="cn-dash-col">${tile('objective', m)}
+        <section class="cn-tile"><div class="cn-kicker">Accounts</div>
+          ${x.people.map(p => `<div class="cn-sub">${esc(p.name)} · ${esc(dollars(p.total))}</div>${p.accounts.map(acct).join('')}`).join('')}
+          ${x.shared.length ? `<div class="cn-sub">Shared and business</div>${x.shared.map(acct).join('')}` : ''}</section>
+        <section class="cn-tile"><div class="cn-kicker">Move money</div>
+          <div class="cn-form"><label>From<select data-f="from">${opt(form.from, payable)}</select></label>
+          <label>To<select data-f="to">${opt(form.to || all.find(a => a.id !== (form.from || payable[0]?.id))?.id, all)}</select></label>
+          <label>Amount<input data-f="moveAmount" inputmode="decimal" placeholder="0.00" value="${esc(form.moveAmount)}"></label>
+          <button class="cn-gold" data-d="move" ${form.busy ? 'disabled' : ''}>Move</button>${err('move')}</div></section></div>
+      <div class="cn-dash-col">
+        <section class="cn-tile"><div class="cn-kicker">Owed</div>${debts || '<div class="cn-muted">Nothing owed.</div>'}</section>
+        ${bills ? `<section class="cn-tile"><div class="cn-kicker">Bills</div>${bills}</section>` : ''}
+        <section class="cn-tile"><div class="cn-kicker">Latest</div>${ledger || '<div class="cn-muted">No money has moved yet in this story.</div>'}</section>
+        <p class="cn-muted cn-note">Changes here are recorded at the latest message, and the story sees the new balances. To have the characters do it in the story, say so in your message instead.</p></div></div>`;
+}
+
+const formatShort = t => `${new Date(toMs(t)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}, ${formatClock(t)}`;
+
+async function moneyAction(kind) {
+    const s = store.current()?.state;
+    if (!s || form.busy) return;
+    const payable = Object.values(s.accounts).filter(a => a.cents > 0);
+    const r = kind === 'pay'
+        ? payOps(s, { debt: form.pay, account: form.payAccount || payable[0]?.id, cents: form.payAmount ? toCents(form.payAmount) : Math.min(s.debts[form.pay]?.cents ?? 0, s.accounts[form.payAccount || payable[0]?.id]?.cents ?? 0) })
+        : moveOps(s, { from: form.from || payable[0]?.id, to: form.to || Object.keys(s.accounts).find(id => id !== (form.from || payable[0]?.id)), cents: toCents(form.moveAmount) });
+    form.error = {};
+    if (r.error) { form.error[kind] = r.error; return render(); }
+    form.busy = true;
+    render();
+    try {
+        const { rejected } = await store.commitOps(r.ops, 'user');
+        if (rejected.length) form.error[kind] = rejected.map(x => x.reason).join(' ');
+        else {
+            const amount = dollars(-r.ops[0].cents);
+            globalThis.toastr?.success(kind === 'pay' ? `Paid ${amount} toward ${s.debts[form.pay]?.name.toLowerCase()}` : `Moved ${amount}`, '', { timeOut: 2000 });
+            if (kind === 'pay') { form.pay = null; form.payAmount = ''; } else form.moveAmount = '';
+        }
+    } catch (e) {
+        form.error[kind] = e.message;
+    }
+    form.busy = false;
+    window.dispatchEvent(new Event('cn:changed'));
+    render();
+}
+
+function onInput(e) {
+    const k = e.target.dataset?.f;
+    if (k) form[k] = e.target.value;
 }
 
 /** Wide screens: the middle column. The full chat arrives in a later step; for now the last few messages and a way back. */
@@ -306,8 +447,11 @@ function onClick(e) {
     if (!b || b.disabled) return;
     const d = b.dataset.d;
     if (d === 'close' || d === 'chat') return closeDash();
-    if (d === 'home') { editing = false; return render(); }
-    if (d === 'edit') { editing = !editing; return render(); }
+    if (d === 'home') { view = 'home'; return render(); }
+    if (d === 'edit') { view = view === 'edit' ? 'home' : 'edit'; return render(); }
+    if (d === 'money') { view = 'money'; return render(); }
+    if (d === 'pay-open') { form.pay = form.pay === b.dataset.id ? null : b.dataset.id; form.payAmount = ''; form.error = {}; return render(); }
+    if (d === 'pay' || d === 'move') return moneyAction(d);
     if (d === 'fans') return openDesk();
     if (d === 'panel') { closeDash(); return togglePanel(true); }
     if (d === 'up' || d === 'down') return save(moveTile(saved(), layout, b.dataset.id, d === 'up' ? -1 : 1));
@@ -318,6 +462,7 @@ function onClick(e) {
 }
 
 function onChange(e) {
+    if (e.target.dataset?.f) { form[e.target.dataset.f] = e.target.value; form.error = {}; return render(); }
     const id = e.target.dataset?.tile;
     if (id) save(toggleTile(saved(), layout, id, e.target.checked));
 }

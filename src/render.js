@@ -58,6 +58,9 @@ function meterLine(s, owner) {
     return out;
 }
 
+/** A standing permission (v0.48): tagged, or in older chats recognized by its wording. */
+export const isPermission = f => f.tags?.includes('permission') || /\b(standing|blanket|open-ended) (permission|offer|consent)\b|\bpermission to [^.]{0,60}\b(any ?time|whenever)\b/i.test(f.text);
+
 /** Which characters the AI should "see" facts for: everyone who isn't the player. */
 function aiSide(s) {
     return new Set(Object.values(s.characters).filter(c => !c.player).map(c => c.id));
@@ -388,7 +391,6 @@ export function sections(s, opts = {}) {
     // Most relevant first, so trimming removes the least relevant.
     // v0.48: standing permissions are rules between people, not background. They are never cut,
     // and the holder may act on them unprompted. Older chats saved them untagged, so wording counts too.
-    const isPermission = f => f.tags?.includes('permission') || /\b(standing|blanket|open-ended) (permission|offer|consent)\b|\bpermission to [^.]{0,60}\b(any ?time|whenever)\b/i.test(f.text);
     const live = Object.values(s.facts).filter(f => factLive(s, f));
     const perms = live.filter(isPermission).map(f => {
         const knowers = f.knownBy.includes('all') ? null : f.knownBy.filter(id => ai.has(id)).map(id => s.characters[id]?.name).filter(Boolean);

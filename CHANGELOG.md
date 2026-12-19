@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.52.0 (2026-12-19)
+- Story dashboard, step 2: a Money screen (from the new Money button, the objective tile or the Accounts tile) with every account by person, what is owed with a Pay button, moving money between accounts, bills and the latest entries. Payments and moves are recorded at the latest message like changes in the Tracker panel, and are checked first (no paying more than is owed or more than an account holds).
+- New tiles: Accounts, Today (today's schedule, routines and where they stand, timers), Right now (the main character's meters with what each reading means) and You two (your statuses, open and agreed agreements, standing permissions). Dashboards you already arranged keep their tiles; add the new ones with the pencil.
+
 ## 0.51.1 (2026-12-19)
 - Story dashboard: on wide screens the middle column shows the last eight messages instead of one. Fixes: tiles in a side column were squeezed instead of scrolling, gold buttons showed pale text, a theme could set the small text in italics, and the tile editor opened scrolled down.
 
