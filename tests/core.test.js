@@ -220,3 +220,17 @@ test('an event overdue for days is a loose end, not an order for this reply', ()
     assert.match(t, /Robin posts the video: was due Monday, October 5, 2026, 10:00 AM, 23 h ago[^\n]*bring it up when it fits/);
     assert.doesNotMatch(t, /in this reply they do it/);
 });
+
+test('the state block says it outranks the character card and World Info', () => {
+    const s = buildBase({ format: CAMPAIGN_FORMAT, id: 'card-test', title: 'A', version: '1.0.0', start: { time: '2026-10-05T09:00', ops: [{ op: 'char.add', name: 'Robin Hale' }] } });
+    assert.match(renderPrompt(s).text, /where the character description, scenario or World Info says otherwise, these notes are newer and win/);
+});
+
+test('a room in a home names whose home it is', () => {
+    const s = buildBase({ format: CAMPAIGN_FORMAT, id: 'home-test', title: 'A', version: '1.0.0', start: { time: '2026-10-05T09:00', ops: [
+        { op: 'char.add', name: 'Robin Hale' },
+        { op: 'place.add', name: 'Harbor View 3B', kind: 'apartment', detail: 'Robin and Sam’s shared apartment' },
+        { op: 'place.add', name: 'Kitchen', parent: 'Harbor View 3B', kind: 'room' },
+        { op: 'scene.set', location: 'Kitchen' }] } });
+    assert.match(renderPrompt(s).text, /Harbor View 3B: Robin and Sam’s shared apartment/);
+});

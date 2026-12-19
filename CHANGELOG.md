@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.47.1 (2026-12-18)
+- The state block now tells the model that where the character card, scenario or World Info disagree with it, the block is newer and wins. An older card was overriding updated campaign details.
+- When the scene is in a room, the block names the home it belongs to, with that place's description (for example whose apartment it is).
+
 ## 0.47.0 (2026-12-18)
 - Relationship statuses can have other names. `milestone.config` takes `aliases` (`{"fwb":"friends with benefits"}`), and a status written as "name (other name)" matches if either part does.
 - Rules can test a pair's status: `{"bond":{"between":[a,b],"status":"…"}}`. Use it to tell the AI what a status means while it holds.

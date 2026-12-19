@@ -118,6 +118,8 @@ export function sections(s, opts = {}) {
     add(0, 'Now', [
         `Time: ${formatLong(now)} (${partOfDay(now)})${s.clock.weather ? ` · Weather: ${s.clock.weather}` : ''}`,
         loc ? `Location: ${placePath(s, loc).join(', ')}` : '',
+        // v0.47.1: say whose home the room is in (a model once had a roommate suggest "your place" in their shared apartment).
+        loc && s.places[loc]?.kind === 'room' && s.places[s.places[loc].parent]?.detail ? `${s.places[s.places[loc].parent].name}: ${s.places[s.places[loc].parent].detail}` : '',
         loc && s.places[loc]?.detail ? `In this room: ${s.places[loc].detail}` : '',
         loc && s.places[loc]?.parent && s.places[loc].kind === 'room' ? (() => {
             const rooms = Object.values(s.places).filter(p => p.parent === s.places[loc].parent && p.id !== loc && p.kind === 'room').map(p => p.name);
@@ -454,7 +456,7 @@ export function pack(secs, budget) {
 }
 
 export function renderPrompt(s, { budget = 4000, header, ...opts } = {}) {
-    const head = header ?? '[Story state — authoritative continuity notes. Keep the reply consistent with them (including how much time has passed); do not mention these notes.]';
+    const head = header ?? '[Story state — authoritative continuity notes. Keep the reply consistent with them (including how much time has passed); where the character description, scenario or World Info says otherwise, these notes are newer and win. Do not mention these notes.]';
     const { text, dropped, trimmed } = pack(sections(s, opts), Math.max(200, budget - head.length - 1));
     return { text: `${head}\n${text}`, dropped, trimmed };
 }
