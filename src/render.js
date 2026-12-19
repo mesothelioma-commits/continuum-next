@@ -298,6 +298,10 @@ export function sections(s, opts = {}) {
             const first = s.characters[h.who].name.split(' ')[0];
             const week = h.perWeek ? `; ${st.done} of ${h.perWeek} this week` : '';
             if (st.now && st.late) routine.push(`- Last chance today for ${first}'s ${h.what}${at ? ` (${at})` : ''}${week}: to fit it in, ${first} has to start by ${st.startBy}. In this reply ${first} either heads out for it or says out loud that ${first} is skipping today, and why.`);
+            // v0.57.1: the usual time has been on for 45 minutes and nobody has said a word about it in
+            // the last few messages: the choice gets made out loud now (going, later, or skipping).
+            else if (st.now && st.openFor >= 45 && opts.recentText != null && !mentions(opts.recentText, h, where))
+                routine.push(`- It has been the usual time for ${first}'s ${h.what}${at ? ` (${at})` : ''} for ${spanWords(st.openFor)}, and nobody has mentioned it${h.perWeek ? ` (${st.done} of ${h.perWeek} this week)` : ''}. To fit it in today ${first} has to start by ${st.startBy ?? 'the end of that window'}. In this reply ${first} brings it up in a natural way: going now, going later, or skipping today and why. ${first} chooses; it only has to be said.`);
             else if (st.now) routine.push(`- It is the usual time for ${first}'s ${h.what}${at ? ` (${at})` : ''}${week}. To fit it in today ${first} has to start by ${st.startBy ?? 'the end of that window'}. ${first} would normally go, unless something more pressing or more fun is happening; at the next natural pause (an activity wrapping up, a change of room) ${first} brings it up: going, going later, or skipping today and why.`);
             else if (st.missed) routine.push(`- ${first} skipped ${h.what} today${week}.${st.behind ? ` That puts ${first} behind this week (${st.left} usual day${st.left === 1 ? '' : 's'} left).` : ''} ${first} knows it; it can come up (a shrug, a plan to make it up, or a pang about it).`);
             else if (st.behind && !st.doneToday) routine.push(`- ${first} is behind this week on ${h.what} (${st.done} of ${h.perWeek}, ${st.left} usual day${st.left === 1 ? '' : 's'} left) and notices it: restless, or planning to catch up.`);
@@ -426,14 +430,20 @@ export function sections(s, opts = {}) {
         // Recent facts matter most: a day old adds 0.5, a week old about 0.1 (v0.32.2; before,
         // ties kept the oldest and the newest things the story established were cut first).
         const hours = f.at ? Math.max(0, (toMs(s.clock.now) - toMs(f.at)) / 36e5) : 1e4;
-        return { line, i, score: relevance(f.text, focus) + Math.min(1.5, 0.75 * keyHits(f)) + 1 / (1 + hours / 24) };
+        // v0.57.1: what the story established in play in the last two story days is this session's
+        // continuity; it outranks the campaign's background facts.
+        const fresh = !!f.played && hours <= 48;
+        return { line, i, fresh, score: relevance(f.text, focus) + Math.min(1.5, 0.75 * keyHits(f)) + 1 / (1 + hours / 24) + (fresh ? 2 : 0) };
     }).filter(Boolean).sort((a, b) => b.score - a.score || b.i - a.i);
     const factKey = secrets ? [`(* = only ${s.characters[aiIds[0]]?.name?.split(' ')[0]} knows; ${playerFirst} does not)`] : [];
     // v0.49: the most relevant facts outrank city listings and business detail; the rest stay
     // low and are trimmed first (before, a busy story could cut facts down to two lines).
+    // Recent ones always join the twelve most relevant (up to 40 of them; past that, the least relevant wait in "More facts").
     const TOP = 12;
-    add(2, 'Established facts', facts.length ? [...factKey, ...facts.slice(0, TOP).map(f => f.line)] : [], { trim: 'end' });
-    add(4, 'More facts', facts.slice(TOP).map(f => f.line), { trim: 'end' });
+    const top = facts.filter((f, n) => n < TOP || (f.fresh && n < TOP + 40));
+    const rest = facts.filter(f => !top.includes(f));
+    add(2, 'Established facts', facts.length ? [...factKey, ...top.map(f => f.line)] : [], { trim: 'end' });
+    add(4, 'More facts', rest.map(f => f.line), { trim: 'end' });
 
     // Memories: importance + relevance to the moment + a little recency
     const n = s.memories.length;
@@ -595,3 +605,12 @@ function phoneLines(s, here, player) {
         `- Last text to anyone here: ${last ? `${partyName(s, last.from)}, ${relative(last.at, s.clock.now).replace(/^in /, '')} ago` : 'none yet in this story'}.`,
     ];
 }
+
+// Does recent talk mention a habit? Its own words ("gym", "yoga", "weights") or its place's name.
+const HABIT_GENERIC = new Set(['session', 'sessions', 'class', 'classes', 'occasional', 'usual', 'moderate', 'light', 'heavy', 'some']);
+function mentions(text, h, where) {
+    const low = String(text ?? '').toLowerCase();
+    const words = String(h.what).toLowerCase().split(/[^a-z]+/).filter(w => w.length >= 3 && !HABIT_GENERIC.has(w));
+    return words.some(w => new RegExp(`\\b${w.replace(/s$/, '')}`).test(low)) || (!!where && low.includes(String(where).toLowerCase()));
+}
+const spanWords = m => m < 60 ? `${m} minutes` : m < 120 ? `over an hour` : `about ${Math.round(m / 60)} hours`;

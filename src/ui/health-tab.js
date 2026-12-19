@@ -74,7 +74,19 @@ export function healthClick(t) {
 }
 
 // ---- warn once per problem per chat, a little after the tracker settles ----
-const warned = new Map(); // chatId -> Set(check id)
+// v0.57.1: at most once a day per problem per chat, remembered across page reloads. Before, a count
+// hovering at the line (facts cut, then not, then cut) warned again on every flip and every reload.
+const WARN_KEY = 'cn-health-warned';
+const WARN_EVERY = 24 * 3600e3;
+function warnedLog() {
+    try { return JSON.parse(localStorage.getItem(WARN_KEY) ?? '{}') ?? {}; } catch { return {}; }
+}
+function saveWarned(log) {
+    // Keep it small: only the last 50 chats.
+    const keys = Object.keys(log);
+    for (const k of keys.slice(0, Math.max(0, keys.length - 50))) delete log[k];
+    try { localStorage.setItem(WARN_KEY, JSON.stringify(log)); } catch { /* private mode: warn per session */ }
+}
 let timer = null;
 export function scheduleHealthWarning(toast, delay = 5000) {
     clearTimeout(timer);
@@ -83,14 +95,16 @@ export function scheduleHealthWarning(toast, delay = 5000) {
         try {
             const id = store.chatId();
             if (!id || !store.isActive()) return;
-            const seen = warned.get(id) ?? new Set();
-            warned.set(id, seen);
             const checks = gatherHealth();
             remember(checks);
-            for (const c of checks) if (c.level !== 'act') seen.delete(c.id);
-            const fresh = checks.filter(c => c.level === 'act' && !seen.has(c.id));
+            const log = warnedLog();
+            const seen = log[id] ?? {};
+            const now = Date.now();
+            const fresh = checks.filter(c => c.level === 'act' && !(now - (seen[c.id] ?? 0) < WARN_EVERY));
             if (!fresh.length) return;
-            fresh.forEach(c => seen.add(c.id));
+            fresh.forEach(c => { seen[c.id] = now; });
+            delete log[id]; log[id] = seen; // newest last
+            saveWarned(log);
             toast('warning', `${fresh.map(c => c.title).join('; ')}. See the Health tab in Continuum Next.`, { timeOut: 12000 });
         } catch (e) { console.error('[Continuum Next] health', e); }
     }, delay);

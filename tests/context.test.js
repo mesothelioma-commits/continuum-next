@@ -53,3 +53,20 @@ test('story summaries trim oldest first; untrimmable sections are dropped whole'
     assert.match(r.text, /newest/);
     assert.doesNotMatch(r.text, /oldest/);
 });
+
+test('facts established in play in the last two story days outrank the campaign\u2019s background facts', () => {
+    const s = world();
+    // Thirty background facts that match the moment better than anything new.
+    for (let i = 0; i < 30; i++) applyOp(s, { op: 'fact.add', text: `Background note ${i} about the tripod and the closet`, knownBy: 'all' }, { src: 'campaign' });
+    applyOp(s, { op: 'fact.add', text: 'Rule for the channel: nothing goes up until both have watched it', knownBy: 'all' }, { src: 'model' });
+    assert.equal(Object.values(s.facts).find(f => /Rule for the channel/.test(f.text)).played, true);
+    assert.ok(!Object.values(s.facts).find(f => /Background note 0/.test(f.text)).played);
+    const t = renderPrompt(s, { budget: 100000, recentText: 'Grab the tripod from the closet' }).text;
+    const est = t.slice(t.indexOf('Established facts:'), t.indexOf('\n\n', t.indexOf('Established facts:')));
+    assert.match(est, /Rule for the channel/);
+    // Three story days later it is background like the rest.
+    applyOp(s, { op: 'clock.advance', minutes: 3 * 1440 }, { src: 'user', limits: { maxAdvanceMinutes: 1e9 } });
+    const later = renderPrompt(s, { budget: 100000, recentText: 'Grab the tripod from the closet' }).text;
+    const est2 = later.slice(later.indexOf('Established facts:'), later.indexOf('\n\n', later.indexOf('Established facts:')));
+    assert.doesNotMatch(est2, /Rule for the channel/);
+});

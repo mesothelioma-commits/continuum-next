@@ -177,8 +177,9 @@ export function habitNow(s, h, t = s.clock.now) {
     const daytime = !!h.hours && h.hours.from < h.hours.to;
     const startBy = daytime ? Math.max(h.hours.from, h.hours.to - 1) : null;
     const late = now && daytime && h.hours.to - hour <= 1.5;
+    const openFor = now && h.hours && h.hours.from <= h.hours.to ? Math.round((hour - h.hours.from) * 60) : null; // minutes since the window opened
     const missed = daytime && !doneToday && onDay(today) && hour >= h.hours.to && (h.perWeek == null || done < h.perWeek);
-    return { done, doneToday, now, behind, left, startBy: startBy == null ? null : hh(startBy), late, missed };
+    return { done, doneToday, now, behind, left, startBy: startBy == null ? null : hh(startBy), late, missed, openFor };
 }
 
 // ---------- texts ----------

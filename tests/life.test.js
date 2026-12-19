@@ -292,3 +292,15 @@ test('phones: people elsewhere and residents tied to those here may text, with a
     assert.match(t, /a text to Sam shows only the lock-screen preview until Sam opens it/);
     assert.match(t, /Last text to anyone here: none yet in this story\./);
 });
+
+test('a routine nobody has mentioned 45 minutes into its window is brought up in this reply; a mention calms it', () => {
+    const s = base();
+    ok(s, { op: 'habit.set', id: 'robin-gym', who: 'Robin', what: 'gym session', perWeek: 5, days: [1, 2, 3, 4, 5, 6], hours: { from: 11, to: 15 } }, 'campaign');
+    ok(s, { op: 'clock.set', time: '2026-10-05T11:30' }, 'user');
+    const quiet = 'They edit the video on the laptop.';
+    assert.match(text(s, quiet), /at the next natural pause/); // only 30 minutes in
+    ok(s, { op: 'clock.set', time: '2026-10-05T12:01' }, 'user');
+    assert.match(text(s, quiet), /It has been the usual time for Robin's gym session \(Mon–Sat 11 AM–3 PM\) for over an hour, and nobody has mentioned it \(0 of 5 this week\)\. To fit it in today Robin has to start by 2 PM\. In this reply Robin brings it up in a natural way/);
+    assert.match(text(s, 'I should hit the gym later'), /at the next natural pause/);
+    assert.match(text(s, 'Skipping the gym today.'), /at the next natural pause/);
+});

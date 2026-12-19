@@ -464,13 +464,15 @@ export const OPS = {
         if (ctx.src === 'model' && !until) {
             const twin = nearTwin(s, t);
             if (twin) {
-                twin.text = t; twin.at = s.clock.now;
+                twin.text = t; twin.at = s.clock.now; twin.played = true;
                 if (!twin.knownBy.includes('all')) twin.knownBy = kb.includes('all') ? ['all'] : [...new Set([...twin.knownBy, ...kb])];
                 return twin.id;
             }
         }
         const id = op.id && !s.facts[op.id] ? String(op.id) : newId(s.facts, t.slice(0, 40));
         s.facts[id] = { id, text: t, knownBy: kb, at: s.clock.now, tags: Array.isArray(op.tags) ? op.tags.slice(0, 8).map(String) : [], keys: keyList(op.keys) };
+        // v0.57.1: established in play (by the tracker or by hand), not part of the campaign's start.
+        if (ctx.src === 'model' || ctx.src === 'user') s.facts[id].played = true;
         if (op.about) s.facts[id].about = charId(s, op.about);
         if (op.zone) s.facts[id].zone = op.zone;
         // v0.49: a rule for one occasion ends with the scene (they leave this place) or at a time.

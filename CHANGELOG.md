@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.57.1 (2026-12-19)
+- Routines: 45 minutes into the usual time, if nobody has mentioned it in the last few messages, the note asks for it in this reply: the character brings it up (going now, later, or skipping and why). Any mention of it, or of its place, turns that off.
+- Facts the story established in play in the last two story days now outrank the campaign's background facts and always join the most relevant ones, so this session's continuity is not cut first. Before, campaign facts that matched a keyword (and starting facts that carry a time) crowded them into the "More facts" section, which goes first when space is short: in one long chat 20 of 25 recent facts were cut; now 1 is. Facts added in play are marked (`played`).
+- The "Recent facts are being cut" warning (and every other health warning) pops up at most once a day per chat, remembered across page reloads, instead of each time the count crosses the line. The Health tab still shows the current state.
+
 ## 0.57.0 (2026-12-19)
 - Texts that happen on their own, in any campaign. When someone is waiting to hear back (a message, a voicemail, "I'll get back to you"), the tracker records the wait (`await.add`) and the engine picks when the reply comes: a person within an hour or a few, in waking hours; a business in weekday office hours. At that time the story is told the reply arrives as a text now, and writes what it says from what it knows; a reply to the player shows only the lock-screen preview until they open it. The text closes the wait; `await.done` ends one another way (they called instead, or the waiting stops).
 - A new Phones note: people who are not in the scene, characters and the world's residents tied to someone who is (friends, family, a building manager, a work contact), may text when they have a real reason, at most one unprompted text in a few hours of story time. It is among the first notes dropped when the prompt is short of space.
