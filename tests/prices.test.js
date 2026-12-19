@@ -77,3 +77,14 @@ test('a registered channel with nothing on it says so, and an unposted video say
     applyOp(s, { op: 'project.release', project: 'first', outlet: 'starlight' }, { src: 'user' });
     assert.doesNotMatch(renderPrompt(s, { budget: 8000 }).text, /nothing posted there yet|NOT posted anywhere|EMPTY/);
 });
+
+test('talk about the channel or its numbers puts the empty channel at the top as a hard fact', () => {
+    const s = base(false);
+    assert.doesNotMatch(renderPrompt(s, { budget: 8000, recentText: 'They make lunch.' }).text, /Platform facts/);
+    const t = renderPrompt(s, { budget: 8000, recentText: 'I check Tumblr and research how to market Starlight channels' }).text;
+    assert.match(t, /Platform facts:\n- Starlight \(Harbor Lights\) is EMPTY: nothing has been posted there\. Until a video is actually posted on it, it has 0 views/);
+    assert.ok(t.indexOf('Platform facts') < t.indexOf('Projects:'));
+    assert.match(renderPrompt(s, { budget: 8000, recentText: 'Any new views?' }).text, /Platform facts/);
+    applyOp(s, { op: 'project.release', project: 'first', outlet: 'starlight' }, { src: 'user' });
+    assert.doesNotMatch(renderPrompt(s, { budget: 8000, recentText: 'Any new views on Starlight?' }).text, /Platform facts/);
+});

@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.59.2 (2026-12-19)
+- A registered channel with nothing posted is stated near the top of the story notes ("Platform facts") whenever the recent messages name it or talk about views, followers, sales, the channel or the profile: it has 0 views, followers, subscribers and sales until a video is actually posted, time passing or promotion elsewhere does not change that, and no activity on it is described. Lower in the notes, the story still invented first views and buyers during a time skip.
+
 ## 0.59.1 (2026-12-19)
 - Portraits editor: the framing slider has the dashboard’s own look instead of SillyTavern’s grey bar, and the photo button’s label is centered.
 

@@ -236,6 +236,16 @@ export function sections(s, opts = {}) {
     const horizon = opts.scheduleHorizonHours ?? 72;
     // v0.45.3: something due is never dropped, and the story is told to act on it. A passive
     // "should notice" line, buried mid-block, let a 10 AM call slide by during a long talk.
+    // An empty channel, said at the top whenever the talk turns to it or to audience numbers: lower down,
+    // the story still invented views and buyers for a channel nothing had been posted to (v0.59.2).
+    {
+        const talk = `${opts.recentText ?? ''} ${opts.latestText ?? ''}`.toLowerCase();
+        const empty = Object.values(s.outlets ?? {}).filter(o => o.registered && !Object.values(s.projects ?? {}).some(p => p.release?.outlet === o.id));
+        const named = o => [o.name, o.handle].filter(Boolean).some(n => talk.includes(String(n).toLowerCase()));
+        const numbers = /\b(views?|viewers?|followers?|subscribers?|subs|sales?|sold|buyers?|bought|traffic|clicks?|channel|profile|page|platform)\b/.test(talk);
+        add(0, 'Platform facts', empty.filter(o => named(o) || numbers).map(o =>
+            `- ${o.name}${o.handle ? ` (${o.handle})` : ''} is EMPTY: nothing has been posted there. Until a video is actually posted on it, it has 0 views, 0 followers, 0 subscribers and 0 sales, and nobody can watch or buy anything; time passing or promotion elsewhere does not change that. Do not describe any activity on it.`));
+    }
     add(0, 'Due now', events.filter(e => e.status === 'due').map(e => {
         const late = diffMinutes(e.at, now);
         const what = `- ${e.title}${e.detail ? ` (${e.detail})` : ''}`;
