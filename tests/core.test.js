@@ -289,3 +289,12 @@ test('a restated fact updates the old one; one-scene rules end with the scene', 
     assert.equal(applyOp(s, { op: 'fact.add', text: 'zone test', zone: 'elbow' }).ok, false);
     assert.ok(!Object.values(s.facts).some(f => f.text === 'zone test'), 'a refused fact leaves nothing behind');
 });
+
+test('the next event\u2019s countdown sits at the top of the block, in exact minutes', () => {
+    const s = buildBase({ format: CAMPAIGN_FORMAT, id: 'next-test', title: 'A', version: '1.0.0', start: { time: '2026-10-05T09:46', ops: [
+        { op: 'char.add', name: 'Robin Hale' }, { op: 'event.add', title: 'Robin calls the agency', at: '2026-10-05T10:00' },
+        { op: 'event.add', title: 'Dinner', at: '2026-10-05T19:00' }] } });
+    const t = renderPrompt(s).text;
+    assert.match(t, /Now:\nTime: [^\n]*\nNext on the clock: Robin calls the agency at 10:00 AM, 14 minutes from now\. If anyone says how long is left, it is 14 minutes; times said in earlier messages are out of date\./);
+    assert.doesNotMatch(t, /Next on the clock: Dinner/);
+});

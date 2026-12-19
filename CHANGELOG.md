@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.49.1 (2026-12-18)
+- The next scheduled event within six hours is now the second line of the state block, with the exact minutes left and a note that times said in earlier messages are out of date. A model had a character say "forty minutes" with fourteen left, counting down from a number in the opening message.
+
 ## 0.49.0 (2026-12-18)
 Audit release: the right facts reach the story model, in fewer characters, and the tracker prompt is about 17% smaller on average (25% in quiet scenes).
 - Relevance: shared words count by how rare they are across the story's facts and memories, and words in the newest message count 1.5×.
