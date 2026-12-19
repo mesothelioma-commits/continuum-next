@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.59.1 (2026-12-19)
+- Portraits editor: the framing slider has the dashboard’s own look instead of SillyTavern’s grey bar, and the photo button’s label is centered.
+
 ## 0.59.0 (2026-12-19)
 - Portraits: replace any character's picture with your own photo. The Photo button on the portrait (or the tile editor, ✎) lists the main characters and anyone with a picture: choose a photo from the device, drag the framing slider to set what part shows, or go back to the campaign's picture. Photos are shrunk (at most 1400 px, WebP) and stored in SillyTavern's user files; the choice is kept per campaign in the extension settings, so every device sees it. Replacing or resetting deletes the old upload.
 - The story no longer assumes a finished video is online: an unposted project says "NOT posted anywhere yet", and a registered channel with no releases is listed with the projects as "registered but EMPTY: nothing has been posted there yet" (the Platforms section, which also says so, is often trimmed first). In one chat the story described a video "sitting there unseen" on a channel it had never been posted to.

@@ -227,10 +227,15 @@ button.cn-tile { text-align: left; width: 100%; display: block; }
 .cn-pthumb { width: 84px; height: 112px; border-radius: 10px; background: #2E2629 center 16% / cover no-repeat; display: grid; place-items: center; color: #CDBFAE; font-size: 12px; }
 .cn-pctl { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .cn-pbtns { display: flex; flex-wrap: wrap; gap: 6px; }
-.cn-dash .cn-filebtn { position: relative; overflow: hidden; }
+.cn-dash .cn-filebtn { position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; }
 .cn-dash .cn-filebtn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
 .cn-dash .cn-filebtn:focus-within { outline: 2px solid #FFE0A5; outline-offset: 2px; }
-.cn-prange { width: 100%; accent-color: #F8CF88; min-height: 32px; }
+.cn-dash .cn-prange { -webkit-appearance: none; appearance: none; width: 100%; height: 32px; margin: 0; padding: 0; background: transparent; border: 0; box-shadow: none; cursor: pointer; }
+.cn-dash .cn-prange::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: #4A3F42; }
+.cn-dash .cn-prange::-moz-range-track { height: 6px; border-radius: 3px; background: #4A3F42; }
+.cn-dash .cn-prange::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; margin-top: -10px; border-radius: 50%; background: #F8CF88; border: 2px solid #120c0e; }
+.cn-dash .cn-prange::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: #F8CF88; border: 2px solid #120c0e; }
+.cn-dash .cn-prange:focus-visible { outline: 2px solid #FFE0A5; outline-offset: 2px; }
 @media (prefers-reduced-motion: no-preference) { .cn-tile, .cn-gold, .cn-navb { transition: filter .12s, background-color .15s; } }
 `;
 
