@@ -9,7 +9,7 @@
 //   (city.event, from every story) and previews of coming festivals.
 
 import { toMs } from '../clock.js';
-import { hash } from './history.js';
+import { hash } from './hash.js';
 import { fail, lookup, newId } from './model.js';
 
 const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];

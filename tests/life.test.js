@@ -211,3 +211,15 @@ test('refresh gives starting traits and fluid profiles the campaign\u2019s curre
     assert.equal(s.traits['robin-hale'].Body.blushing.value, 'frequency: Every time');
     assert.equal(s.fluids['robin-hale'].sweat.often, 'every time');
 });
+
+test('refresh gives starting facts the campaign\u2019s current trigger words (store)', async () => {
+    const md = {};
+    globalThis.SillyTavern = { getContext: () => ({ chatMetadata: md, chat: [], extensionSettings: {}, saveSettingsDebounced() {}, saveMetadata: async () => {}, getCurrentChatId: () => 'k' }) };
+    const store = await import('../src/store.js');
+    const { buildBase: bb } = await import('../src/campaign.js');
+    const camp = keys => ({ format: 'continuum-next/campaign@1', id: 'key-test', title: 'Key test', version: '1.0.0', start: { time: '2026-10-05T09:00', ops: [
+        { op: 'char.add', name: 'Robin Hale' }, { op: 'fact.add', id: 'hands', text: 'Robin (private) — hands: favorite', knownBy: ['Robin'], keys }] } });
+    store.enable({ base: bb(camp(['favorite'])), campaign: camp(['favorite']) });
+    await store.refreshCampaign({ ...camp(['hands']), version: '1.0.1' });
+    assert.deepEqual(store.current().state.facts.hands.keys, ['hands']);
+});

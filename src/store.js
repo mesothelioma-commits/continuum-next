@@ -337,7 +337,11 @@ export async function refreshCampaign(c) {
         const factTexts = new Set(Object.values(base.facts ?? {}).map(f => f.text));
         for (const [k, f] of Object.entries(fresh.facts ?? {})) {
             const mine = base.facts?.[k];
-            if (mine) { if (mine.text !== f.text) mine.text = f.text; }
+            if (mine) {
+                if (mine.text !== f.text) mine.text = f.text;
+                // v0.49: trigger words too (campaigns fix keys that fired on everyday words).
+                if (JSON.stringify(mine.keys ?? []) !== JSON.stringify(f.keys ?? [])) mine.keys = clone(f.keys ?? []);
+            }
             else if (!factTexts.has(f.text)) (base.facts ??= {})[k] = clone(f);
         }
         // Scheduled events (v0.45.3): one still to come or due takes the campaign's current wording,

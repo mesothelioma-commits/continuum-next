@@ -7,7 +7,7 @@
 // delivering. Money goes through sale.record, so platform fees, holds and payouts apply.
 
 import { addMinutes, diffMinutes, formatLong, relative } from '../clock.js';
-import { hash } from './history.js';
+import { hash } from './hash.js';
 import { charId, fail, lookup } from './model.js';
 
 export const REQUEST_KINDS = { video: 'personal video', photos: 'photo set', audio: 'audio clip', message: 'personal message', videoCall: 'video call', audioCall: 'audio call' };

@@ -244,13 +244,15 @@ Exactly one character should have `"player": true`. Facts known only by the play
 |---|---|
 | `rel.set` | `from`, `to`, `summary?`, `values?` (`{"trust": 80}`) |
 | `rel.add` | `from`, `to`, `key`, `delta` |
-| `fact.add` | `text`, `knownBy` (`"all"` or a list of characters), `keys?`, `tags?` |
+| `fact.add` | `text`, `knownBy` (`"all"` or a list of characters), `keys?`, `tags?`, `until?` (`"scene"`: the fact ends when the scene moves to another place; or a time) |
 | `fact.reveal` | `fact`, `to` |
 | `fact.set` / `fact.remove` | `fact`, … |
 
 Relationships are directional, so A → B and B → A can differ.
 
 **Keyed facts**: a fact with `keys` is sent only when one of those words appears in the last few messages, like a lorebook entry. Use keys for detail that matters only sometimes, such as body details, preferences and lore. Facts without keys are always sent.
+
+Pick keys from the fact's **topic** ("hands", "cuddling", "tattoo"), never from its answer ("favorite", "high", "loves") or from everyday words ("back", "together", "time"). The engine ignores generic words and any key carried by more than 4% of the keyed facts, because hitting one says nothing about the scene.
 
 **Standing permissions**: a fact tagged `permission` (`"tags":["permission"]`) is a lasting permission one person gave another, such as "Sam may photograph Robin whenever he likes". These are never cut for space. They appear in their own section, which tells the AI that the holder may act on one unprompted, within its terms. The tracker tags new ones itself. Untagged facts that say "standing permission", "blanket permission" or "permission to … anytime/whenever" count too.
 

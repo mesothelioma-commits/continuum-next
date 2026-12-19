@@ -5,7 +5,7 @@
 // the derived state for display and for the story. If a replay ever produces a different
 // item under that id, the signature no longer matches and the gist shows again.
 
-import { hash } from './history.js';
+import { hash } from './hash.js';
 
 export const sigOf = x => hash(`${x.user}|${x.kind}|${x.at}|${x.text}`);
 

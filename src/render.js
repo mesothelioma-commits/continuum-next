@@ -6,7 +6,7 @@
 import { diffMinutes, formatClock, formatLong, partOfDay, relative, toMs } from './clock.js';
 import { placePath } from './state/model.js';
 import { activeNotes } from './rules.js';
-import { dealStatus } from './state/ops.js';
+import { dealStatus, factLive } from './state/ops.js';
 import { outletMoney } from './state/production.js';
 import { cyclePhase, marksOn } from './state/body.js';
 import { physicalLines } from './state/physical.js';
@@ -78,25 +78,50 @@ export function keyHit(text, key) {
     return false;
 }
 
-const STOP = new Set('that this with from they them their there then than have been were what when where which while would could should about after again also before being both down each into just like more most much only other over same some such very will your yours mine ours here back said says says even still well want need know think looks look going really little right make made take took give gave come came feel felt down away onto upon'.split(' '));
-const stem = w => (w.length > 4 && w.endsWith('s') ? w.slice(0, -1) : w);
+import { STOP, sigWords } from './state/words.js';
+export { sigWords };
 
-/** Significant words of a text (lowercase, 4+ letters, no stopwords, light plural folding). */
-export function sigWords(text) {
-    return new Set((String(text ?? '').toLowerCase().match(/[\p{L}\p{N}']+/gu) || []).map(w => w.replace(/'s$/, '')).filter(w => w.length >= 4 && !STOP.has(w)).map(stem));
-}
-
-/** How related a line is to the current moment, 0..~3. */
+/**
+ * How related a line is to the current moment, 0..~3. focus.words maps a word to its weight
+ * (the newest message counts more); focus.rarity(word) is 0..1, low for words that half the
+ * lines share (v0.49: before, "morning" counted as much as "tripod").
+ */
 export function relevance(text, focus) {
     if (!focus?.words?.size) return 0;
     const w = sigWords(text);
     if (!w.size) return 0;
     let hits = 0;
-    for (const x of w) if (focus.words.has(x)) hits++;
+    for (const x of w) {
+        const wt = focus.words.get?.(x) ?? (focus.words.has(x) ? 1 : 0);
+        if (wt) hits += wt * (focus.rarity ? focus.rarity(x) : 1);
+    }
     let score = hits / Math.sqrt(w.size);
     const low = String(text).toLowerCase();
     if (focus.names.some(n => n && low.includes(n))) score += 0.5;
     return score;
+}
+
+// Words too general to be trigger keys, whatever a campaign says (v0.49).
+const GENERIC_KEYS = new Set('one two none back time times next type day days week weeks year years way thing things lot bit first last new old good bad high low like likes love loves favorite personal private essential strong moderate enjoys yes without together afterward afterwards taking started little testing experiences sometimes usually always never often'.split(' '));
+
+/**
+ * Trigger keys that still mean something here: not generic, and not shared by so many facts
+ * that hitting one says nothing (a key on more than 4% of keyed facts, and at least 10).
+ */
+export function usefulKeys(facts) {
+    const df = new Map();
+    let keyed = 0;
+    for (const f of facts) if (f.keys?.length) { keyed++; for (const k of new Set(f.keys.map(k => String(k).toLowerCase()))) df.set(k, (df.get(k) || 0) + 1); }
+    const limit = Math.max(10, keyed * 0.04);
+    return k => { k = String(k).toLowerCase(); return !GENERIC_KEYS.has(k) && !STOP.has(k) && (df.get(k) || 0) <= limit; };
+}
+
+/** Rarity of each word across a set of lines: 1 for a word in one line, near 0 for a word in all. */
+export function rarityOf(texts) {
+    const df = new Map();
+    for (const t of texts) for (const w of sigWords(t)) df.set(w, (df.get(w) || 0) + 1);
+    const n = Math.max(2, texts.length), top = Math.log(1 + n);
+    return w => { const d = df.get(w); return d ? Math.log(1 + n / d) / top : 1; };
 }
 
 export function sections(s, opts = {}) {
@@ -108,8 +133,12 @@ export function sections(s, opts = {}) {
         if (lines.length) out.push({ priority, title, lines, trim });
     };
     const loc0 = s.scene.location;
+    // The newest message weighs 1.5, the rest of the recent text and the place 1.
+    const fw = new Map([...sigWords(`${opts.recentText ?? ''} ${loc0 ? placePath(s, loc0).join(' ') : ''}`)].map(w => [w, 1]));
+    for (const w of sigWords(opts.latestText ?? '')) fw.set(w, 1.5);
     const focus = {
-        words: sigWords(`${opts.recentText ?? ''} ${loc0 ? placePath(s, loc0).join(' ') : ''}`),
+        words: fw,
+        rarity: rarityOf([...Object.values(s.facts).map(f => f.text), ...s.memories.map(m => m.text)]),
         names: Object.values(s.characters).filter(c => c.location && c.location === loc0).map(c => c.name.split(' ')[0].toLowerCase()),
     };
 
@@ -183,7 +212,7 @@ export function sections(s, opts = {}) {
             byPlace.get(name).push(itemLabel(i));
         }
         const max = opts.maxRoomItems ?? 25;
-        add(3, 'Objects here', [...byPlace].map(([p, list]) => `- ${p}: ${list.slice(0, max).join(', ')}${list.length > max ? `, +${list.length - max} more` : ''}`)
+        add(2, 'Objects here', [...byPlace].map(([p, list]) => `- ${p}: ${list.slice(0, max).join(', ')}${list.length > max ? `, +${list.length - max} more` : ''}`)
             .concat(stored ? [`- (plus ${stored} clothes and accessories put away)`] : []), { trim: 'end' });
     }
 
@@ -267,7 +296,7 @@ export function sections(s, opts = {}) {
     // Money
     const accounts = Object.values(s.accounts).map(a => `- ${a.name}: ${money(a.cents)}`);
     const debts = Object.values(s.debts).filter(d => d.cents).map(d => `- Owes ${money(d.cents)}: ${d.name}${d.due ? ` (due ${formatLong(d.due)}, ${relative(now, d.due)})` : ''}`);
-    add(3, 'Money', [...accounts, ...debts]);
+    add(2, 'Money', [...accounts, ...debts]);
 
     // Productions
     const outlets = Object.values(s.outlets ?? {});
@@ -316,10 +345,10 @@ export function sections(s, opts = {}) {
         ...(tomorrow ? [`- Forecast tomorrow: ${tomorrow}`] : []),
         ...cal.today, ...(cal.coming.length ? ['Coming up:', ...cal.coming] : []),
     ];
-    if (calLines.length) add(2, `${s.campaign?.world?.title ?? 'Town'} calendar`, calLines, { trim: 'end' });
+    if (calLines.length) add(3, `${s.campaign?.world?.title ?? 'Town'} calendar`, calLines, { trim: 'end' });
     if (cal.news.length) add(3, `Local news (what someone checking the news would see)`, cal.news, { trim: 'end' });
     const services = serviceLines(s, opts.recentText);
-    if (services.length) add(2, `Sites and businesses in ${s.campaign?.world?.title ?? 'town'} anyone can use`, services, { trim: 'end' });
+    if (services.length) add(3, `Sites and businesses in ${s.campaign?.world?.title ?? 'town'} anyone can use`, services, { trim: 'end' });
     const gear = gearLines(s, opts.recentText), skills = skillLines(s, opts.recentText), trips = tripLines(s, opts.recentText), jobs = taskLines(s, opts.recentText);
     if (gear.length) add(2, 'Vehicles and gear (actual readings; use them: what the gauges show, what it sounds like, what it costs)', gear, { trim: 'end' });
     if (skills.length) add(2, 'Skills (how well each one actually does this; let results match)', skills, { trim: 'end' });
@@ -334,7 +363,7 @@ export function sections(s, opts = {}) {
     const bonds = bondLines(s);
     if (bonds.milestones.length) add(1, 'Where they stand', ['Milestones already reached. Do not replay a first as if new, and do not move the relationship past its status unless both clearly choose to.', ...bonds.milestones], { trim: 'end' });
     if (bonds.drives.length) add(2, 'What pulls at them', ['Reasons to take initiative when the moment allows. They can ignore them; never force one into the scene.', ...bonds.drives], { trim: 'end' });
-    add(3, 'Relationships', rels, { trim: 'end' });
+    add(2, 'Relationships', rels, { trim: 'end' });
 
     // Threads / goals
     add(2, 'Open threads', Object.values(s.threads).filter(t => t.status === 'open').map(t => `- ${t.title}${t.detail ? `: ${t.detail}` : ''}`), { trim: 'end' });
@@ -342,39 +371,61 @@ export function sections(s, opts = {}) {
     // Facts with visibility
     const ai = aiSide(s);
     const recent = String(opts.recentText ?? '').toLowerCase();
-    const triggered = f => !f.keys?.length || f.keys.some(k => keyHit(recent, k));
+    const useful = usefulKeys(Object.values(s.facts));
+    // A keyed fact whose keys are all too general is treated as unkeyed: relevance decides.
+    const keyHits = f => (f.keys ?? []).filter(k => useful(k) && keyHit(recent, String(k).toLowerCase())).length;
+    const triggered = f => !f.keys?.length || !f.keys.some(useful) || keyHits(f) > 0;
     // Most relevant first, so trimming removes the least relevant.
     // v0.48: standing permissions are rules between people, not background. They are never cut,
     // and the holder may act on them unprompted. Older chats saved them untagged, so wording counts too.
     const isPermission = f => f.tags?.includes('permission') || /\b(standing|blanket|open-ended) (permission|offer|consent)\b|\bpermission to [^.]{0,60}\b(any ?time|whenever)\b/i.test(f.text);
-    const perms = Object.values(s.facts).filter(isPermission).map(f => {
+    const live = Object.values(s.facts).filter(f => factLive(s, f));
+    const perms = live.filter(isPermission).map(f => {
         const knowers = f.knownBy.includes('all') ? null : f.knownBy.filter(id => ai.has(id)).map(id => s.characters[id]?.name).filter(Boolean);
         return knowers && !knowers.length ? null : `- ${f.text}`;
     }).filter(Boolean);
     add(1, 'Standing permissions', perms.length ? ['Given outright and still in force. Using one needs no new ask and settles any general rule about asking first, within its own terms and limits. The one who holds it may act on it on their own initiative, now and then when a moment suits, as a real person with that permission would.', ...perms] : [], { trim: 'end' });
-    const facts = Object.values(s.facts).filter(f => !isPermission(f)).filter(triggered).map((f, i) => {
+    // v0.49: shorter "who knows" labels. Nothing when every AI-played character and the player
+    // know it; with one AI-played character, "*" marks what only they know (one key line);
+    // otherwise the names, and who does not know.
+    const pid = playerId(s), playerFirst = s.characters[pid]?.name?.split(' ')[0];
+    const aiIds = [...ai];
+    const solo = aiIds.length === 1 && pid;
+    let secrets = 0;
+    const facts = live.filter(f => !isPermission(f)).filter(triggered).map((f, i) => {
         let line;
         if (f.knownBy.includes('all')) line = `- ${f.text}`;
         else {
-            const knowers = f.knownBy.filter(id => ai.has(id)).map(id => s.characters[id]?.name).filter(Boolean);
+            const knowers = f.knownBy.filter(id => ai.has(id));
             if (!knowers.length) return null; // only the player knows: keep it out of the AI's view
-            line = `- (${knowers.join(', ')} ${knowers.length > 1 ? 'know' : 'knows'}) ${f.text}`;
+            const playerKnows = !pid || f.knownBy.includes(pid);
+            // "Robin Hale (private) — hands: …" known only to Robin reads "* Robin — hands: …"
+            const own = knowers.length === 1 ? s.characters[knowers[0]]?.name : null;
+            const text = own ? f.text.replace(`${own} (private) — `, `${own.split(' ')[0]} — `) : f.text;
+            if (playerKnows && knowers.length === aiIds.length) line = `- ${text}`;
+            else if (solo && !playerKnows) { line = `- * ${text}`; secrets++; }
+            else line = `- (${knowers.map(id => s.characters[id]?.name?.split(' ')[0]).join(', ')}${playerKnows ? '' : `; not ${playerFirst}`}) ${text}`;
         }
         // Recent facts matter most: a day old adds 0.5, a week old about 0.1 (v0.32.2; before,
         // ties kept the oldest and the newest things the story established were cut first).
         const hours = f.at ? Math.max(0, (toMs(s.clock.now) - toMs(f.at)) / 36e5) : 1e4;
-        return { line, i, score: relevance(f.text, focus) + (f.keys?.length ? 1 : 0) + 1 / (1 + hours / 24) };
+        return { line, i, score: relevance(f.text, focus) + Math.min(1.5, 0.75 * keyHits(f)) + 1 / (1 + hours / 24) };
     }).filter(Boolean).sort((a, b) => b.score - a.score || b.i - a.i);
-    add(4, 'Established facts', facts.map(f => f.line), { trim: 'end' });
+    const factKey = secrets ? [`(* = only ${s.characters[aiIds[0]]?.name?.split(' ')[0]} knows; ${playerFirst} does not)`] : [];
+    // v0.49: the most relevant facts outrank city listings and business detail; the rest stay
+    // low and are trimmed first (before, a busy story could cut facts down to two lines).
+    const TOP = 12;
+    add(2, 'Established facts', facts.length ? [...factKey, ...facts.slice(0, TOP).map(f => f.line)] : [], { trim: 'end' });
+    add(4, 'More facts', facts.slice(TOP).map(f => f.line), { trim: 'end' });
 
     // Memories: importance + relevance to the moment + a little recency
     const n = s.memories.length;
     const mems = s.memories.map((m, i) => ({ m, score: m.weight + 4 * relevance(m.text, focus) + (n > 1 ? 0.5 * i / (n - 1) : 0) }))
         .sort((a, b) => b.score - a.score).slice(0, opts.maxMemories ?? 12);
-    add(5, 'Memories', mems.map(x => `- ${x.m.text}`), { trim: 'end' });
+    add(2, 'Memories', mems.map(x => `- ${x.m.text}`), { trim: 'end' });
 
     // Beliefs, mistakes and things a character missed while out of the room
-    const believed = beliefLines(s, { words: [...focus.words] });
+    const believed = beliefLines(s, { words: [...focus.words.keys()] });
     if (believed.length) add(1, 'What they believe', ['Write each character from what they believe, not from the truth; they act on mistakes until they find out.', ...believed.map(l => `- ${l}`)], { trim: 'end' });
 
     // Physical presence: positions, what is uncovered, contact and what it physically means
@@ -405,7 +456,7 @@ export function sections(s, opts = {}) {
             if (shown.length) traitLines.push(`- ${c.name} — ${group}: ${shown.map(([k, v]) => `${k}: ${v.value}`).join('; ')}`);
         }
     }
-    add(3, 'Character traits', traitLines.map((l, i) => ({ l, i, sc: relevance(l, focus) })).sort((a, b) => b.sc - a.sc || a.i - b.i).map(x => x.l), { trim: 'end' });
+    add(2, 'Character traits', traitLines.map((l, i) => ({ l, i, sc: relevance(l, focus) })).sort((a, b) => b.sc - a.sc || a.i - b.i).map(x => x.l), { trim: 'end' });
 
     // Summaries of messages the model can no longer see (oldest are trimmed first)
     if (opts.chapters?.length) add(2, 'Earlier in the story (messages no longer in view)', opts.chapters.map(c => `- ${c}`), { trim: 'start' });
@@ -446,10 +497,24 @@ export function pack(secs, budget) {
             trimmed[x.title] = (trimmed[x.title] || 0) + 1;
         }
     };
-    // Pass 1: trim lists down to their few most relevant lines, lowest priority first.
-    for (const x of byDrop) if (x.priority > 0) cut(x, 3);
+    // Pass 1 (v0.49), one priority level at a time from the lowest: trim its lists to their three
+    // most relevant lines; at levels 3 and below, then drop its sections whole, before anything
+    // more important is touched. (Before, every list was cut to three lines first, so low city
+    // listings outlived the most relevant facts.)
+    const levels = [...new Set(byDrop.map(x => x.priority))].filter(p => p > 0).sort((a, b) => b - a);
+    for (const lvl of levels) {
+        if (total <= budget) break;
+        const xs = byDrop.filter(x => x.priority === lvl);
+        for (const x of xs) cut(x, 3);
+        if (lvl < 3) continue;
+        for (const x of xs) {
+            if (total <= budget) break;
+            cut(x, 1);
+            if (total > budget) { total -= size(x) + 2; x.alive = false; dropped.push(x.title); }
+        }
+    }
     // Pass 2: trim to one line, then drop whole sections.
-    for (const x of byDrop) {
+    for (const x of byDrop.filter(x => x.alive)) {
         if (total <= budget || x.priority === 0) break; // never drop "Now"
         cut(x, 1);
         if (total > budget) {

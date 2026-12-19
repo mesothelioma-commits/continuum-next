@@ -7,7 +7,8 @@ import { residentIndex } from './state/residents.js';
 import { serviceIndex } from './state/services.js';
 import { calendarIndex } from './state/calendar.js';
 import { addMinutes, diffMinutes, formatLong } from './clock.js';
-import { MODEL_OPS } from './state/ops.js';
+import { MODEL_OPS, factLive } from './state/ops.js';
+import { sigWords } from './state/words.js';
 import { fanStateLine } from './state/fans.js';
 import { charId } from './state/model.js';
 
@@ -25,7 +26,7 @@ const OP_GUIDE = `Allowed operations (use names or ids exactly as listed in STAT
 {"op":"money.tx","account":"Account","cents":-1250,"memo":"..."}   negative = spent
 {"op":"debt.set","debt":"Name","cents":N,"due":"YYYY-MM-DDTHH:MM"}
 {"op":"rel.add","from":"Name","to":"Name","key":"trust","delta":N}   {"op":"rel.set","from":"Name","to":"Name","summary":"..."}
-{"op":"fact.add","text":"...","knownBy":["Name"]|"all","tags":["permission"]?}   {"op":"fact.reveal","fact":"fact-id","to":["Name"]}
+{"op":"fact.add","text":"...","knownBy":["Name"]|"all","tags":["permission"]?,"until":"scene"|"<time>"?}   {"op":"fact.reveal","fact":"fact-id","to":["Name"]}
 {"op":"belief.set","who":"Name","text":"...","certainty":"suspects|believes|sure","source":"saw|told|heard|guess|assumes","wrong":true,"truth":"..."}   someone suspects/assumes/is told something unverified or false (a lie, a misunderstanding)
 {"op":"belief.confirm","belief":"id"}   it turns out true and they now know   {"op":"belief.drop","belief":"id"}   they find out it was wrong, or let it go
 {"op":"fact.change","fact":"fact-id","text":"new version","toldTo":["Name"]}   a known fact changed; only toldTo learn it (others keep the old version)
@@ -135,6 +136,8 @@ const RULES = `Rules:
 - Scene: when what the scene is about changes (talk becomes filming, a call ends, they go out), scene.set summary with one current line; the old one stops being shown after 30 story minutes.
 - Looks: char.set appearance is for lasting looks only (hair, makeup, what is visible on them). Momentary states (erect, flushed, out of breath) go in posture or mood, and are dropped when they pass. When the story says someone is erect or hard, their arousal must be at least 50: raise it with meter.add if it is lower.
 - Standing permissions: when someone gives another a lasting, blanket permission ("you can photograph me whenever you want", "use my car anytime"), record it once as fact.add with tags:["permission"], saying who may do what, without asking or with what notice, and any limits. Check KNOWN FACTS first; a one-time yes is not a standing permission.
+- One-occasion rules: a ground rule or plan meant only for now ("for in here", "tonight", "for this shoot") is fact.add with until:"scene" (it ends when they leave this place) or until:"<time>". Only rules said to last ("from now on", "always") are permanent.
+- Changed facts: when something already in KNOWN FACTS changes or is restated with new detail, use fact.change on that id instead of a new fact.add.
 - Facts: fact.add records only what a message states plainly. Do not turn an example, a joke or a number into a fact it did not state ("a ten-dollar sale leaves eight" is not a signup fee).
 - Items: before item.add, check ITEMS: an existing thing that moves is item.move, never a new copy. Use the id in brackets when names repeat.
 - Cameras: photos use photo:true, never on:true; on:true is only for video. Use camera.set when a phone or camera is actually set up, handed over, aimed or started/stopped; starting a camera linked to a project starts that project's recording. Audience numbers (views, followers, subscribers) and sales on a platform with an audience simulation are computed automatically: never record them from the story. privacy.set only from what that person says themselves.
@@ -148,7 +151,64 @@ const RULES = `Rules:
 - If nothing changed, return {"ops":[]}.
 Return ONLY a JSON object: {"ops":[ ... ]}. No commentary.`;
 
-function compactState(s, msgText = '') {
+// v0.49: the tracker gets the operations and rules for the systems a scene touches, not all of
+// them every call. Core ones always go; each group joins when the state or the messages call for it.
+const OP_GROUP = [
+    [/^(camera\.set|project\.|privacy\.set)/, 'media'],
+    [/^(promo\.run|fans?\.|comment\.|business\.|message\.reply|request\.|outlet\.|ads?\.|sale\.record)/, 'fans'],
+    [/^(resident\.|venue\.offer|job\.|service\.use|calendar\.add|news\.add|city\.event)/, 'world'],
+    [/^(travel|gear\.|skill\.practice|timer\.start|task\.do)/, 'gear'],
+];
+const RULE_GROUP = { '- Productions:': 'media', '- Cameras:': 'media', '- Prices:': 'fans', '- Releases ': 'fans', '- Marketing:': 'fans', '- Fans:': 'fans', 'A reply goes only': 'fans' };
+const GROUP_WORDS = {
+    media: /\b(camera|film|filming|record|recording|video|photo|photos|pic|pics|picture|shot|shoot|shooting|tripod|footage|ring light|edit|editing|upload|release|privacy|selfie|lens|rolling)\b/i,
+    fans: /\b(fans?|comments?|inbox|dms?|tipped|tipper|requests?|subscribers?|subs|promo|promote|post|posts|posted|posting|ads?|sales?|sold|price|business|release|upload|uploaded|reply|replies|pin|block|channel|handle|register|registered|platform|followers?)\b/i,
+    world: /\b(jobs?|hire|hired|shift|interview|news|article|paper|market|festival|concert|class|subscribe|book|booked|appointment|service|shop|store|caf[eé]|bar|restaurant|menu|gym|studio|downtown|neighbou?r|town|city)\b/i,
+    gear: /\b(drive|drove|car|gas|fuel|bus|ferry|rideshare|bike|repair|fix|fixed|broke|broken|battery|charge|charging|oven|bake|baking|timer|cook|cooking|practice|practi[cs]ed|lesson|training|garden|watered|watering|herbs?|computer|laptop|pc|server|solder|hike|hiking|workout|weights|yoga)\b/i,
+};
+const groupOfOp = line => { const m = line.match(/^\{"op":"([^"]+)"/); if (!m) return null; for (const [re, g] of OP_GROUP) if (re.test(m[1])) return g; return null; };
+const groupOfRule = line => { for (const [k, g] of Object.entries(RULE_GROUP)) if (line.startsWith(k)) return g; return null; };
+
+/** Which optional groups this call needs: from the messages, and from what is live in the state. */
+export function trackerGroups(s, msgText = '') {
+    const t = String(msgText);
+    const low = t.toLowerCase();
+    const named = list => list.some(n => n && n.length > 2 && low.includes(String(n).toLowerCase()));
+    const g = new Set();
+    const projects = Object.values(s.projects ?? {});
+    const outs = Object.values(s.outlets ?? {});
+    // Fans: from the words, or while a request is accepted and waiting to be delivered.
+    if (GROUP_WORDS.fans.test(t) || named([...Object.values(s.businesses ?? {}), ...outs].map(b => b.name)) || outs.some(o => (o.inbox ?? []).some(m => m.req?.status === 'accepted'))) g.add('fans');
+    // Projects are named, priced and released in money talk too, so fans brings media; and any
+    // unreleased project keeps it (a title can be settled in a line with no camera words).
+    if (g.has('fans') || GROUP_WORDS.media.test(t) || projects.some(p => p.recording || !['released', 'archived'].includes(p.stage)) || Object.values(s.cameras ?? {}).some(c => c.on)) g.add('media');
+    if (GROUP_WORDS.world.test(t) || named(Object.values(s.residents ?? {}).map(r => r.name.split(' ')[0])) || named(Object.values(s.places ?? {}).filter(p => !['room', 'apartment', 'house', 'home'].includes(p.kind)).map(p => p.name))) g.add('world');
+    if (GROUP_WORDS.gear.test(t) || named(Object.values(s.items ?? {}).filter(i => i.gear).map(i => i.name)) || named(Object.values(s.taskDefs ?? {}).map(x => x.name)) || s.timers?.length) g.add('gear');
+    return g;
+}
+
+/** The operation guide and rules for these groups: core lines first (stable), then the rest. */
+export function trackerGuide(groups) {
+    const ops = OP_GUIDE.split('\n'), rules = RULES.split('\n');
+    const pick = (lines, groupOf) => {
+        const core = [], extra = [];
+        let last = null;
+        for (const l of lines) {
+            const g = groupOf(l) ?? (l.startsWith('{') || l.startsWith('- ') ? null : last && l.startsWith('A reply') ? last : null);
+            last = g;
+            if (!g) core.push(l);
+            else if (groups.has(g)) extra.push(l);
+        }
+        return { core, extra };
+    };
+    const o = pick(ops, groupOfOp), r = pick(rules, groupOfRule);
+    const tail = r.core.filter(l => /^(- Do not repeat|- If nothing changed|Return ONLY)/.test(l));
+    const rcore = r.core.filter(l => !tail.includes(l));
+    return { core: `${o.core.join('\n')}\n\n${rcore.join('\n')}`, extra: [...o.extra, ...r.extra].join('\n'), tail: tail.join('\n') };
+}
+
+function compactState(s, msgText = '', groups = null) {
+    const on = g => !groups || groups.has(g);
     const said = String(msgText).toLowerCase();
     const lines = [];
     lines.push(`Time: ${s.clock.now} (${formatLong(s.clock.now)})${s.clock.paused ? ' [clock paused]' : ''}`);
@@ -193,14 +253,30 @@ function compactState(s, msgText = '') {
     const habits = Object.values(s.habits ?? {});
     if (habits.length) lines.push('Habits: ' + habits.map(h => `${s.characters[h.who]?.name}: ${h.what} [${h.id}]`).join('; '));
     const meters = Object.values(s.meterDefs);
-    if (meters.length) lines.push('Meters: ' + meters.map(m => `${m.id} (${m.name}, ${m.min}–${m.max}${m.scope === 'world' ? ', owner "world"' : ''}${m.describe ? `: ${m.describe}` : ''})`).join('; '));
+    // v0.49: meters that share a range and description (a pack's skill meters) are listed once.
+    if (meters.length) {
+        const groups = new Map();
+        for (const m of meters) {
+            const d = m.describe ? (m.describe.length > 110 ? m.describe.slice(0, 107).replace(/\s+\S*$/, '') + '…' : m.describe) : '';
+            const k = `${m.min}–${m.max}${m.scope === 'world' ? ', owner "world"' : ''}${d ? `: ${d}` : ''}`;
+            groups.set(k, [...(groups.get(k) ?? []), m]);
+        }
+        lines.push('Meters: ' + [...groups].map(([k, ms]) => ms.length === 1 ? `${ms[0].id} (${ms[0].name}, ${k})` : `${ms.map(m => m.id).join(', ')} (${k})`).join('; '));
+    }
     const accts = Object.values(s.accounts);
     if (accts.length) lines.push('Accounts: ' + accts.map(a => `${a.name} [${a.id}]`).join('; '));
     const debts = Object.values(s.debts);
     if (debts.length) lines.push('Debts: ' + debts.map(d => `${d.name} [${d.id}]`).join('; '));
     const threads = Object.values(s.threads).filter(t => t.status === 'open');
     if (threads.length) lines.push('Open threads: ' + threads.map(t => `${t.title} [${t.id}]`).join('; '));
-    const facts = Object.values(s.facts).filter(f => !f.keys?.length).slice(-25);
+    // v0.49: the facts these messages touch plus the newest, so a restated fact is caught even
+    // when it is old (before: only the newest 25).
+    const story = Object.values(s.facts).filter(f => !f.keys?.length && factLive(s, f));
+    const msgWords = sigWords(msgText);
+    const touch = f => { let h = 0; for (const w of sigWords(f.text)) if (msgWords.has(w)) h++; return h; };
+    const newest = story.slice(-15);
+    const related = story.filter(f => !newest.includes(f)).map(f => [f, touch(f)]).filter(([, h]) => h >= 2).sort((a, b) => b[1] - a[1]).slice(0, 15).map(([f]) => f);
+    const facts = [...related, ...newest];
     if (facts.length) lines.push('KNOWN FACTS: ' + facts.map(f => `${f.text} [${f.id}]`).join(' | '));
     const deals = Object.values(s.deals ?? {}).filter(d => !d.closed);
     if (deals.length) {
@@ -216,28 +292,28 @@ function compactState(s, msgText = '') {
     if (cyc.length) lines.push('Cycles: ' + cyc.map(c => `${c.name} [${c.id}] of ${s.characters[c.owner]?.name}`).join('; '));
     if (s.timers?.length) lines.push('Timers running: ' + s.timers.map(t => `${t.what} (until ${String(t.until).slice(11, 16)})`).join('; '));
     const tasks = Object.values(s.taskDefs ?? {});
-    if (tasks.length) lines.push('Skilled jobs (task.do): ' + tasks.map(t => `${t.id}: ${t.name} (${t.skill})`).join(' | '));
+    if (tasks.length && on('gear')) lines.push('Skilled jobs (task.do): ' + tasks.map(t => `${t.id}: ${t.name} (${t.skill})`).join(' | '));
     const geared = Object.values(s.items ?? {}).filter(i => i.gear && s.gearDefs?.[i.gear.profile]);
-    if (geared.length) lines.push('Gear and its parts: ' + geared.map(i => `${i.name}: ${s.gearDefs[i.gear.profile].parts.map(p => p.id).join(', ')}`).join(' | '));
+    if (geared.length && on('gear')) lines.push('Gear and its parts: ' + geared.map(i => `${i.name}: ${s.gearDefs[i.gear.profile].parts.map(p => p.id).join(', ')}`).join(' | '));
     if (s.macroDefs?.length) lines.push('Happenings (use {"op":"macro","id":...} with the listed fields): ' + s.macroDefs.map(m => `${m.id}${m.params?.length ? ` (${m.params.join(', ')})` : ''}: ${m.describe}`).join(' | '));
     const outs = Object.values(s.outlets ?? {});
     if (outs.length) lines.push('Platforms: ' + outs.map(o => `${o.name} [${o.id}] ${o.registered ? `registered${o.handle ? ` as ${o.handle}` : ''}` : 'not registered'}; ${Object.entries(o.metrics).map(([k, v]) => `${k}=${v}`).join(', ')}${o.audience?.subPriceCents ? `; subscription ${(o.audience.subPriceCents / 100).toFixed(2)}/month` : ''}${o.autoPromote?.length ? `; posting agent running on ${o.autoPromote.join(', ')}` : ''}${o.marketing?.ads?.length ? `; paid ads ${o.ads?.on ? 'ON' : 'off'} (options: ${o.marketing.ads.map(x => `${x.id} ${(x.costCents / 100).toFixed(2)}`).join(', ')}${o.ads?.auto?.length ? `; automatic: ${o.ads.auto.join(', ')}` : ''})` : ''}`).join(' | '));
     const fans = fanStateLine(s);
-    if (fans) lines.push(fans);
+    if (fans && on('fans')) lines.push(fans);
     const shops = Object.values(s.businesses ?? {});
-    if (shops.length) lines.push('Businesses: ' + shops.map(b => `${b.name} [${b.id}]${b.handle ? ` ${b.handle}` : ''}${b.person ? ` (${b.person})` : ''}${b.perks?.some(p => p.uses > 0) ? `; perks: ${b.perks.filter(p => p.uses > 0).map(p => p.text).join(', ')}` : ''}`).join(' | '));
+    if (shops.length && on('fans')) lines.push('Businesses: ' + shops.map(b => `${b.name} [${b.id}]${b.handle ? ` ${b.handle}` : ''}${b.person ? ` (${b.person})` : ''}${b.perks?.some(p => p.uses > 0) ? `; perks: ${b.perks.filter(p => p.uses > 0).map(p => p.text).join(', ')}` : ''}`).join(' | '));
     const jobs = Object.values(s.jobs ?? {});
-    if (jobs.length) lines.push('Jobs: ' + jobs.map(j => `${j.title} [${j.id}]${j.place ? ` at ${s.places[j.place]?.name}` : ''} $${(j.payCents / 100).toFixed(2)}/h${j.open ? '' : ' (closed)'}`).join(' | '));
+    if (jobs.length && on('world')) lines.push('Jobs: ' + jobs.map(j => `${j.title} [${j.id}]${j.place ? ` at ${s.places[j.place]?.name}` : ''} $${(j.payCents / 100).toFixed(2)}/h${j.open ? '' : ' (closed)'}`).join(' | '));
     const emp = Object.entries(s.employment ?? {}).flatMap(([who, l]) => l.map(e => `${s.characters[who]?.name}: ${s.jobs?.[e.job]?.title} [${e.job}]`));
     if (emp.length) lines.push('Employed: ' + emp.join(' | '));
     const cal = calendarIndex(s);
-    if (cal) lines.push('City events: ' + cal);
+    if (cal && on('world')) lines.push('City events: ' + cal);
     const svc = serviceIndex(s);
-    if (svc.length) lines.push('Sites and businesses anyone in the city can use (service.use with these names): ' + svc.join(' | '));
-    if (Object.keys(s.residents ?? {}).length) lines.push('Residents of the city (use these exact names; a resident who enters the scene is also char.add): ' + residentIndex(s));
+    if (svc.length && on('world')) lines.push('Sites and businesses anyone in the city can use (service.use with these names): ' + svc.join(' | '));
+    if (Object.keys(s.residents ?? {}).length && on('world')) lines.push('Residents of the city (use these exact names; a resident who enters the scene is also char.add): ' + residentIndex(s));
     if (s.worldAhead?.length) lines.push(`Already settled later in ${s.campaign?.world?.title ?? 'this world'} by other stories (do not contradict; these have not happened yet here): ` + s.worldAhead.slice(0, 10).map(a => `${a.at.slice(0, 16).replace('T', ' ')} ${a.text}`).join(' | '));
     const projs = Object.values(s.projects ?? {}).filter(p => p.stage !== 'archived');
-    if (projs.length) lines.push('Projects: ' + projs.map(p => `${p.title} [${p.id}] ${p.stage}${p.release ? ` (${p.release.access === 'subscribers' ? 'for subscribers' : 'pay-per-view'})` : ''}${p.recording ? ' RECORDING' : ''}${p.deal ? ` release-deal=${p.deal}` : ''}${p.script ? ` script: ${p.script.slice(0, 300)}` : ''}`).join(' | '));
+    if (projs.length && (on('media') || on('fans') || projs.some(p => p.recording))) lines.push('Projects: ' + projs.map(p => `${p.title} [${p.id}] ${p.stage}${p.release ? ` (${p.release.access === 'subscribers' ? 'for subscribers' : 'pay-per-view'})` : ''}${p.recording ? ' RECORDING' : ''}${p.deal ? ` release-deal=${p.deal}` : ''}${p.script ? ` script: ${p.script.slice(0, 300)}` : ''}`).join(' | '));
     const lims = Object.values(s.limits ?? {});
     if (lims.length) lines.push('Limits: ' + lims.map(l => `${s.characters[l.who]?.name}: ${l.text}`).join(' | '));
     const events = Object.values(s.schedule).filter(e => e.status === 'pending' || e.status === 'due');
@@ -246,9 +322,12 @@ function compactState(s, msgText = '') {
 }
 
 export function buildExtractionPrompt(s, messages, { campaignNotes = '', alreadyRecorded = [] } = {}) {
-    const systemPrompt = `You are a meticulous continuity tracker for a roleplay story. You read the latest messages and output the state changes they establish, as JSON.\n\n${OP_GUIDE}\n\n${RULES}${campaignNotes ? `\n\nCampaign-specific guidance:\n${campaignNotes}` : ''}`;
     const convo = messages.map(m => `### ${m.name}${m.is_user ? ' (player)' : ''}:\n${String(m.mes).slice(0, 6000)}`).join('\n\n');
-    const prompt = `STATE:\n${compactState(s, convo)}\n\n${alreadyRecorded.length ? `ALREADY RECORDED (from buttons, do not repeat):\n${alreadyRecorded.map(o => JSON.stringify(o)).join('\n')}\n\n` : ''}MESSAGES:\n${convo}\n\nOutput the JSON object now.`;
+    const groups = trackerGroups(s, convo);
+    const guide = trackerGuide(groups);
+    // Stable text first (core guide, campaign notes), so providers that cache prompt prefixes can.
+    const systemPrompt = `You are a meticulous continuity tracker for a roleplay story. You read the latest messages and output the state changes they establish, as JSON.\n\n${guide.core}${campaignNotes ? `\n\nCampaign-specific guidance:\n${campaignNotes}` : ''}${guide.extra ? `\n\nAlso for this scene:\n${guide.extra}` : ''}\n\n${guide.tail}`;
+    const prompt = `STATE:\n${compactState(s, convo, groups)}\n\n${alreadyRecorded.length ? `ALREADY RECORDED (from buttons, do not repeat):\n${alreadyRecorded.map(o => JSON.stringify(o)).join('\n')}\n\n` : ''}MESSAGES:\n${convo}\n\nOutput the JSON object now.`;
     return { systemPrompt, prompt };
 }
 

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.49.0 (2026-12-18)
+Audit release: the right facts reach the story model, in fewer characters, and the tracker prompt is about 17% smaller on average (25% in quiet scenes).
+- Relevance: shared words count by how rare they are across the story's facts and memories, and words in the newest message count 1.5×.
+- Trigger keys: generic words and keys carried by more than 4% of keyed facts are ignored. A fact whose keys hit ranks higher instead of every keyed fact getting the same bonus.
+- The 12 most relevant facts now rank with open threads (priority 2); the rest stay low. Character traits, relationships, memories, money and objects in the room moved up to priority 2; the city calendar and public sites moved down to 3.
+- Packing works one priority level at a time from the lowest, dropping low sections whole before trimming more important ones. Before, a busy story could cut its facts to two lines while keeping three lines of every city listing.
+- Shorter fact labels: none when everyone present knows a fact; `*` with one key line for what only the AI-played character knows. "Name (private) — " becomes "Name — ".
+- The tracker restating a fact in nearly the same words updates the old fact to the newer wording instead of adding a copy. It sees the facts the messages touch as well as the newest, and is told to use fact.change for changed facts.
+- `fact.add` takes `until`: "scene" (ends when the scene moves to another place) or a time. The tracker uses it for one-occasion rules ("for in here", "tonight").
+- The tracker prompt carries only the operation groups and rules a scene needs (cameras and projects, fans and business, city, gear and travel), chosen from the messages and from what is live in the state; the stable core comes first so prompt caching can work. Meters that share a description are listed once.
+- Update rules and buttons also updates the trigger words of starting facts.
+- Fix: `fact.add` could leave a half-written fact when its zone was invalid.
+- Fix: an import cycle (residents → city life → history → operations) crashed any tool that loaded the tracker module first. `hash` moved to its own module; a test now loads every pure module on its own.
+
 ## 0.48.0 (2026-12-18)
 - Standing permissions. A lasting permission one person gives another ("photograph me whenever you want") gets its own prompt section that is never cut for space, and the AI is told the holder may act on it on their own initiative, within its terms. Before, such a permission was an ordinary fact and was often cut once the scene moved on.
 - The tracker records new standing permissions with `tags: ["permission"]`. Facts saved before this release are recognized by their wording.

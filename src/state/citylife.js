@@ -10,7 +10,7 @@
 // a short renovation now and then (and say so in their hours).
 
 import { addMinutes, diffMinutes, toMs } from '../clock.js';
-import { hash } from './history.js';
+import { hash } from './hash.js';
 import { fail } from './model.js';
 
 const rnd = key => parseInt(hash(String(key)), 36) / 2 ** 53;

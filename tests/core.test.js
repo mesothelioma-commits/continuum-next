@@ -94,7 +94,8 @@ test('player-only facts stay out of the prompt', () => {
     assert.doesNotMatch(t, /lost his job/);
     assert.match(t, /Rent is due/);
     applyOp(s, { op: 'fact.reveal', fact: 'sam-secretly-lost-his-job', to: ['Robin'] });
-    assert.match(renderPrompt(s).text, /Robin Hale knows\) Sam secretly lost his job/);
+    // Revealed to everyone in the scene: no label needed (v0.49).
+    assert.match(renderPrompt(s).text, /\n- Sam secretly lost his job/);
 });
 
 test('history: swipes and deletions change state with no bookkeeping', () => {
@@ -245,4 +246,46 @@ test('standing permissions are always shown, apart from other facts', () => {
     assert.match(t, /Standing permissions:[\s\S]*borrow the bike[\s\S]*standing permission to photograph/);
     assert.match(t, /on their own initiative/);
     assert.equal((t.match(/borrow the bike/g) || []).length, 1, 'not repeated under facts');
+});
+
+test('fact labels are short: a key for secrets, nothing for shared facts', () => {
+    const s = buildBase({ format: CAMPAIGN_FORMAT, id: 'label-test', title: 'A', version: '1.0.0', start: { time: '2026-10-05T09:00', ops: [
+        { op: 'char.add', name: 'Robin Hale' }, { op: 'char.add', name: 'Sam Carter', player: true },
+        { op: 'fact.add', text: 'Robin Hale (private) — hands: personal favorite', knownBy: ['Robin'] },
+        { op: 'fact.add', text: 'They share the rent', knownBy: ['Robin', 'Sam'] }] } });
+    const t = renderPrompt(s).text;
+    assert.match(t, /\(\* = only Robin knows; Sam does not\)/);
+    assert.match(t, /- \* Robin — hands: personal favorite/);
+    assert.match(t, /\n- They share the rent/);
+    assert.doesNotMatch(t, /knows\) /);
+});
+
+test('trigger keys shared by too many facts are ignored; rare words count more', async () => {
+    const { usefulKeys, rarityOf, relevance } = await import('../src/render.js');
+    const facts = Array.from({ length: 30 }, (_, i) => ({ keys: ['favorite', `topic${i}`] }));
+    const useful = usefulKeys(facts);
+    assert.equal(useful('favorite'), false);
+    assert.equal(useful('topic3'), true);
+    assert.equal(useful('back'), false, 'generic word');
+    const texts = ['the morning tripod', 'morning coffee', 'morning run', 'morning rain'];
+    const focus = { words: new Map([['morning', 1], ['tripod', 1]]), names: [], rarity: rarityOf(texts) };
+    assert.ok(relevance('tripod on the balcony', focus) > relevance('morning on the balcony', focus));
+});
+
+test('a restated fact updates the old one; one-scene rules end with the scene', () => {
+    const s = buildBase({ format: CAMPAIGN_FORMAT, id: 'twin-test', title: 'A', version: '1.0.0', start: { time: '2026-10-05T09:00', ops: [
+        { op: 'char.add', name: 'Robin Hale' }, { op: 'char.add', name: 'Sam Carter', player: true },
+        { op: 'place.add', name: 'Bathroom', kind: 'room' }, { op: 'place.add', name: 'Kitchen', kind: 'room' }, { op: 'scene.set', location: 'Bathroom' }] } });
+    assert.ok(applyOp(s, { op: 'fact.add', text: 'Robin is ordering the full breakfast with chips on the side and a coffee.', knownBy: 'all' }, { src: 'model' }).ok);
+    const r = applyOp(s, { op: 'fact.add', text: 'Robin ordered the full breakfast with chips and a coffee.', knownBy: 'all' }, { src: 'model' });
+    assert.ok(r.ok);
+    assert.equal(Object.values(s.facts).filter(f => /breakfast/.test(f.text)).length, 1);
+    assert.match(Object.values(s.facts).find(f => /breakfast/.test(f.text)).text, /Robin ordered/);
+    assert.ok(applyOp(s, { op: 'fact.add', text: 'Ground rules for in here: no camera.', knownBy: ['Robin', 'Sam'], until: 'scene' }, { src: 'model' }).ok);
+    assert.match(renderPrompt(s).text, /no camera/);
+    applyOp(s, { op: 'scene.set', location: 'Kitchen' });
+    assert.doesNotMatch(renderPrompt(s).text, /no camera/);
+    assert.equal(applyOp(s, { op: 'fact.add', text: 'x y', until: 'someday' }).ok, false);
+    assert.equal(applyOp(s, { op: 'fact.add', text: 'zone test', zone: 'elbow' }).ok, false);
+    assert.ok(!Object.values(s.facts).some(f => f.text === 'zone test'), 'a refused fact leaves nothing behind');
 });

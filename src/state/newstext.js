@@ -5,7 +5,7 @@
 // prompt, reading the answer, and putting the one-line ledes into the state for the prompt.
 
 import { addMinutes, toMs } from '../clock.js';
-import { hash } from './history.js';
+import { hash } from './hash.js';
 
 const DAY = 864e5;
 

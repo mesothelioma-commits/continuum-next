@@ -137,11 +137,12 @@ The tracker never sees its own earlier mistakes as fact. Refused ops stay out of
 
 ## Rendering: from state to prompt
 
-`renderPrompt(state, { budget, recentText })` in `src/render.js`:
+`renderPrompt(state, { budget, recentText, latestText })` in `src/render.js`:
 
 1. `sections()` builds labelled sections. Each section has a **priority** (0 = never dropped, such as time and place) and lines.
-2. Lines are ranked by `relevance()` to the recent messages, who is present and where the scene is. Facts, memories and gear lines whose keywords appear in the conversation rise to the top.
-3. `pack()` fits everything into the budget. It trims the least relevant lines first, keeps every list's top lines before dropping any section, and drops whole sections only by priority.
+2. Lines are ranked by `relevance()` to the recent messages, who is present and where the scene is. A shared word counts by how rare it is across the story's facts and memories (`rarityOf`), and words in the newest message count 1.5×. Keyed facts fire only on useful keys: `usefulKeys()` ignores generic words and any key carried by more than 4% of keyed facts. A fact whose keys hit gets a bonus.
+3. The 12 most relevant facts form "Established facts" (priority 2); the rest are "More facts" (priority 4). Facts known only to the one AI-played character are marked `*`, explained once in a key line; facts everyone present knows carry no label.
+4. `pack()` fits everything into the budget, one priority level at a time from the lowest: it trims that level's lists to their three most relevant lines, and at levels 3 and below then drops its sections whole, before touching anything more important. A last pass trims the remaining levels to one line and drops sections, never priority 0.
 
 `src/inject.js` puts the result in SillyTavern's extension prompt slot `continuum-next`. Reply-style guidance and the scene focus note go in `continuum-next-style`. The budget is 15% of the model's context by default, between 2,000 and 16,000 characters.
 

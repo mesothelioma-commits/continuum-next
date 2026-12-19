@@ -110,6 +110,7 @@ These all happened while building this project, and each one shipped before it w
 | Mistake | What happened | Avoid it by |
 |---|---|---|
 | Everyday trigger words | "split", "run" and "lift" made the fitness pack fire on "split the rent", "run out of milk" and "lift her bag" | Use specific phrases; test against ordinary sentences |
+| Keys built from answers | A converter keyed 300 profile facts by their values ("favorite", "high", "essential"), so dozens fired on any line and the useful facts were crowded out | Key a fact by its topic; check the most common keys in the build output |
 | A passive prompt line | Habits were tracked for weeks but never came up in stories | Say when and where it is due and what the person would normally do |
 | Stating the wrong status | A sentence said an event was "due" when it was still "pending", so a rule never fired | Check status values in the code; test the rule at the starting time |
 | Duplicating existing data | A new "lifting" habit duplicated an existing "moderate weights" one | Search the campaign for what already exists before adding |

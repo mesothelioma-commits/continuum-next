@@ -8,7 +8,7 @@
 // Everything is seeded by ids, so a chat replays exactly.
 
 import { addMinutes, diffMinutes } from '../clock.js';
-import { hash } from './history.js';
+import { hash } from './hash.js';
 import { charId, fail, lookup, newId } from './model.js';
 
 const rnd = key => parseInt(hash(String(key)), 36) / 2 ** 53;

@@ -8,7 +8,7 @@
 //
 // Pure functions only: reading and writing the file is in ../worldsync.js.
 
-import { hash } from './history.js';
+import { hash } from './hash.js';
 import { lookup } from './model.js';
 import { residentId } from './residents.js';
 import { toMs } from '../clock.js';

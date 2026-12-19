@@ -8,7 +8,7 @@
 // automatically on every release. Deterministic: seeded by ids and times, replays exactly.
 
 import { addMinutes, diffMinutes } from '../clock.js';
-import { hash } from './history.js';
+import { hash } from './hash.js';
 import { fail, lookup } from './model.js';
 
 const DEFAULT_SITE = { reach: 1, follow: 1, sub: 1, buy: 1, fatigue: 1 };

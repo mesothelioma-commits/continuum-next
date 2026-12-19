@@ -11,7 +11,7 @@
 // what is bare in shot, and privacy conflicts. Recording logs what each take captured.
 
 import { addMinutes, diffMinutes, formatClock, formatLong } from '../clock.js';
-import { hash } from './history.js';
+import { hash } from './hash.js';
 import { charId, fail, lookup, newId, placeId, playerId } from './model.js';
 import { exposure, lightAt } from './physical.js';
 import { engagement, fanComments, retention, simulateFans } from './fans.js';

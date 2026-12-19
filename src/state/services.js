@@ -13,7 +13,7 @@
 //   request from a local who writes under their real name (from the chat's localFansFrom on).
 
 import { addMinutes, diffMinutes, toMs } from '../clock.js';
-import { hash } from './history.js';
+import { hash } from './hash.js';
 import { charId, fail, lookup, newId } from './model.js';
 
 export const USE_ACTIONS = ['subscribe', 'unsubscribe', 'buy', 'tip', 'message', 'request', 'book'];

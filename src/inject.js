@@ -50,7 +50,8 @@ export function buildInjection(chatOverride = null) {
     const tail = chat.filter(x => !offStory(x)).slice(-2);
     const playerMsg = [...tail].reverse().find(x => x.is_user)?.mes ?? '';
     const anticipated = anticipate(d.state, playerMsg);
-    const r = renderPrompt(d.state, { budget, recentText, chapters, anticipate: anticipated });
+    const latestText = chat.filter(x => !offStory(x)).slice(-1)[0]?.mes ?? '';
+    const r = renderPrompt(d.state, { budget, recentText, latestText, chapters, anticipate: anticipated });
     const notes = m.campaign?.promptNotes ? `\n\n${m.campaign.promptNotes}` : '';
     // A chat continued from an earlier one: the handoff goes first until the first exchange is done.
     const handoff = handoffText(m.handoff);

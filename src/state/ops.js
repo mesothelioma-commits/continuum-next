@@ -4,6 +4,7 @@
 
 import { addMinutes, diffMinutes, isTime, normalize } from '../clock.js';
 import { charId, fail, itemId, lookup, newId, normName, placeId, relKey } from './model.js';
+import { sigWords } from './words.js';
 import { test as conditionHolds } from '../rules.js';
 import { PRODUCTION_MODEL_OPS, PRODUCTION_OPS, settleOutlets } from './production.js';
 import { BODY_MODEL_OPS, BODY_OPS, UPKEEP_OPS, expireMarks, offscreenUpkeep } from './body.js';
@@ -452,16 +453,29 @@ export const OPS = {
         // Relationship values live on a -100..100 scale (0..100 for most positive traits).
         r.values[k] = Math.max(-100, Math.min(100, (r.values[k] ?? 0) + num(op.delta, 'delta', { min: -200, max: 200 })));
     },
-    'fact.add'(s, op) {
+    'fact.add'(s, op, ctx = {}) {
         const t = text(op.text, 'text', { max: 1500 });
         if (Object.values(s.facts).some(f => f.text.toLowerCase() === t.toLowerCase())) fail('That fact is already recorded');
-        const id = op.id && !s.facts[op.id] ? String(op.id) : newId(s.facts, t.slice(0, 40));
-        s.facts[id] = { id, text: t, knownBy: knownBy(s, op.knownBy), at: s.clock.now, tags: Array.isArray(op.tags) ? op.tags.slice(0, 8).map(String) : [], keys: keyList(op.keys) };
-        if (op.about) s.facts[id].about = charId(s, op.about);
-        if (op.zone) {
-            if (op.zone !== 'any' && !ZONES.includes(op.zone)) fail(`zone must be any or one of: ${ZONES.join(', ')}`);
-            s.facts[id].zone = op.zone;
+        if (op.zone && op.zone !== 'any' && !ZONES.includes(op.zone)) fail(`zone must be any or one of: ${ZONES.join(', ')}`);
+        const until = op.until === undefined || op.until === null ? null : op.until === 'scene' ? 'scene' : isTime(op.until) ? normalize(op.until) : fail('until must be "scene" or a time');
+        const kb = knownBy(s, op.knownBy);
+        // v0.49: the tracker restating a fact it already has (nearly the same words) updates
+        // that fact to the newer wording instead of adding a second copy.
+        if (ctx.src === 'model' && !until) {
+            const twin = nearTwin(s, t);
+            if (twin) {
+                twin.text = t; twin.at = s.clock.now;
+                if (!twin.knownBy.includes('all')) twin.knownBy = kb.includes('all') ? ['all'] : [...new Set([...twin.knownBy, ...kb])];
+                return twin.id;
+            }
         }
+        const id = op.id && !s.facts[op.id] ? String(op.id) : newId(s.facts, t.slice(0, 40));
+        s.facts[id] = { id, text: t, knownBy: kb, at: s.clock.now, tags: Array.isArray(op.tags) ? op.tags.slice(0, 8).map(String) : [], keys: keyList(op.keys) };
+        if (op.about) s.facts[id].about = charId(s, op.about);
+        if (op.zone) s.facts[id].zone = op.zone;
+        // v0.49: a rule for one occasion ends with the scene (they leave this place) or at a time.
+        if (until === 'scene') { s.facts[id].until = 'scene'; s.facts[id].scene = s.scene.location ?? null; }
+        else if (until) s.facts[id].until = until;
         return id;
     },
     'fact.reveal'(s, op) {
@@ -677,6 +691,27 @@ function knownBy(s, v) {
 }
 
 /** Ops the extraction model is allowed to emit. Everything else is user/campaign only. */
+/** A recorded fact with nearly the same words (same story detail restated), or null. */
+export function nearTwin(s, t) {
+    const a = sigWords(t);
+    if (a.size < 6) return null;
+    for (const f of Object.values(s.facts)) {
+        const b = sigWords(f.text);
+        if (b.size < 6) continue;
+        let h = 0;
+        for (const w of a) if (b.has(w)) h++;
+        if (h / (a.size + b.size - h) >= 0.5 && h / Math.min(a.size, b.size) >= 0.75) return f;
+    }
+    return null;
+}
+
+/** Is a fact still in force? Facts for one occasion end with their scene or at their time. */
+export function factLive(s, f) {
+    if (!f.until) return true;
+    if (f.until === 'scene') return (s.scene.location ?? null) === f.scene;
+    return diffMinutes(f.until, s.clock.now) < 0;
+}
+
 export const MODEL_OPS = new Set([
     'clock.advance', 'clock.set', 'weather.set',
     'scene.set', 'place.add', 'place.set',
