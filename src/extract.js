@@ -9,6 +9,7 @@ import { calendarIndex } from './state/calendar.js';
 import { addMinutes, diffMinutes, formatLong } from './clock.js';
 import { MODEL_OPS, factLive } from './state/ops.js';
 import { sigWords } from './state/words.js';
+import { statusText } from './state/bonds.js';
 import { fanStateLine } from './state/fans.js';
 import { charId } from './state/model.js';
 
@@ -31,6 +32,7 @@ const OP_GUIDE = `Allowed operations (use names or ids exactly as listed in STAT
 {"op":"belief.confirm","belief":"id"}   it turns out true and they now know   {"op":"belief.drop","belief":"id"}   they find out it was wrong, or let it go
 {"op":"fact.change","fact":"fact-id","text":"new version","toldTo":["Name"]}   a known fact changed; only toldTo learn it (others keep the old version)
 {"op":"rel.status","between":["A","B"],"status":"...","because":"...","declared":true}   their relationship status changes (one step at a time, only when both clearly choose it; declared:true when both state it outright, e.g. "we're a couple", which may skip steps)
+{"op":"rel.keep","between":["A","B"],"status":"best friends","keep":false,"because":"..."}   a status that stays underneath (listed with "+" in Milestones) itself ends, e.g. the friendship breaks; keep:true if it comes back
 {"op":"milestone.add","between":["A","B"],"what":"first kiss on camera"}   a meaningful first between two people actually happened
 {"op":"drive.shift","who":"Name","drive":"id","delta":-40,"why":"..."}   a drive is fed (negative, e.g. a long cuddle feeds closeness) or stirred up (positive)
 {"op":"camera.set","camera":"Robin's phone","place":"Place"|"holder":"Name","target":"Name","shot":"wide|medium|close|selfie","project":"id","on":true}   a camera is set up, picked up, aimed, started recording video (on true) or stopped (on false)
@@ -245,7 +247,7 @@ function compactState(s, msgText = '', groups = null) {
     const priv = Object.entries(s.privacy ?? {});
     if (priv.length) lines.push('Camera privacy: ' + priv.map(([w, r]) => `${s.characters[w]?.name}: ${Object.entries(r).map(([k, v]) => `${k} ${v}`).join(', ')}`).join('; '));
     const bonds = Object.values(s.bonds ?? {});
-    if (bonds.length || s.bondConfig?.track?.length) lines.push('Milestones: ' + bonds.map(p => `${s.characters[p.a]?.name} & ${s.characters[p.b]?.name}: status "${p.status || 'none'}"; firsts: ${p.firsts.map(f => f.what).join(', ') || 'none'}`).join(' | ') + (s.bondConfig?.track?.length ? ` (status track: ${s.bondConfig.track.join(' → ')})` : '') + (s.bondConfig?.watch?.length ? ` (firsts to watch for: ${s.bondConfig.watch.join(', ')})` : ''));
+    if (bonds.length || s.bondConfig?.track?.length) lines.push('Milestones: ' + bonds.map(p => `${s.characters[p.a]?.name} & ${s.characters[p.b]?.name}: status "${p.status ? statusText(s, p) : 'none'}"; firsts: ${p.firsts.map(f => f.what).join(', ') || 'none'}`).join(' | ') + (s.bondConfig?.track?.length ? ` (status track: ${s.bondConfig.track.join(' → ')})` : '') + (s.bondConfig?.watch?.length ? ` (firsts to watch for: ${s.bondConfig.watch.join(', ')})` : ''));
     const drv = Object.entries(s.drives ?? {}).flatMap(([who, all]) => Object.values(all).map(d => `${s.characters[who]?.name}: ${d.id} ${Math.round(d.level)}`));
     if (drv.length) lines.push('Drives: ' + drv.join('; '));
     const beliefs = Object.values(s.beliefs ?? {});

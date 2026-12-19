@@ -13,6 +13,7 @@ import { addMinutes, diffMinutes, normalize, toMs } from './clock.js';
 import { applyOp, dealStatus } from './state/ops.js';
 import { cycleDay, cyclePhase } from './state/body.js';
 import { lookup } from './state/model.js';
+import { statusesOf } from './state/bonds.js';
 
 const MAX_LOG = 60;
 
@@ -156,7 +157,8 @@ export function test(s, c, owner = null) {
         if (c.bond) {
             const [a, b2] = [].concat(c.bond.between ?? []).map(x => charRef(s, x, owner));
             const p = a && b2 ? s.bonds?.[[a, b2].sort().join('+')] : null;
-            return !!p && [].concat(c.bond.status ?? []).map(x => String(x).toLowerCase()).includes(String(p.status ?? '').toLowerCase());
+            const held = statusesOf(s, p).map(x => x.toLowerCase());
+            return !!p && [].concat(c.bond.status ?? []).some(x => held.includes(String(x).toLowerCase()));
         }
         if (c.rel) {
             const from = charRef(s, c.rel.from, owner), to = charRef(s, c.rel.to, owner);

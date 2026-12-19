@@ -1,6 +1,6 @@
 # Operation reference
 
-Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.49.0). Do not edit by hand: change the code or its doc comments and regenerate.
+Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.50.0). Do not edit by hand: change the code or its doc comments and regenerate.
 
 Every change to the story state is an **op**: a JSON object with an `"op"` name and fields. Campaigns, packs, buttons, hand edits and the AI tracker all send ops, and `applyOp` in `src/state/ops.js` validates each one before it changes anything. See [ARCHITECTURE.md](ARCHITECTURE.md) for how ops flow, and [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) for worked examples of most of them.
 
@@ -9,7 +9,7 @@ Columns:
 - **AI may send**: whether the tracking model may propose it. Ops marked "no" are for campaigns, packs, buttons and hand edits only; the tracker's proposals of them are refused.
 - **Guide**: whether [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) has an example.
 
-152 ops in 21 modules; 110 may be sent by the AI tracker.
+153 ops in 21 modules; 111 may be sent by the AI tracker.
 
 ## `src/state/ops.js`
 
@@ -92,8 +92,9 @@ Columns:
 
 | Op | Fields | AI may send | Guide | What it does |
 |---|---|---|---|---|
-| `milestone.config` | `track`, `watch`, `aliases` | no | yes | Campaign or hand: the status track and the firsts the tracker should watch for. |
+| `milestone.config` | `track`, `keep`, `watch`, `aliases` | no | yes | Campaign or hand: the status track and the firsts the tracker should watch for. |
 | `rel.status` | `status`, `because`, `declared`, `since` | yes | yes |  |
+| `rel.keep` | `status`, `keep`, `because` | yes | yes | v0.50: a kept status ends (or comes back) on its own, e.g. the friendship itself ends. |
 | `milestone.add` | `what`, `before`, `at`, `when` | yes | yes |  |
 | `milestone.remove` | `what` | no | — |  |
 | `drive.set` | `who`, `drive`, `name`, `remove`, `level`, `grow`, `floor`, `act` | no | yes | Campaign or hand: define a drive. |

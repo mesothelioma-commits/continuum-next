@@ -90,3 +90,38 @@ test('a status has other names, and rules can test it', async () => {
     assert.ok(!applyOp(s, { op: 'rel.status', between: ['Robin', 'Sam'], status: 'FWB', because: 'x' }, { src: 'model' }).ok, 'same status again is refused');
     assert.match(applyOp(s, { op: 'rel.status', between: ['Robin', 'Sam'], status: 'soulmates', because: 'x' }, { src: 'model' }).reason, /Status must be one of/);
 });
+
+test('kept statuses stay under later ones; rules and the prompt see both; rel.keep drops one', async () => {
+    const { buildBase } = await import('../src/campaign.js');
+    const { activeNotes, runRules } = await import('../src/rules.js');
+    const { statusText } = await import('../src/state/bonds.js');
+    const s = buildBase({ format: 'continuum-next/campaign@1', id: 'keep-test', title: 'A', version: '1.0.0',
+        rules: [{ id: 'bf', title: 'BF', when: { bond: { between: ['Robin', 'Sam'], status: 'best friends' } }, note: 'They are best friends.' }],
+        start: { time: '2026-10-05T09:00', ops: [
+            { op: 'place.add', name: 'Kitchen', kind: 'room' },
+            { op: 'char.add', name: 'Robin Hale', location: 'Kitchen' }, { op: 'char.add', name: 'Sam Carter', location: 'Kitchen' }, { op: 'scene.set', location: 'Kitchen' },
+            { op: 'milestone.config', track: ['best friends', 'friends with benefits', 'dating', 'ended'], keep: ['best friends'] },
+            { op: 'rel.status', between: ['Robin', 'Sam'], status: 'best friends', since: null }] } });
+    assert.ok(applyOp(s, { op: 'rel.status', between: ['Robin', 'Sam'], status: 'friends with benefits', because: 'they agreed' }, { src: 'model' }).ok);
+    const p = Object.values(s.bonds)[0];
+    assert.equal(statusText(s, p), 'best friends + friends with benefits');
+    runRules(s);
+    assert.deepEqual(activeNotes(s), ['They are best friends.'], 'the kept status still counts for rules');
+    assert.match(renderPrompt(s).text, /status: best friends \+ friends with benefits/);
+    assert.ok(applyOp(s, { op: 'rel.status', between: ['Robin', 'Sam'], status: 'ended', because: 'they stopped' }, { src: 'model' }).ok);
+    assert.equal(statusText(s, p), 'ended (still best friends)');
+    assert.equal(applyOp(s, { op: 'rel.keep', between: ['Robin', 'Sam'], status: 'best friends', keep: false }, { src: 'model' }).ok, false, 'model needs a because');
+    assert.ok(applyOp(s, { op: 'rel.keep', between: ['Robin', 'Sam'], status: 'best friends', keep: false, because: 'a falling-out' }, { src: 'model' }).ok);
+    assert.equal(statusText(s, p), 'ended');
+    assert.equal(applyOp(s, { op: 'rel.keep', between: ['Robin', 'Sam'], status: 'dating', keep: false }).ok, false, 'only kept statuses');
+});
+
+test('"friends" is not an ending: the tracker cannot skip steps to a friends status', async () => {
+    const { buildBase } = await import('../src/campaign.js');
+    const s = buildBase({ format: 'continuum-next/campaign@1', id: 'end-test', title: 'A', version: '1.0.0', start: { time: '2026-10-05T09:00', ops: [
+        { op: 'char.add', name: 'Robin Hale' }, { op: 'char.add', name: 'Sam Carter' },
+        { op: 'milestone.config', track: ['strangers', 'acquaintances', 'close friends', 'ended'] },
+        { op: 'rel.status', between: ['Robin', 'Sam'], status: 'strangers', since: null }] } });
+    assert.match(applyOp(s, { op: 'rel.status', between: ['Robin', 'Sam'], status: 'close friends', because: 'x' }, { src: 'model' }).reason, /Too big a step/);
+    assert.ok(applyOp(s, { op: 'rel.status', between: ['Robin', 'Sam'], status: 'ended', because: 'x' }, { src: 'model' }).ok);
+});

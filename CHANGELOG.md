@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.50.0 (2026-12-18)
+- A pair can hold several statuses. `milestone.config` takes `keep`: statuses that stay once reached (e.g. "best friends"), shown first: "best friends + friends with benefits", or "ended (still best friends)". Rules testing for a kept status still match. New op `rel.keep` drops a kept status (or brings it back); the People tab shows kept statuses with a ✕.
+- Fix: a status containing "end" inside a word ("friends") counted as an ending, so the tracker could jump straight to any "friends" status without the one-step check.
+
 ## 0.49.1 (2026-12-18)
 - The next scheduled event within six hours is now the second line of the state block, with the exact minutes left and a note that times said in earlier messages are out of date. A model had a character say "forty minutes" with fourteen left, counting down from a number in the opening message.
 

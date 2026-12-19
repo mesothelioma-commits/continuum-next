@@ -17,6 +17,7 @@ import { test as ruleTest, usesWildcard } from '../rules.js';
 import { buildInjection, buildStyle } from '../inject.js';
 import { CHOICES, PRESETS, applyPreset } from '../style.js';
 import { dealStatus } from '../state/ops.js';
+import { statusesOf } from '../state/bonds.js';
 import { STAGES, outletMoney } from '../state/production.js';
 import { money } from '../render.js';
 import { cyclePhase, marksOn, targetName } from '../state/body.js';
@@ -259,6 +260,7 @@ function bondsBlock(s) {
     return `<h4>Milestones</h4>
       ${pairs.map(p => `<div class="cn-row cn-wrap"><b>${esc(s.characters[p.a]?.name)} & ${esc(s.characters[p.b]?.name)}</b>
         ${track.length ? `<select class="text_pole cn-in" data-op="${attr({ op: 'rel.status', between: [p.a, p.b] })}" data-field="status">${p.status ? '' : '<option value="">— status —</option>'}${track.map(t => `<option${t === p.status ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>` : `<span class="cn-small">${esc(p.status || 'no status')}</span>`}
+        ${(() => { const kept = statusesOf(s, p).slice(0, -1); const gone = (p.dropped ?? []); return `${kept.map(k => `<span class="cn-tag">still ${esc(k)}</span> ${btn('✕', { op: 'rel.keep', between: [p.a, p.b], status: k, keep: false })}`).join(' ')}${gone.map(k => ` ${btn(`+ ${k}`, { op: 'rel.keep', between: [p.a, p.b], status: k, keep: true })}`).join('')}`; })()}
         ${p.since ? `<span class="cn-small">since ${esc(formatLong(p.since))}</span>` : ''}</div>
         <div class="cn-small">${p.firsts.map(f => `${esc(f.what)} <span class="cn-muted">(${f.before ? esc(f.when || 'before the story') : esc(formatLong(f.at))})</span> ${btn('✕', { op: 'milestone.remove', between: [p.a, p.b], what: f.what })}`).join(' · ') || 'No firsts recorded.'}</div>`).join('') || '<p class="cn-muted">No milestones yet.</p>'}
       <form class="cn-form" data-form="milestone.add"><select class="text_pole" name="a">${charOpts(chars[0]?.id)}</select><select class="text_pole" name="b">${charOpts(chars[1]?.id)}</select><input class="text_pole" name="what" placeholder="First… (e.g. first date)" required><button class="menu_button" type="submit">Add milestone</button></form>

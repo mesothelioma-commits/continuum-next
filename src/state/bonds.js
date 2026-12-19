@@ -24,6 +24,30 @@ function pairOf(s, op) {
 }
 
 const track = s => s.bondConfig?.track ?? [];
+// Whole words only: "friends" contains "end" (before v0.50 that made every friends status an ending).
+const isEnding = name => /\b(end|ended|ending|over|broke|broken|split)\b/i.test(name);
+
+/**
+ * v0.50: every status a pair holds, foundation first. A campaign can name statuses that stay once
+ * reached (bondConfig.keep, e.g. "best friends"): a pair further along the track still holds them,
+ * unless they were dropped with rel.keep. Derived from the track, so chats need no migration.
+ */
+export function statusesOf(s, p) {
+    if (!p?.status) return [];
+    const t = track(s), lower = t.map(x => x.toLowerCase()), at = lower.indexOf(p.status.toLowerCase());
+    const kept = (s.bondConfig?.keep ?? []).filter(k => {
+        const i = lower.indexOf(k.toLowerCase());
+        return i >= 0 && at > i && !(p.dropped ?? []).some(d => d.toLowerCase() === k.toLowerCase());
+    });
+    return [...kept, p.status];
+}
+
+/** How a pair's statuses read: "best friends + friends with benefits"; an ending says what still holds. */
+export function statusText(s, p) {
+    const all = statusesOf(s, p);
+    if (all.length < 2) return p?.status ?? '';
+    return isEnding(p.status) ? `${p.status} (still ${all.slice(0, -1).join(' and ')})` : all.join(' + ');
+}
 /** A status as the track spells it: the name itself, another name for it (aliases), or either one
  *  inside "name (other name)" as a model may write it. Unknown names come back unchanged. */
 function statusName(s, raw, lower) {
@@ -41,6 +65,8 @@ export const BOND_OPS = {
         if (ctx.src === 'model') fail('The milestone track is set by the campaign or by hand');
         const c = (s.bondConfig ??= { track: [], watch: [] });
         if (op.track !== undefined) c.track = [].concat(op.track).map(x => String(x).trim()).filter(Boolean).slice(0, 20);
+        // v0.50: statuses that stay once reached, under whatever comes next ("best friends").
+        if (op.keep !== undefined) c.keep = [].concat(op.keep ?? []).map(x => String(x).trim()).filter(Boolean).slice(0, 10);
         if (op.watch !== undefined) c.watch = [].concat(op.watch).map(x => String(x).trim()).filter(Boolean).slice(0, 30);
         // v0.47: other names for a status ({ "fuck buddies": "friends with benefits" }).
         if (op.aliases !== undefined) c.aliases = Object.fromEntries(Object.entries(op.aliases ?? {}).slice(0, 40).map(([k, v]) => [String(k).trim().toLowerCase(), String(v).trim()]).filter(([k, v]) => k && v));
@@ -57,13 +83,26 @@ export const BOND_OPS = {
         if (ctx.src === 'model') {
             if (!String(op.because ?? '').trim()) fail('Say what in the story changed it ("because")');
             const from = lower.indexOf(p.status.toLowerCase()), to = lower.indexOf(name.toLowerCase());
-            const isEnd = /end|over|broke/i.test(name);
+            const isEnd = isEnding(name);
             // Both saying it outright ("we're a couple", "I love you" answered in kind) may skip the steps between.
             if (t.length && from >= 0 && to > from + 1 && !isEnd && !op.declared) fail(`Too big a step: from "${p.status}" the next status is "${t[from + 1]}" (use declared:true only if both said it outright)`);
         }
         p.status = name;
         p.since = op.since === undefined ? s.clock.now : op.since; // null: long-standing, date unknown
         if (op.because) p.because = String(op.because).slice(0, 300);
+    },
+    /** v0.50: a kept status ends (or comes back) on its own, e.g. the friendship itself ends. */
+    'rel.keep'(s, op, ctx) {
+        const p = pairOf(s, op);
+        const t = track(s), lower = t.map(x => x.toLowerCase());
+        const name = statusName(s, String(op.status ?? '').trim(), lower);
+        const k = (s.bondConfig?.keep ?? []).find(x => x.toLowerCase() === String(name).toLowerCase());
+        if (!k) fail(`"${op.status}" is not a status that stays (kept: ${(s.bondConfig?.keep ?? []).join(', ') || 'none'})`);
+        const on = op.keep !== false;
+        if (ctx.src === 'model' && !String(op.because ?? '').trim()) fail('Say what in the story changed it ("because")');
+        const dropped = (p.dropped ?? []).filter(d => d.toLowerCase() !== k.toLowerCase());
+        if (on === !(p.dropped ?? []).some(d => d.toLowerCase() === k.toLowerCase())) fail(on ? 'That status already holds' : 'That status is already dropped');
+        p.dropped = on ? dropped : [...dropped, k];
     },
     'milestone.add'(s, op, ctx) {
         const p = pairOf(s, op);
@@ -113,7 +152,7 @@ export const BOND_OPS = {
 };
 const clamp = v => Math.max(0, Math.min(100, Math.round((Number(v) || 0) * 10) / 10));
 
-export const BOND_MODEL_OPS = ['rel.status', 'milestone.add', 'drive.shift'];
+export const BOND_MODEL_OPS = ['rel.status', 'rel.keep', 'milestone.add', 'drive.shift'];
 
 /** Story time passes: drives grow (or fade) toward their limits. */
 export function growDrives(s, mins) {
@@ -139,7 +178,7 @@ export function bondLines(s) {
         const now = s.clock.now;
         const firsts = p.firsts.map(f => f.before ? `${f.what}${f.when ? ` (${f.when})` : ''}` : `${f.what} (${String(f.at).slice(0, 10) === String(now).slice(0, 10) ? `today ${formatClock(f.at)}` : String(f.at).slice(0, 10) === String(addMinutes(now, -1440)).slice(0, 10) ? `yesterday ${formatClock(f.at)}` : formatLong(f.at)})`);
         const bits = [];
-        if (p.status) bits.push(`status: ${p.status}`);
+        if (p.status) bits.push(`status: ${statusText(s, p)}`);
         if (firsts.length) bits.push(`already happened: ${firsts.join('; ')}`);
         if (bits.length) milestones.push(`- ${first(s, p.a)} & ${first(s, p.b)}: ${bits.join(' · ')}`);
     }

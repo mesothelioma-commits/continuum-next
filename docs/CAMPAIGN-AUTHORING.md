@@ -594,6 +594,7 @@ Give a platform a fan simulation and its audience starts talking back:
 - The tracker moves the status one step at a time, and only with a `because`. Moving to an ending status is always allowed. By hand, any status can be set.
 - `watch` lists the firsts the tracker should look out for. They are never shown to the story AI, so they don't steer the plot.
 - `before: true` (campaign or hand only) records history from before the story began.
+- `keep` lists statuses that stay once reached, e.g. `"keep":["best friends"]`. A pair further along still holds them: the AI reads "best friends + friends with benefits", and an ending reads "ended (still best friends)". Rules that test for a kept status still match. If the kept status itself ends (a falling-out), `rel.keep` with `"keep":false` drops it; the tracker needs a `because`.
 - `aliases` gives a status other names, e.g. `{"fwb":"friends with benefits"}`. A status written as `"name (other name)"` matches if either part does.
 - Rules can test a pair's status: `{"bond":{"between":["Robin","Sam"],"status":"friends with benefits"}}` (or a list of statuses). Use it to tell the AI what a status means while it holds.
 
