@@ -35,6 +35,7 @@ export function emptyState() {
         bills: {},
         orders: {},
         texts: [],
+        awaits: {},
         habits: {},
         habitLog: {},
         beliefs: {},

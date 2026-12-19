@@ -716,7 +716,18 @@ The story dashboard (engine 0.51) shows tiles drawn from the state. A campaign c
 - `art.characters`: keys are character names or ids. `art.studio`: the studio tile's picture.
 - Files are plain names (letters, digits, `.`, `-`, `_`; `.webp`, `.png`, `.jpg` or `.avif`) inside `base`, a folder path served by SillyTavern such as `/user/files/…/`. Put the pictures in `data/default-user/user/files/` on the server. Leave the left third of place pictures dark and empty: the time is drawn there.
 - Pictures are art for the screen. They do not change the story; the written descriptions stay the canon.
+- The **Texts** tile and screen (engine 0.57) need no settings: the player's conversations, sending a text as the player, and the replies anyone is waiting on.
 - The **Needs you** tile (engine 0.56) needs no settings. It lists, most urgent first: debts due within 7 days, bills not on autopay due within 3 days, events starting within the hour or past their time and not marked, finished timers, the player's unread texts, new fan requests and unread fan messages and comments, another character's routine on its last call, and agreements to ask about again. It is hidden when nothing is waiting.
+
+## Texts and replies people are waiting on
+
+Texting works in every campaign with no setup (engine 0.57). People who are not in the scene, both characters and the world's residents tied to someone who is, may text when they have a reason, and the story is told who could. When the opening has someone waiting to hear back, start the chat with the wait so the reply comes by itself:
+
+```json
+{ "op": "await.add", "who": "Robin Hale", "from": "Harbor View office", "about": "the broken heater", "kind": "business" }
+```
+
+The engine picks when the answer comes, from stable inputs: a person within an hour or a few, in waking hours; a business in weekday office hours. Give `at` to fix the time instead. What the reply says is the story's to write; it arrives as a text, and the text closes the wait.
 
 ## Reply style
 

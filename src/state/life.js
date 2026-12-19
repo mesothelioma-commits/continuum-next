@@ -5,6 +5,7 @@
 import { addMinutes, diffMinutes, formatClock, isTime, normalize, toMs, fromMs } from '../clock.js';
 import { charId, fail, lookup, newId, placeId } from './model.js';
 import { closedNow } from './citylife.js';
+import { hash } from './hash.js';
 
 const DAY = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 const DAY_NAME = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -187,6 +188,42 @@ function party(s, v) {
 }
 export const partyName = (s, v) => s.characters[v]?.name ?? v;
 
+// ---------- replies people are waiting on (v0.57) ----------
+// When someone is waiting to hear back from someone ("I messaged the building manager, still waiting"),
+// the engine picks when the answer comes, from stable inputs: a person within an hour or a few, kept to
+// waking hours; a business or office in office hours. What the reply says is the story's to write, from
+// what the story knows; it arrives as a text and the tracker records it (text.add), which closes the wait.
+const AWAIT_KINDS = ['person', 'business'];
+const sameParty = (s, a, b) => !!a && !!b && (a === b || String(partyName(s, a)).toLowerCase() === String(partyName(s, b)).toLowerCase());
+
+export function replyTime(since, key, kind = 'person') {
+    const r = parseInt(hash(key).slice(-6), 36);
+    let t = addMinutes(since, kind === 'business' ? 60 + (r % 300) : 40 + (r % 200));
+    const d = new Date(toMs(t));
+    const h = d.getUTCHours() + d.getUTCMinutes() / 60, day = d.getUTCDay();
+    const at = (addDays, hour) => {
+        const x = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + addDays, hour, (r >> 3) % 50));
+        return fromMs(x.getTime());
+    };
+    if (kind === 'business') {
+        // Weekdays 9–5: in the evening or at the weekend it waits for the next working morning.
+        const open = day >= 1 && day <= 5 && h >= 9 && h < 17;
+        if (!open) {
+            let add = h >= 17 ? 1 : 0;
+            while (((day + add) % 7) === 0 || ((day + add) % 7) === 6) add++;
+            t = at(add, 9);
+        }
+    } else if (h >= 23 || h < 8) t = at(h >= 23 ? 1 : 0, 8);
+    return t;
+}
+
+/** Waits that are open, with `due` once their reply time has come. */
+export function openAwaits(s) {
+    return Object.values(s.awaits ?? {}).filter(a => a.status === 'waiting')
+        .map(a => ({ ...a, due: diffMinutes(a.at, s.clock.now) >= 0 }))
+        .sort((a, b) => toMs(a.at) - toMs(b.at));
+}
+
 /** Texts that have arrived by now. */
 export function arrivedTexts(s) {
     return (s.texts ?? []).filter(x => diffMinutes(x.at, s.clock.now) >= 0);
@@ -263,6 +300,34 @@ export const LIFE_OPS = {
         // Unread until the recipient reads it (text.read); the sender has obviously seen it.
         list.push({ id: newId(Object.fromEntries(list.map(x => [x.id, 1])), `${from}-${body.slice(0, 20)}`), from, to, text: body.slice(0, 600), at, read: !!op.read });
         if (list.length > 200) list.splice(0, list.length - 200);
+        // A reply someone was waiting on has come.
+        for (const w of Object.values(s.awaits ?? {})) if (w.status === 'waiting' && sameParty(s, w.from, from) && sameParty(s, w.who, to)) { w.status = 'answered'; w.answeredAt = at; }
+    },
+    /** { who, from, about, kind?: person|business, at? } who is waiting to hear back from whom, about what. */
+    'await.add'(s, op) {
+        const who = party(s, op.who), from = party(s, op.from);
+        if (!who || !from) fail('A wait needs who and from');
+        if (sameParty(s, who, from)) fail('Nobody waits on themselves');
+        const about = String(op.about ?? '').trim().slice(0, 200);
+        if (!about) fail('A wait needs what it is about');
+        const kind = op.kind ?? (s.places && lookup(s.places, op.from) ? 'business' : 'person');
+        if (!AWAIT_KINDS.includes(kind)) fail('kind must be person or business');
+        if (Object.values(s.awaits ?? {}).some(w => w.status === 'waiting' && sameParty(s, w.who, who) && sameParty(s, w.from, from))) fail('Already waiting on that reply');
+        const since = s.clock.now;
+        const id = newId(s.awaits ??= {}, `${partyName(s, from)}-reply`);
+        const at = op.at ? (normalize(op.at) ?? fail('Bad time')) : replyTime(since, `${id}|${who}|${from}|${about}|${since}`, kind);
+        if (diffMinutes(since, at) < 0) fail('A reply cannot come before now');
+        s.awaits[id] = { id, who, from, about, kind, since, at, status: 'waiting' };
+    },
+    /** { who, from, how: answered|dropped } the wait is over another way (a call, in person, given up). */
+    'await.done'(s, op) {
+        const who = op.who ? party(s, op.who) : null, from = party(s, op.from);
+        const w = Object.values(s.awaits ?? {}).find(x => x.status === 'waiting' && sameParty(s, x.from, from) && (!who || sameParty(s, x.who, who)));
+        if (!w) fail(`Nobody is waiting on a reply from ${op.from}`);
+        const how = op.how ?? 'answered';
+        if (!['answered', 'dropped'].includes(how)) fail('how must be answered or dropped');
+        w.status = how;
+        w.answeredAt = s.clock.now;
     },
     'text.read'(s, op) {
         const who = party(s, op.who);
@@ -296,7 +361,7 @@ export const LIFE_OPS = {
     },
 };
 
-export const LIFE_MODEL_OPS = ['order.add', 'order.set', 'text.add', 'text.read', 'habit.done'];
+export const LIFE_MODEL_OPS = ['order.add', 'order.set', 'text.add', 'text.read', 'await.add', 'await.done', 'habit.done'];
 
 /** Hours set on place.add / place.set are validated here. */
 export function checkHours(v) {

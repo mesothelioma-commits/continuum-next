@@ -10,7 +10,7 @@ import { dealStatus, factLive } from './state/ops.js';
 import { outletMoney } from './state/production.js';
 import { cyclePhase, marksOn } from './state/body.js';
 import { physicalLines } from './state/physical.js';
-import { arrivedTexts, habitCount, habitNow, habitWhen, openStatus, partyName } from './state/life.js';
+import { arrivedTexts, habitCount, habitNow, habitWhen, openAwaits, openStatus, partyName } from './state/life.js';
 import { beliefLines } from './state/knowledge.js';
 import { bondLines } from './state/bonds.js';
 import { mediaLines } from './state/media.js';
@@ -242,7 +242,7 @@ export function sections(s, opts = {}) {
         // Within three hours it is pressing; after that it is a loose end to bring up when it fits.
         if (late < 180) return `${what}: due at ${formatClock(e.at)}${ago}, and it has not happened yet. The people it involves have not forgotten it: in this reply they do it, or notice the time and say why it waits${late >= 15 ? ' (they are running late and know it)' : ''}. Only the player's character may decide to drop it.`;
         return `${what}: was due ${formatLong(e.at)}${ago}, and still has not happened. The people it involves remember it: bring it up when it fits (do it, set a new time, or let the player's character drop it).`;
-    }));
+    }).concat(awaitLines(s, true)));
     add(2, 'Schedule', events.filter(e => e.status !== 'due' && diffMinutes(now, e.at) <= horizon * 60).map(e =>
             `- ${e.title}: ${formatLong(e.at)} (${relative(now, e.at)})${e.detail ? ` — ${e.detail}` : ''}`)
         .concat(events.some(e => e.status !== 'due' && diffMinutes(now, e.at) <= 180)
@@ -285,6 +285,7 @@ export function sections(s, opts = {}) {
         const convo = texts.filter(x => diffMinutes(x.at, now) <= 24 * 60 && (herePeople.has(x.from) || (herePeople.has(x.to) && x.read)))
             .slice(-4).map(x => `- Text ${partyName(s, x.from)} → ${partyName(s, x.to)} (${formatClock(x.at)}): "${x.text}"`);
         lines.push(...convo);
+        lines.push(...awaitLines(s, false));
         const habits = Object.values(s.habits ?? {}).filter(h => h.who !== player && s.characters[h.who] && !h.private);
         const byWho = new Map();
         const routine = [];
@@ -303,6 +304,7 @@ export function sections(s, opts = {}) {
         }
         for (const [who, bits] of byWho) lines.push(`- ${s.characters[who].name.split(' ')[0]}'s usual week: ${bits.join('; ')}. A real part of their life; it comes up in conversation and plans.`);
         if (routine.length) add(1, 'Routine (their real routine; let it show)', routine);
+        add(3, 'Phones', phoneLines(s, herePeople, player), { trim: 'end' }); // goes before facts when space is short
         add(2, 'Daily life', lines, { trim: 'end' });
     }
 
@@ -547,4 +549,49 @@ export function renderPrompt(s, { budget = 4000, header, ...opts } = {}) {
     const head = header ?? '[Story state — authoritative continuity notes. Keep the reply consistent with them (including how much time has passed); where the character description, scenario or World Info says otherwise, these notes are newer and win. Do not mention these notes.]';
     const { text, dropped, trimmed } = pack(sections(s, opts), Math.max(200, budget - head.length - 1));
     return { text: `${head}\n${text}`, dropped, trimmed };
+}
+
+// ---------- texts people are waiting on, and texts from people who are not here (v0.57) ----------
+const first = (s, v) => String(partyName(s, v)).split(' ')[0];
+const lookupName = (s, name) => Object.values(s.characters).find(c => c.name === name)?.id ?? '';
+const whenText = (s, t) => String(t).slice(0, 10) === String(s.clock.now).slice(0, 10) ? formatClock(t) : formatLong(t);
+
+/** Due replies (for "Due now") or the ones still on their way (for "Daily life"). */
+function awaitLines(s, due) {
+    const player = playerId(s);
+    return openAwaits(s).filter(w => w.due === due && (!due || diffMinutes(w.at, s.clock.now) < 48 * 60)).map(w => {
+        const who = first(s, w.who), from = partyName(s, w.from);
+        if (!due) return `- ${who} is waiting to hear back from ${from} about ${w.about} (since ${whenText(s, w.since)}). No reply yet; it comes by itself when it comes, so do not have it arrive early.`;
+        const head = `- A reply comes now: ${from} texts ${who} back about ${w.about} (${who} has been waiting since ${whenText(s, w.since)}).`;
+        const tail = 'Write what it says from what the story knows about them and the situation; it does not have to be good news.';
+        return w.who === player
+            ? `${head} In this reply ${who}'s phone buzzes and the lock screen shows it is from ${from}, with the first line as a preview; ${who} decides when to open it. ${tail}`
+            : `${head} In this reply ${who}'s phone buzzes and ${who} reads it, or glances at it and leaves it for later if busy. ${tail}`;
+    });
+}
+
+/** Phones: people elsewhere can text when they have a reason. Any campaign, no setup. */
+function phoneLines(s, here, player) {
+    if (!here.size) return [];
+    // Who could text: characters who are elsewhere, and the world's residents tied to someone here
+    // (friends, family, a building manager, a work contact), with how they know them.
+    const hereNames = new Set([...here].map(id => s.characters[id]?.name).filter(Boolean));
+    const away = Object.values(s.characters).filter(c => !here.has(c.id) && c.id !== player).map(c => c.name);
+    for (const r of Object.values(s.residents ?? {})) {
+        if (hereNames.has(r.name) || away.includes(r.name) || s.characters[lookupName(s, r.name)]) continue;
+        const ties = (r.ties ?? []).filter(t => hereNames.has(t.to));
+        if (!ties.length) continue;
+        const same = ties.every(t => t.text === ties[0].text);
+        // "Pat Lowe (Robin: sister)"; one tie shared by everyone here needs no name.
+        away.push(`${r.name} (${same && ties.length === hereNames.size && ties.length > 1 ? ties[0].text : ties.map(t => `${hereNames.size > 1 ? `${String(t.to).split(' ')[0]}: ` : ''}${t.text}`).join('; ')})`);
+    }
+    away.splice(14);
+    const texts = arrivedTexts(s);
+    const last = texts.filter(x => here.has(x.to)).at(-1);
+    const p = player && here.has(player) ? first(s, player) : null;
+    return [
+        `- People who are not here can text the people who are, when they have a real reason: a reply they owe, a plan or a change of plans, news, a worry, a favor, work. When a text arrives, show the phone buzzing and who it is from${p ? `; a text to ${p} shows only the lock-screen preview until ${p} opens it` : ''}. No reason, no text: at most one unprompted text in a few hours of story time.`,
+        ...(away.length ? [`- Elsewhere right now (they could text): ${away.join(', ')}.`] : []),
+        `- Last text to anyone here: ${last ? `${partyName(s, last.from)}, ${relative(last.at, s.clock.now).replace(/^in /, '')} ago` : 'none yet in this story'}.`,
+    ];
 }

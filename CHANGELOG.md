@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.57.0 (2026-12-19)
+- Texts that happen on their own, in any campaign. When someone is waiting to hear back (a message, a voicemail, "I'll get back to you"), the tracker records the wait (`await.add`) and the engine picks when the reply comes: a person within an hour or a few, in waking hours; a business in weekday office hours. At that time the story is told the reply arrives as a text now, and writes what it says from what it knows; a reply to the player shows only the lock-screen preview until they open it. The text closes the wait; `await.done` ends one another way (they called instead, or the waiting stops).
+- A new Phones note: people who are not in the scene, characters and the world's residents tied to someone who is (friends, family, a building manager, a work contact), may text when they have a real reason, at most one unprompted text in a few hours of story time. It is among the first notes dropped when the prompt is short of space.
+- Story dashboard, step 6: a **Texts** tile and screen. Conversations by person, newest first, with unread counts; opening one marks it read. Send a text as your character: it is recorded and added to your message, and if they are not in the scene the engine waits for their reply. A "Waiting on a reply" list, with Answered and Stop waiting, and a form to add a wait by hand. Unread texts in Needs you open the Texts screen; wide screens get a Texts tab with the chat beside it.
+- The dashboard keeps the caret in the box you are typing in when it redraws.
+
 ## 0.56.1 (2026-12-19)
 - Needs you: a due time on another day shows its weekday and date ("Tuesday, October 6, 12:00 PM"), not only the time.
 

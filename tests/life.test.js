@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { buildBase, CAMPAIGN_FORMAT } from '../src/campaign.js';
 import { applyOp } from '../src/state/ops.js';
 import { renderPrompt } from '../src/render.js';
-import { openStatus, parseHours, habitCount, habitNow } from '../src/state/life.js';
+import { openStatus, parseHours, habitCount, habitNow, openAwaits, replyTime } from '../src/state/life.js';
 
 // Monday, October 5, 2026, 9:30 AM
 function base(extra = []) {
@@ -244,4 +244,51 @@ test('refresh gives starting facts the campaign\u2019s current trigger words (st
     store.enable({ base: bb(camp(['favorite'])), campaign: camp(['favorite']) });
     await store.refreshCampaign({ ...camp(['hands']), version: '1.0.1' });
     assert.deepEqual(store.current().state.facts.hands.keys, ['hands']);
+});
+
+test('replies people wait on: the engine picks when, the story writes what, and the text closes the wait', () => {
+    const s = base();
+    ok(s, { op: 'await.add', who: 'Robin', from: 'Alex Moss', about: 'the spare key' });
+    no(s, { op: 'await.add', who: 'Robin', from: 'Alex Moss', about: 'again' }); // already waiting
+    no(s, { op: 'await.add', who: 'Robin', from: 'Robin', about: 'x' });
+    no(s, { op: 'await.add', who: 'Robin', from: 'Alex Moss' });
+    const [w] = openAwaits(s);
+    assert.equal(w.due, false);
+    const wait = (new Date(w.at) - new Date(w.since)) / 60000;
+    assert.ok(wait >= 40 && wait < 240, String(wait)); // a person: within an hour or a few
+    assert.equal(replyTime(w.since, 'same key'), replyTime(w.since, 'same key')); // stable, not random
+    assert.match(text(s), /Robin is waiting to hear back from Alex Moss about the spare key \(since 9:30 AM\)\. No reply yet; it comes by itself/);
+    assert.doesNotMatch(text(s), /A reply comes now/);
+    ok(s, { op: 'clock.set', time: w.at }, 'user');
+    assert.match(text(s), /Due now:\n- A reply comes now: Alex Moss texts Robin back about the spare key \(Robin has been waiting since 9:30 AM\)\. In this reply Robin's phone buzzes and Robin reads it/);
+    ok(s, { op: 'text.add', from: 'Alex Moss', to: 'Robin', text: 'Under the mat' });
+    assert.equal(openAwaits(s).length, 0);
+    assert.equal(s.awaits[w.id].status, 'answered');
+    assert.doesNotMatch(text(s), /A reply comes now/);
+});
+
+test('waiting on the player: the lock screen only; a business answers in office hours; a wait can end another way', () => {
+    const s = base();
+    // Friday 4:50 PM: an office answers on Monday morning.
+    ok(s, { op: 'clock.set', time: '2026-10-09T16:50' }, 'user');
+    ok(s, { op: 'await.add', who: 'Sam', from: 'Temp desk', about: 'Monday shifts' });
+    const w = openAwaits(s)[0];
+    assert.equal(w.kind, 'business'); // a place with hours
+    assert.match(w.at, /^2026-10-12T09:/);
+    ok(s, { op: 'clock.set', time: w.at }, 'user');
+    assert.match(text(s), /Sam's phone buzzes and the lock screen shows it is from Temp desk, with the first line as a preview; Sam decides when to open it/);
+    // A person texting late at night answers in the morning.
+    assert.match(replyTime('2026-10-05T22:50', 'k'), /^2026-10-06T08:/);
+    ok(s, { op: 'await.add', who: 'Robin', from: 'Jo', about: 'dinner' });
+    ok(s, { op: 'await.done', from: 'Jo', how: 'answered' }); // Jo called instead
+    no(s, { op: 'await.done', from: 'Jo' });
+    assert.equal(openAwaits(s).filter(x => x.from === 'Jo').length, 0);
+});
+
+test('phones: people elsewhere and residents tied to those here may text, with a reason', () => {
+    const s = base([{ op: 'resident.add', name: 'Pat Lowe', job: 'baker', ties: [{ to: 'Robin Hale', text: 'sister' }] }]);
+    const t = text(s);
+    assert.match(t, /Phones:\n- People who are not here can text the people who are, when they have a real reason/);
+    assert.match(t, /a text to Sam shows only the lock-screen preview until Sam opens it/);
+    assert.match(t, /Last text to anyone here: none yet in this story\./);
 });

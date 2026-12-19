@@ -6,7 +6,7 @@ import { diffMinutes, formatClock, formatLong, toMs } from './clock.js';
 import { statusText } from './state/bonds.js';
 import { playerId } from './state/model.js';
 import { dealStatus, factLive } from './state/ops.js';
-import { arrivedTexts, habitNow, habitWhen } from './state/life.js';
+import { arrivedTexts, habitNow, habitWhen, openAwaits, partyName } from './state/life.js';
 import { isPermission } from './render.js';
 import { openRequests, unread } from './state/fans.js';
 import { outletMoney } from './state/production.js';
@@ -15,6 +15,7 @@ import { outletMoney } from './state/production.js';
 export const TILES = {
     scene: { label: 'Time and place', note: 'Clock, place and weather over the scene’s picture' },
     needs: { label: 'Needs you', note: 'What is due, waiting or running late; hidden when nothing is' },
+    texts: { label: 'Texts', note: 'Your phone: conversations, unread texts, replies you are waiting on' },
     next: { label: 'Next on the clock', note: 'Countdown to the next scheduled thing' },
     objective: { label: 'Objective', note: 'Progress toward what is due' },
     portrait: { label: 'Portrait', note: 'The main character, your status together' },
@@ -38,9 +39,9 @@ export function layoutFor(width) {
 }
 
 export const DEFAULT_TILES = {
-    front: ['scene', 'needs', 'portrait', 'next', 'objective', 'chat', 'today', 'meters', 'bond', 'studio', 'accounts', 'actions'],
-    open: ['scene', 'needs', 'next', 'objective', 'today', 'actions', 'chat', 'portrait', 'meters', 'bond', 'studio', 'accounts'],
-    desk: ['scene', 'needs', 'next', 'objective', 'today', 'accounts', 'actions', 'chat', 'portrait', 'meters', 'bond', 'studio'],
+    front: ['scene', 'needs', 'portrait', 'next', 'objective', 'chat', 'texts', 'today', 'meters', 'bond', 'studio', 'accounts', 'actions'],
+    open: ['scene', 'needs', 'next', 'objective', 'today', 'texts', 'actions', 'chat', 'portrait', 'meters', 'bond', 'studio', 'accounts'],
+    desk: ['scene', 'needs', 'next', 'objective', 'today', 'texts', 'accounts', 'actions', 'chat', 'portrait', 'meters', 'bond', 'studio'],
 };
 
 /**
@@ -343,7 +344,7 @@ export function needsModel(s, max = 6) {
     const unreadTexts = pid ? arrivedTexts(s).filter(x => x.to === pid && !x.read) : [];
     if (unreadTexts.length) {
         const from = [...new Set(unreadTexts.map(x => s.characters?.[x.from]?.name.split(' ')[0] ?? x.from))];
-        add('soon', `${unreadTexts.length} unread text${unreadTexts.length === 1 ? '' : 's'}`, `from ${from.join(', ')}`, 'panel', 30);
+        add('soon', `${unreadTexts.length} unread text${unreadTexts.length === 1 ? '' : 's'}`, `from ${from.join(', ')}`, 'texts', 30);
     }
     let requests = 0, inbox = 0, comments = 0;
     for (const o of Object.values(s.outlets ?? {})) {
@@ -365,6 +366,58 @@ export function needsModel(s, max = 6) {
     }
     out.sort((a, b) => (a.level === b.level ? 0 : a.level === 'urgent' ? -1 : 1) || a.order - b.order);
     return { items: out.slice(0, max).map(({ order, ...x }) => x), more: Math.max(0, out.length - max) };
+}
+
+/**
+ * The player's phone: one thread per person they text with (newest first, unread counted), the
+ * replies anyone is waiting on, and who they can text (characters, and residents tied to them).
+ */
+export function textsModel(s) {
+    const pid = playerId(s);
+    if (!pid) return null;
+    const name = v => partyName(s, v);
+    const key = v => String(name(v)).toLowerCase();
+    const threads = new Map();
+    for (const x of arrivedTexts(s)) {
+        if (x.from !== pid && x.to !== pid) continue;
+        const other = x.from === pid ? x.to : x.from;
+        const k = key(other);
+        const t = threads.get(k) ?? { id: other, name: name(other), messages: [], unread: 0 };
+        t.messages.push({ text: x.text, at: x.at, when: formatClock(x.at), day: String(x.at).slice(0, 10), mine: x.from === pid, read: x.read });
+        if (x.to === pid && !x.read) t.unread++;
+        threads.set(k, t);
+    }
+    const list = [...threads.values()].map(t => ({ ...t, last: t.messages.at(-1) })).sort((a, b) => toMs(b.last.at) - toMs(a.last.at));
+    const waits = openAwaits(s).map(w => ({ id: w.id, who: name(w.who), from: name(w.from), about: w.about, mine: w.who === pid, since: formatClock(w.since), due: w.due }));
+    const pname = s.characters[pid].name;
+    const contacts = [...new Set([
+        ...Object.values(s.characters).filter(c => c.id !== pid).map(c => c.name),
+        ...Object.values(s.residents ?? {}).filter(r => (r.ties ?? []).some(t => t.to === pname)).map(r => r.name),
+        ...list.map(t => t.name),
+    ])];
+    return { me: pname.split(' ')[0], threads: list, unread: list.reduce((n, t) => n + t.unread, 0), waits, contacts,
+        people: Object.values(s.characters).map(c => c.name) };
+}
+
+/**
+ * Ops for the player sending a text: the text itself and, when the person is not in the scene, a
+ * wait for their reply (unless one is open), so the answer comes back at a believable time.
+ */
+export function sendTextOps(s, { to, text }) {
+    const pid = playerId(s);
+    const body = String(text ?? '').trim();
+    const who = String(to ?? '').trim();
+    if (!pid) return { error: 'This chat has no player character.' };
+    if (!who) return { error: 'Who is it to?' };
+    if (!body) return { error: 'Write the text first.' };
+    if (body.length > 600) return { error: 'Keep a text under 600 characters.' };
+    const c = Object.values(s.characters).find(x => x.name.toLowerCase() === who.toLowerCase() || x.name.split(' ')[0].toLowerCase() === who.toLowerCase());
+    if (c?.id === pid) return { error: 'That is you.' };
+    const here = c && c.location && c.location === s.characters[pid].location;
+    const ops = [{ op: 'text.add', from: pid, to: c?.id ?? who, text: body }];
+    const waiting = openAwaits(s).some(w => w.who === pid && String(partyName(s, w.from)).toLowerCase() === (c?.name ?? who).toLowerCase());
+    if (!here && !waiting) ops.push({ op: 'await.add', who: pid, from: c?.id ?? who, about: `the text "${body.length > 80 ? `${body.slice(0, 77)}...` : body}"` });
+    return { ops, line: `*I text ${(c?.name ?? who).split(' ')[0]}: "${body}"*` };
 }
 
 /** The main character's visible meters, as bars with what the reading means. */

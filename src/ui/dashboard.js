@@ -6,14 +6,15 @@
 import * as store from '../store.js';
 import { formatClock, toMs } from '../clock.js';
 import { library } from '../library.js';
-import { TILES, bondModel, columns, dollars, latestModel, metersModel, moneyModel, moveOps, needsModel, payOps, recentModel, toCents, todayModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, sceneModel, studioModel, tileOrder, toggleTile } from '../dashboard.js';
+import { TILES, bondModel, columns, dollars, latestModel, metersModel, moneyModel, moveOps, needsModel, payOps, sendTextOps, textsModel, recentModel, toCents, todayModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, sceneModel, studioModel, tileOrder, toggleTile } from '../dashboard.js';
 import { addAction } from './actionbar.js';
+import { appendLine } from '../actions.js';
 import { fanCount, mountDesk, unmountDesk } from './fandesk.js';
 import { toggle as togglePanel } from './panel.js';
 
 let root = null;
-let view = 'home'; // home, chat (phone screens), money, fans or edit
-const form = { pay: null, payAccount: '', payAmount: '', from: '', to: '', moveAmount: '', error: {}, busy: false };
+let view = 'home'; // home, chat (phone screens), money, fans, texts or edit
+const form = { pay: null, payAccount: '', payAmount: '', from: '', to: '', moveAmount: '', thread: null, textTo: '', textBody: '', waitWho: '', waitFrom: '', waitAbout: '', error: {}, busy: false };
 let layout = 'front';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -25,6 +26,7 @@ const ICON = {
     home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
     chat: '<path d="M4 5h16v11H9l-5 4z"/>',
     fans: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+    phone: '<path d="M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2"/>',
     panel: '<path d="M4 4h16v16H4zM14 4v16"/>',
     edit: '<path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/>',
     close: '<path d="M6 6l12 12M18 6L6 18"/>',
@@ -169,6 +171,29 @@ button.cn-tile { text-align: left; width: 100%; display: block; }
 .cn-need-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .cn-need-text b { font-size: 15px; } .cn-need-text .cn-dmuted { font-size: 13px; }
 .cn-need-go { flex: none; font-size: 12px; font-weight: 700; color: #F8CF88; white-space: nowrap; }
+
+.cn-dash .cn-input { width: 100%; min-height: 44px; padding: 10px 12px; border-radius: 12px; border: 1px solid #4A3F42; background: #262022; color: #FFF4E4; font: inherit; font-size: 16px; margin: 0; box-sizing: border-box; resize: vertical; }
+.cn-dash .cn-input:focus { outline: 2px solid #FFE0A5; outline-offset: 1px; }
+.cn-flabel { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: #CDBFAE; }
+.cn-dash .cn-thread { display: flex; flex-direction: column; gap: 2px; width: 100%; min-height: 48px; padding: 8px 12px; border-radius: 14px; border: 1px solid #3A3134; background: #241D20; text-align: left; cursor: pointer; }
+.cn-dash .cn-thread:hover, .cn-dash .cn-thread:focus-visible { border-color: #F8CF88; }
+.cn-thread-top { display: flex; justify-content: space-between; gap: 8px; }
+.cn-thread-last { font-size: 14px; color: #CDBFAE; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cn-thread-last.unread { color: #FFF4E4; font-weight: 700; }
+.cn-unread-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #FF6B6B; margin-right: 6px; vertical-align: middle; }
+.cn-texts { gap: 10px; }
+.cn-phone { min-height: 0; }
+.cn-phone-head { display: flex; align-items: center; gap: 10px; }
+.cn-phone-head b { font-size: 18px; }
+.cn-bubbles { display: flex; flex-direction: column; gap: 6px; max-height: 50vh; overflow-y: auto; padding: 4px 2px; }
+.cn-bubble { align-self: flex-start; max-width: 82%; padding: 8px 12px; border-radius: 16px 16px 16px 4px; background: #2E2629; border: 1px solid #3A3134; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cn-bubble.me { align-self: flex-end; border-radius: 16px 16px 4px 16px; background: #5A4320; border-color: #8A6A2E; }
+.cn-bubble span { display: block; font-size: 11px; color: #CDBFAE; margin-top: 2px; text-align: right; }
+.cn-day { align-self: center; font-size: 12px; color: #CDBFAE; margin: 6px 0 2px; }
+.cn-compose { display: flex; gap: 8px; align-items: flex-end; }
+.cn-compose .cn-input { flex: 1; }
+.cn-addwait summary { cursor: pointer; color: #F8CF88; font-weight: 700; min-height: 44px; display: flex; align-items: center; }
+.cn-addwait[open] { display: flex; flex-direction: column; gap: 8px; }
 @media (prefers-reduced-motion: no-preference) { .cn-tile, .cn-gold, .cn-navb { transition: filter .12s, background-color .15s; } }
 `;
 
@@ -244,6 +269,7 @@ function render() {
     const tabs = wide ? `<nav class="cn-dash-tabs" aria-label="Dashboard">
         <button class="cn-dash-tab ${view === 'home' ? 'on' : ''}" data-d="home">${icon('home', 18)}Home</button>
         ${s ? `<button class="cn-dash-tab ${view === 'money' ? 'on' : ''}" data-d="money">${icon('money', 18)}Money</button>` : ''}
+        ${s && textsModel(s) ? `<button class="cn-dash-tab ${view === 'texts' ? 'on' : ''}" data-d="texts">${icon('phone', 18)}Texts${textBadge(s)}</button>` : ''}
         ${s && studioModel(s) ? `<button class="cn-dash-tab ${view === 'fans' ? 'on' : ''}" data-d="fans">${icon('fans', 18)}Fans${badge()}</button>` : ''}
         <button class="cn-dash-tab" data-d="panel">${icon('panel', 18)}Tracker</button></nav>` : '';
     const head = `<header class="cn-dash-head">
@@ -255,7 +281,10 @@ function render() {
     else if (view === 'edit') body = editView();
     else if (view === 'money') body = moneyView(s);
     else if (view === 'chat') body = CHAT_ANCHOR;
-    else if (view === 'fans') {
+    else if (view === 'texts') {
+        const col = `<div class="cn-dash-col cn-texts" data-col="texts">${textsView(s)}</div>`;
+        body = wide && hasChat() ? `<div class="cn-dash-grid cn-fans-grid">${col}${CHAT_ANCHOR}</div>` : col;
+    } else if (view === 'fans') {
         const card = `<div class="cn-dash-col cn-fans-top" data-col="studio">${tile('studio', { studio: studioModel(s, cfg()) })}</div>`;
         body = wide && hasChat()
             ? `<div class="cn-dash-grid cn-fans-grid"><div class="cn-fans-col">${card}${DESK_ANCHOR}</div>${CHAT_ANCHOR}</div>`
@@ -276,6 +305,15 @@ function render() {
         ${s ? `<button class="cn-navb ${view === 'money' ? 'on' : ''}" data-d="money" ${view === 'money' ? 'aria-current="page"' : ''}>${icon('money')}Money</button>` : ''}
         ${s && studioModel(s) ? `<button class="cn-navb ${view === 'fans' ? 'on' : ''}" data-d="fans" ${view === 'fans' ? 'aria-current="page"' : ''}>${icon('fans')}Fans${badge()}</button>` : ''}
         <button class="cn-navb" data-d="panel">${icon('panel')}Tracker</button></nav>`;
+    // Keep the caret where it was if a redraw replaces the box being typed in.
+    const act = document.activeElement;
+    const typing = act && root.contains(act) && act.dataset?.f ? { f: act.dataset.f, a: act.selectionStart, b: act.selectionEnd } : null;
+    const refocus = () => {
+        const el = typing && root.querySelector(`[data-f="${typing.f}"]`);
+        if (!el || el === document.activeElement) return;
+        el.focus({ preventScroll: true });
+        try { el.setSelectionRange(typing.a, typing.b); } catch { /* selects have no caret */ }
+    };
     const key = `${layout}:${view}:${!!s}`;
     const wantChat = body.includes(CHAT_ANCHOR), wantDesk = body.includes(DESK_ANCHOR);
     root.classList.toggle('cn-chatmode', view === 'chat' || view === 'fans');
@@ -292,6 +330,7 @@ function render() {
             const mine = root.querySelector(`[data-col="${col.dataset.col}"]`);
             if (mine) { const y = mine.scrollTop; mine.innerHTML = col.innerHTML; mine.scrollTop = y; }
         }
+        refocus();
         return;
     }
     const top = root.dataset.view === key ? root.querySelector('.cn-dash-body')?.scrollTop ?? 0 : 0;
@@ -301,6 +340,7 @@ function render() {
     if (deskEl?.parentNode && root.contains(deskEl)) deskEl.remove();
     root.innerHTML = head + `<main class="cn-dash-body">${body}</main>` + nav;
     root.querySelector('.cn-dash-body').scrollTop = top;
+    refocus();
     const anchor = root.querySelector('[data-chat-anchor]');
     if (anchor) hostChat(anchor, chatY);
     else releaseChat(chatY);
@@ -364,6 +404,11 @@ function releaseChat(keepY = null) {
     slot?.remove();
 }
 
+function textBadge(s) {
+    const n = textsModel(s)?.unread ?? 0;
+    return n ? ` <span class="cn-badge">${n}</span>` : '';
+}
+
 function badge() {
     const n = fanCount();
     return n ? ` <span class="cn-badge">${n > 99 ? '99+' : n}</span>` : '';
@@ -373,7 +418,7 @@ function models(s) {
     const c = cfg();
     return {
         scene: sceneModel(s, c), next: nextModel(s), objective: objectiveModel(s, c), portrait: portraitModel(s, c),
-        money: moneyModel(s), needs: needsModel(s), today: todayModel(s), meters: metersModel(s, c), bond: bondModel(s, c),
+        money: moneyModel(s), needs: needsModel(s), texts: textsModel(s), today: todayModel(s), meters: metersModel(s, c), bond: bondModel(s, c),
         latest: latestModel(store.ctx().chat), recent: layout === 'front' ? [] : recentModel(store.ctx().chat), studio: studioModel(s, c), actions: store.meta()?.campaign?.actions ?? [],
     };
 }
@@ -396,6 +441,17 @@ function tile(id, m) {
                     <span class="cn-need-dot" aria-hidden="true"></span><span class="cn-need-text"><b>${esc(i.text)}</b><span class="cn-dmuted">${esc(i.detail)}</span></span>
                     <span class="cn-need-go">${GO[i.go]} ›</span></button></li>`).join('')}</ul>
                 ${x.more ? `<div class="cn-dmuted">and ${x.more} more</div>` : ''}</section>`;
+        }
+        case 'texts': {
+            const x = m.texts;
+            if (!x) return '';
+            const rows = x.threads.slice(0, 3).map(t => `<li><button class="cn-thread" data-d="thread" data-id="${esc(t.name)}">
+                <span class="cn-thread-top"><b>${esc(t.name)}</b><span class="cn-dmuted">${esc(t.last.when)}</span></span>
+                <span class="cn-thread-last ${t.unread ? 'unread' : ''}">${t.unread ? '<i class="cn-unread-dot" aria-label="unread"></i>' : ''}${t.last.mine ? 'You: ' : ''}${esc(t.last.text)}</span></button></li>`).join('');
+            const waits = x.waits.filter(w => w.mine).slice(0, 2).map(w => `<div class="cn-dmuted">Waiting on ${esc(w.from)}${w.due ? ' · any moment' : ''}</div>`).join('');
+            return `<section class="cn-tile"><div class="cn-kicker">Texts${x.unread ? ` <span class="cn-badge">${x.unread}</span>` : ''}</div>
+                ${rows ? `<ul class="cn-needlist">${rows}</ul>` : '<div class="cn-dmuted">No texts yet.</div>'}${waits}
+                <button class="cn-gold" data-d="texts" style="align-self:flex-start">${icon('phone', 18)}${rows ? 'Open texts' : 'Send a text'}</button></section>`;
         }
         case 'next': {
             const x = m.next;
@@ -592,6 +648,10 @@ function onClick(e) {
     if (d === 'pay-open') { form.pay = form.pay === b.dataset.id ? null : b.dataset.id; form.payAmount = ''; form.error = {}; return render(); }
     if (d === 'pay' || d === 'move') return moneyAction(d);
     if (d === 'fans') { view = 'fans'; return render(); }
+    if (d === 'texts') { view = 'texts'; form.thread = null; form.error = {}; return render(); }
+    if (d === 'thread') return openThread(b.dataset.id);
+    if (d === 'thread-back') { form.thread = null; form.textBody = ''; form.error = {}; return render(); }
+    if (d === 'send-text' || d === 'await-add' || d === 'await-done') return textAction(d, b);
     if (d === 'panel') { closeDash(); return togglePanel(true); }
     if (d === 'up' || d === 'down') return save(moveTile(saved(), layout, b.dataset.id, d === 'up' ? -1 : 1));
     if (d === 'reset') { const next = { ...saved() }; delete next[layout]; return save(next); }
@@ -601,7 +661,100 @@ function onClick(e) {
 }
 
 function onChange(e) {
-    if (e.target.dataset?.f) { form[e.target.dataset.f] = e.target.value; form.error = {}; return render(); }
+    // A picked option redraws (amounts and names depend on it); typed text is already kept by onInput,
+    // and redrawing when a box loses focus would swap out the button being clicked.
+    if (e.target.dataset?.f) { form[e.target.dataset.f] = e.target.value; if (e.target.tagName === 'SELECT') { form.error = {}; render(); } return; }
     const id = e.target.dataset?.tile;
     if (id) save(toggleTile(saved(), layout, id, e.target.checked));
+}
+
+// ---------- texts (v0.57) ----------
+function textsView(s) {
+    const x = textsModel(s);
+    if (!x) return '<div class="cn-empty">This chat has no player character to text from.</div>';
+    const err = k => (form.error[k] ? `<div class="cn-err" role="alert">${esc(form.error[k])}</div>` : '');
+    const contacts = `<datalist id="cn-d-contacts">${x.contacts.map(n => `<option value="${esc(n)}">`).join('')}</datalist>`;
+    const thread = form.thread && x.threads.find(t => t.name.toLowerCase() === form.thread.toLowerCase());
+    if (form.thread) {
+        const name = thread?.name ?? form.thread;
+        let day = '';
+        const bubbles = (thread?.messages ?? []).map(mm => {
+            const sep = mm.day !== day ? `<div class="cn-day">${esc(new Date(`${mm.day}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' }))}</div>` : '';
+            day = mm.day;
+            return `${sep}<div class="cn-bubble ${mm.mine ? 'me' : ''}">${esc(mm.text)}<span>${esc(mm.when)}</span></div>`;
+        }).join('');
+        const wait = x.waits.find(w => w.mine && w.from.toLowerCase() === name.toLowerCase());
+        return `<section class="cn-tile cn-phone"><div class="cn-phone-head"><button class="cn-ghost" data-d="thread-back" aria-label="All texts">‹ Texts</button><b>${esc(name)}</b></div>
+            <div class="cn-bubbles">${bubbles || '<div class="cn-dmuted">No texts with them yet.</div>'}</div>
+            ${wait ? `<div class="cn-dmuted">Waiting on a reply${wait.due ? ' · it could come any moment' : ''}.</div>` : ''}
+            <div class="cn-compose"><textarea class="cn-input" rows="2" data-f="textBody" placeholder="Text ${esc(name.split(' ')[0])}" aria-label="Text to ${esc(name)}">${esc(form.textBody)}</textarea>
+            <button class="cn-gold" data-d="send-text" ${form.busy ? 'disabled' : ''}>Send</button></div>${err('text')}
+            <div class="cn-dmuted">Sending records the text and adds it to your message, so the story sees it when you send.</div></section>`;
+    }
+    const rows = x.threads.map(t => `<li><button class="cn-thread" data-d="thread" data-id="${esc(t.name)}">
+        <span class="cn-thread-top"><b>${esc(t.name)}</b><span class="cn-dmuted">${esc(t.last.when)}</span></span>
+        <span class="cn-thread-last ${t.unread ? 'unread' : ''}">${t.unread ? `<i class="cn-unread-dot"></i>${t.unread} new · ` : ''}${t.last.mine ? 'You: ' : ''}${esc(t.last.text)}</span></button></li>`).join('');
+    const waits = x.waits.map(w => `<li class="cn-drow"><span><b>${esc(w.who.split(' ')[0])}</b> waits on <b>${esc(w.from)}</b><br><span class="cn-dmuted">${esc(w.about)} · since ${esc(w.since)}${w.due ? ' · reply due now' : ''}</span></span>
+        <span><button class="cn-ghost" data-d="await-done" data-from="${esc(w.from)}" data-who="${esc(w.who)}" data-how="answered">Answered</button>
+        <button class="cn-ghost" data-d="await-done" data-from="${esc(w.from)}" data-who="${esc(w.who)}" data-how="dropped">Stop waiting</button></span></li>`).join('');
+    return `${contacts}<section class="cn-tile"><div class="cn-kicker">New text from ${esc(x.me)}</div>
+        <label class="cn-flabel">To <input class="cn-input" list="cn-d-contacts" data-f="textTo" value="${esc(form.textTo)}" placeholder="Name" autocomplete="off"></label>
+        <textarea class="cn-input" rows="2" data-f="textBody" placeholder="Message" aria-label="Message">${esc(form.textBody)}</textarea>
+        <button class="cn-gold" data-d="send-text" style="align-self:flex-start" ${form.busy ? 'disabled' : ''}>Send</button>${err('text')}</section>
+      <section class="cn-tile"><div class="cn-kicker">Conversations</div>${rows ? `<ul class="cn-needlist">${rows}</ul>` : '<div class="cn-dmuted">No texts yet. People can text when they have a reason; replies you are waiting on come by themselves.</div>'}</section>
+      <section class="cn-tile"><div class="cn-kicker">Waiting on a reply</div>${waits ? `<ul class="cn-list">${waits}</ul>` : '<div class="cn-dmuted">Nobody is waiting on a reply.</div>'}
+        <details class="cn-addwait"><summary>Someone is waiting on a reply…</summary>
+          <label class="cn-flabel">Who is waiting <select class="cn-input" data-f="waitWho">${x.people.map(n => `<option ${n === form.waitWho ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+          <label class="cn-flabel">From <input class="cn-input" list="cn-d-contacts" data-f="waitFrom" value="${esc(form.waitFrom)}" placeholder="Name, office or business"></label>
+          <label class="cn-flabel">About <input class="cn-input" data-f="waitAbout" value="${esc(form.waitAbout)}" placeholder="paying the rent in installments"></label>
+          <button class="cn-ghost" data-d="await-add">Add</button>${err('wait')}
+          <div class="cn-dmuted">The reply comes by itself at a believable time, as a text; the story writes what it says.</div></details></section>`;
+}
+
+async function textAction(kind, b) {
+    const s = store.current()?.state;
+    if (!s || form.busy) return;
+    form.error = {};
+    let ops, line = null, key = kind === 'await-add' ? 'wait' : 'text';
+    if (kind === 'send-text') {
+        const r = sendTextOps(s, { to: form.thread ?? form.textTo, text: form.textBody });
+        if (r.error) { form.error.text = r.error; return render(); }
+        ({ ops, line } = r);
+    } else if (kind === 'await-add') {
+        if (!form.waitFrom.trim() || !form.waitAbout.trim()) { form.error.wait = 'Fill in who it is from and what it is about.'; return render(); }
+        ops = [{ op: 'await.add', who: form.waitWho || textsModel(s)?.people[0], from: form.waitFrom.trim(), about: form.waitAbout.trim() }];
+    } else if (kind === 'await-done') {
+        ops = [{ op: 'await.done', who: b.dataset.who, from: b.dataset.from, how: b.dataset.how }];
+    } else if (kind === 'read') {
+        ops = [{ op: 'text.read', who: s.characters[Object.values(s.characters).find(c => c.player)?.id]?.name, from: b }];
+    }
+    form.busy = kind !== 'read';
+    if (form.busy) render();
+    try {
+        const { rejected } = await store.commitOps(ops, 'user');
+        if (rejected.length) form.error[key] = rejected.map(x => x.reason).join(' ');
+        else if (kind === 'send-text') {
+            if (!form.thread) form.thread = form.textTo.trim();
+            form.textBody = ''; form.textTo = '';
+            const ta = document.getElementById('send_textarea');
+            if (ta && line) { ta.value = appendLine(ta.value, line); ta.dispatchEvent(new Event('input', { bubbles: true })); }
+            globalThis.toastr?.success('Text sent. It is in your message too.', '', { timeOut: 2000 });
+        } else if (kind === 'await-add') { form.waitFrom = ''; form.waitAbout = ''; }
+    } catch (e) {
+        form.error[key] = e.message;
+    }
+    form.busy = false;
+    window.dispatchEvent(new Event('cn:changed'));
+    render();
+}
+
+function openThread(name) {
+    view = 'texts';
+    form.thread = name;
+    form.textBody = '';
+    form.error = {};
+    render();
+    const s = store.current()?.state;
+    const t = s && textsModel(s)?.threads.find(x => x.name === name);
+    if (t?.unread) textAction('read', t.id);
 }
