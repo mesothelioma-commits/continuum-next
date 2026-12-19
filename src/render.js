@@ -328,15 +328,23 @@ export function sections(s, opts = {}) {
     add(0, 'Recording now', projects.filter(p => p.recording).map(p => `- The camera is ROLLING for "${p.title}" (since ${formatClock(p.recordingSince)})${p.participants.length ? ` — ${p.participants.map(pname).join(', ')}` : ''}.`));
     add(2, 'Projects', projects.filter(p => !['archived'].includes(p.stage) && !p.recording).slice(-8).map(p => {
         const d = p.deal && s.deals?.[p.deal];
-        const rel = p.release ? `released on ${s.outlets[p.release.outlet]?.name ?? '?'} ${formatLong(p.release.at)}, ${p.sales} sold` : p.stage;
+        // Said plainly: a finished video that is not up anywhere is easy for the story to assume posted.
+        const rel = p.release ? `released on ${s.outlets[p.release.outlet]?.name ?? '?'} ${formatLong(p.release.at)}, ${p.sales} sold` : `${p.stage}; NOT posted anywhere yet`;
         return `- ${p.title} (${p.kind}): ${rel}${p.assets.length ? `; ${p.assets.length} file(s)` : ''}${!p.release && d ? `; release agreement ${dealStatus(d)}` : ''}${!p.release && !d ? '; no release agreement yet' : ''}`;
-    }));
+    }).concat(projects.length ? emptyChannels() : []));
+    // Kept with the projects (Platforms is trimmed early): a live channel with nothing on it has nothing to watch.
+    function emptyChannels() {
+        return outlets.filter(o => o.registered && !projects.some(p => p.release?.outlet === o.id))
+            .map(o => `- ${o.name}${o.handle ? ` (${o.handle})` : ''} is registered but EMPTY: nothing has been posted there yet, so it has no views and nobody can watch or buy anything on it.`);
+    }
     add(3, 'Platforms', outlets.map(o => {
         if (!o.registered) return `- ${o.name}: not registered`;
         const m = outletMoney(o, now);
         const metrics = Object.entries(o.metrics).map(([k, v]) => `${v.toLocaleString('en-US')} ${k}`).join(', ');
         const cash = m.gross ? `; earned ${money(m.gross)} gross, ${money(m.holding)} still on hold, ${money(m.cleared)} cleared awaiting payout, ${money(m.paid)} paid out` : '';
-        return `- ${o.name}${o.handle ? ` (${o.handle})` : ''}: ${metrics || 'no audience yet'}${cash}`;
+        const posted = projects.filter(p => p.release?.outlet === o.id).length;
+        const empty = posted ? '' : '; nothing posted there yet: the page has no videos, so nobody can watch, view or buy anything on it';
+        return `- ${o.name}${o.handle ? ` (${o.handle})` : ''}: ${metrics || 'no audience yet'}${empty}${cash}`;
     }));
 
     // Relationships

@@ -67,3 +67,13 @@ test('the dashboard sets prices (and tells the story) or marks old ones as never
     for (const op of r.ops) ok(s, op, 'user');
     assert.deepEqual(studioModel(s).prices, { video: 1499, sub: 799, open: [], suggested: [] });
 });
+
+test('a registered channel with nothing on it says so, and an unposted video says it is not up anywhere', () => {
+    const s = base(false);
+    const t = renderPrompt(s, { budget: 8000 }).text;
+    assert.match(t, /- First video \(video\): recorded; NOT posted anywhere yet/);
+    assert.match(t, /- Starlight \(Harbor Lights\): [^\n]*nothing posted there yet: the page has no videos, so nobody can watch, view or buy anything on it/);
+    assert.match(t, /Projects:[^]*- Starlight \(Harbor Lights\) is registered but EMPTY: nothing has been posted there yet/);
+    applyOp(s, { op: 'project.release', project: 'first', outlet: 'starlight' }, { src: 'user' });
+    assert.doesNotMatch(renderPrompt(s, { budget: 8000 }).text, /nothing posted there yet|NOT posted anywhere|EMPTY/);
+});

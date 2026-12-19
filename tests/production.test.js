@@ -33,7 +33,7 @@ test('recording is shown to the AI; stopping makes a take', () => {
     ok(s, { op: 'project.record', project: 'First video', on: false });
     assert.equal(s.projects['first-video'].assets[0].detail, '25 min');
     assert.doesNotMatch(renderPrompt(s).text, /ROLLING/);
-    assert.match(renderPrompt(s).text, /First video \(video\): recorded; 1 file\(s\); no release agreement yet/);
+    assert.match(renderPrompt(s).text, /First video \(video\): recorded; NOT posted anywhere yet; 1 file\(s\); no release agreement yet/);
 });
 
 test('tracking cannot release without an agreed release agreement or registration', () => {

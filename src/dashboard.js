@@ -182,23 +182,53 @@ export function objectiveModel(s, cfg = {}) {
 }
 
 /** The campaign's main character (cfg.focus, else the first who is not the player). */
+/**
+ * The portrait tile. The character is the one the player picked (cfg.pick), else the campaign's focus,
+ * else anyone who is not the player. A photo the player uploaded (cfg.portraits[name] = { url, y })
+ * beats the campaign's art; y is where the picture is framed, 0 top to 100 bottom (v0.59).
+ */
 export function portraitModel(s, cfg = {}) {
     const pid = playerId(s);
     const chars = Object.values(s.characters ?? {});
-    const want = String(cfg.focus ?? '').toLowerCase();
-    const c = chars.find(x => x.name.toLowerCase() === want || x.id === cfg.focus) ?? chars.find(x => x.id !== pid);
+    const find = v => { const w = String(v ?? '').toLowerCase(); return w ? chars.find(x => x.name.toLowerCase() === w || x.id === v) : null; };
+    const c = find(cfg.pick) ?? find(cfg.focus) ?? chars.find(x => x.id !== pid);
     if (!c) return null;
     const bond = pid ? s.bonds?.[[c.id, pid].sort().join('+')] : null;
     const m = s.meters?.[c.id] ?? {};
     const bits = ['energy', 'stress'].filter(k => typeof m[k] === 'number').map(k => `${k} ${Math.round(m[k])}`);
-    const file = cfg.art?.characters?.[c.name] ?? cfg.art?.characters?.[c.id];
+    const pic = portraitArt(cfg, c);
+    const choices = portraitPeople(s, cfg).filter(x => x.url && x.name !== c.name);
     return {
         name: c.name, first: c.name.split(' ')[0],
-        status: bond?.status ? statusText(s, bond) : '',
+        status: c.id === pid ? '' : bond?.status ? statusText(s, bond) : '',
         here: !!(s.scene?.location && c.location === s.scene.location),
         meters: bits.join(' · '),
-        art: file ? url(cfg.art, file) : null,
+        art: pic.url, y: pic.y, custom: pic.custom,
+        next: choices[0]?.name ?? null,
     };
+}
+
+/** A character's picture: the player's own upload, else the campaign's art. */
+export function portraitArt(cfg = {}, c) {
+    const own = cfg.portraits?.[c.name] ?? cfg.portraits?.[c.id];
+    if (own?.url) return { url: own.url, y: clampY(own.y), custom: true };
+    const file = cfg.art?.characters?.[c.name] ?? cfg.art?.characters?.[c.id];
+    return { url: file ? url(cfg.art, file) : null, y: clampY(own?.y ?? 16), custom: false };
+}
+const clampY = v => Math.max(0, Math.min(100, Math.round(Number.isFinite(+v) ? +v : 16)));
+
+/**
+ * Who can have a portrait: the player, the focus character, and anyone with art or an uploaded photo,
+ * main characters first. The tile switches between those who have a picture.
+ */
+export function portraitPeople(s, cfg = {}) {
+    const pid = playerId(s);
+    const focus = String(cfg.focus ?? '').toLowerCase();
+    const rank = c => (c.name.toLowerCase() === focus ? 0 : c.id === pid ? 2 : 1);
+    return Object.values(s.characters ?? {})
+        .filter(c => c.id === pid || c.name.toLowerCase() === focus || portraitArt(cfg, c).url)
+        .sort((a, b) => rank(a) - rank(b))
+        .map(c => ({ name: c.name, id: c.id, player: c.id === pid, ...portraitArt(cfg, c) }));
 }
 
 const plain = t => t.replace(/\*([^*]+)\*/g, '$1').replace(/\s+/g, ' ').trim();

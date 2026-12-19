@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildBase, CAMPAIGN_FORMAT, checkCampaign } from '../src/campaign.js';
 import { applyOp } from '../src/state/ops.js';
-import { bondModel, metersModel, moneyModel, moveOps, needsModel, payOps, sendTextOps, textsModel, todayModel, toCents, columns, latestModel, recentModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, sceneArt, studioModel, sceneModel, spanText, tileOrder, toggleTile } from '../src/dashboard.js';
+import { bondModel, metersModel, moneyModel, moveOps, needsModel, payOps, sendTextOps, textsModel, todayModel, toCents, columns, latestModel, recentModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, portraitPeople, sceneArt, studioModel, sceneModel, spanText, tileOrder, toggleTile } from '../src/dashboard.js';
 
 function base(time = '2026-10-05T09:46') {
     return buildBase({
@@ -248,4 +248,24 @@ test('texts: the player\u2019s threads newest first with unread counts; sending 
     assert.deepEqual(sendTextOps(s, { to: 'Alex', text: 'Hello?' }).ops.map(o => o.op), ['text.add']);
     // Unread texts send Needs you to the texts screen.
     assert.equal(needsModel(s).items.find(i => /unread text/.test(i.text)).go, 'texts');
+});
+
+test('portraits: an uploaded photo beats the campaign art; the tile switches to whoever has a picture; framing is kept', () => {
+    const s = base();
+    let p = portraitModel(s, { art: ART });
+    assert.equal(p.name, 'Robin Hale');
+    assert.equal(p.next, null); // only Robin has a picture
+    assert.equal(p.y, 16);
+    const cfg = { art: ART, portraits: { 'Sam Carter': { url: '/user/files/sam.webp', y: 30 }, 'Robin Hale': { url: '/user/files/robin-mine.webp', y: 140 } } };
+    p = portraitModel(s, cfg);
+    assert.equal(p.art, '/user/files/robin-mine.webp');
+    assert.equal(p.custom, true);
+    assert.equal(p.y, 100);
+    assert.equal(p.next, 'Sam Carter');
+    p = portraitModel(s, { ...cfg, pick: 'Sam Carter' });
+    assert.equal(p.name, 'Sam Carter');
+    assert.equal(p.status, ''); // no "status with yourself"
+    assert.equal(p.next, 'Robin Hale');
+    assert.deepEqual(portraitPeople(s, { art: ART }).map(x => [x.name, x.player, !!x.url]), [['Robin Hale', false, true], ['Sam Carter', true, false]]);
+    assert.equal(portraitModel(s, { art: ART, pick: 'Nobody Here' }).name, 'Robin Hale'); // a pick that left the story falls back
 });

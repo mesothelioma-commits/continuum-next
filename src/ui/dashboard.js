@@ -6,7 +6,7 @@
 import * as store from '../store.js';
 import { formatClock, toMs } from '../clock.js';
 import { library } from '../library.js';
-import { TILES, bondModel, columns, dollars, latestModel, metersModel, moneyModel, moveOps, needsModel, payOps, sendTextOps, textsModel, mediaModel, priceOps, undecidedPriceOps, recordMediaOps, sendMediaOps, copyMediaOps, uploadMediaOps, deleteMediaOps, recentModel, toCents, todayModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, sceneModel, studioModel, tileOrder, toggleTile } from '../dashboard.js';
+import { TILES, bondModel, columns, dollars, latestModel, metersModel, moneyModel, moveOps, needsModel, payOps, sendTextOps, textsModel, mediaModel, portraitPeople, priceOps, undecidedPriceOps, recordMediaOps, sendMediaOps, copyMediaOps, uploadMediaOps, deleteMediaOps, recentModel, toCents, todayModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, sceneModel, studioModel, tileOrder, toggleTile } from '../dashboard.js';
 import { addAction } from './actionbar.js';
 import { appendLine } from '../actions.js';
 import { fanCount, mountDesk, unmountDesk } from './fandesk.js';
@@ -20,12 +20,13 @@ let layout = 'front';
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = c => `$${(Math.abs(c) / 100).toLocaleString('en-US', { minimumFractionDigits: Math.abs(c) % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
 // Picture paths are checked by the campaign check (file names and folder paths only); escaped again here.
-const bg = (src, shade) => (src ? ` style="background-image:${shade},url('${esc(src)}')"` : '');
+const bg = (src, shade, y = null) => (src ? ` style="background-image:${shade},url('${esc(src)}')${y != null ? `;background-position:center ${y}%` : ''}"` : '');
 
 const ICON = {
     home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
     chat: '<path d="M4 5h16v11H9l-5 4z"/>',
     fans: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+    swap: '<path d="M7 7h13l-3-3M17 17H4l3 3"/>',
     camera: '<path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="4"/>',
     phone: '<path d="M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2"/>',
     panel: '<path d="M4 4h16v16H4zM14 4v16"/>',
@@ -218,6 +219,18 @@ button.cn-tile { text-align: left; width: 100%; display: block; }
 .cn-mrow { display: flex; gap: 8px; flex-wrap: wrap; }
 .cn-mrow > * { flex: 1 1 140px; }
 .cn-mlog { font-size: 13px; color: #CDBFAE; margin: 0; padding-left: 18px; }
+.cn-portrait { position: relative; }
+.cn-portrait-tools { position: absolute; top: 10px; right: 10px; display: flex; gap: 6px; }
+.cn-dash .cn-ptool { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid #ffffff33; background: #120c0eb3; color: #FFF4E4; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; backdrop-filter: blur(6px); }
+.cn-dash .cn-ptool:hover, .cn-dash .cn-ptool:focus-visible { border-color: #F8CF88; outline: none; }
+.cn-prow { display: grid; grid-template-columns: 84px 1fr; gap: 12px; align-items: start; padding: 10px; border-radius: 14px; background: #241D20; border: 1px solid #3A3134; }
+.cn-pthumb { width: 84px; height: 112px; border-radius: 10px; background: #2E2629 center 16% / cover no-repeat; display: grid; place-items: center; color: #CDBFAE; font-size: 12px; }
+.cn-pctl { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.cn-pbtns { display: flex; flex-wrap: wrap; gap: 6px; }
+.cn-dash .cn-filebtn { position: relative; overflow: hidden; }
+.cn-dash .cn-filebtn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
+.cn-dash .cn-filebtn:focus-within { outline: 2px solid #FFE0A5; outline-offset: 2px; }
+.cn-prange { width: 100%; accent-color: #F8CF88; min-height: 32px; }
 @media (prefers-reduced-motion: no-preference) { .cn-tile, .cn-gold, .cn-navb { transition: filter .12s, background-color .15s; } }
 `;
 
@@ -229,11 +242,19 @@ function addStyle() {
 
 // The chat's copy of the campaign settings; chats started on an older campaign version have none
 // until they are refreshed, so the library's copy of the same campaign fills in.
-function cfg() {
+function baseCfg() {
     const m = store.meta();
     if (m?.campaign?.dashboard) return m.campaign.dashboard;
     try { return library.playable(m?.campaign?.id ?? store.current()?.state?.campaign?.id)?.dashboard ?? {}; } catch { return {}; }
 }
+/** The campaign's dashboard settings plus this player's own portraits and pick (v0.59). */
+function cfg() {
+    const k = campKey();
+    const st = store.settings();
+    return { ...baseCfg(), portraits: st.portraits?.[k] ?? {}, pick: st.portraitPick?.[k] ?? null };
+}
+/** Portraits are kept per campaign, in the extension's settings (on the server, so every device sees them). */
+const campKey = () => store.meta()?.campaign?.id ?? store.current()?.state?.campaign?.id ?? 'default';
 const saved = () => store.settings().dashTiles ?? {};
 function save(next) {
     store.settings().dashTiles = next;
@@ -510,7 +531,9 @@ function tile(id, m) {
         case 'portrait': {
             const x = m.portrait;
             if (!x) return '';
-            return `<section class="cn-tile cn-portrait"${bg(x.art, 'linear-gradient(0deg,#120c0ef2 0%,#120c0e66 38%,#120c0e00 65%)')}>
+            return `<section class="cn-tile cn-portrait"${bg(x.art, 'linear-gradient(0deg,#120c0ef2 0%,#120c0e66 38%,#120c0e00 65%)', x.y)}>
+                <div class="cn-portrait-tools">${x.next ? `<button class="cn-ptool" data-d="portrait-next" data-id="${esc(x.next)}" aria-label="Show ${esc(x.next)}">${icon('swap', 16)}${esc(x.next.split(' ')[0])}</button>` : ''}
+                  <button class="cn-ptool" data-d="portraits" aria-label="Change portrait photos">${icon('camera', 16)}Photo</button></div>
                 <div class="cn-portrait-name">${esc(x.name)}</div>
                 <div>${x.status ? `<span class="cn-pill">${esc(x.status)}</span>` : ''}<span class="cn-pill">${x.here ? 'In the scene' : 'Elsewhere'}</span></div>
                 ${x.meters ? `<div class="cn-dmuted" style="margin-top:6px">${esc(x.meters)}</div>` : ''}</section>`;
@@ -647,6 +670,8 @@ async function moneyAction(kind) {
 }
 
 function onInput(e) {
+    // Framing: move the preview as the slider moves; it is saved when let go (onChange).
+    if (e.target.dataset?.portraitY) { const t = e.target.closest('.cn-prow')?.querySelector('.cn-pthumb'); if (t) t.style.backgroundPosition = `center ${e.target.value}%`; return; }
     const k = e.target.dataset?.f;
     if (k) form[k] = e.target.value;
 }
@@ -671,7 +696,8 @@ function editView() {
     return `<div class="cn-dash-col" style="max-width:640px;margin:0 auto">
         <div><div class="cn-kicker">Tiles</div><div class="cn-dmuted">For ${name}. Each screen size keeps its own choice.${layout !== 'front' ? ' The chat stays in the middle.' : ''}</div></div>
         ${list.map((id, i) => row(id, true, i)).join('')}${off.map(id => row(id, false)).join('')}
-        <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="cn-gold" data-d="edit">Done</button><button class="cn-ghost" data-d="reset">Reset to default</button></div></div>`;
+        <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="cn-gold" data-d="edit">Done</button><button class="cn-ghost" data-d="reset">Reset to default</button></div>
+        ${portraitsEditor()}</div>`;
 }
 
 function onClick(e) {
@@ -692,6 +718,9 @@ function onClick(e) {
     if (d === 'media-open') { view = 'media'; form.mOpen = form.mOpen === b.dataset.id && view === 'media' && b.closest('.cn-media') ? null : b.dataset.id; form.mAct = null; form.error = {}; return render(); }
     if (d === 'media-act') { form.mAct = form.mAct === b.dataset.act ? null : b.dataset.act; form.error = {}; return render(); }
     if (d.startsWith('media-do-')) return mediaAction(d.slice(9), b);
+    if (d === 'portrait-next') { savePortraits(null, b.dataset.id); return render(); }
+    if (d === 'portraits') { view = 'edit'; render(); return root.querySelector('#cn-d-portraits')?.scrollIntoView({ block: 'start' }); }
+    if (d === 'portrait-reset') return resetPortrait(b.dataset.id);
     if (d === 'prices-set' || d === 'prices-undecided') return priceAction(d);
     if (d === 'thread-back') { form.thread = null; form.textBody = ''; form.error = {}; return render(); }
     if (d === 'send-text' || d === 'await-add' || d === 'await-done') return textAction(d, b);
@@ -704,6 +733,8 @@ function onClick(e) {
 }
 
 function onChange(e) {
+    if (e.target.dataset?.portraitFile) return uploadPortrait(e.target.dataset.portraitFile, e.target.files?.[0], e.target);
+    if (e.target.dataset?.portraitY) { const own = { ...(cfg().portraits[e.target.dataset.portraitY] ?? {}) }; own.y = +e.target.value; return savePortraits({ [e.target.dataset.portraitY]: own }); }
     // A picked option redraws (amounts and names depend on it); typed text is already kept by onInput,
     // and redrawing when a box loses focus would swap out the button being clicked.
     if (e.target.dataset?.f) { form[e.target.dataset.f] = e.target.value; if (e.target.tagName === 'SELECT') { form.error = {}; render(); } return; }
@@ -946,4 +977,95 @@ async function priceAction(kind) {
     form.busy = false;
     window.dispatchEvent(new Event('cn:changed'));
     render();
+}
+
+// ---------- portraits (v0.59) ----------
+let portraitBusy = null; // the name whose photo is uploading
+let portraitError = '';
+
+function portraitsEditor() {
+    const s = store.isActive() ? store.current()?.state : null;
+    if (!s) return '';
+    const people = portraitPeople(s, cfg());
+    const rows = people.map(p => `<div class="cn-prow">
+        <div class="cn-pthumb" ${p.url ? `style="background-image:url('${esc(p.url)}');background-position:center ${p.y}%"` : ''}>${p.url ? '' : 'No photo'}</div>
+        <div class="cn-pctl"><b>${esc(p.name)}${p.player ? ' <span class="cn-dmuted">(you)</span>' : ''}</b>
+          <span class="cn-dmuted">${p.custom ? 'Your photo' : p.url ? 'The campaign’s picture' : 'No picture yet'}</span>
+          <div class="cn-pbtns"><label class="cn-ghost cn-filebtn">${portraitBusy === p.name ? 'Uploading…' : p.url ? 'Replace photo' : 'Choose photo'}
+              <input type="file" accept="image/*" data-portrait-file="${esc(p.name)}" aria-label="Choose a photo for ${esc(p.name)}" ${portraitBusy ? 'disabled' : ''}></label>
+            ${p.custom ? `<button class="cn-ghost" data-d="portrait-reset" data-id="${esc(p.name)}">Use the campaign’s</button>` : ''}</div>
+          ${p.url ? `<label class="cn-flabel">Framing (top to bottom)<input type="range" class="cn-prange" min="0" max="100" value="${p.y}" data-portrait-y="${esc(p.name)}" aria-label="Framing for ${esc(p.name)}"></label>` : ''}</div></div>`).join('');
+    return `<div id="cn-d-portraits"><div class="cn-kicker">Portraits</div>
+        <div class="cn-dmuted">Your own photos replace the campaign’s, for this campaign, on every device. The photo button on the portrait brings you here; the arrow button switches whose portrait is shown.</div></div>
+        ${portraitError ? `<div class="cn-err" role="alert">${esc(portraitError)}</div>` : ''}${rows}`;
+}
+
+/** Save portrait changes ({ name: { url, y, file } | null }) and/or who the tile shows. */
+function savePortraits(changes, pick) {
+    const st = store.settings();
+    const k = campKey();
+    if (changes) {
+        const mine = { ...(st.portraits?.[k] ?? {}) };
+        for (const [n, v] of Object.entries(changes)) { if (v) mine[n] = v; else delete mine[n]; }
+        st.portraits = { ...(st.portraits ?? {}), [k]: mine };
+    }
+    if (pick !== undefined) st.portraitPick = { ...(st.portraitPick ?? {}), [k]: pick };
+    store.saveSettings();
+    render();
+}
+
+const slug = t => String(t).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'x';
+
+/** Shrink to at most 1400 px on the long side, as WebP (JPEG where WebP is not supported). */
+async function shrink(file) {
+    const img = await createImageBitmap(file);
+    const k = Math.min(1, 1400 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    img.close?.();
+    let blob = await new Promise(r => c.toBlob(r, 'image/webp', 0.86));
+    let ext = 'webp';
+    if (!blob || blob.type !== 'image/webp') { blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.88)); ext = 'jpg'; }
+    if (!blob) throw new Error('This picture could not be read.');
+    return { blob, ext };
+}
+
+async function filesApi(path, body) {
+    const h = store.ctx()?.getRequestHeaders?.() ?? { 'Content-Type': 'application/json' };
+    const res = await fetch(`/api/files/${path}`, { method: 'POST', headers: h, body: JSON.stringify(body) });
+    if (!res.ok) throw new Error(`The server refused it (${res.status})`);
+    return res;
+}
+
+async function uploadPortrait(name, file, input) {
+    if (!file || portraitBusy) return;
+    portraitError = '';
+    if (!/^image\//.test(file.type)) { portraitError = 'That is not a picture.'; return render(); }
+    if (file.size > 40e6) { portraitError = 'That picture is too large (over 40 MB).'; return render(); }
+    portraitBusy = name;
+    render();
+    try {
+        const { blob, ext } = await shrink(file);
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        let bin = '';
+        for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+        const fname = `continuum-portrait-${slug(campKey())}-${slug(name)}-${Date.now().toString(36)}.${ext}`;
+        await filesApi('upload', { name: fname, data: btoa(bin) });
+        const old = cfg().portraits[name];
+        savePortraits({ [name]: { url: `/user/files/${fname}`, file: fname, y: old?.y ?? 16 } });
+        if (old?.file) filesApi('delete', { path: `/user/files/${old.file}` }).catch(() => {});
+        globalThis.toastr?.success(`${name.split(' ')[0]}'s portrait updated.`, '', { timeOut: 1800 });
+    } catch (e) {
+        portraitError = `Could not use that picture: ${e.message}`;
+    }
+    portraitBusy = null;
+    if (input) input.value = '';
+    render();
+}
+
+function resetPortrait(name) {
+    const old = cfg().portraits[name];
+    savePortraits({ [name]: null });
+    if (old?.file) filesApi('delete', { path: `/user/files/${old.file}` }).catch(() => {});
 }

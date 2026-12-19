@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.59.0 (2026-12-19)
+- Portraits: replace any character's picture with your own photo. The Photo button on the portrait (or the tile editor, ✎) lists the main characters and anyone with a picture: choose a photo from the device, drag the framing slider to set what part shows, or go back to the campaign's picture. Photos are shrunk (at most 1400 px, WebP) and stored in SillyTavern's user files; the choice is kept per campaign in the extension settings, so every device sees it. Replacing or resetting deletes the old upload.
+- The story no longer assumes a finished video is online: an unposted project says "NOT posted anywhere yet", and a registered channel with no releases is listed with the projects as "registered but EMPTY: nothing has been posted there yet" (the Platforms section, which also says so, is often trimmed first). In one chat the story described a video "sitting there unseen" on a channel it had never been posted to.
+- The portrait tile can switch between the characters who have a picture (the arrow button), so the player's own portrait can be shown too; the choice is remembered.
+
 ## 0.58.1 (2026-12-19)
 - Prices nobody chose: a campaign can mark a platform's prices as only its suggestion (`outlet.add`/`outlet.set` `suggested: ["price", "sub"]`, campaign or by hand). While they are open, the story is told, once there is a channel or a video to post, that the video price and the subscription price are still to be decided together; the tracker sees them as "only the platform's suggestion"; the story cannot post anything there until both are chosen (a price said for that one video is enough for the video, not for the subscription); and Needs you shows "Choose … prices". Setting a price in the story or by hand makes it theirs. Campaigns without `suggested` work as before.
 - Dashboard: in the Fans view, a Prices card shows each price (or "not chosen", with the platform's suggestion), lets you save the prices you decided on (adding a line to your message), and, for a chat started before this, a "We never actually chose these" button turns the current numbers back into suggestions.
