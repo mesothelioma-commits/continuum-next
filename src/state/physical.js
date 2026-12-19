@@ -569,6 +569,12 @@ export function physicalLines(s, { extra = [] } = {}) {
         return `${nm(s, n.who)} ${n.how === 'feels' ? 'feels' : 'sees'} for the first time (${nm(s, s.facts[n.fact].about)}): ${list.length > 400 ? `${list.slice(0, 400)}…` : list}`;
     });
     const intimate = cand.some(c => ['oral', 'intercourse', 'hand-penis', 'hand-breast'].includes(c.kind));
+    // v0.52.2: sex is starting: someone is touched while their hips are bare (or legs spread with only
+    // thin fabric over them), or the player's message is plainly heading there. The explicit-writing note
+    // then reaches the reply that starts it, not the one after.
+    const touching = cand.some(c => c.kind !== 'foreplay' && c.kind !== 'side-by-side');
+    const open = here.some(c => { const ex = exposure(s, c.id); return ex && (ex.hips === 'bare' || ex.hips === 'sheer' || (c.position?.legs === 'spread' && ex.hips === 'thin')); });
+    const heading = !intimate && touching && (open || cand.some(c => c.kind === 'foreplay'));
     // Fluids and marks that just landed (last ten story minutes): the reply should show them.
     const scene = new Set([loc, ...Object.values(s.places).filter(p => p.parent === loc).map(p => p.id)]);
     const fresh = Object.values(s.marks ?? {}).filter(m => diffMinutes(m.at, s.clock.now) <= 10 && (
@@ -576,8 +582,8 @@ export function physicalLines(s, { extra = [] } = {}) {
         (m.on.type === 'item' && (s.items[m.on.ref]?.holder?.type !== 'place' || scene.has(s.items[m.on.ref]?.holder?.ref)))))
         .map(m => `${m.on.type === 'char' ? nm(s, m.on.ref) : m.on.type === 'item' ? s.items[m.on.ref]?.name : s.places[m.on.ref]?.name}: ${m.what}${m.where ? ` (${m.where})` : ''}${m.drops ? ` — ${wetText(s, m)}` : ''}`);
     // Amounts: what each person close to it would release now, and what just came out (from their profiles).
-    const fluids = [...(intimate ? fluidNotes(s, ids) : []), ...justReleased(s, ids)];
-    return { presence, notes: [...new Set([...fluids, ...notes])].slice(0, 10), just, view: inViewLines(s), intimate: intimate || fresh.length > 0, aftermath: !intimate && fresh.length > 0, fresh };
+    const fluids = [...(intimate || heading ? fluidNotes(s, ids) : []), ...justReleased(s, ids)];
+    return { presence, notes: [...new Set([...fluids, ...notes])].slice(0, 10), just, view: inViewLines(s), intimate: intimate || heading || fresh.length > 0, heading, aftermath: !intimate && !heading && fresh.length > 0, fresh };
 }
 
 /**
@@ -669,7 +675,7 @@ export function sceneFocus(s, phys, { style = null, notes = [], gaze = [] } = {}
         if (style?.enabled !== false) look.push(`This reply: at least ${Math.max(style?.max ?? 0, 300)} words, mostly what is seen, close up, and how she reacts to being looked at. Dialogue is at most a fifth of it, whatever the usual style says.`);
         return `[This scene]\n${look.join('\n')}`;
     }
-    const lines = [phys.aftermath ? 'Right after sex.' : 'Sex is happening now.'];
+    const lines = [phys.aftermath ? 'Right after sex.' : phys.heading ? 'Sex is starting now.' : 'Sex is happening now.'];
     lines.push(s.physical?.intimateNote ?? 'Write the bodies concretely: what is seen, felt, tasted, smelled and heard, and how bodies respond (wetness, hardness, fluids). Do not skip past them or keep it vague.');
     if (style?.enabled !== false) {
         const min = Math.max(style?.max ?? 0, 300);
@@ -697,6 +703,9 @@ const CUES = [
     ['side-by-side', /\b(?:sits?|sitting|plops?|drops?|settles?|squeezes?) (?:back )?(?:down )?(?:right )?(?:next to|beside)\b|\bscoot\w* (?:over|closer)\b/],
     ['cuddle', /\b(?:cuddl\w*|snuggl\w*|spoon\w*)\b/],
     ['oral', /\b(?:eat\w* (?:her|him|me|you) out|go(?:es|ing)? down on|sit on my face|sits? on (?:his|her) face|lick\w*[^.!?*]{0,30}\b(?:pussy|clit|cock|dick)|blow ?job|suck\w*[^.!?*]{0,20}\b(?:cock|dick))\b/],
+    // v0.52.2: not a contact of its own: words that say sex is on the way. Counts only with touching
+    // or kissing (now or in the same message) or bare hips, so "I put my underwear on" alone does nothing.
+    ['foreplay', /\b(?:inner thighs?|panties|briefs|thong|underwear|lingerie|undress\w*|naked|nude|pussy|clit\w*|cock|dick|nipples?|tits|strip\w* (?:her|him|me|you|down|off))\b/],
     ['intercourse', /\b(?:fuck\w* (?:her|him|me|you)|(?:slide|slides|push\w*|sink\w*) (?:inside|into) (?:her|him|me|you)|rid(?:e|es|ing) (?:me|him|his cock))\b/],
 ];
 

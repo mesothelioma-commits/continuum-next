@@ -195,7 +195,7 @@ test('seeing is knowing: the opening view is already known; new sights are notic
 test('same-turn anticipation: the player\'s message produces notes for this reply only', () => {
     const s = base();
     const a = anticipate(s, '*I pull her into a hug, then guide her hand to my cock.*');
-    assert.deepEqual(a.map(c => `${c.a}>${c.b}:${c.kind}`).sort(), ['robin-hale>sam-carter:hand-penis', 'sam-carter>robin-hale:hug']);
+    assert.deepEqual(a.map(c => `${c.a}>${c.b}:${c.kind}`).sort(), ['robin-hale>sam-carter:hand-penis', 'sam-carter>robin-hale:foreplay', 'sam-carter>robin-hale:hug']);
     ok(s, { op: 'meter.set', owner: 'Sam', meter: 'arousal', value: 80 }, 'user');
     const out = renderPrompt(s, { budget: 6000, anticipate: a }).text;
     assert.match(out, /If this happens now: Robin's thumb and fingers only just meet/);
@@ -229,4 +229,27 @@ test('replay: positions and contacts follow swipes like every other op', () => {
         assert.equal(b.contacts && Object.keys(b.contacts).length, 0); // base untouched
         void key;
     });
+});
+
+test('sex is starting: the explicit note comes with the foreplay, not a reply later', () => {
+    const s = base();
+    ok(s, { op: 'physical.config', intimateNote: 'Direct anatomical words, never euphemisms.' }, 'campaign');
+    const note = (extra = []) => renderPrompt(s, { budget: 8000, anticipate: extra }).text;
+    // Touching alone, briefs on, legs together: nothing yet.
+    ok(s, { op: 'contact.set', a: 'Sam', b: 'Robin', kind: 'touch' });
+    assert.doesNotMatch(note(), /Sex is (starting|happening)/);
+    assert.equal(physicalLines(s).heading, false);
+    // Lying back, legs spread, only lace over her hips, while he touches her: it is starting.
+    ok(s, { op: 'pos.set', who: 'Robin', pose: 'lying down', legs: 'spread' });
+    assert.match(note(), /Sex is starting\. Direct anatomical words, never euphemisms\./);
+    // Legs together again; the player's message says where it is going.
+    ok(s, { op: 'pos.set', who: 'Robin', pose: 'lying down', legs: 'uncrossed' });
+    assert.doesNotMatch(note(), /Sex is starting/);
+    assert.match(note(anticipate(s, '*I slide her panties off and kiss her inner thigh.*')), /Sex is starting/);
+    // Words alone, with nobody touching, do nothing.
+    ok(s, { op: 'contact.end', a: 'Sam', b: 'Robin', kind: 'touch' });
+    assert.doesNotMatch(note(anticipate(s, '*I pull on clean underwear.*')), /Sex is starting/);
+    // Once it is oral, it is happening.
+    ok(s, { op: 'contact.set', a: 'Sam', b: 'Robin', kind: 'oral' });
+    assert.match(note(), /Sex is happening\. Direct anatomical words/);
 });

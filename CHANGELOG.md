@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.52.2 (2026-12-19)
+- The campaign's sex-scene note (`physical.config` intimateNote) now arrives with the foreplay that starts it ("Sex is starting"), not one reply later: when someone is being touched while their hips are bare (or legs spread with only thin fabric over them), or when the player's message mentions underwear coming off, inner thighs, nudity or genitals alongside touching or kissing. A reply written in that gap called a character's pussy "the wet of her" because the note was not yet in the prompt.
+
 ## 0.52.1 (2026-12-19)
 - Fix: the dashboard's "Right now" meters were squashed flat. Five dashboard style names were also used by the Tracker panel's stylesheet; the dashboard now has its own.
 

@@ -444,7 +444,7 @@ export function sections(s, opts = {}) {
     const phys = physicalLines(s, { extra: opts.anticipate ?? [] });
     add(1, 'Bodies and contact', [
         ...phys.presence.map(l => `- ${l}`),
-        ...(phys.intimate ? [`${phys.aftermath ? 'Right after sex' : 'Sex is happening'}. ${s.physical?.intimateNote ?? 'Write the bodies concretely from the details below, as the one watching or touching meets them (what is seen, felt, tasted, smelled, heard), along with how bodies respond (wetness, hardness, fluids); do not skip past them or keep it vague.'}`] : []),
+        ...(phys.intimate ? [`${phys.aftermath ? 'Right after sex' : phys.heading ? 'Sex is starting' : 'Sex is happening'}. ${s.physical?.intimateNote ?? 'Write the bodies concretely from the details below, as the one watching or touching meets them (what is seen, felt, tasted, smelled, heard), along with how bodies respond (wetness, hardness, fluids); do not skip past them or keep it vague.'}`] : []),
         ...(phys.view.length ? [phys.intimate ? 'In view right now:' : 'In view right now (what the others can plainly see or feel; describe it when it matters, as it is):', ...phys.view.map(l => `- ${l}`)] : []),
         ...(phys.fresh.length ? ['Just happened, still fresh (show it and the mess it leaves, not just that it happened):', ...phys.fresh.map(l => `- ${l}`)] : []),
         ...(phys.notes.length || phys.just.length ? ['Physical reality (use it in the prose when it matters; describe, never recite numbers):', ...phys.just.map(l => `- ${l}`), ...phys.notes.map(l => `- ${l}`)] : []),
