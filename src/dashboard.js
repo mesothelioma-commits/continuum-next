@@ -9,7 +9,7 @@ import { dealStatus, factLive } from './state/ops.js';
 import { arrivedTexts, habitNow, habitWhen, openAwaits, partyName } from './state/life.js';
 import { isPermission } from './render.js';
 import { openRequests, unread } from './state/fans.js';
-import { outletMoney } from './state/production.js';
+import { outletMoney, unchosenPrices } from './state/production.js';
 import { copyLabel, holderKind, itemLabel, storageItems } from './state/gallery.js';
 
 /** Every tile there is. `fixed`: always shown (it cannot be turned off). */
@@ -234,6 +234,7 @@ export function studioModel(s, cfg = {}) {
         waiting: { requests: openRequests(o).filter(x => x.req?.status === 'new').length, inbox: u.inbox.filter(x => !x.req).length, comments: u.comments.length },
         recording: mine.find(p => p.recording)?.title ?? null,
         releases: released.length,
+        prices: { video: o.priceCents ?? 0, sub: o.audience ? o.audience.subPriceCents ?? 0 : null, open: unchosenPrices(o), suggested: [...(o.suggested ?? [])] },
     };
 }
 
@@ -362,6 +363,12 @@ export function needsModel(s, max = 6) {
         if (!s.characters?.[h.who] || h.who === pid || h.private) continue;
         const x = habitNow(s, h);
         if (x.now && x.late) add('soon', `${s.characters[h.who].name.split(' ')[0]}'s ${h.what}: last call`, `start by ${x.startBy}`, 'chat', 20);
+    }
+    // A video waiting to go up on a platform whose prices are still only its suggestion (v0.58.1).
+    for (const o of Object.values(s.outlets ?? {})) {
+        const open = unchosenPrices(o);
+        if (!open.length || !Object.values(s.projects ?? {}).some(p => !p.release && ['recorded', 'editing', 'ready'].includes(p.stage))) continue;
+        add('soon', `Choose ${o.name} prices`, `${open.join(' and ')} not decided · nothing can be posted until then`, 'fans', 45);
     }
     for (const d of Object.values(s.deals ?? {})) {
         if (dealStatus(d) === 'recheck') add('soon', `Ask again: ${d.title}`, 'an agreement to check in on', 'chat', 60);
@@ -543,4 +550,32 @@ export function deleteMediaOps(s, { media, copy, all = false }) {
     if (!c) return { error: 'That copy is gone already.' };
     return { ops: [{ op: 'media.delete', media, from: c.item ?? c.where }],
         line: c.online ? `*I take the ${KIND_WORD[m.kind]} ${quote(m.title)} down from ${c.where}.*` : `*I delete the ${KIND_WORD[m.kind]} ${quote(m.title)} from ${copyLabel(s, c)}.*` };
+}
+
+// ---------- platform prices (v0.58.1) ----------
+/** The player settles a platform's prices from the dashboard: per video and/or per month. */
+export function priceOps(s, { outlet, video, sub }) {
+    const o = s.outlets?.[outlet];
+    if (!o) return { error: 'No such platform.' };
+    const op = { op: 'outlet.set', outlet: o.id };
+    const said = [];
+    if (String(video ?? '').trim() !== '') {
+        const c = toCents(video);
+        if (!(c > 0) || c > 100000) return { error: 'A video price is a dollar amount, like 12.99.' };
+        op.priceCents = c; said.push(`${dollars(c)} a video`);
+    }
+    if (o.audience && String(sub ?? '').trim() !== '') {
+        const c = toCents(sub);
+        if (!(c >= 0) || c > 100000) return { error: 'A subscription price is a dollar amount, like 9.99 (0 for free).' };
+        op.subPriceCents = c; said.push(c ? `${dollars(c)} a month for subscribers` : 'free to subscribe');
+    }
+    if (!said.length) return { error: 'Fill in a price first.' };
+    return { ops: [op], line: `*We settle our ${o.name} prices: ${said.join(', ')}.*` };
+}
+
+/** Mark a platform's prices as not decided yet (a chat started before prices were tracked as choices). */
+export function undecidedPriceOps(s, outlet) {
+    const o = s.outlets?.[outlet];
+    if (!o) return { error: 'No such platform.' };
+    return { ops: [{ op: 'outlet.set', outlet: o.id, suggested: o.audience ? ['price', 'sub'] : ['price'] }], line: null };
 }

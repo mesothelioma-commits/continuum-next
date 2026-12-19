@@ -391,7 +391,18 @@ export function mediaLines(s) {
         releases.push(`- ${o.name} channel: ${subs} subscriber${subs === 1 ? '' : 's'}${a.subPriceCents ? ` at ${usd(a.subPriceCents)}/month` : ' (no subscription price set)'}; ${days === null ? 'nothing posted for subscribers yet' : `last post for subscribers ${days === 0 ? 'today' : `${days} day${days === 1 ? '' : 's'} ago`}`}${subs ? ` (about ${Math.round(churnRate(s, o) * 100)}% expected to cancel at renewal; regular posts keep them)` : ''}${o.autoPromote?.length ? `; posting agent promoting new releases on ${o.autoPromote.join(', ')}` : ''}${promos ? `; ${promos} promotion${promos === 1 ? '' : 's'} running` : ''}.`);
     }
     if (releases.length) releases.push('(Dashboard numbers: characters know them only when they check.)');
-    return { cams, releases };
+    // Prices still open (v0.58.1): said while there is a channel or a video to post, so the choice comes up in time.
+    const prices = [];
+    for (const o of Object.values(s.outlets ?? {})) {
+        if (!o.suggested?.length) continue;
+        if (!o.registered && !Object.values(s.projects ?? {}).some(p => !p.release && p.stage !== 'idea')) continue;
+        const open = [];
+        if (o.suggested.includes('price')) open.push(`single videos (${o.name} suggests ${usd(o.priceCents)})`);
+        if (o.suggested.includes('sub') && o.audience) open.push(`the monthly subscription (${o.name} suggests ${usd(o.audience.subPriceCents ?? 0)})`);
+        if (!open.length) continue;
+        prices.push(`- ${o.handle ? `${o.handle} on ${o.name}` : o.name}: no price chosen yet for ${open.join(' or ')}. Before anything is posted there they decide ${open.length > 1 ? 'both' : 'it'} together, out loud; nothing can go up until they have.`);
+    }
+    return { cams, releases, prices };
 }
 
 export { formatClock, playerId };

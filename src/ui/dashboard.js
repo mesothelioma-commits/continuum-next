@@ -6,7 +6,7 @@
 import * as store from '../store.js';
 import { formatClock, toMs } from '../clock.js';
 import { library } from '../library.js';
-import { TILES, bondModel, columns, dollars, latestModel, metersModel, moneyModel, moveOps, needsModel, payOps, sendTextOps, textsModel, mediaModel, recordMediaOps, sendMediaOps, copyMediaOps, uploadMediaOps, deleteMediaOps, recentModel, toCents, todayModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, sceneModel, studioModel, tileOrder, toggleTile } from '../dashboard.js';
+import { TILES, bondModel, columns, dollars, latestModel, metersModel, moneyModel, moveOps, needsModel, payOps, sendTextOps, textsModel, mediaModel, priceOps, undecidedPriceOps, recordMediaOps, sendMediaOps, copyMediaOps, uploadMediaOps, deleteMediaOps, recentModel, toCents, todayModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, sceneModel, studioModel, tileOrder, toggleTile } from '../dashboard.js';
 import { addAction } from './actionbar.js';
 import { appendLine } from '../actions.js';
 import { fanCount, mountDesk, unmountDesk } from './fandesk.js';
@@ -14,7 +14,7 @@ import { toggle as togglePanel } from './panel.js';
 
 let root = null;
 let view = 'home'; // home, chat (phone screens), money, fans, texts, media or edit
-const form = { pay: null, payAccount: '', payAmount: '', from: '', to: '', moveAmount: '', thread: null, textTo: '', textBody: '', waitWho: '', waitFrom: '', waitAbout: '', mOpen: null, mAct: null, mKind: 'photo', mTitle: '', mShows: '', mOn: '', mPurpose: 'private', mTo: '', mVia: 'text', mCaption: '', mDest: '', mFrom: '', mMove: '', mSite: '', mPublic: '', error: {}, busy: false };
+const form = { pay: null, payAccount: '', payAmount: '', from: '', to: '', moveAmount: '', thread: null, textTo: '', textBody: '', waitWho: '', waitFrom: '', waitAbout: '', mOpen: null, mAct: null, mKind: 'photo', mTitle: '', mShows: '', mOn: '', mPurpose: 'private', mTo: '', mVia: 'text', mCaption: '', mDest: '', mFrom: '', mMove: '', mSite: '', mPublic: '', pVideo: '', pSub: '', error: {}, busy: false };
 let layout = 'front';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -534,7 +534,7 @@ function tile(id, m) {
                 <div class="cn-stats"><div><b>${num(x.followers)}</b><span>followers</span></div><div><b>${num(x.subscribers)}</b><span>subscribers</span></div><div><b>${num(x.views)}</b><span>views</span></div></div>
                 <div class="cn-dmuted">Earned ${esc(dollars(x.gross))}${x.holding ? ` · ${esc(dollars(x.holding))} on hold` : ''}${x.cleared ? ` · ${esc(dollars(x.cleared))} cleared` : ''}${x.paid ? ` · ${esc(dollars(x.paid))} paid out` : ''}</div>
                 ${waiting.length ? `<div class="cn-waiting">Waiting: ${esc(waiting.join(' · '))}</div>` : ''}`;
-            if (view === 'fans') return `<section class="cn-tile cn-studio"${bg(x.art, 'linear-gradient(90deg,#1c0a12f2 0%,#1c0a12b8 55%,#1c0a1250 100%)')}>${inner}</section>`;
+            if (view === 'fans') return `<section class="cn-tile cn-studio"${bg(x.art, 'linear-gradient(90deg,#1c0a12f2 0%,#1c0a12b8 55%,#1c0a1250 100%)')}>${inner}</section>${pricesTile(x)}`;
             return `<button class="cn-tile cn-studio" data-d="fans"${bg(x.art, 'linear-gradient(90deg,#1c0a12f2 0%,#1c0a12b8 55%,#1c0a1250 100%)')}>${inner}
                 <span class="cn-gold" style="align-self:flex-start">${icon('fans', 18)}Fan desk${n ? ` <span class="cn-badge">${n}</span>` : ''}</span></button>`;
         }
@@ -692,6 +692,7 @@ function onClick(e) {
     if (d === 'media-open') { view = 'media'; form.mOpen = form.mOpen === b.dataset.id && view === 'media' && b.closest('.cn-media') ? null : b.dataset.id; form.mAct = null; form.error = {}; return render(); }
     if (d === 'media-act') { form.mAct = form.mAct === b.dataset.act ? null : b.dataset.act; form.error = {}; return render(); }
     if (d.startsWith('media-do-')) return mediaAction(d.slice(9), b);
+    if (d === 'prices-set' || d === 'prices-undecided') return priceAction(d);
     if (d === 'thread-back') { form.thread = null; form.textBody = ''; form.error = {}; return render(); }
     if (d === 'send-text' || d === 'await-add' || d === 'await-done') return textAction(d, b);
     if (d === 'panel') { closeDash(); return togglePanel(true); }
@@ -897,6 +898,50 @@ async function mediaAction(kind, b) {
         }
     } catch (e) {
         form.error[key] = e.message;
+    }
+    form.busy = false;
+    window.dispatchEvent(new Event('cn:changed'));
+    render();
+}
+
+// ---------- platform prices (v0.58.1) ----------
+function pricesTile(x) {
+    const p = x.prices;
+    if (!p) return '';
+    const err = form.error.prices ? `<div class="cn-err" role="alert">${esc(form.error.prices)}</div>` : '';
+    const show = (c, k) => p.suggested.includes(k) ? `<span class="cn-dmuted">not chosen</span> <span class="cn-dmuted">(${esc(x.name)} suggests ${esc(dollars(c))})</span>` : `<b>${esc(dollars(c))}</b>`;
+    const rows = `<dl class="cn-mfacts"><dt>Per video</dt><dd>${show(p.video, 'price')}</dd>${p.sub != null ? `<dt>Subscription</dt><dd>${show(p.sub, 'sub')}${p.suggested.includes('sub') ? '' : ' a month'}</dd>` : ''}</dl>`;
+    const undecided = !p.open.length && !x.releases
+        ? `<button class="cn-ghost" data-d="prices-undecided" title="For a chat started before prices were tracked as your choice">We never actually chose these</button>` : '';
+    return `<section class="cn-tile"><div class="cn-kicker">Prices${p.open.length ? ' <span class="cn-badge">to decide</span>' : ''}</div>${rows}
+        <details class="cn-addwait" ${p.open.length ? 'open' : ''}><summary>${p.open.length ? 'Set the prices you decided on' : 'Change prices'}</summary>
+          <div class="cn-mrow"><label class="cn-flabel">Per video ($) <input class="cn-input" inputmode="decimal" data-f="pVideo" value="${esc(form.pVideo)}" placeholder="${esc((p.video / 100).toFixed(2))}"></label>
+          ${p.sub != null ? `<label class="cn-flabel">Per month ($) <input class="cn-input" inputmode="decimal" data-f="pSub" value="${esc(form.pSub)}" placeholder="${esc((p.sub / 100).toFixed(2))}"></label>` : ''}</div>
+          <button class="cn-gold" data-d="prices-set" style="align-self:flex-start" ${form.busy ? 'disabled' : ''}>Save prices</button>${err}
+          <div class="cn-dmuted">Saving adds a line to your message, so the story knows. Or talk it over in the story; the tracker records what you agree on.</div></details>
+        ${undecided}</section>`;
+}
+
+async function priceAction(kind) {
+    const s = store.current()?.state;
+    const x = s && studioModel(s, cfg());
+    if (!x || form.busy) return;
+    form.error = {};
+    const r = kind === 'prices-set' ? priceOps(s, { outlet: x.id, video: form.pVideo, sub: form.pSub }) : undecidedPriceOps(s, x.id);
+    if (r.error) { form.error.prices = r.error; return render(); }
+    form.busy = true;
+    render();
+    try {
+        const { rejected } = await store.commitOps(r.ops, 'user');
+        if (rejected.length) form.error.prices = rejected.map(e => e.reason).join(' ');
+        else {
+            form.pVideo = ''; form.pSub = '';
+            const ta = document.getElementById('send_textarea');
+            if (ta && r.line) { ta.value = appendLine(ta.value, r.line); ta.dispatchEvent(new Event('input', { bubbles: true })); }
+            globalThis.toastr?.success(r.line ? 'Prices saved. It is in your message too.' : 'Marked as not decided. The story will bring it up.', '', { timeOut: 2200 });
+        }
+    } catch (e) {
+        form.error.prices = e.message;
     }
     form.busy = false;
     window.dispatchEvent(new Event('cn:changed'));

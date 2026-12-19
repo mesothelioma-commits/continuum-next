@@ -137,7 +137,7 @@ test('habits with usual days and hours: a cue when it is time, none once done, a
     assert.doesNotMatch(text(s), /usual time for Robin's yoga/);
     assert.match(text(s), /yoga 0 of 5 this week \(weekdays 6 PM–8 PM\)/);
     ok(s, { op: 'clock.set', time: '2026-10-05T18:15' }, 'user');
-    assert.match(text(s), /Routine \(their real routine; let it show\):\n- It is the usual time for Robin's yoga \(weekdays 6 PM–8 PM\); 0 of 5 this week\. To fit it in today Robin has to start by 7 PM\. Robin would normally go/);
+    assert.match(text(s), /Routine \(their real routine; let it show\):\n- It is the usual time for Robin's yoga \(weekdays 6 PM–8 PM\); 0 of 5 this week\. It is 6:15 PM now; Robin can still start any time until 7 PM\. Robin would normally go/);
     ok(s, { op: 'habit.done', habit: 'robin-yoga' });
     assert.doesNotMatch(text(s), /usual time for Robin's yoga/);
     // Wednesday night, only 1 of 5 done and two weekdays left: behind.
@@ -152,11 +152,11 @@ test('routines: a start-by time, a last call near the end of the window, and a s
     const s = base();
     ok(s, { op: 'habit.set', id: 'robin-gym', who: 'Robin', what: 'gym session', perWeek: 5, days: [1, 2, 3, 4, 5, 6], hours: { from: 11, to: 15 } }, 'campaign');
     ok(s, { op: 'clock.set', time: '2026-10-05T11:30' }, 'user');
-    assert.match(text(s), /usual time for Robin's gym session .*To fit it in today Robin has to start by 2 PM\. .*at the next natural pause .* Robin brings it up: going, going later, or skipping today and why\./);
+    assert.match(text(s), /usual time for Robin's gym session .*It is 11:30 AM now; Robin can still start any time until 2 PM\. .*at the next natural pause .* Robin brings it up: going, going later, or skipping today and why\./);
     const st = habitNow(s, s.habits['robin-gym']);
     assert.deepEqual([st.now, st.late, st.missed, st.startBy], [true, false, false, '2 PM']);
     ok(s, { op: 'clock.set', time: '2026-10-05T13:45' }, 'user');
-    assert.match(text(s), /Last chance today for Robin's gym session .*Robin has to start by 2 PM\. In this reply Robin either heads out for it or says out loud that Robin is skipping today, and why\./);
+    assert.match(text(s), /Last chance today for Robin's gym session .*it is 1:45 PM now, and the latest Robin can start is 2 PM\. In this reply Robin either heads out for it or says out loud that Robin is skipping today, and why\./);
     ok(s, { op: 'clock.set', time: '2026-10-05T15:10' }, 'user');
     assert.ok(habitNow(s, s.habits['robin-gym']).missed);
     assert.match(text(s), /Robin skipped gym session today; 0 of 5 this week\. Robin knows it/);
@@ -300,7 +300,7 @@ test('a routine nobody has mentioned 45 minutes into its window is brought up in
     const quiet = 'They edit the video on the laptop.';
     assert.match(text(s, quiet), /at the next natural pause/); // only 30 minutes in
     ok(s, { op: 'clock.set', time: '2026-10-05T12:01' }, 'user');
-    assert.match(text(s, quiet), /It has been the usual time for Robin's gym session \(Mon–Sat 11 AM–3 PM\) for over an hour, and nobody has mentioned it \(0 of 5 this week\)\. To fit it in today Robin has to start by 2 PM\. In this reply Robin brings it up in a natural way/);
+    assert.match(text(s, quiet), /It has been the usual time for Robin's gym session \(Mon–Sat 11 AM–3 PM\) for over an hour, and nobody has mentioned it \(0 of 5 this week\)\. It is 12:01 PM now; Robin can still start any time until 2 PM\. In this reply Robin brings it up in a natural way/);
     assert.match(text(s, 'I should hit the gym later'), /at the next natural pause/);
     assert.match(text(s, 'Skipping the gym today.'), /at the next natural pause/);
 });

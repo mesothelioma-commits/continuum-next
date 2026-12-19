@@ -1,6 +1,6 @@
 # Operation reference
 
-Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.58.0). Do not edit by hand: change the code or its doc comments and regenerate.
+Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.58.1). Do not edit by hand: change the code or its doc comments and regenerate.
 
 Every change to the story state is an **op**: a JSON object with an `"op"` name and fields. Campaigns, packs, buttons, hand edits and the AI tracker all send ops, and `applyOp` in `src/state/ops.js` validates each one before it changes anything. See [ARCHITECTURE.md](ARCHITECTURE.md) for how ops flow, and [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) for worked examples of most of them.
 
@@ -67,8 +67,8 @@ Columns:
 
 | Op | Fields | AI may send | Guide | What it does |
 |---|---|---|---|---|
-| `outlet.add` | `name`, `id`, `registered`, `handle`, `feePct`, `holdHours`, `settleHour`, `minPayoutCents`, `payoutAccount`, `priceCents`, `detail`, `metrics` | no | yes |  |
-| `outlet.set` | `outlet`, `registered`, `handle`, `priceCents`, `autoPromote`, `subPriceCents`, `feePct`, `holdHours`, `settleHour`, `minPayoutCents`, `payoutAccount` | yes | yes |  |
+| `outlet.add` | `name`, `id`, `registered`, `handle`, `feePct`, `holdHours`, `settleHour`, `minPayoutCents`, `payoutAccount`, `priceCents`, `detail`, `metrics`, `suggested` | no | yes |  |
+| `outlet.set` | `outlet`, `suggested`, `registered`, `handle`, `priceCents`, `autoPromote`, `subPriceCents`, `feePct`, `holdHours`, `settleHour`, `minPayoutCents`, `payoutAccount` | yes | yes |  |
 | `outlet.metric` | `outlet`, `key`, `value`, `delta` | yes | yes |  |
 | `project.add` | `title`, `id`, `stage`, `kind`, `participants`, `deal`, `notes`, `script` | yes | yes |  |
 | `project.set` | `project`, `title`, `priceCents`, `notes`, `script`, `access`, `kind`, `deal`, `participants`, `stage` | yes | yes |  |

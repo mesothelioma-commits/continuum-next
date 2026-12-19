@@ -719,6 +719,10 @@ The story dashboard (engine 0.51) shows tiles drawn from the state. A campaign c
 - The **Texts** tile and screen (engine 0.57) need no settings: the player's conversations, sending a text as the player, and the replies anyone is waiting on.
 - The **Needs you** tile (engine 0.56) needs no settings. It lists, most urgent first: debts due within 7 days, bills not on autopay due within 3 days, events starting within the hour or past their time and not marked, finished timers, the player's unread texts, new fan requests and unread fan messages and comments, another character's routine on its last call, and agreements to ask about again. It is hidden when nothing is waiting.
 
+## Prices the characters have not chosen
+
+A platform's `priceCents` and its audience's `subPriceCents` are used as the prices. When they are only what the platform suggests and the characters should pick their own, add `"suggested": ["price", "sub"]` to the `outlet.add`. The story is then told the prices are still open once the channel is registered or a video waits to be posted, and nothing is posted there until both are set (`outlet.set priceCents` / `subPriceCents`, from the story or by hand).
+
 ## Photos and videos
 
 Every photo, video and voice clip is kept with its copies (engine 0.58). Nothing needs setting up: cameras add takes and photos by themselves, and the tracker records copies, sends, uploads and deletes when the story shows them. Give the devices that hold files an owner (`item.add` with `owner`) so a copy on "Robin's phone" or "Sam's laptop" lands on the right item; a device with no owner shows as shared. A start op can place media that already exists:

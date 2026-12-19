@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.58.1 (2026-12-19)
+- Prices nobody chose: a campaign can mark a platform's prices as only its suggestion (`outlet.add`/`outlet.set` `suggested: ["price", "sub"]`, campaign or by hand). While they are open, the story is told, once there is a channel or a video to post, that the video price and the subscription price are still to be decided together; the tracker sees them as "only the platform's suggestion"; the story cannot post anything there until both are chosen (a price said for that one video is enough for the video, not for the subscription); and Needs you shows "Choose … prices". Setting a price in the story or by hand makes it theirs. Campaigns without `suggested` work as before.
+- Dashboard: in the Fans view, a Prices card shows each price (or "not chosen", with the platform's suggestion), lets you save the prices you decided on (adding a line to your message), and, for a chat started before this, a "We never actually chose these" button turns the current numbers back into suggestions.
+- Routines: the note puts the current time next to the deadline ("It is 12:20 PM now; Robin can still start any time until 2 PM"), because "has to start by 2 PM" was read as the time of day.
+
 ## 0.58.0 (2026-12-19)
 - Photos, videos and voice clips are now things in the world, each with every copy: on which device (a phone, laptop, external drive, SD card, thumb drive, or anywhere the story names), who holds it (a character, someone in town, or anyone from outside this story), and how it got there. New ops: `media.add`, `media.set`, `media.copy` (copy or move), `media.send` (by text, email, AirDrop or a message app; by text it also shows in the texts), `media.upload` and `media.delete`.
 - Cameras fill it in by themselves: a camera photo is taken by whoever holds the camera and sits on that device; a project's take is a video recorded by everyone in the project ("both" for a channel video unless the story says otherwise), on the camera that shot it; a private clip filmed with no project becomes a video too.

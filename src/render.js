@@ -298,12 +298,12 @@ export function sections(s, opts = {}) {
             byWho.set(h.who, [...(byWho.get(h.who) ?? []), bit]);
             const first = s.characters[h.who].name.split(' ')[0];
             const week = h.perWeek ? `; ${st.done} of ${h.perWeek} this week` : '';
-            if (st.now && st.late) routine.push(`- Last chance today for ${first}'s ${h.what}${at ? ` (${at})` : ''}${week}: to fit it in, ${first} has to start by ${st.startBy}. In this reply ${first} either heads out for it or says out loud that ${first} is skipping today, and why.`);
+            if (st.now && st.late) routine.push(`- Last chance today for ${first}'s ${h.what}${at ? ` (${at})` : ''}${week}: it is ${formatClock(s.clock.now)} now, and the latest ${first} can start is ${st.startBy}. In this reply ${first} either heads out for it or says out loud that ${first} is skipping today, and why.`);
             // v0.57.1: the usual time has been on for 45 minutes and nobody has said a word about it in
             // the last few messages: the choice gets made out loud now (going, later, or skipping).
             else if (st.now && st.openFor >= 45 && opts.recentText != null && !mentions(opts.recentText, h, where))
-                routine.push(`- It has been the usual time for ${first}'s ${h.what}${at ? ` (${at})` : ''} for ${spanWords(st.openFor)}, and nobody has mentioned it${h.perWeek ? ` (${st.done} of ${h.perWeek} this week)` : ''}. To fit it in today ${first} has to start by ${st.startBy ?? 'the end of that window'}. In this reply ${first} brings it up in a natural way: going now, going later, or skipping today and why. ${first} chooses; it only has to be said.`);
-            else if (st.now) routine.push(`- It is the usual time for ${first}'s ${h.what}${at ? ` (${at})` : ''}${week}. To fit it in today ${first} has to start by ${st.startBy ?? 'the end of that window'}. ${first} would normally go, unless something more pressing or more fun is happening; at the next natural pause (an activity wrapping up, a change of room) ${first} brings it up: going, going later, or skipping today and why.`);
+                routine.push(`- It has been the usual time for ${first}'s ${h.what}${at ? ` (${at})` : ''} for ${spanWords(st.openFor)}, and nobody has mentioned it${h.perWeek ? ` (${st.done} of ${h.perWeek} this week)` : ''}. It is ${formatClock(s.clock.now)} now; ${first} can still start any time until ${st.startBy ?? 'the end of that window'}. In this reply ${first} brings it up in a natural way: going now, going later, or skipping today and why. ${first} chooses; it only has to be said.`);
+            else if (st.now) routine.push(`- It is the usual time for ${first}'s ${h.what}${at ? ` (${at})` : ''}${week}. It is ${formatClock(s.clock.now)} now; ${first} can still start any time until ${st.startBy ?? 'the end of that window'}. ${first} would normally go, unless something more pressing or more fun is happening; at the next natural pause (an activity wrapping up, a change of room) ${first} brings it up: going, going later, or skipping today and why.`);
             else if (st.missed) routine.push(`- ${first} skipped ${h.what} today${week}.${st.behind ? ` That puts ${first} behind this week (${st.left} usual day${st.left === 1 ? '' : 's'} left).` : ''} ${first} knows it; it can come up (a shrug, a plan to make it up, or a pang about it).`);
             else if (st.behind && !st.doneToday) routine.push(`- ${first} is behind this week on ${h.what} (${st.done} of ${h.perWeek}, ${st.left} usual day${st.left === 1 ? '' : 's'} left) and notices it: restless, or planning to catch up.`);
         }
@@ -349,6 +349,7 @@ export function sections(s, opts = {}) {
     if (media.cams.length) add(1, 'Camera', media.cams, { trim: 'end' });
     if (media.releases.length) add(3, 'Releases', media.releases, { trim: 'end' });
     add(2, 'Photos and videos', galleryLines(s), { trim: 'end' });
+    if (media.prices.length) add(1, 'Prices to decide', media.prices);
     const mkt = marketingLines(s);
     if (mkt.length) add(3, 'Marketing', mkt, { trim: 'end' });
     const fans = fanLines(s, opts.recentText);

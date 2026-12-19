@@ -77,6 +77,27 @@ export function settleOutlets(s, from, to) {
     }
 }
 
+// ---------- prices nobody has chosen (v0.58.1) ----------
+const SUGGESTABLE = ['price', 'sub'];
+function setSuggested(o, v) {
+    if (v === undefined) return;
+    const list = v === true ? SUGGESTABLE : v === false || v == null ? [] : [].concat(v);
+    for (const k of list) if (!SUGGESTABLE.includes(k)) fail(`suggested takes ${SUGGESTABLE.join(', ')}`);
+    if (list.length) o.suggested = [...new Set(list)]; else delete o.suggested;
+}
+function unsuggest(o, k) {
+    if (!o.suggested) return;
+    o.suggested = o.suggested.filter(x => x !== k);
+    if (!o.suggested.length) delete o.suggested;
+}
+/** Prices on this outlet that are still only a suggestion: "video price", "subscription price". */
+export function unchosenPrices(o, { video = true } = {}) {
+    const out = [];
+    if (video && o.suggested?.includes('price')) out.push('video price');
+    if (o.suggested?.includes('sub') && o.audience) out.push('subscription price');
+    return out;
+}
+
 export const PRODUCTION_OPS = {
     'outlet.add'(s, op, ctx) {
         if (ctx.src === 'model') fail('Outlets are set up by the campaign or by hand');
@@ -101,21 +122,24 @@ export const PRODUCTION_OPS = {
             detail: str(op.detail, 'detail', 500) ?? '',
         };
         for (const [k, v] of Object.entries(op.metrics ?? {})) s.outlets[id].metrics[k] = num(v, k, 0, 1e12);
+        setSuggested(s.outlets[id], op.suggested);
         return id;
     },
     'outlet.set'(s, op, ctx) {
         const o = outletOf(s, op.outlet);
         const locked = ['feePct', 'holdHours', 'settleHour', 'minPayoutCents', 'payoutAccount'].filter(k => op[k] !== undefined);
         if (ctx.src === 'model' && locked.length) fail(`${locked.join(', ')} can only be changed by hand or by the campaign`);
+        if (ctx.src === 'model' && op.suggested !== undefined) fail('Whether a price is only a suggestion is set by hand or by the campaign');
+        if (op.suggested !== undefined) setSuggested(o, op.suggested);
         if (op.registered !== undefined) o.registered = !!op.registered;
         if (op.handle !== undefined) o.handle = str(op.handle, 'handle', 80) ?? '';
-        if (op.priceCents !== undefined) o.priceCents = Math.round(num(op.priceCents, 'priceCents', 0, 1e8));
+        if (op.priceCents !== undefined) { o.priceCents = Math.round(num(op.priceCents, 'priceCents', 0, 1e8)); unsuggest(o, 'price'); }
         if (op.autoPromote !== undefined) {
             const sites = [].concat(op.autoPromote ?? []).map(x => String(x).trim()).filter(Boolean).slice(0, 10);
             checkSites(s, o, sites, ctx);
             if (sites.length) o.autoPromote = sites; else delete o.autoPromote;
         }
-        if (op.subPriceCents !== undefined) { if (!o.audience) fail(`${o.name} has no audience simulation`); o.audience.subPriceCents = Math.round(num(op.subPriceCents, 'subPriceCents', 0, 1e7)); }
+        if (op.subPriceCents !== undefined) { if (!o.audience) fail(`${o.name} has no audience simulation`); o.audience.subPriceCents = Math.round(num(op.subPriceCents, 'subPriceCents', 0, 1e7)); unsuggest(o, 'sub'); }
         if (ctx.src !== 'model') {
             if (op.feePct !== undefined) o.feePct = num(op.feePct, 'feePct', 0, 100);
             if (op.holdHours !== undefined) o.holdHours = num(op.holdHours, 'holdHours', 0, 24 * 120);
@@ -235,6 +259,11 @@ export const PRODUCTION_OPS = {
             if (st !== 'agreed' && st !== 'done') fail(`Release agreement "${d.title}" is ${st}, not agreed`);
         }
         const access = op.access ?? p.access ?? 'ppv';
+        // v0.58.1: the story posts nothing at a price nobody chose (a campaign's numbers can be only the platform's suggestion).
+        if (ctx.src === 'model') {
+            const open = unchosenPrices(o, { video: access === 'ppv' && !(op.priceCents > 0) && !(p.priceCents > 0) });
+            if (open.length) fail(`No ${open.join(' or ')} chosen yet on ${o.name}: they decide it first (outlet.set${p.priceCents ? '' : ' or project.set priceCents'}); nothing goes up until they have`);
+        }
         if (!ACCESS.includes(access)) fail(`access must be one of: ${ACCESS.join(', ')}`);
         // A pay-per-view release is never free by accident: a 0 (or no price) falls back to the
         // price already set on the project, then the outlet's (v0.31.1).
