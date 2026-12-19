@@ -2,7 +2,7 @@
 // Pure: reads a state and the campaign's dashboard settings, touches no page and no SillyTavern,
 // so the same tiles can be drawn by the SillyTavern overlay or by any other front end.
 
-import { diffMinutes, formatClock, toMs } from './clock.js';
+import { diffMinutes, formatClock, formatLong, toMs } from './clock.js';
 import { statusText } from './state/bonds.js';
 import { playerId } from './state/model.js';
 import { dealStatus, factLive } from './state/ops.js';
@@ -316,22 +316,24 @@ export function needsModel(s, max = 6) {
     const out = [];
     const add = (level, text, detail, go, order) => out.push({ level, text, detail, go, order });
     const inDays = m => m < 0 ? `${spanText(-m)} overdue` : `due in ${spanText(m)}`;
+    // The time alone today; with the weekday and date on any other day.
+    const when = t => sameDay(t, now) ? formatClock(t) : formatLong(t).replace(/, \d{4},/, ',');
     for (const d of Object.values(s.debts ?? {})) {
         if (!(d.cents > 0) || !d.due) continue;
         const left = diffMinutes(now, d.due);
         if (left > 7 * 1440) continue;
-        add(left <= 2 * 1440 ? 'urgent' : 'soon', `${d.name}: ${dollars(d.cents)} owed`, `${inDays(left)} · ${formatClock(d.due)}`, 'money', left);
+        add(left <= 2 * 1440 ? 'urgent' : 'soon', `${d.name}: ${dollars(d.cents)} owed`, `${inDays(left)} · ${when(d.due)}`, 'money', left);
     }
     for (const b of Object.values(s.bills ?? {})) {
         if (b.autopay || !b.next) continue;
         const left = diffMinutes(now, b.next);
         if (left > 3 * 1440) continue;
-        add(left <= 1440 ? 'urgent' : 'soon', `${b.name}: ${dollars(b.cents)}`, `${inDays(left)} · not on autopay`, 'money', left);
+        add(left <= 1440 ? 'urgent' : 'soon', `${b.name}: ${dollars(b.cents)}`, `${inDays(left)} · ${when(b.next)} · not on autopay`, 'money', left);
     }
     for (const e of Object.values(s.schedule ?? {})) {
         if (e.status !== 'pending' && e.status !== 'due') continue; // 'due': its time came and it is not marked done yet
         const left = diffMinutes(now, e.at);
-        if (left < -15) add('urgent', `Overdue: ${e.title}`, `was ${formatClock(e.at)} · mark it done or missed`, 'panel', left);
+        if (left < -15) add('urgent', `Overdue: ${e.title}`, `was ${when(e.at)} · mark it done or missed`, 'panel', left);
         else if (left <= 60) add('soon', `${left <= 0 ? 'Now' : `In ${Math.max(1, Math.round(left))} min`}: ${e.title}`, formatClock(e.at), 'chat', left);
     }
     for (const t of s.timers ?? []) {

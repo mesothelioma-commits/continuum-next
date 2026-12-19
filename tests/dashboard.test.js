@@ -204,7 +204,7 @@ test('needs you: due debts and bills, events about to start or overdue, unread t
         ['soon', '1 unread text', 'panel'],
         ['soon', 'Phone: $30', 'money'],
     ]);
-    assert.match(n.items[0].detail, /^due in 1d 2h 14m/);
+    assert.equal(n.items[0].detail, 'due in 1d 2h 14m · Tuesday, October 6, 12:00 PM');
     assert.equal(n.items[2].detail, 'start by 10 AM');
     assert.equal(n.items[3].detail, 'from Robin');
     // Half an hour after the call should have happened, still pending: overdue, and urgent.
