@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.46.1 (2026-12-18)
+- Reply style tells the story model to read the player's tone. A joke, a tease or a deliberately absurd suggestion gets a reaction as a joke, not adopted as a real option, unless the player shows they mean it. Characters also keep their own opinions on shared decisions instead of handing the choice to the player.
+- Found in a play test: a joke channel name, suggested right after the character banned water puns, was typed in as a candidate and handed back as "your call".
+
 ## 0.46.0 (2026-12-18)
 - Research-based standard amounts for a woman's releases, used by `fluid.set` when a campaign leaves them out (`FLUID_REFERENCE` in `src/state/fluids.js`):
   - squirt: 60 ml (25–150)

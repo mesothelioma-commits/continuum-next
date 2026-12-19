@@ -66,3 +66,9 @@ test('spoken tics, returning gestures and British drift in an American story are
     const fine = measure([1, 2, 3, 4, 5].map(i => `"Okay, number ${i} is done!" *She laughs.*`), st).cues.map(c => c.kind);
     assert.ok(!fine.includes('dialect'));
 });
+
+test('reply style tells the story to read the player\u2019s jokes as jokes', () => {
+    const t = renderStyle({ ...defaultStyle('Balanced'), enabled: true }, { playerName: 'Sam' });
+    assert.match(t, /Read Sam's tone\. A joke, a tease or a deliberately absurd suggestion[^\n]*gets a reaction as a joke/);
+    assert.match(t, /characters keep their own opinions instead of handing the choice to Sam/);
+});

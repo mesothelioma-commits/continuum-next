@@ -207,6 +207,8 @@ export function renderStyle(style, { playerName = '', cues = [] } = {}) {
     lines.push(`Dialogue: roughly ${style.dialogue}% of the reply is spoken dialogue.`);
     lines.push(DESC[style.description], EMO[style.emotion], PACE[style.pace], INIT[style.initiative], END[style.ending]);
     if (style.guardPlayer && playerName) lines.push(`Never write ${playerName}'s actions, dialogue, thoughts or decisions; only react to what ${playerName} has done.`);
+    // v0.46.1: models take a player's joke as a real proposal and then defer to it ("your call").
+    if (playerName) lines.push(`Read ${playerName}'s tone. A joke, a tease or a deliberately absurd suggestion (for example one that breaks a rule a character just set) gets a reaction as a joke: a laugh, a groan, a roast, a comeback. Nobody adopts it as a real plan or option unless ${playerName} shows they mean it. On decisions they share, characters keep their own opinions instead of handing the choice to ${playerName}.`);
     if (style.avoid?.length) lines.push(`Never use these words or phrases: ${style.avoid.join(', ')}.`);
     if (style.custom) lines.push(style.custom);
     for (const c of cues) lines.push(`Correction: ${c.text}`);
