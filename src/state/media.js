@@ -263,6 +263,11 @@ export const MEDIA_OPS = {
             s.cameras[id] = { id, name: name.slice(0, 60), place: null, holder: null, target: null, shot: 'wide', on: false, project: null, since: null };
         }
         const cam = s.cameras[id];
+        // v0.60.1: the tracker often hands a phone over and aims it without ever saying it started.
+        // Remember that it was readied (and on whom), so a later stop still leaves the clip.
+        if (ctx?.src === 'model' && !cam.on && op.on === undefined && !op.photo && (op.holder || op.target)) {
+            cam.readied ??= { at: s.clock.now, shows: [] };
+        }
         if (op.holder !== undefined) { cam.holder = op.holder ? charId(s, op.holder) : null; if (cam.holder) cam.place = null; }
         if (op.place !== undefined) { cam.place = op.place ? placeId(s, op.place) : null; if (cam.place) cam.holder = null; }
         if (!cam.place && !cam.holder) cam.place = s.scene.location ?? fail('Say where the camera is (place) or who holds it (holder)');
@@ -284,6 +289,7 @@ export const MEDIA_OPS = {
             if (op.on) {
                 cam.on = true;
                 cam.since = s.clock.now;
+                delete cam.readied;
                 cam.startedIn = cameraPlace(s, cam);
                 if (p && !p.recording) OPS['project.record'](s, { project: p.id, on: true }, ctx);
             } else {
@@ -296,6 +302,13 @@ export const MEDIA_OPS = {
                 cam.since = null;
             }
         }
+        else if (op.on === false && !cam.on && cam.readied && !op.photo && diffMinutes(cam.readied.at, s.clock.now) <= 180) {
+            // Stopped without a recorded start: the clip ran from when the camera was readied.
+            const people = [...new Set([...cam.readied.shows, ...frame(s, cam).people.map(x => x.id)])];
+            if (!cam.project) cameraMedia(s, cam, 'video', people, op.title, Math.round(diffMinutes(cam.readied.at, s.clock.now)));
+            delete cam.readied;
+        }
+        if (cam.readied && !cam.on) for (const x of frame(s, cam).people.map(p => p.id)) if (!cam.readied.shows.includes(x)) cam.readied.shows.push(x);
         return id;
     },
     /** Who may be shown. Set by the campaign, by hand, or by the tracker when someone states it (needs because). */

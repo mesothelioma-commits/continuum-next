@@ -364,7 +364,10 @@ export const GEAR_OPS = {
             vehicle.movedAt = s.clock.now;
         }
         for (const who of people) OPS['char.move'](s, { char: who, to, _src: 'campaign' }, { src: 'campaign' });
-        if (op.payFrom && est?.cost) pay(s, op.payFrom, est.cost * (by === 'rideshare' ? 1 : people.length), `${by === 'rideshare' ? 'Rideshare' : by === 'bus' ? 'Bus fare' : 'Ferry fare'} to ${s.places[to].name}`);
+        // v0.60.1: a paid ride with no payer named is paid by the first one going who has an account
+        // (the tracker often leaves payFrom out; a ride is never free).
+        const payer = op.payFrom || ((by === 'rideshare' || by === 'bus' || by === 'ferry') && people.find(p => Object.values(s.accounts ?? {}).some(a => a.owner === p)));
+        if (payer && est?.cost) pay(s, payer, est.cost * (by === 'rideshare' ? 1 : people.length), `${by === 'rideshare' ? 'Rideshare' : by === 'bus' ? 'Bus fare' : 'Ferry fare'} to ${s.places[to].name}`);
         (s.trips ??= []).push({ at: s.clock.now, who: people, from, to, by: vehicle ? vehicle.id : by, miles, minutes: est?.minutes ?? null });
         if (s.trips.length > 60) s.trips.splice(0, s.trips.length - 60);
         return to;

@@ -12,7 +12,8 @@ import { MODEL_OPS, factLive } from './state/ops.js';
 import { sigWords } from './state/words.js';
 import { statusText } from './state/bonds.js';
 import { fanStateLine } from './state/fans.js';
-import { charId } from './state/model.js';
+import { charId, playerId } from './state/model.js';
+import { offerText } from './state/economy.js';
 
 const OP_GUIDE = `Allowed operations (use names or ids exactly as listed in STATE):
 {"op":"clock.advance","minutes":N}                       in-story minutes that passed during these messages
@@ -130,6 +131,7 @@ const RULES = `Rules:
 - Contact kinds: use the most specific kind. A hand on or around a penis (holding, stroking, a hand job) is hand-penis; a hand on a breast is hand-breast; mouth on genitals is oral, with a = whose mouth and b = whose genitals (sitting on someone's face: a is the one underneath); sex is intercourse; ongoing kissing is kiss; sitting on someone is lap. "touch" only when none of these fits.
 - Undressing during sex: oral sex and intercourse mean the underwear in the way is off; if the story shows it coming off, item.move it "at" the place.
 - Needs (when those meters or happenings exist): when the story shows someone use the toilet, use the pee happening; a night's sleep is the sleep happening, a nap is nap. A meal lowers hunger (meter.add about -40 to -60), a snack about -15; a glass of water, tea or a soft drink lowers thirst (about -25). Alcohol counts as a drink for the alcohol meter, not for thirst.
+- Paying: when someone actually buys or orders something (drinks, food, a ticket, a cover charge), money.tx from the payer's account in the same reply: the price the story states, else the venue's price below, else the typical price. One op per purchase, from whoever pays; nothing when someone else pays for them or it is free. Going somewhere outside home is travel (not char.move), with by and payFrom for a rideshare, bus or ferry; go to the place the player named.
 - Debts: when a payment plan is agreed (installments, a later date), change the debt to match with debt.set (cents and due of the next installment) and debt.set a new debt for each later installment ("Rent, second half"). A payment made is money.tx plus debt.set with what is left.
 - New personal facts revealed in dialogue (health, contraception, history, preferences, plans agreed) are fact.add. Check KNOWN FACTS first and do not restate them.
 - Close a thread with thread.set "done" only when the thing itself actually happened in these messages (the call was made, the bill was paid). Dismissing a reminder, planning it, postponing it or talking about it is NOT done. Do not open a thread that duplicates an open one.
@@ -151,7 +153,7 @@ const RULES = `Rules:
 - Facts: fact.add records only what a message states plainly. Do not turn an example, a joke or a number into a fact it did not state ("a ten-dollar sale leaves eight" is not a signup fee).
 - Items: before item.add, check ITEMS: an existing thing that moves is item.move, never a new copy. Use the id in brackets when names repeat.
 - Media: photos and videos are things with copies (see Media). Record a copy only when the story shows it copied, moved, sent, uploaded or deleted, with the id from Media; never invent copies. Who took a channel video is everyone in it unless the story says otherwise.
-- Cameras: photos use photo:true, never on:true; on:true is only for video. Use camera.set when a phone or camera is actually set up, handed over, aimed or started/stopped; starting a camera linked to a project starts that project's recording. Audience numbers (views, followers, subscribers) and sales on a platform with an audience simulation are computed automatically: never record them from the story. privacy.set only from what that person says themselves.
+- Cameras: photos use photo:true, never on:true; on:true is only for video. When someone presses record or starts filming, that camera.set carries on:true (handing a phone over or aiming it does not start it); on:false when they stop. Use camera.set when a phone or camera is actually set up, handed over, aimed or started/stopped; starting a camera linked to a project starts that project's recording. Audience numbers (views, followers, subscribers) and sales on a platform with an audience simulation are computed automatically: never record them from the story. privacy.set only from what that person says themselves.
 - Milestones and drives: milestone.add only for a real first between two people that just happened (check Milestones so nothing is recorded twice). rel.status only when the characters themselves clearly name or agree to the change; attraction, flirting or one kiss is not a status change. drive.shift when a listed drive is clearly fed or frustrated; never for the player character.
 - Beliefs: a guess, suspicion, assumption, rumor or something someone was told but could not check is belief.set, not fact.add. If it is false (including a lie the player character tells), set wrong:true and give the truth. Only what a character saw for themselves, or can be sure of, is a fact. When the truth comes out, belief.confirm or belief.drop. Never infer what the player character believes beyond what their message says.
 - A fact the player character keeps to themselves is knownBy only them. Something said aloud is known by everyone present.
@@ -250,6 +252,11 @@ function compactState(s, msgText = '', groups = null) {
     const orders = Object.values(s.orders ?? {}).filter(o => ['ordered', 'arrived'].includes(o.status));
     if (orders.length) lines.push('Deliveries: ' + orders.map(o => `${o.items.join(', ')} [${o.id}] ${o.status}${o.status === 'ordered' ? ` arrives ${o.arrives}` : ''}`).join('; '));
     const unread = (s.texts ?? []).filter(x => !x.read && x.at <= s.clock.now);
+    // Prices where the player is (v0.60.1), so a drink or a meal bought there is charged.
+    for (let id = s.characters[playerId(s)]?.location, d = 0; id && d < 6; id = s.places[id]?.parent, d++) {
+        const p = s.places[id];
+        if (p?.offers && Object.keys(p.offers).length) { lines.push(`Prices at ${p.name}: ${offerText(p)}`); break; }
+    }
     // A chance encounter going on (v0.60): her exact name, so the tracker adds the same person if she joins them.
     const met = Object.values(s.encounters ?? {}).filter(e => e.status === 'open');
     if (met.length) lines.push('Stranger at this venue: ' + met.map(e => `${e.who} (${e.age}; a resident, not a character yet: char.add her with this exact name only once she is actually with them, and move her with them if she leaves with them)`).join('; '));
