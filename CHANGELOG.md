@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.55.0 (2026-12-19)
+- Routines with usual hours now have a deadline. While it is the usual time, the story is told the latest start that still fits an hour's session (for example "has to start by 2 PM") and that the character brings it up at the next natural pause: going, going later, or skipping and why. In the last 90 minutes it becomes a last call: in that reply the character heads out or says they are skipping. Once the window closes without it, the day counts as skipped, and the story hears it (and whether it puts them behind for the week).
+- Dashboard: the Today tile shows "start by" next to a routine that is on now, and "last call" and "missed" tags.
+
 ## 0.54.0 (2026-12-19)
 - Story dashboard, step 4: the fan desk inside the dashboard. Fans (bottom bar, top tabs, the studio tile or the action bar's Fans button while the dashboard is open) shows the desk in the dashboard; on an open foldable or a computer the chat stays beside it. "Show in chat" puts the line in your message and, on a phone screen, switches to the chat. Replies you are writing survive redraws. Outside the dashboard the desk opens as before.
 - The studio tile shows the channel's handle, followers, subscribers, views, earnings (on hold, cleared, paid out), videos out, what is recording now, and what is waiting (requests, messages, comments).

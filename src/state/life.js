@@ -159,7 +159,9 @@ export function habitWhen(h) {
 }
 /**
  * Where a habit stands right now: done today, its usual time is now, or it has fallen behind
- * (more sessions left this week than usual days to fit them in).
+ * (more sessions left this week than usual days to fit them in). For a daytime window (not one that
+ * runs past midnight): `startBy`, the latest start that fits an hour's session before the window
+ * closes; `late`, under 90 minutes of the window left; `missed`, the window closed today without it.
  */
 export function habitNow(s, h, t = s.clock.now) {
     const done = habitCount(s, h, t);
@@ -171,7 +173,11 @@ export function habitNow(s, h, t = s.clock.now) {
     let left = 0;
     for (let d = today; d <= 7; d++) if (onDay(d) && !(d === today && (doneToday || (h.hours && hour >= Math.max(h.hours.from, h.hours.to))))) left++;
     const behind = h.perWeek != null && h.perWeek - done > left;
-    return { done, doneToday, now, behind, left };
+    const daytime = !!h.hours && h.hours.from < h.hours.to;
+    const startBy = daytime ? Math.max(h.hours.from, h.hours.to - 1) : null;
+    const late = now && daytime && h.hours.to - hour <= 1.5;
+    const missed = daytime && !doneToday && onDay(today) && hour >= h.hours.to && (h.perWeek == null || done < h.perWeek);
+    return { done, doneToday, now, behind, left, startBy: startBy == null ? null : hh(startBy), late, missed };
 }
 
 // ---------- texts ----------

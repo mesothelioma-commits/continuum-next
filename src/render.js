@@ -295,7 +295,10 @@ export function sections(s, opts = {}) {
             const bit = h.perWeek ? `${h.what} ${st.done} of ${h.perWeek} this week${st.doneToday ? ' (done today)' : ''}${at ? ` (${at})` : ''}` : `${h.what}${at ? ` (${at})` : ''}`;
             byWho.set(h.who, [...(byWho.get(h.who) ?? []), bit]);
             const first = s.characters[h.who].name.split(' ')[0];
-            if (st.now) routine.push(`- It is the usual time for ${first}'s ${h.what}${at ? ` (${at})` : ''}${h.perWeek ? `; ${st.done} of ${h.perWeek} this week` : ''}. ${first} would normally go, or at least bring it up, unless something more pressing or more fun is happening; skipping it is a choice with a reason.`);
+            const week = h.perWeek ? `; ${st.done} of ${h.perWeek} this week` : '';
+            if (st.now && st.late) routine.push(`- Last chance today for ${first}'s ${h.what}${at ? ` (${at})` : ''}${week}: to fit it in, ${first} has to start by ${st.startBy}. In this reply ${first} either heads out for it or says out loud that ${first} is skipping today, and why.`);
+            else if (st.now) routine.push(`- It is the usual time for ${first}'s ${h.what}${at ? ` (${at})` : ''}${week}. To fit it in today ${first} has to start by ${st.startBy ?? 'the end of that window'}. ${first} would normally go, unless something more pressing or more fun is happening; at the next natural pause (an activity wrapping up, a change of room) ${first} brings it up: going, going later, or skipping today and why.`);
+            else if (st.missed) routine.push(`- ${first} skipped ${h.what} today${week}.${st.behind ? ` That puts ${first} behind this week (${st.left} usual day${st.left === 1 ? '' : 's'} left).` : ''} ${first} knows it; it can come up (a shrug, a plan to make it up, or a pang about it).`);
             else if (st.behind && !st.doneToday) routine.push(`- ${first} is behind this week on ${h.what} (${st.done} of ${h.perWeek}, ${st.left} usual day${st.left === 1 ? '' : 's'} left) and notices it: restless, or planning to catch up.`);
         }
         for (const [who, bits] of byWho) lines.push(`- ${s.characters[who].name.split(' ')[0]}'s usual week: ${bits.join('; ')}. A real part of their life; it comes up in conversation and plans.`);

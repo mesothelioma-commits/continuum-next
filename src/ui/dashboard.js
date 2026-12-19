@@ -121,7 +121,7 @@ button.cn-tile { text-align: left; width: 100%; display: block; }
 .cn-when { flex: 0 0 auto; min-width: 64px; font-weight: 700; color: #FFE3AE; font-size: 13px; }
 .cn-done > span:last-child { color: #A99C8C; }
 .cn-dtag { display: inline-flex; align-items: center; gap: 3px; padding: 1px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; border: 1px solid #4A3F42; color: #CDBFAE; vertical-align: 1px; }
-.cn-dtag.ok { border-color: #4F7A5E; color: #9FD8B0; } .cn-dtag.warn { border-color: #8A6A2E; color: #FFD58A; }
+.cn-dtag.ok { border-color: #4F7A5E; color: #9FD8B0; } .cn-dtag.bad { border-color: #8A3A3A; color: #FFB0A8; } .cn-dtag.warn { border-color: #8A6A2E; color: #FFD58A; }
 .cn-meters { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .cn-dmeter { display: grid; grid-template-columns: 92px 1fr 30px; gap: 4px 10px; align-items: center; font-size: 13px; }
 .cn-dmeter b { text-align: right; font-size: 13px; } .cn-dmeter em { grid-column: 2 / 4; font-size: 12px; color: #CDBFAE; margin-top: -4px; }
@@ -438,8 +438,8 @@ function tile(id, m) {
         case 'today': {
             const x = m.today;
             const ev = x.events.map(e => `<li class="${e.done || e.missed ? 'cn-done' : ''}"><span class="cn-when">${esc(e.at)}</span><span>${esc(e.title)}${e.done ? ` <span class="cn-dtag ok">${icon('check', 12)} done</span>` : e.missed ? ' <span class="cn-dtag">missed</span>' : ''}</span></li>`).join('');
-            const STATE = { now: ['now', 'warn'], done: ['done', 'ok'], behind: ['behind', 'warn'], later: ['later', ''] };
-            const ro = x.routines.map(r => `<li><span class="cn-when">${esc(r.who)}</span><span>${esc(r.what)} <span class="cn-dmuted">${esc(r.when)}</span> <span class="cn-dtag ${STATE[r.state][1]}">${STATE[r.state][0]}</span></span></li>`).join('');
+            const STATE = { now: ['now', 'warn'], 'last call': ['last call', 'warn'], missed: ['missed', 'bad'], done: ['done', 'ok'], behind: ['behind', 'warn'], later: ['later', ''] };
+            const ro = x.routines.map(r => `<li><span class="cn-when">${esc(r.who)}</span><span>${esc(r.what)} <span class="cn-dmuted">${esc(r.when)}</span> <span class="cn-dtag ${STATE[r.state][1]}">${STATE[r.state][0]}</span>${r.startBy ? ` <span class="cn-dmuted">start by ${esc(r.startBy)}</span>` : ''}</span></li>`).join('');
             const ti = x.timers.map(t => `<li><span class="cn-when">⏲</span><span>${esc(t.what)} <span class="cn-dmuted">${t.left > 0 ? `${t.left} min left` : 'done'}</span></span></li>`).join('');
             return `<section class="cn-tile"><div class="cn-kicker">Today</div>
                 ${ev ? `<ul class="cn-list">${ev}</ul>` : '<div class="cn-dmuted">Nothing on the schedule today.</div>'}

@@ -283,7 +283,7 @@ export function todayModel(s) {
     const routines = Object.values(s.habits ?? {}).filter(h => (h.days?.length || h.hours) && s.characters?.[h.who]).map(h => {
         const x = habitNow(s, h);
         const onDay = !h.days?.length || h.days.includes(((new Date(toMs(now)).getUTCDay() + 6) % 7) + 1);
-        return { who: s.characters[h.who].name.split(' ')[0], what: h.what, when: habitWhen(h), state: x.doneToday ? 'done' : x.now ? 'now' : x.behind ? 'behind' : onDay ? 'later' : 'off', place: s.places?.[h.place]?.name ?? '' };
+        return { who: s.characters[h.who].name.split(' ')[0], what: h.what, when: habitWhen(h), state: x.doneToday ? 'done' : x.now ? (x.late ? 'last call' : 'now') : x.missed ? 'missed' : x.behind ? 'behind' : onDay ? 'later' : 'off', startBy: x.now ? x.startBy : null, place: s.places?.[h.place]?.name ?? '' };
     }).filter(r => r.state !== 'off');
     const timers = (s.timers ?? []).map(t => ({ what: t.what, left: Math.round(diffMinutes(now, t.until)) })).filter(t => t.left > -180);
     return { events, routines, timers };

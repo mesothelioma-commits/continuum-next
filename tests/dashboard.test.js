@@ -167,7 +167,7 @@ test('today: the schedule, routines by where they stand, and timers', () => {
     ]);
     const t = todayModel(s);
     assert.deepEqual(t.events.map(e => e.title), ['Robin calls the agency', 'Lunch']);
-    assert.deepEqual(t.routines.map(r => [r.who, r.what, r.state]), [['Robin', 'swim', 'now']]); // Sam's is not on Mondays
+    assert.deepEqual(t.routines.map(r => [r.who, r.what, r.state]), [['Robin', 'swim', 'last call']]); // under 90 minutes of the window left; Sam's is not on Mondays
 });
 
 test('right now and you two: the main character’s meters, statuses, agreements and permissions', () => {

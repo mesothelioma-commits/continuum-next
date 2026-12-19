@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { buildBase, CAMPAIGN_FORMAT } from '../src/campaign.js';
 import { applyOp } from '../src/state/ops.js';
 import { renderPrompt } from '../src/render.js';
-import { openStatus, parseHours, habitCount } from '../src/state/life.js';
+import { openStatus, parseHours, habitCount, habitNow } from '../src/state/life.js';
 
 // Monday, October 5, 2026, 9:30 AM
 function base(extra = []) {
@@ -137,12 +137,34 @@ test('habits with usual days and hours: a cue when it is time, none once done, a
     assert.doesNotMatch(text(s), /usual time for Robin's yoga/);
     assert.match(text(s), /yoga 0 of 5 this week \(weekdays 6 PM–8 PM\)/);
     ok(s, { op: 'clock.set', time: '2026-10-05T18:15' }, 'user');
-    assert.match(text(s), /Routine \(their real routine; let it show\):\n- It is the usual time for Robin's yoga \(weekdays 6 PM–8 PM\); 0 of 5 this week\. Robin would normally go/);
+    assert.match(text(s), /Routine \(their real routine; let it show\):\n- It is the usual time for Robin's yoga \(weekdays 6 PM–8 PM\); 0 of 5 this week\. To fit it in today Robin has to start by 7 PM\. Robin would normally go/);
     ok(s, { op: 'habit.done', habit: 'robin-yoga' });
     assert.doesNotMatch(text(s), /usual time for Robin's yoga/);
     // Wednesday night, only 1 of 5 done and two weekdays left: behind.
     ok(s, { op: 'clock.set', time: '2026-10-07T21:00' }, 'user');
+    assert.match(text(s), /Robin skipped yoga today; 1 of 5 this week\. That puts Robin behind this week \(2 usual days left\)\./);
+    // Thursday morning, nothing done yet today: the plain behind note.
+    ok(s, { op: 'clock.set', time: '2026-10-08T09:00' }, 'user');
     assert.match(text(s), /Robin is behind this week on yoga \(1 of 5, 2 usual days left\)/);
+});
+
+test('routines: a start-by time, a last call near the end of the window, and a skipped day once it closes', () => {
+    const s = base();
+    ok(s, { op: 'habit.set', id: 'robin-gym', who: 'Robin', what: 'gym session', perWeek: 5, days: [1, 2, 3, 4, 5, 6], hours: { from: 11, to: 15 } }, 'campaign');
+    ok(s, { op: 'clock.set', time: '2026-10-05T11:30' }, 'user');
+    assert.match(text(s), /usual time for Robin's gym session .*To fit it in today Robin has to start by 2 PM\. .*at the next natural pause .* Robin brings it up: going, going later, or skipping today and why\./);
+    const st = habitNow(s, s.habits['robin-gym']);
+    assert.deepEqual([st.now, st.late, st.missed, st.startBy], [true, false, false, '2 PM']);
+    ok(s, { op: 'clock.set', time: '2026-10-05T13:45' }, 'user');
+    assert.match(text(s), /Last chance today for Robin's gym session .*Robin has to start by 2 PM\. In this reply Robin either heads out for it or says out loud that Robin is skipping today, and why\./);
+    ok(s, { op: 'clock.set', time: '2026-10-05T15:10' }, 'user');
+    assert.ok(habitNow(s, s.habits['robin-gym']).missed);
+    assert.match(text(s), /Robin skipped gym session today; 0 of 5 this week\. Robin knows it/);
+    assert.doesNotMatch(text(s), /usual time for Robin's gym/);
+    // Done today: not missed.
+    ok(s, { op: 'habit.done', habit: 'robin-gym' });
+    assert.equal(habitNow(s, s.habits['robin-gym']).missed, false);
+    assert.doesNotMatch(text(s), /skipped gym/);
 });
 
 test('campaign corrections reword a chat\u2019s starting limits and facts on refresh (store)', async () => {
