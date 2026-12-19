@@ -196,3 +196,18 @@ test('refresh adds new starting facts and rewords changed ones (store)', async (
     await store.refreshCampaign({ ...camp([['shifts', 'Shifts come through the agency, only when it has work.'], ['pads', 'Robin keeps a pad on the bed.']]), version: '1.0.1' });
     assert.deepEqual(Object.values(store.current().state.facts).map(f => f.text).sort(), ['Robin keeps a pad on the bed.', 'Shifts come through the agency, only when it has work.']);
 });
+
+test('refresh gives starting traits and fluid profiles the campaign\u2019s current values (store)', async () => {
+    const md = {};
+    globalThis.SillyTavern = { getContext: () => ({ chatMetadata: md, chat: [], extensionSettings: {}, saveSettingsDebounced() {}, saveMetadata: async () => {}, getCurrentChatId: () => 'u' }) };
+    const store = await import('../src/store.js');
+    const { buildBase: bb } = await import('../src/campaign.js');
+    const camp = (freq, often) => ({ format: 'continuum-next/campaign@1', id: 'trait-test', title: 'Trait test', version: '1.0.0', start: { time: '2026-10-05T09:00', ops: [
+        { op: 'char.add', name: 'Robin Hale' }, { op: 'trait.set', who: 'Robin', group: 'Body', name: 'blushing', value: `frequency: ${freq}` },
+        { op: 'fluid.set', who: 'Robin', kind: 'sweat', label: 'sweat', often, typical: 5 }] } });
+    store.enable({ base: bb(camp('Frequently', 'often')), campaign: camp('Frequently', 'often') });
+    await store.refreshCampaign({ ...camp('Every time', 'every time'), version: '1.0.1' });
+    const s = store.current().state;
+    assert.equal(s.traits['robin-hale'].Body.blushing.value, 'frequency: Every time');
+    assert.equal(s.fluids['robin-hale'].sweat.often, 'every time');
+});

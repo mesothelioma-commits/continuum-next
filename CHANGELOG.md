@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.45.5 (2026-12-18)
+- Update rules and buttons gives a chat's starting traits and body-fluid profiles (how often, how much) the campaign's current values. When each fluid last happened is kept, and changes made in play still apply on top.
+
 ## 0.45.4 (2026-12-18)
 - Update rules and buttons brings more of a newer campaign version into an existing chat:
   - New items of any kind (before, only new gear), unless the chat already has an item by that name.

@@ -370,10 +370,14 @@ export async function refreshCampaign(c) {
         // Voice sheets (v0.38) follow the campaign; edits by hand are recorded changes and still apply.
         base.voices = {};
         for (const [who, v] of Object.entries(fresh.voices ?? {})) if (base.characters?.[who]) base.voices[who] = v;
-        // Body fluid profiles (v0.36): kinds the chat lacks are added; ones it has (and when they last happened) stay.
+        // Body fluid profiles (v0.36): kinds the chat lacks are added. Since v0.45.5 the ones it has take the
+        // campaign's current settings (how often, how much), keeping when they last happened.
         for (const [who, kinds] of Object.entries(fresh.fluids ?? {})) {
             if (!base.characters?.[who]) continue;
-            for (const [k, p] of Object.entries(kinds)) if (!base.fluids?.[who]?.[k]) ((base.fluids ??= {})[who] ??= {})[k] = { ...p, last: null };
+            for (const [k, p] of Object.entries(kinds)) {
+                const mine = base.fluids?.[who]?.[k];
+                ((base.fluids ??= {})[who] ??= {})[k] = { ...p, last: mine?.last ?? null };
+            }
         }
         // The city's life (v0.35): the world's start date and trips; residents marked as the world's own.
         if (fresh.citylife?.since && !base.citylife?.since) base.citylife = { since: fresh.citylife.since, ...(fresh.citylife.trips ? { trips: fresh.citylife.trips } : {}) };
@@ -413,8 +417,9 @@ export async function refreshCampaign(c) {
             if (!base.characters[who]) continue;
             for (const [g, vals] of Object.entries(groups)) for (const [k, v] of Object.entries(vals)) {
                 const tg = ((base.traits[who] ??= {})[g] ??= {});
+                // v0.45.5: a starting trait takes the campaign's current value (play changes are ops on messages).
                 if (!(k in tg)) tg[k] = v;
-                else if (v.zone && !tg[k].zone) tg[k].zone = v.zone; // where it shows on the body (v0.20)
+                else tg[k] = { ...v, ...(tg[k].zone && !v.zone ? { zone: tg[k].zone } : {}) };
             }
         }
         // Physical presence (v0.8): measurements fill in, settings follow the campaign,
