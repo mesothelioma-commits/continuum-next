@@ -68,7 +68,7 @@ const CSS = `
 button.cn-tile { text-align: left; width: 100%; display: block; }
 .cn-tile:active { filter: brightness(.94); }
 .cn-kicker { font-size: 11px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: #F8CF88; }
-.cn-muted { color: #CDBFAE; font-size: 13px; }
+.cn-dmuted { color: #CDBFAE; font-size: 13px; }
 .cn-scene { min-height: 168px; display: flex; flex-direction: column; justify-content: flex-end; background-color: #101720; background-position: 70% center; }
 .cn-scene-time { font-size: 46px; font-weight: 800; letter-spacing: -.02em; line-height: 1; text-shadow: 0 2px 12px #0008; }
 .cn-scene-date { font-size: 14px; font-weight: 600; margin-top: 6px; }
@@ -120,21 +120,21 @@ button.cn-tile { text-align: left; width: 100%; display: block; }
 .cn-list li { display: flex; gap: 10px; align-items: baseline; }
 .cn-when { flex: 0 0 auto; min-width: 64px; font-weight: 700; color: #FFE3AE; font-size: 13px; }
 .cn-done > span:last-child { color: #A99C8C; }
-.cn-tag { display: inline-flex; align-items: center; gap: 3px; padding: 1px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; border: 1px solid #4A3F42; color: #CDBFAE; vertical-align: 1px; }
-.cn-tag.ok { border-color: #4F7A5E; color: #9FD8B0; } .cn-tag.warn { border-color: #8A6A2E; color: #FFD58A; }
+.cn-dtag { display: inline-flex; align-items: center; gap: 3px; padding: 1px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; border: 1px solid #4A3F42; color: #CDBFAE; vertical-align: 1px; }
+.cn-dtag.ok { border-color: #4F7A5E; color: #9FD8B0; } .cn-dtag.warn { border-color: #8A6A2E; color: #FFD58A; }
 .cn-meters { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
-.cn-meter { display: grid; grid-template-columns: 92px 1fr 30px; gap: 4px 10px; align-items: center; font-size: 13px; }
-.cn-meter b { text-align: right; font-size: 13px; } .cn-meter em { grid-column: 2 / 4; font-size: 12px; color: #CDBFAE; margin-top: -4px; }
+.cn-dmeter { display: grid; grid-template-columns: 92px 1fr 30px; gap: 4px 10px; align-items: center; font-size: 13px; }
+.cn-dmeter b { text-align: right; font-size: 13px; } .cn-dmeter em { grid-column: 2 / 4; font-size: 12px; color: #CDBFAE; margin-top: -4px; }
 .cn-bar.thin { height: 8px; margin: 0; border-color: #3A3134; background: #262022; }
 .cn-money { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); max-width: 1100px; margin: 0 auto; }
 .cn-dash-open .cn-money, .cn-dash-desk .cn-money { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
-.cn-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid #2E2629; }
-.cn-row:last-child { border-bottom: none; } .cn-row > span { flex: 1; min-width: 0; }
-.cn-debt { border-bottom: 1px solid #2E2629; } .cn-debt:last-child { border-bottom: none; } .cn-debt .cn-row { border: none; }
-.cn-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; padding: 6px 0 10px; }
-.cn-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: #CDBFAE; flex: 1 1 140px; }
-.cn-dash .cn-form select, .cn-dash .cn-form input { height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid #4A3F42; background: #262022; color: #FFF4E4; font: inherit; font-size: 16px; width: 100%; margin: 0; }
-.cn-dash .cn-form select:focus, .cn-dash .cn-form input:focus { outline: 2px solid #FFE0A5; outline-offset: 1px; }
+.cn-drow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid #2E2629; }
+.cn-drow:last-child { border-bottom: none; } .cn-drow > span { flex: 1; min-width: 0; }
+.cn-debt { border-bottom: 1px solid #2E2629; } .cn-debt:last-child { border-bottom: none; } .cn-debt .cn-drow { border: none; }
+.cn-dform { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; padding: 6px 0 10px; }
+.cn-dform label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: #CDBFAE; flex: 1 1 140px; }
+.cn-dash .cn-dform select, .cn-dash .cn-dform input { height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid #4A3F42; background: #262022; color: #FFF4E4; font: inherit; font-size: 16px; width: 100%; margin: 0; }
+.cn-dash .cn-dform select:focus, .cn-dash .cn-dform input:focus { outline: 2px solid #FFE0A5; outline-offset: 1px; }
 .cn-err { flex-basis: 100%; color: #FF9F8F; font-size: 13px; font-weight: 600; }
 .cn-neg { color: #FF9F8F; } .cn-pos { color: #9FD8B0; }
 .cn-note { font-size: 12px; padding: 0 4px; }
@@ -268,10 +268,10 @@ function tile(id, m) {
         }
         case 'next': {
             const x = m.next;
-            if (!x) return `<section class="cn-tile"><div class="cn-kicker">Next on the clock</div><div class="cn-muted">Nothing scheduled ahead.</div></section>`;
+            if (!x) return `<section class="cn-tile"><div class="cn-kicker">Next on the clock</div><div class="cn-dmuted">Nothing scheduled ahead.</div></section>`;
             return `<section class="cn-tile cn-next"><div class="cn-next-big"><b>${esc(x.big)}</b><small>${esc(x.unit || 'left')}</small></div>
                 <div><div class="cn-kicker">Next on the clock</div><div class="cn-next-title">${esc(x.title)}</div>
-                <div class="cn-muted">${esc(x.sameDay ? `at ${x.at}` : `${x.date} at ${x.at}`)}</div></div></section>`;
+                <div class="cn-dmuted">${esc(x.sameDay ? `at ${x.at}` : `${x.date} at ${x.at}`)}</div></div></section>`;
         }
         case 'objective': {
             const x = m.objective;
@@ -280,7 +280,7 @@ function tile(id, m) {
             return `<${tag} class="cn-tile cn-obj ${x.overdue ? 'late' : ''}" ${tag === 'button' ? `data-d="money" aria-label="${esc(`${x.title}: ${money(x.onHand)} of ${money(x.owed)} on hand. Open Money`)}"` : ''}>
                 <div class="cn-kicker">${esc(x.label)}</div><div class="cn-obj-title">${esc(x.title)}</div>
                 <div class="cn-bar" role="progressbar" aria-valuenow="${x.pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${x.pct}%"></i></div>
-                <div class="cn-muted">${x.paid ? 'Paid' : `${money(x.onHand)} of ${money(x.owed)} on hand`}${x.dueText ? ` · Due ${esc(x.dueText)}` : ''}${x.leftText && !x.paid ? ` · <b style="color:#FFE3AE">${esc(x.leftText)}</b>` : ''}</div></${tag}>`;
+                <div class="cn-dmuted">${x.paid ? 'Paid' : `${money(x.onHand)} of ${money(x.owed)} on hand`}${x.dueText ? ` · Due ${esc(x.dueText)}` : ''}${x.leftText && !x.paid ? ` · <b style="color:#FFE3AE">${esc(x.leftText)}</b>` : ''}</div></${tag}>`;
         }
         case 'portrait': {
             const x = m.portrait;
@@ -288,13 +288,13 @@ function tile(id, m) {
             return `<section class="cn-tile cn-portrait"${bg(x.art, 'linear-gradient(0deg,#120c0ef2 0%,#120c0e66 38%,#120c0e00 65%)')}>
                 <div class="cn-portrait-name">${esc(x.name)}</div>
                 <div>${x.status ? `<span class="cn-pill">${esc(x.status)}</span>` : ''}<span class="cn-pill">${x.here ? 'In the scene' : 'Elsewhere'}</span></div>
-                ${x.meters ? `<div class="cn-muted" style="margin-top:6px">${esc(x.meters)}</div>` : ''}</section>`;
+                ${x.meters ? `<div class="cn-dmuted" style="margin-top:6px">${esc(x.meters)}</div>` : ''}</section>`;
         }
         case 'chat': {
             if (layout !== 'front') return '';
             const x = m.latest;
             return `<section class="cn-tile"><div class="cn-kicker">Latest</div>
-                ${x ? `<div class="cn-chat-text"><span class="cn-chat-who">${esc(x.name)}:</span> ${esc(x.text)}</div>` : '<div class="cn-chat-text cn-muted">No messages yet.</div>'}
+                ${x ? `<div class="cn-chat-text"><span class="cn-chat-who">${esc(x.name)}:</span> ${esc(x.text)}</div>` : '<div class="cn-chat-text cn-dmuted">No messages yet.</div>'}
                 <button class="cn-gold" data-d="chat">${icon('chat', 18)} Open chat</button></section>`;
         }
         case 'studio': {
@@ -303,45 +303,45 @@ function tile(id, m) {
             const n = fanCount();
             return `<button class="cn-tile cn-studio" data-d="fans"${bg(x.art, 'linear-gradient(90deg,#1c0a12f2 0%,#1c0a12b8 55%,#1c0a1250 100%)')}>
                 <div><div class="cn-kicker">Studio</div><div class="cn-studio-name">${esc(x.name)}</div>
-                <div class="cn-muted">${x.live ? 'Live' : 'Not launched yet'}${n ? ` · ${n} waiting` : ''}</div></div>
+                <div class="cn-dmuted">${x.live ? 'Live' : 'Not launched yet'}${n ? ` · ${n} waiting` : ''}</div></div>
                 <span class="cn-gold" style="display:inline-flex;align-items:center;gap:8px;align-self:flex-start">${icon('fans', 18)}Fan desk${n ? ` <span class="cn-badge">${n}</span>` : ''}</span></button>`;
         }
         case 'actions': {
             if (!m.actions.length) return '';
             return `<section class="cn-tile"><div class="cn-kicker">Quick actions</div>
-                <div class="cn-muted">Adds a line to your message.</div>
+                <div class="cn-dmuted">Adds a line to your message.</div>
                 <div class="cn-acts">${m.actions.map(a => `<button class="cn-ghost" data-d="act" data-id="${esc(a.id)}" title="${esc(a.draft ?? '')}">${esc(a.label)}</button>`).join('')}</div></section>`;
         }
         case 'accounts': {
             const x = m.money;
             return `<button class="cn-tile" data-d="money" aria-label="Accounts: ${esc(dollars(x.onHand))} on hand. Open Money">
                 <div class="cn-kicker">Accounts</div><div class="cn-big">${esc(dollars(x.onHand))} <small>on hand</small></div>
-                <div class="cn-muted">${x.people.map(p => `${esc(p.name.split(' ')[0])} ${esc(dollars(p.total))}`).join(' · ')}</div>
-                ${x.debts.length ? `<div class="cn-muted">Owed: ${x.debts.slice(0, 3).map(d => `${esc(d.name)} ${esc(dollars(d.cents))}`).join(' · ')}</div>` : ''}</button>`;
+                <div class="cn-dmuted">${x.people.map(p => `${esc(p.name.split(' ')[0])} ${esc(dollars(p.total))}`).join(' · ')}</div>
+                ${x.debts.length ? `<div class="cn-dmuted">Owed: ${x.debts.slice(0, 3).map(d => `${esc(d.name)} ${esc(dollars(d.cents))}`).join(' · ')}</div>` : ''}</button>`;
         }
         case 'today': {
             const x = m.today;
-            const ev = x.events.map(e => `<li class="${e.done || e.missed ? 'cn-done' : ''}"><span class="cn-when">${esc(e.at)}</span><span>${esc(e.title)}${e.done ? ` <span class="cn-tag ok">${icon('check', 12)} done</span>` : e.missed ? ' <span class="cn-tag">missed</span>' : ''}</span></li>`).join('');
+            const ev = x.events.map(e => `<li class="${e.done || e.missed ? 'cn-done' : ''}"><span class="cn-when">${esc(e.at)}</span><span>${esc(e.title)}${e.done ? ` <span class="cn-dtag ok">${icon('check', 12)} done</span>` : e.missed ? ' <span class="cn-dtag">missed</span>' : ''}</span></li>`).join('');
             const STATE = { now: ['now', 'warn'], done: ['done', 'ok'], behind: ['behind', 'warn'], later: ['later', ''] };
-            const ro = x.routines.map(r => `<li><span class="cn-when">${esc(r.who)}</span><span>${esc(r.what)} <span class="cn-muted">${esc(r.when)}</span> <span class="cn-tag ${STATE[r.state][1]}">${STATE[r.state][0]}</span></span></li>`).join('');
-            const ti = x.timers.map(t => `<li><span class="cn-when">⏲</span><span>${esc(t.what)} <span class="cn-muted">${t.left > 0 ? `${t.left} min left` : 'done'}</span></span></li>`).join('');
+            const ro = x.routines.map(r => `<li><span class="cn-when">${esc(r.who)}</span><span>${esc(r.what)} <span class="cn-dmuted">${esc(r.when)}</span> <span class="cn-dtag ${STATE[r.state][1]}">${STATE[r.state][0]}</span></span></li>`).join('');
+            const ti = x.timers.map(t => `<li><span class="cn-when">⏲</span><span>${esc(t.what)} <span class="cn-dmuted">${t.left > 0 ? `${t.left} min left` : 'done'}</span></span></li>`).join('');
             return `<section class="cn-tile"><div class="cn-kicker">Today</div>
-                ${ev ? `<ul class="cn-list">${ev}</ul>` : '<div class="cn-muted">Nothing on the schedule today.</div>'}
+                ${ev ? `<ul class="cn-list">${ev}</ul>` : '<div class="cn-dmuted">Nothing on the schedule today.</div>'}
                 ${ro ? `<div class="cn-sub">Routines</div><ul class="cn-list">${ro}</ul>` : ''}${ti ? `<div class="cn-sub">Timers</div><ul class="cn-list">${ti}</ul>` : ''}</section>`;
         }
         case 'meters': {
             const x = m.meters;
             if (!x?.list.length) return '';
             return `<section class="cn-tile"><div class="cn-kicker">${esc(x.name)} right now</div>
-                <div class="cn-meters">${x.list.map(v => `<div class="cn-meter"><span>${esc(v.name)}</span><div class="cn-bar thin" role="meter" aria-label="${esc(v.name)}" aria-valuenow="${v.value}" aria-valuemin="0" aria-valuemax="100"><i style="width:${v.pct}%"></i></div><b>${v.value}</b>${v.text ? `<em>${esc(v.text)}</em>` : ''}</div>`).join('')}</div></section>`;
+                <div class="cn-meters">${x.list.map(v => `<div class="cn-dmeter"><span>${esc(v.name)}</span><div class="cn-bar thin" role="meter" aria-label="${esc(v.name)}" aria-valuenow="${v.value}" aria-valuemin="0" aria-valuemax="100"><i style="width:${v.pct}%"></i></div><b>${v.value}</b>${v.text ? `<em>${esc(v.text)}</em>` : ''}</div>`).join('')}</div></section>`;
         }
         case 'bond': {
             const x = m.bond;
             if (!x) return '';
             return `<section class="cn-tile"><div class="cn-kicker">${esc(x.names)}</div>
                 ${x.status ? `<div>${x.status.split(' + ').map(t => `<span class="cn-pill">${esc(t)}</span>`).join('')}</div>` : ''}
-                ${x.firsts.length ? `<div class="cn-muted" style="margin-top:6px">Firsts: ${esc(x.firsts.join(' · '))}</div>` : ''}
-                ${x.deals.length ? `<div class="cn-sub">Agreements</div><ul class="cn-list">${x.deals.slice(0, 5).map(d => `<li><span>${esc(d.title)} <span class="cn-tag ${d.status === 'agreed' ? 'ok' : 'warn'}">${d.status === 'agreed' ? 'agreed' : d.status === 'recheck' ? 'ask again' : 'open'}</span></span></li>`).join('')}</ul>` : ''}
+                ${x.firsts.length ? `<div class="cn-dmuted" style="margin-top:6px">Firsts: ${esc(x.firsts.join(' · '))}</div>` : ''}
+                ${x.deals.length ? `<div class="cn-sub">Agreements</div><ul class="cn-list">${x.deals.slice(0, 5).map(d => `<li><span>${esc(d.title)} <span class="cn-dtag ${d.status === 'agreed' ? 'ok' : 'warn'}">${d.status === 'agreed' ? 'agreed' : d.status === 'recheck' ? 'ask again' : 'open'}</span></span></li>`).join('')}</ul>` : ''}
                 ${x.permissions.length ? `<div class="cn-sub">Standing permissions</div><ul class="cn-list">${x.permissions.slice(0, 4).map(t => `<li><span>${esc(t.length > 160 ? `${t.slice(0, 159)}…` : t)}</span></li>`).join('')}</ul>` : ''}</section>`;
         }
         default: return '';
@@ -356,33 +356,33 @@ function moneyView(s) {
     const opt = (sel, list) => list.map(a => `<option value="${esc(a.id)}" ${a.id === sel ? 'selected' : ''}>${esc(a.name)} (${esc(dollars(a.cents))})</option>`).join('');
     const payable = all.filter(a => a.cents > 0);
     const err = k => (form.error[k] ? `<div class="cn-err" role="alert">${esc(form.error[k])}</div>` : '');
-    const acct = a => `<div class="cn-row"><span>${esc(a.name)}</span><b class="${a.cents < 0 ? 'cn-neg' : ''}">${esc(dollars(a.cents))}</b></div>`;
+    const acct = a => `<div class="cn-drow"><span>${esc(a.name)}</span><b class="${a.cents < 0 ? 'cn-neg' : ''}">${esc(dollars(a.cents))}</b></div>`;
     const debts = x.debts.map(d => {
         const open = form.pay === d.id;
         const due = d.due ? `due ${new Date(toMs(d.due)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}${d.left < 0 ? ' · overdue' : ''}` : 'no due date';
-        return `<div class="cn-debt ${open ? 'open' : ''}"><div class="cn-row"><span><b>${esc(d.name)}</b><br><span class="cn-muted">${esc([d.owner, due].filter(Boolean).join(' · '))}</span></span>
+        return `<div class="cn-debt ${open ? 'open' : ''}"><div class="cn-drow"><span><b>${esc(d.name)}</b><br><span class="cn-dmuted">${esc([d.owner, due].filter(Boolean).join(' · '))}</span></span>
             <b>${esc(dollars(d.cents))}</b><button class="cn-ghost" data-d="pay-open" data-id="${esc(d.id)}" aria-expanded="${open}">${open ? 'Cancel' : 'Pay'}</button></div>
-            ${open ? `<div class="cn-form"><label>From<select data-f="payAccount">${opt(form.payAccount, payable)}</select></label>
+            ${open ? `<div class="cn-dform"><label>From<select data-f="payAccount">${opt(form.payAccount, payable)}</select></label>
             <label>Amount<input data-f="payAmount" inputmode="decimal" placeholder="${esc((Math.min(d.cents, payable.find(a => a.id === (form.payAccount || payable[0]?.id))?.cents ?? 0) / 100).toFixed(2))}" value="${esc(form.payAmount)}"></label>
             <button class="cn-gold" data-d="pay" ${form.busy ? 'disabled' : ''}>Pay</button>${err('pay')}</div>` : ''}</div>`;
     }).join('');
-    const bills = x.bills.map(b => `<div class="cn-row"><span>${esc(b.name)}<br><span class="cn-muted">${b.next ? `next ${esc(new Date(toMs(b.next)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }))}` : ''}${b.auto ? ` · paid automatically from ${esc(b.account)}` : ' · added to what is owed'}</span></span><b>${esc(dollars(b.cents))}</b></div>`).join('');
-    const ledger = x.ledger.map(t => `<div class="cn-row"><span>${esc(t.memo || t.account)}<br><span class="cn-muted">${esc(t.account)} · ${esc(formatShort(t.at))}</span></span><b class="${t.cents < 0 ? 'cn-neg' : 'cn-pos'}">${t.cents > 0 ? '+' : ''}${esc(dollars(t.cents))}</b></div>`).join('');
+    const bills = x.bills.map(b => `<div class="cn-drow"><span>${esc(b.name)}<br><span class="cn-dmuted">${b.next ? `next ${esc(new Date(toMs(b.next)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }))}` : ''}${b.auto ? ` · paid automatically from ${esc(b.account)}` : ' · added to what is owed'}</span></span><b>${esc(dollars(b.cents))}</b></div>`).join('');
+    const ledger = x.ledger.map(t => `<div class="cn-drow"><span>${esc(t.memo || t.account)}<br><span class="cn-dmuted">${esc(t.account)} · ${esc(formatShort(t.at))}</span></span><b class="${t.cents < 0 ? 'cn-neg' : 'cn-pos'}">${t.cents > 0 ? '+' : ''}${esc(dollars(t.cents))}</b></div>`).join('');
     return `<div class="cn-money">
       <div class="cn-dash-col">${tile('objective', m)}
         <section class="cn-tile"><div class="cn-kicker">Accounts</div>
           ${x.people.map(p => `<div class="cn-sub">${esc(p.name)} · ${esc(dollars(p.total))}</div>${p.accounts.map(acct).join('')}`).join('')}
           ${x.shared.length ? `<div class="cn-sub">Shared and business</div>${x.shared.map(acct).join('')}` : ''}</section>
         <section class="cn-tile"><div class="cn-kicker">Move money</div>
-          <div class="cn-form"><label>From<select data-f="from">${opt(form.from, payable)}</select></label>
+          <div class="cn-dform"><label>From<select data-f="from">${opt(form.from, payable)}</select></label>
           <label>To<select data-f="to">${opt(form.to || all.find(a => a.id !== (form.from || payable[0]?.id))?.id, all)}</select></label>
           <label>Amount<input data-f="moveAmount" inputmode="decimal" placeholder="0.00" value="${esc(form.moveAmount)}"></label>
           <button class="cn-gold" data-d="move" ${form.busy ? 'disabled' : ''}>Move</button>${err('move')}</div></section></div>
       <div class="cn-dash-col">
-        <section class="cn-tile"><div class="cn-kicker">Owed</div>${debts || '<div class="cn-muted">Nothing owed.</div>'}</section>
+        <section class="cn-tile"><div class="cn-kicker">Owed</div>${debts || '<div class="cn-dmuted">Nothing owed.</div>'}</section>
         ${bills ? `<section class="cn-tile"><div class="cn-kicker">Bills</div>${bills}</section>` : ''}
-        <section class="cn-tile"><div class="cn-kicker">Latest</div>${ledger || '<div class="cn-muted">No money has moved yet in this story.</div>'}</section>
-        <p class="cn-muted cn-note">Changes here are recorded at the latest message, and the story sees the new balances. To have the characters do it in the story, say so in your message instead.</p></div></div>`;
+        <section class="cn-tile"><div class="cn-kicker">Latest</div>${ledger || '<div class="cn-dmuted">No money has moved yet in this story.</div>'}</section>
+        <p class="cn-dmuted cn-note">Changes here are recorded at the latest message, and the story sees the new balances. To have the characters do it in the story, say so in your message instead.</p></div></div>`;
 }
 
 const formatShort = t => `${new Date(toMs(t)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}, ${formatClock(t)}`;
@@ -421,7 +421,7 @@ function onInput(e) {
 
 /** Wide screens: the middle column. The full chat arrives in a later step; for now the last few messages and a way back. */
 function chatColumn(m) {
-    const list = m.recent.length ? m.recent.map(x => `<div class="cn-msg ${x.user ? 'me' : ''}"><b>${esc(x.name)}</b>${esc(x.text)}</div>`).join('') : '<div class="cn-muted">No messages yet.</div>';
+    const list = m.recent.length ? m.recent.map(x => `<div class="cn-msg ${x.user ? 'me' : ''}"><b>${esc(x.name)}</b>${esc(x.text)}</div>`).join('') : '<div class="cn-dmuted">No messages yet.</div>';
     return `<section class="cn-chatcol" aria-label="Recent messages"><div class="cn-kicker">Recent</div>
         <div class="cn-chatlog">${list}</div>
         <div><button class="cn-gold" data-d="chat">${icon('chat', 18)} Back to the chat</button></div></section>`;
@@ -433,11 +433,11 @@ function editView() {
     const name = { front: 'this phone screen', open: 'wide screens like an open foldable', desk: 'computer screens' }[layout];
     const row = (id, on, i) => `<div class="cn-edit-row ${on ? '' : 'off'}">
         <label><input type="checkbox" data-tile="${id}" ${on ? 'checked' : ''} ${TILES[id].fixed ? 'disabled' : ''}>
-        <span><b>${esc(TILES[id].label)}</b><br><span class="cn-muted">${esc(TILES[id].note)}${TILES[id].fixed ? ' · always shown' : ''}</span></span></label>
+        <span><b>${esc(TILES[id].label)}</b><br><span class="cn-dmuted">${esc(TILES[id].note)}${TILES[id].fixed ? ' · always shown' : ''}</span></span></label>
         ${on ? `<button class="cn-dash-iconbtn" data-d="up" data-id="${id}" ${i === 0 ? 'disabled' : ''} aria-label="Move ${esc(TILES[id].label)} up">${icon('up', 20)}</button>
         <button class="cn-dash-iconbtn" data-d="down" data-id="${id}" ${i === list.length - 1 ? 'disabled' : ''} aria-label="Move ${esc(TILES[id].label)} down">${icon('down', 20)}</button>` : ''}</div>`;
     return `<div class="cn-dash-col" style="max-width:640px;margin:0 auto">
-        <div><div class="cn-kicker">Tiles</div><div class="cn-muted">For ${name}. Each screen size keeps its own choice.${layout !== 'front' ? ' The chat stays in the middle.' : ''}</div></div>
+        <div><div class="cn-kicker">Tiles</div><div class="cn-dmuted">For ${name}. Each screen size keeps its own choice.${layout !== 'front' ? ' The chat stays in the middle.' : ''}</div></div>
         ${list.map((id, i) => row(id, true, i)).join('')}${off.map(id => row(id, false)).join('')}
         <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="cn-gold" data-d="edit">Done</button><button class="cn-ghost" data-d="reset">Reset to default</button></div></div>`;
 }
