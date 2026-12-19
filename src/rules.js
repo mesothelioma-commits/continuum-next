@@ -152,6 +152,12 @@ export function test(s, c, owner = null) {
             if (c.inContact && !Object.values(s.contacts ?? {}).some(k => (k.a === id || k.b === id) && [].concat(c.inContact).includes(k.kind))) return false;
             return true;
         }
+        // v0.47: a pair's relationship status, { bond: { between: [a, b], status: 'x' | ['x', 'y'] } }.
+        if (c.bond) {
+            const [a, b2] = [].concat(c.bond.between ?? []).map(x => charRef(s, x, owner));
+            const p = a && b2 ? s.bonds?.[[a, b2].sort().join('+')] : null;
+            return !!p && [].concat(c.bond.status ?? []).map(x => String(x).toLowerCase()).includes(String(p.status ?? '').toLowerCase());
+        }
         if (c.rel) {
             const from = charRef(s, c.rel.from, owner), to = charRef(s, c.rel.to, owner);
             const v = s.relationships[`${from}>${to}`]?.values?.[c.rel.key];

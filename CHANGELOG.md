@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.47.0 (2026-12-18)
+- Relationship statuses can have other names. `milestone.config` takes `aliases` (`{"fwb":"friends with benefits"}`), and a status written as "name (other name)" matches if either part does.
+- Rules can test a pair's status: `{"bond":{"between":[a,b],"status":"…"}}`. Use it to tell the AI what a status means while it holds.
+
 ## 0.46.1 (2026-12-18)
 - Reply style tells the story model to read the player's tone. A joke, a tease or a deliberately absurd suggestion gets a reaction as a joke, not adopted as a real option, unless the player shows they mean it. Characters also keep their own opinions on shared decisions instead of handing the choice to the player.
 - Found in a play test: a joke channel name, suggested right after the character banned water puns, was typed in as a candidate and handed back as "your call".

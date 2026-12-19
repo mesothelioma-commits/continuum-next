@@ -588,6 +588,8 @@ Give a platform a fan simulation and its audience starts talking back:
 - The tracker moves the status one step at a time, and only with a `because`. Moving to an ending status is always allowed. By hand, any status can be set.
 - `watch` lists the firsts the tracker should look out for. They are never shown to the story AI, so they don't steer the plot.
 - `before: true` (campaign or hand only) records history from before the story began.
+- `aliases` gives a status other names, e.g. `{"fwb":"friends with benefits"}`. A status written as `"name (other name)"` matches if either part does.
+- Rules can test a pair's status: `{"bond":{"between":["Robin","Sam"],"status":"friends with benefits"}}` (or a list of statuses). Use it to tell the AI what a status means while it holds.
 
 **Drives** are what pulls at an AI character:
 ```json
@@ -664,6 +666,7 @@ Give a platform a fan simulation and its audience starts talking back:
 | `{"after":"2026-10-19T17:00"}` / `{"before":…}` | the clock is past / before a time |
 | `{"hour":{"from":22,"to":6}}` | time of day (wraps past midnight) |
 | `{"weekday":[0,6]}` | day of week, 0 = Sunday |
+| `{"bond":{"between":["Robin","Sam"],"status":["dating","engaged"]}}` | the pair's relationship status is one of these |
 | `{"debt":"Rent","overdue":true}` | unpaid and past its due time |
 | `{"debt":"Rent","dueWithinHours":72}` | unpaid and due within 72 hours |
 | `{"debt":"Rent","atLeast":100000}` / `{"account":"Checking","below":0}` | amounts in cents |

@@ -24,6 +24,16 @@ function pairOf(s, op) {
 }
 
 const track = s => s.bondConfig?.track ?? [];
+/** A status as the track spells it: the name itself, another name for it (aliases), or either one
+ *  inside "name (other name)" as a model may write it. Unknown names come back unchanged. */
+function statusName(s, raw, lower) {
+    const al = s.bondConfig?.aliases ?? {};
+    const known = x => { const k = x.trim().toLowerCase(); return lower.includes(k) ? x.trim() : al[k] ?? null; };
+    if (!raw || known(raw)) return raw && known(raw);
+    const parts = raw.split(/[()/,;]+/).map(x => x.trim()).filter(Boolean);
+    for (const x of parts) if (known(x)) return known(x);
+    return raw;
+}
 
 export const BOND_OPS = {
     /** Campaign or hand: the status track and the firsts the tracker should watch for. */
@@ -32,13 +42,15 @@ export const BOND_OPS = {
         const c = (s.bondConfig ??= { track: [], watch: [] });
         if (op.track !== undefined) c.track = [].concat(op.track).map(x => String(x).trim()).filter(Boolean).slice(0, 20);
         if (op.watch !== undefined) c.watch = [].concat(op.watch).map(x => String(x).trim()).filter(Boolean).slice(0, 30);
+        // v0.47: other names for a status ({ "fuck buddies": "friends with benefits" }).
+        if (op.aliases !== undefined) c.aliases = Object.fromEntries(Object.entries(op.aliases ?? {}).slice(0, 40).map(([k, v]) => [String(k).trim().toLowerCase(), String(v).trim()]).filter(([k, v]) => k && v));
     },
     'rel.status'(s, op, ctx) {
         const p = pairOf(s, op);
-        const next = String(op.status ?? '').trim();
-        if (!next) fail('Missing status');
         const t = track(s);
         const lower = t.map(x => x.toLowerCase());
+        const next = statusName(s, String(op.status ?? '').trim(), lower);
+        if (!next) fail('Missing status');
         if (t.length && !lower.includes(next.toLowerCase())) fail(`Status must be one of: ${t.join(', ')}`);
         const name = t.length ? t[lower.indexOf(next.toLowerCase())] : next.slice(0, 80);
         if (name === p.status) fail('That is already their status');

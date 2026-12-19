@@ -71,3 +71,22 @@ test('drives grow with time, are fed by what happens, and only the AI character\
     ok(s, { op: 'char.move', char: 'Robin', to: 'Kitchen' });
     assert.doesNotMatch(prompt(s), /What pulls at them|Where they stand/);
 });
+
+test('a status has other names, and rules can test it', async () => {
+    const { buildBase } = await import('../src/campaign.js');
+    const { activeNotes } = await import('../src/rules.js');
+    const s = buildBase({ format: 'continuum-next/campaign@1', id: 'alias-test', title: 'A', version: '1.0.0',
+        rules: [{ id: 'fwb', title: 'FWB', when: { bond: { between: ['Robin', 'Sam'], status: 'friends with benefits' } }, note: 'They are friends with benefits.' }],
+        start: { time: '2026-10-05T09:00', ops: [
+            { op: 'char.add', name: 'Robin Hale' }, { op: 'char.add', name: 'Sam Carter' },
+            { op: 'milestone.config', track: ['best friends', 'friends with benefits', 'dating'], aliases: { 'fuck buddies': 'friends with benefits', fwb: 'friends with benefits' } },
+            { op: 'rel.status', between: ['Robin', 'Sam'], status: 'best friends', since: null }] } });
+    assert.deepEqual(activeNotes(s), []);
+    const r = applyOp(s, { op: 'rel.status', between: ['Robin', 'Sam'], status: 'friends with benefits (fuck buddies)', because: 'they agreed to sleep together as friends' }, { src: 'model' });
+    assert.ok(r.ok, r.reason);
+    assert.equal(Object.values(s.bonds)[0].status, 'friends with benefits');
+    const { runRules } = await import('../src/rules.js'); runRules(s);
+    assert.deepEqual(activeNotes(s), ['They are friends with benefits.']);
+    assert.ok(!applyOp(s, { op: 'rel.status', between: ['Robin', 'Sam'], status: 'FWB', because: 'x' }, { src: 'model' }).ok, 'same status again is refused');
+    assert.match(applyOp(s, { op: 'rel.status', between: ['Robin', 'Sam'], status: 'soulmates', because: 'x' }, { src: 'model' }).reason, /Status must be one of/);
+});
