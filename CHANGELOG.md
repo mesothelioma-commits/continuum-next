@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.48.0 (2026-12-18)
+- Standing permissions. A lasting permission one person gives another ("photograph me whenever you want") gets its own prompt section that is never cut for space, and the AI is told the holder may act on it on their own initiative, within its terms. Before, such a permission was an ordinary fact and was often cut once the scene moved on.
+- The tracker records new standing permissions with `tags: ["permission"]`. Facts saved before this release are recognized by their wording.
+
 ## 0.47.1 (2026-12-18)
 - The state block now tells the model that where the character card, scenario or World Info disagree with it, the block is newer and wins. An older card was overriding updated campaign details.
 - When the scene is in a room, the block names the home it belongs to, with that place's description (for example whose apartment it is).

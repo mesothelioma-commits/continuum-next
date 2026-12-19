@@ -344,7 +344,15 @@ export function sections(s, opts = {}) {
     const recent = String(opts.recentText ?? '').toLowerCase();
     const triggered = f => !f.keys?.length || f.keys.some(k => keyHit(recent, k));
     // Most relevant first, so trimming removes the least relevant.
-    const facts = Object.values(s.facts).filter(triggered).map((f, i) => {
+    // v0.48: standing permissions are rules between people, not background. They are never cut,
+    // and the holder may act on them unprompted. Older chats saved them untagged, so wording counts too.
+    const isPermission = f => f.tags?.includes('permission') || /\b(standing|blanket|open-ended) (permission|offer|consent)\b|\bpermission to [^.]{0,60}\b(any ?time|whenever)\b/i.test(f.text);
+    const perms = Object.values(s.facts).filter(isPermission).map(f => {
+        const knowers = f.knownBy.includes('all') ? null : f.knownBy.filter(id => ai.has(id)).map(id => s.characters[id]?.name).filter(Boolean);
+        return knowers && !knowers.length ? null : `- ${f.text}`;
+    }).filter(Boolean);
+    add(1, 'Standing permissions', perms.length ? ['Given outright and still in force. Using one needs no new ask and settles any general rule about asking first, within its own terms and limits. The one who holds it may act on it on their own initiative, now and then when a moment suits, as a real person with that permission would.', ...perms] : [], { trim: 'end' });
+    const facts = Object.values(s.facts).filter(f => !isPermission(f)).filter(triggered).map((f, i) => {
         let line;
         if (f.knownBy.includes('all')) line = `- ${f.text}`;
         else {

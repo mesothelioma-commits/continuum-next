@@ -234,3 +234,15 @@ test('a room in a home names whose home it is', () => {
         { op: 'scene.set', location: 'Kitchen' }] } });
     assert.match(renderPrompt(s).text, /Harbor View 3B: Robin and Sam’s shared apartment/);
 });
+
+test('standing permissions are always shown, apart from other facts', () => {
+    const s = buildBase({ format: CAMPAIGN_FORMAT, id: 'perm-test', title: 'A', version: '1.0.0', start: { time: '2026-10-05T09:00', ops: [
+        { op: 'char.add', name: 'Robin Hale' }, { op: 'char.add', name: 'Sam Carter', player: true },
+        { op: 'fact.add', text: 'Sam lets Robin borrow the bike whenever she wants.', knownBy: ['Robin', 'Sam'], tags: ['permission'] },
+        { op: 'fact.add', text: 'Sam gives Robin standing permission to photograph him anytime.', knownBy: ['Robin', 'Sam'] },
+        ...Array.from({ length: 300 }, (_, i) => ({ op: 'fact.add', text: `Filler fact number ${i} about the weather and the harbor and other things.`, knownBy: 'all' }))] } });
+    const t = renderPrompt(s, { budget: 2500 }).text;
+    assert.match(t, /Standing permissions:[\s\S]*borrow the bike[\s\S]*standing permission to photograph/);
+    assert.match(t, /on their own initiative/);
+    assert.equal((t.match(/borrow the bike/g) || []).length, 1, 'not repeated under facts');
+});

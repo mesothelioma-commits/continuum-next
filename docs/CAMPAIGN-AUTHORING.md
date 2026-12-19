@@ -252,6 +252,10 @@ Relationships are directional, so A → B and B → A can differ.
 
 **Keyed facts**: a fact with `keys` is sent only when one of those words appears in the last few messages, like a lorebook entry. Use keys for detail that matters only sometimes, such as body details, preferences and lore. Facts without keys are always sent.
 
+**Standing permissions**: a fact tagged `permission` (`"tags":["permission"]`) is a lasting permission one person gave another, such as "Sam may photograph Robin whenever he likes". These are never cut for space. They appear in their own section, which tells the AI that the holder may act on one unprompted, within its terms. The tracker tags new ones itself. Untagged facts that say "standing permission", "blanket permission" or "permission to … anytime/whenever" count too.
+
+Facts without keys can still be cut when the state block runs over its budget; the least relevant and oldest go first.
+
 ### Story
 | op | fields |
 |---|---|
