@@ -9,6 +9,7 @@ import { runRules } from '../rules.js';
 import { physicalPass } from './physical.js';
 import { knowledgePass } from './knowledge.js';
 import { cameraPass } from './media.js';
+import { encounterPass } from './encounters.js';
 import { aheadOf, catchUp, entryId, pendingEntries, publicPart } from './world.js';
 
 /** cyrb53: small, fast, stable string hash. */
@@ -125,6 +126,7 @@ export function derive(base, chat, turns, limits = DEFAULT_LIMITS, { world = nul
         physicalPass(state);
         knowledgePass(state);
         cameraPass(state);
+        encounterPass(state);
         if (queue.length) catchUp(state, queue, apply);
         rows.push({ index: i, key, applied, conflicts, tracked: true, ...rec(state), ...(shared.length ? { world: shared } : {}) });
         keep(i);

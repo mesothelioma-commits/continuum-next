@@ -719,6 +719,12 @@ The story dashboard (engine 0.51) shows tiles drawn from the state. A campaign c
 - The **Texts** tile and screen (engine 0.57) need no settings: the player's conversations, sending a text as the player, and the replies anyone is waiting on.
 - The **Needs you** tile (engine 0.56) needs no settings. It lists, most urgent first: debts due within 7 days, bills not on autopay due within 3 days, events starting within the hour or past their time and not marked, finished timers, the player's unread texts, new fan requests and unread fan messages and comments, another character's routine on its last call, and agreements to ask about again. It is hidden when nothing is waiting.
 
+## Chance encounters at venues
+
+`encounter.config` sets up someone the player can meet at a bar, club or any other kind of place: `kinds` (place kinds) or `places`, a `chance` per visit (0–1), `needs` (people who must be there with the player), `gender`, `ages` ([min, max], at least 21), `drawnTo` (stages: whom she is drawn to, from how many minutes into the visit), `note` (what the story should know), and `pool`: lists of `first`, `last`, `looks`, `styles`, `manners`, `reasons`, `jobs`, `interests` and `limits` to build her from (`interestsPick` and `limitsPick` say how many).
+
+The roll is made once per visit, from the visit itself, so a replay meets the same person and nobody can reroll it. A closed venue rolls nothing. When it hits, she becomes a resident of the world and the story notes say who she is, whom she is drawn to now, what she is into, her limits, and that she does not push and can be turned down. If she leaves with them, the tracker adds her as a character with that exact name; if they leave without her, the encounter ends. The setup follows the campaign: "Update rules & buttons from library" brings it into a chat that started before it existed. `encounter.end` ends one by hand.
+
 ## Prices the characters have not chosen
 
 A platform's `priceCents` and its audience's `subPriceCents` are used as the prices. When they are only what the platform suggests and the characters should pick their own, add `"suggested": ["price", "sub"]` to the `outlet.add`. The story is then told the prices are still open once the channel is registered or a video waits to be posted, and nothing is posted there until both are set (`outlet.set priceCents` / `subPriceCents`, from the story or by hand).

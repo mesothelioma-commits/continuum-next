@@ -16,6 +16,7 @@ import { KNOWLEDGE_MODEL_OPS, KNOWLEDGE_OPS } from './knowledge.js';
 import { BOND_MODEL_OPS, BOND_OPS, growDrives } from './bonds.js';
 import { MEDIA_MODEL_OPS, MEDIA_OPS, simulateAudience } from './media.js';
 import { GALLERY_MODEL_OPS, GALLERY_OPS } from './gallery.js';
+import { ENCOUNTER_OPS } from './encounters.js';
 import { FAN_MODEL_OPS, FAN_OPS } from './fans.js';
 import { MARKETING_MODEL_OPS, MARKETING_OPS } from './marketing.js';
 import { BUSINESS_MODEL_OPS, BUSINESS_OPS, simulateBusinesses } from './business.js';
@@ -764,6 +765,7 @@ for (const [k, fn] of Object.entries(SERVICE_OPS)) OPS[k] = (s, op, ctx) => fn(s
 for (const [k, fn] of Object.entries(PHYSICAL_OPS)) OPS[k] = (s, op, ctx) => fn(s, op, ctx, { OPS });
 for (const [k, fn] of Object.entries(LIFE_OPS)) OPS[k] = (s, op, ctx) => fn(s, op, ctx, { OPS });
 for (const [k, fn] of Object.entries(MEDIA_OPS)) OPS[k] = (s, op, ctx) => fn(s, op, ctx, { OPS });
+Object.assign(OPS, ENCOUNTER_OPS);
 for (const [k, fn] of Object.entries(GALLERY_OPS)) OPS[k] = (s, op, ctx) => fn(s, op, ctx, { OPS });
 for (const [k, fn] of Object.entries(FAN_OPS)) OPS[k] = (s, op, ctx) => fn(s, op, ctx, { OPS });
 for (const [k, fn] of Object.entries(BUSINESS_OPS)) OPS[k] = (s, op, ctx) => fn(s, op, ctx, { OPS });

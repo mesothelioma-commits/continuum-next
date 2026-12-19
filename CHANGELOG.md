@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.60.0 (2026-12-19)
+- Chance encounters at venues. A campaign can set up someone the player may meet at a bar or club: how likely per visit, who must be there, whom she is drawn to and when that changes over the night, and the lists she is built from (names, looks, clothes, manner, job, why she is out, interests, limits). One roll per visit, fixed by the visit, so replays meet the same person. She is added to the world as a resident, the story notes describe her and whom she is drawn to right now, she does not push and can be turned down, and nobody films her unless she agrees. The tracker gets her exact name so she joins as the same person if she goes home with them.
+- "Update rules & buttons from library" brings a campaign's encounter setup into chats that started before it.
+
 ## 0.59.2 (2026-12-19)
 - A registered channel with nothing posted is stated near the top of the story notes ("Platform facts") whenever the recent messages name it or talk about views, followers, sales, the channel or the profile: it has 0 views, followers, subscribers and sales until a video is actually posted, time passing or promotion elsewhere does not change that, and no activity on it is described. Lower in the notes, the story still invented first views and buyers during a time skip.
 

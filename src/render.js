@@ -28,6 +28,7 @@ import { marketingLines } from './state/marketing.js';
 import { gameLines } from './state/games.js';
 import { playerId } from './state/model.js';
 import { galleryLines } from './state/gallery.js';
+import { encounterLines } from './state/encounters.js';
 
 const money = c => `${c < 0 ? '-' : ''}$${(Math.abs(c) / 100).toLocaleString('en-US', { minimumFractionDigits: Math.abs(c) % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
 
@@ -246,6 +247,7 @@ export function sections(s, opts = {}) {
         add(0, 'Platform facts', empty.filter(o => named(o) || numbers).map(o =>
             `- ${o.name}${o.handle ? ` (${o.handle})` : ''} is EMPTY: nothing has been posted there. Until a video is actually posted on it, it has 0 views, 0 followers, 0 subscribers and 0 sales, and nobody can watch or buy anything; time passing or promotion elsewhere does not change that. Do not describe any activity on it.`));
     }
+    add(1, 'Someone here tonight', encounterLines(s));
     add(0, 'Due now', events.filter(e => e.status === 'due').map(e => {
         const late = diffMinutes(e.at, now);
         const what = `- ${e.title}${e.detail ? ` (${e.detail})` : ''}`;

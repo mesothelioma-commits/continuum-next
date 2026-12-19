@@ -9,6 +9,7 @@ import { runRules } from './rules.js';
 import { physicalPass } from './state/physical.js';
 import { knowledgePass } from './state/knowledge.js';
 import { cameraPass } from './state/media.js';
+import { encounterPass } from './state/encounters.js';
 import { normalizeStyle } from './style.js';
 import { buildBase, compareVersions, withPacks } from './campaign.js';
 import { applyFanText } from './state/fantext.js';
@@ -241,6 +242,7 @@ export async function commitOps(ops, src = 'user', anchorIndex = lastIndex()) {
         physicalPass(next);
         knowledgePass(next);
         cameraPass(next);
+        encounterPass(next);
         m.base = next;
     } else {
         // Validate against the state at that point before storing.
@@ -317,6 +319,9 @@ export async function refreshCampaign(c) {
             const mine = base.outlets[o.id];
             if (o.fans && mine) mine.fans = clone(o.fans);
         }
+        // Chance encounters (v0.60) are the campaign's setup, like its rules: they follow the campaign.
+        // Encounters that already happened stay.
+        base.encounterDefs = clone(fresh.encounterDefs ?? {});
         // Residents (v0.29): new ones from the world or campaign are added; the chat's own notes and changes stay.
         base.residents ??= {};
         for (const r of Object.values(fresh.residents ?? {})) {

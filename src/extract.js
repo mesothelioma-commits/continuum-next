@@ -250,6 +250,9 @@ function compactState(s, msgText = '', groups = null) {
     const orders = Object.values(s.orders ?? {}).filter(o => ['ordered', 'arrived'].includes(o.status));
     if (orders.length) lines.push('Deliveries: ' + orders.map(o => `${o.items.join(', ')} [${o.id}] ${o.status}${o.status === 'ordered' ? ` arrives ${o.arrives}` : ''}`).join('; '));
     const unread = (s.texts ?? []).filter(x => !x.read && x.at <= s.clock.now);
+    // A chance encounter going on (v0.60): her exact name, so the tracker adds the same person if she joins them.
+    const met = Object.values(s.encounters ?? {}).filter(e => e.status === 'open');
+    if (met.length) lines.push('Stranger at this venue: ' + met.map(e => `${e.who} (${e.age}; a resident, not a character yet: char.add her with this exact name only once she is actually with them, and move her with them if she leaves with them)`).join('; '));
     if (unread.length) lines.push('Unread texts: ' + unread.slice(-8).map(x => `to ${s.characters[x.to]?.name ?? x.to} from ${s.characters[x.from]?.name ?? x.from}: "${x.text.slice(0, 80)}"`).join('; '));
     const cams = Object.values(s.cameras ?? {});
     if (cams.length) lines.push('Cameras: ' + cams.map(c => `${c.name} [${c.id}] ${c.holder ? `held by ${s.characters[c.holder]?.name}` : `at ${s.places[c.place]?.name}`}, ${c.shot}${c.target ? ` on ${s.characters[c.target]?.name}` : ''}, ${c.on ? 'recording' : 'off'}${c.project ? ` for ${c.project}` : ''}`).join('; '));
