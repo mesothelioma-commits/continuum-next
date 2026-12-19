@@ -10,12 +10,14 @@ import { arrivedTexts, habitNow, habitWhen, openAwaits, partyName } from './stat
 import { isPermission } from './render.js';
 import { openRequests, unread } from './state/fans.js';
 import { outletMoney } from './state/production.js';
+import { copyLabel, holderKind, itemLabel, storageItems } from './state/gallery.js';
 
 /** Every tile there is. `fixed`: always shown (it cannot be turned off). */
 export const TILES = {
     scene: { label: 'Time and place', note: 'Clock, place and weather over the scene’s picture' },
     needs: { label: 'Needs you', note: 'What is due, waiting or running late; hidden when nothing is' },
     texts: { label: 'Texts', note: 'Your phone: conversations, unread texts, replies you are waiting on' },
+    media: { label: 'Photos and videos', note: 'Everything recorded, who has a copy and where it is' },
     next: { label: 'Next on the clock', note: 'Countdown to the next scheduled thing' },
     objective: { label: 'Objective', note: 'Progress toward what is due' },
     portrait: { label: 'Portrait', note: 'The main character, your status together' },
@@ -39,9 +41,9 @@ export function layoutFor(width) {
 }
 
 export const DEFAULT_TILES = {
-    front: ['scene', 'needs', 'portrait', 'next', 'objective', 'chat', 'texts', 'today', 'meters', 'bond', 'studio', 'accounts', 'actions'],
-    open: ['scene', 'needs', 'next', 'objective', 'today', 'texts', 'actions', 'chat', 'portrait', 'meters', 'bond', 'studio', 'accounts'],
-    desk: ['scene', 'needs', 'next', 'objective', 'today', 'texts', 'accounts', 'actions', 'chat', 'portrait', 'meters', 'bond', 'studio'],
+    front: ['scene', 'needs', 'portrait', 'next', 'objective', 'chat', 'texts', 'media', 'today', 'meters', 'bond', 'studio', 'accounts', 'actions'],
+    open: ['scene', 'needs', 'next', 'objective', 'today', 'texts', 'media', 'actions', 'chat', 'portrait', 'meters', 'bond', 'studio', 'accounts'],
+    desk: ['scene', 'needs', 'next', 'objective', 'today', 'texts', 'media', 'accounts', 'actions', 'chat', 'portrait', 'meters', 'bond', 'studio'],
 };
 
 /**
@@ -452,4 +454,93 @@ export function bondModel(s, cfg = {}) {
         firsts: (bond?.firsts ?? []).filter(f => !f.before).map(f => f.what).slice(-3),
         deals, permissions,
     };
+}
+
+// ---------- photos and videos (v0.58) ----------
+const KIND_WORD = { photo: 'photo', video: 'video', audio: 'voice clip' };
+const firstOf = (s, v) => String(partyName(s, v) ?? v ?? '').split(' ')[0];
+
+/** Every photo, video and clip, newest first, with its copies and who holds them. */
+export function mediaModel(s) {
+    const pid = playerId(s);
+    if (!pid) return null;
+    const who = v => ({ name: partyName(s, v), kind: holderKind(s, v), me: v === pid });
+    const list = Object.values(s.media ?? {}).sort((a, b) => toMs(b.at) - toMs(a.at)).map(m => ({
+        id: m.id, kind: m.kind, title: m.title, purpose: m.purpose, minutes: m.minutes, detail: m.detail,
+        when: String(m.at).slice(0, 10) === String(s.clock.now).slice(0, 10) ? formatClock(m.at) : formatLong(m.at),
+        by: m.by.map(v => partyName(s, v)), shows: m.shows.map(v => partyName(s, v)),
+        project: m.project ? s.projects?.[m.project]?.title ?? null : null,
+        posted: !!(m.project && s.projects?.[m.project]?.release),
+        copies: m.copies.map(c => ({ id: c.id, label: copyLabel(s, c), online: !!c.online, public: !!c.public, holder: c.holder ? who(c.holder) : null, via: c.via })),
+        holders: [...new Map(m.copies.filter(c => c.holder && !c.online).map(c => [c.holder, who(c.holder)])).values()],
+        mine: m.copies.some(c => c.holder === pid || (c.item && s.items?.[c.item] && !s.items[c.item].owner)),
+        log: [...(m.log ?? [])].reverse().slice(0, 6).map(l => ({ when: formatClock(l.at), text: l.text })),
+    }));
+    // Devices that can hold files, the player's own first.
+    const devices = storageItems(s).sort((a, b) => (b.owner === pid) - (a.owner === pid))
+        .map(i => ({ id: i.id, label: itemLabel(s, i), mine: i.owner === pid }));
+    const people = Object.values(s.characters).filter(c => c.id !== pid).map(c => c.name);
+    return { me: firstOf(s, pid), list, devices, people, count: list.length };
+}
+
+const quote = t => `"${t}"`;
+
+/** The player takes a photo or video (on their phone unless they say which device). */
+export function recordMediaOps(s, { kind = 'photo', title, shows = [], on, purpose = 'private' }) {
+    const pid = playerId(s);
+    if (!pid) return { error: 'This chat has no player character.' };
+    const t = String(title ?? '').trim();
+    if (!t) return { error: 'Say what it is.' };
+    const dev = on || storageItems(s).find(i => i.owner === pid && /phone/i.test(`${i.name} ${i.gear?.profile ?? ''}`))?.id || `${s.characters[pid].name}'s phone`;
+    const op = { op: 'media.add', kind, title: t, by: pid, shows: [].concat(shows).filter(Boolean), on: dev, purpose };
+    const device = s.items?.[dev] ? s.items[dev].name.toLowerCase() : 'phone';
+    return { ops: [op], line: `*I ${kind === 'photo' ? 'take a photo' : kind === 'audio' ? 'record a voice clip' : 'record a video'} on my ${device}: ${t}.*` };
+}
+
+/** The player sends a photo or video to someone. */
+export function sendMediaOps(s, { media, to, via = 'text', caption = '' }) {
+    const pid = playerId(s);
+    const m = s.media?.[media];
+    if (!pid || !m) return { error: 'Pick a photo or video.' };
+    const who = String(to ?? '').trim();
+    if (!who) return { error: 'Who is it to?' };
+    const c = Object.values(s.characters).find(x => x.name.toLowerCase() === who.toLowerCase() || x.name.split(' ')[0].toLowerCase() === who.toLowerCase());
+    if (c?.id === pid) return { error: 'That is you.' };
+    const cap = String(caption ?? '').trim();
+    const how = { text: 'by text', email: 'by email', airdrop: 'over AirDrop', message: 'in a message' }[via] ?? `by ${via}`;
+    return { ops: [{ op: 'media.send', media, from: pid, to: c?.id ?? who, via, caption: cap || undefined }],
+        line: `*I send ${(c?.name ?? who).split(' ')[0]} the ${KIND_WORD[m.kind]} ${quote(m.title)} ${how}${cap ? `: "${cap}"` : ''}.*` };
+}
+
+/** Copy or move to a device (an item id) or anywhere named in words. */
+export function copyMediaOps(s, { media, to, from, move = false }) {
+    const m = s.media?.[media];
+    if (!m) return { error: 'Pick a photo or video.' };
+    const dest = String(to ?? '').trim();
+    if (!dest) return { error: 'Where to?' };
+    if (move && !from) return { error: 'Move it from which copy?' };
+    const named = Object.values(s.items ?? {}).filter(i => i.name.toLowerCase() === dest.toLowerCase());
+    const it = s.items?.[dest] ?? (named.length === 1 ? named[0] : null);
+    const label = it ? (it.owner ? itemLabel(s, it) : it.name.toLowerCase()) : dest;
+    return { ops: [{ op: 'media.copy', media, to: dest, from: from || undefined, move: move || undefined }],
+        line: `*I ${move ? 'move' : 'copy'} the ${KIND_WORD[m.kind]} ${quote(m.title)} to ${/^(the|a|an|my|our)\b/i.test(label) || /'s /.test(label) ? '' : 'the '}${label}.*` };
+}
+
+export function uploadMediaOps(s, { media, to, isPublic = false }) {
+    const m = s.media?.[media];
+    if (!m) return { error: 'Pick a photo or video.' };
+    const dest = String(to ?? '').trim();
+    if (!dest) return { error: 'Upload it where?' };
+    return { ops: [{ op: 'media.upload', media, to: dest, public: !!isPublic }],
+        line: `*I upload the ${KIND_WORD[m.kind]} ${quote(m.title)} to ${dest}${isPublic ? ', public' : ', private'}.*` };
+}
+
+export function deleteMediaOps(s, { media, copy, all = false }) {
+    const m = s.media?.[media];
+    if (!m) return { error: 'Pick a photo or video.' };
+    if (all) return { ops: [{ op: 'media.delete', media, all: true }], line: `*I delete every copy of the ${KIND_WORD[m.kind]} ${quote(m.title)}.*` };
+    const c = m.copies.find(x => x.id === copy);
+    if (!c) return { error: 'That copy is gone already.' };
+    return { ops: [{ op: 'media.delete', media, from: c.item ?? c.where }],
+        line: c.online ? `*I take the ${KIND_WORD[m.kind]} ${quote(m.title)} down from ${c.where}.*` : `*I delete the ${KIND_WORD[m.kind]} ${quote(m.title)} from ${copyLabel(s, c)}.*` };
 }

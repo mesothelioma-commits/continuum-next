@@ -2,6 +2,7 @@
 // recording, releases, sales and payouts. Merged into OPS by ops.js.
 
 import { addMinutes, diffMinutes, toMs, fromMs } from '../clock.js';
+import { addMedia, GALLERY_OPS } from './gallery.js';
 import { charId, fail, lookup, newId } from './model.js';
 import { ACCESS, SIMULATED, captureNow, capturedText, startPromo, startWave } from './media.js';
 import { commentSummary } from './fans.js';
@@ -199,7 +200,15 @@ export const PRODUCTION_OPS = {
             if (!p.recording) fail('Not recording');
             captureNow(s, p);
             const mins = Math.max(0, Math.round(diffMinutes(p.recordingSince, s.clock.now)));
-            p.assets.push({ kind: 'take', label: `Take ${p.assets.filter(a => a.kind === 'take').length + 1}`, at: s.clock.now, detail: `${mins} min${p.captured ? `; ${capturedText(s, p)}` : ''}` });
+            const shot = Object.keys(p.captured ?? {});
+            const devices = Object.values(s.cameras ?? {}).filter(c => c.project === p.id && c.on).map(c => c.name);
+            const label = `Take ${p.assets.filter(a => a.kind === 'take').length + 1}`;
+            p.assets.push({ kind: 'take', label, at: s.clock.now, detail: `${mins} min${p.captured ? `; ${capturedText(s, p)}` : ''}` });
+            // v0.58: the footage exists now, on the camera that shot it; for the channel, by everyone in it.
+            try {
+                addMedia(s, { kind: p.kind === 'photos' ? 'photo' : 'video', title: `${p.title} — ${label}`, project: p.id, shows: shot, minutes: mins, on: devices[0] ?? 'the camera it was shot on', unheld: !devices.length });
+                for (const name of devices.slice(1)) { const m = Object.values(s.media).at(-1); GALLERY_OPS['media.copy'](s, { media: m.id, to: name }); }
+            } catch { /* the take is logged either way */ }
             delete p.captured; delete p.lowLight;
             for (const c of Object.values(s.cameras ?? {})) if (c.project === p.id && c.on) { c.on = false; c.since = null; }
             p.recording = false;
@@ -233,6 +242,9 @@ export const PRODUCTION_OPS = {
         const price = access === 'subscribers' ? 0 : given || (p.priceCents || o.priceCents || given || 0);
         p.release = { outlet: o.id, at: s.clock.now, access, priceCents: price, title: str(op.title, 'title', 120) ?? p.title };
         p.stage = 'released';
+        // v0.58: the posted video now also lives on the platform (one copy, however many takes went into it).
+        const take = Object.values(s.media ?? {}).filter(m => m.project === p.id && m.copies.length).at(-1);
+        if (take) try { GALLERY_OPS['media.upload'](s, { media: take.id, to: o.name, public: true }); } catch { /* already there */ }
         startWave(s, p, o);
         // The posting agent posts, and opted-in automatic ads run.
         autoMarketing(s, o, p);

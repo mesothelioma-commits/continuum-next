@@ -34,7 +34,7 @@ test('layouts by width: a wide foldable front screen, open, and a computer', () 
 });
 
 test('tiles: saved order is cleaned, moved, turned off; the chat tile cannot be removed', () => {
-    assert.deepEqual(tileOrder({ front: ['next', 'bogus', 'next'] }, 'front'), ['needs', 'next', 'texts', 'chat']); // a tile newer than the saved list joins it
+    assert.deepEqual(tileOrder({ front: ['next', 'bogus', 'next'] }, 'front'), ['needs', 'next', 'texts', 'media', 'chat']); // a tile newer than the saved list joins it
     let saved = moveTile({}, 'front', 'needs', -1);
     assert.deepEqual(tileOrder(saved, 'front').slice(0, 2), ['needs', 'scene']);
     assert.deepEqual(moveTile(saved, 'front', 'needs', -1), saved); // already first
@@ -50,7 +50,7 @@ test('wide layouts put the chat in the middle and the portrait on the right', ()
     const c = columns(tileOrder({}, 'desk'), 'desk');
     assert.ok(!c.left.includes('chat') && !c.right.includes('chat'));
     assert.deepEqual(c.right, ['portrait', 'meters', 'bond', 'studio']);
-    assert.deepEqual(c.left, ['scene', 'needs', 'next', 'objective', 'today', 'texts', 'accounts', 'actions']);
+    assert.deepEqual(c.left, ['scene', 'needs', 'next', 'objective', 'today', 'texts', 'media', 'accounts', 'actions']);
     assert.deepEqual(columns(['scene', 'chat'], 'front'), { main: ['scene', 'chat'] });
 });
 
@@ -215,10 +215,10 @@ test('needs you: due debts and bills, events about to start or overdue, unread t
 
 test('tiles added in a later version show up in a saved layout once, then stay where the player puts them', () => {
     const old = { front: ['scene', 'portrait', 'chat', 'today'] }; // saved before "Needs you" existed
-    assert.deepEqual(tileOrder(old, 'front'), ['scene', 'needs', 'portrait', 'chat', 'texts', 'today']);
+    assert.deepEqual(tileOrder(old, 'front'), ['scene', 'needs', 'portrait', 'chat', 'texts', 'media', 'today']);
     const off = toggleTile(old, 'front', 'needs', false);
     assert.ok(off.seen.includes('needs'));
-    assert.deepEqual(tileOrder(off, 'front'), ['scene', 'portrait', 'chat', 'texts', 'today']);
+    assert.deepEqual(tileOrder(off, 'front'), ['scene', 'portrait', 'chat', 'texts', 'media', 'today']);
 });
 
 test('texts: the player\u2019s threads newest first with unread counts; sending records it and waits on a reply from someone away', () => {

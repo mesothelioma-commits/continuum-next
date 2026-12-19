@@ -6,15 +6,15 @@
 import * as store from '../store.js';
 import { formatClock, toMs } from '../clock.js';
 import { library } from '../library.js';
-import { TILES, bondModel, columns, dollars, latestModel, metersModel, moneyModel, moveOps, needsModel, payOps, sendTextOps, textsModel, recentModel, toCents, todayModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, sceneModel, studioModel, tileOrder, toggleTile } from '../dashboard.js';
+import { TILES, bondModel, columns, dollars, latestModel, metersModel, moneyModel, moveOps, needsModel, payOps, sendTextOps, textsModel, mediaModel, recordMediaOps, sendMediaOps, copyMediaOps, uploadMediaOps, deleteMediaOps, recentModel, toCents, todayModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, sceneModel, studioModel, tileOrder, toggleTile } from '../dashboard.js';
 import { addAction } from './actionbar.js';
 import { appendLine } from '../actions.js';
 import { fanCount, mountDesk, unmountDesk } from './fandesk.js';
 import { toggle as togglePanel } from './panel.js';
 
 let root = null;
-let view = 'home'; // home, chat (phone screens), money, fans, texts or edit
-const form = { pay: null, payAccount: '', payAmount: '', from: '', to: '', moveAmount: '', thread: null, textTo: '', textBody: '', waitWho: '', waitFrom: '', waitAbout: '', error: {}, busy: false };
+let view = 'home'; // home, chat (phone screens), money, fans, texts, media or edit
+const form = { pay: null, payAccount: '', payAmount: '', from: '', to: '', moveAmount: '', thread: null, textTo: '', textBody: '', waitWho: '', waitFrom: '', waitAbout: '', mOpen: null, mAct: null, mKind: 'photo', mTitle: '', mShows: '', mOn: '', mPurpose: 'private', mTo: '', mVia: 'text', mCaption: '', mDest: '', mFrom: '', mMove: '', mSite: '', mPublic: '', error: {}, busy: false };
 let layout = 'front';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -26,6 +26,7 @@ const ICON = {
     home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
     chat: '<path d="M4 5h16v11H9l-5 4z"/>',
     fans: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+    camera: '<path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="4"/>',
     phone: '<path d="M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2"/>',
     panel: '<path d="M4 4h16v16H4zM14 4v16"/>',
     edit: '<path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/>',
@@ -194,6 +195,29 @@ button.cn-tile { text-align: left; width: 100%; display: block; }
 .cn-compose .cn-input { flex: 1; }
 .cn-addwait summary { cursor: pointer; color: #F8CF88; font-weight: 700; min-height: 44px; display: flex; align-items: center; }
 .cn-addwait[open] { display: flex; flex-direction: column; gap: 8px; }
+.cn-media { display: flex; flex-direction: column; gap: 8px; }
+.cn-mcard { border: 1px solid #3A3134; border-radius: 14px; background: #241D20; }
+.cn-mcard.open { border-color: #8A6A2E; }
+.cn-dash .cn-mhead { display: grid; grid-template-columns: 36px 1fr; gap: 10px; align-items: center; width: 100%; min-height: 56px; padding: 8px 12px; background: none; border: 0; text-align: left; cursor: pointer; color: inherit; font: inherit; }
+.cn-mhead:focus-visible { outline: 2px solid #FFE0A5; border-radius: 14px; }
+.cn-mkind { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: #3A2E22; color: #F8CF88; }
+.cn-mtitle { display: block; font-weight: 700; overflow-wrap: anywhere; }
+.cn-mbody { display: flex; flex-direction: column; gap: 8px; padding: 0 12px 12px; }
+.cn-mfacts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; font-size: 14px; margin: 0; }
+.cn-mfacts dt { color: #CDBFAE; }
+.cn-mfacts dd { margin: 0; }
+.cn-copies { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.cn-copies li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; background: #2E2629; }
+.cn-tag { font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: #3A3134; color: #CDBFAE; margin-left: 6px; }
+.cn-tag.outside { background: #3B2A4A; color: #E2CCFF; }
+.cn-tag.resident { background: #22384A; color: #CDE7FF; }
+.cn-tag.online { background: #4A2A22; color: #FFD2C2; }
+.cn-mactions { display: flex; flex-wrap: wrap; gap: 6px; }
+.cn-mactions .on { border-color: #F8CF88; color: #FFE0A5; }
+.cn-mform { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 12px; background: #1E181A; border: 1px solid #3A3134; }
+.cn-mrow { display: flex; gap: 8px; flex-wrap: wrap; }
+.cn-mrow > * { flex: 1 1 140px; }
+.cn-mlog { font-size: 13px; color: #CDBFAE; margin: 0; padding-left: 18px; }
 @media (prefers-reduced-motion: no-preference) { .cn-tile, .cn-gold, .cn-navb { transition: filter .12s, background-color .15s; } }
 `;
 
@@ -270,6 +294,7 @@ function render() {
         <button class="cn-dash-tab ${view === 'home' ? 'on' : ''}" data-d="home">${icon('home', 18)}Home</button>
         ${s ? `<button class="cn-dash-tab ${view === 'money' ? 'on' : ''}" data-d="money">${icon('money', 18)}Money</button>` : ''}
         ${s && textsModel(s) ? `<button class="cn-dash-tab ${view === 'texts' ? 'on' : ''}" data-d="texts">${icon('phone', 18)}Texts${textBadge(s)}</button>` : ''}
+        ${s && mediaModel(s) ? `<button class="cn-dash-tab ${view === 'media' ? 'on' : ''}" data-d="media">${icon('camera', 18)}Media</button>` : ''}
         ${s && studioModel(s) ? `<button class="cn-dash-tab ${view === 'fans' ? 'on' : ''}" data-d="fans">${icon('fans', 18)}Fans${badge()}</button>` : ''}
         <button class="cn-dash-tab" data-d="panel">${icon('panel', 18)}Tracker</button></nav>` : '';
     const head = `<header class="cn-dash-head">
@@ -283,6 +308,9 @@ function render() {
     else if (view === 'chat') body = CHAT_ANCHOR;
     else if (view === 'texts') {
         const col = `<div class="cn-dash-col cn-texts" data-col="texts">${textsView(s)}</div>`;
+        body = wide && hasChat() ? `<div class="cn-dash-grid cn-fans-grid">${col}${CHAT_ANCHOR}</div>` : col;
+    } else if (view === 'media') {
+        const col = `<div class="cn-dash-col cn-texts" data-col="media">${mediaView(s)}</div>`;
         body = wide && hasChat() ? `<div class="cn-dash-grid cn-fans-grid">${col}${CHAT_ANCHOR}</div>` : col;
     } else if (view === 'fans') {
         const card = `<div class="cn-dash-col cn-fans-top" data-col="studio">${tile('studio', { studio: studioModel(s, cfg()) })}</div>`;
@@ -418,7 +446,7 @@ function models(s) {
     const c = cfg();
     return {
         scene: sceneModel(s, c), next: nextModel(s), objective: objectiveModel(s, c), portrait: portraitModel(s, c),
-        money: moneyModel(s), needs: needsModel(s), texts: textsModel(s), today: todayModel(s), meters: metersModel(s, c), bond: bondModel(s, c),
+        money: moneyModel(s), needs: needsModel(s), texts: textsModel(s), media: mediaModel(s), today: todayModel(s), meters: metersModel(s, c), bond: bondModel(s, c),
         latest: latestModel(store.ctx().chat), recent: layout === 'front' ? [] : recentModel(store.ctx().chat), studio: studioModel(s, c), actions: store.meta()?.campaign?.actions ?? [],
     };
 }
@@ -452,6 +480,16 @@ function tile(id, m) {
             return `<section class="cn-tile"><div class="cn-kicker">Texts${x.unread ? ` <span class="cn-badge">${x.unread}</span>` : ''}</div>
                 ${rows ? `<ul class="cn-needlist">${rows}</ul>` : '<div class="cn-dmuted">No texts yet.</div>'}${waits}
                 <button class="cn-gold" data-d="texts" style="align-self:flex-start">${icon('phone', 18)}${rows ? 'Open texts' : 'Send a text'}</button></section>`;
+        }
+        case 'media': {
+            const x = m.media;
+            if (!x) return '';
+            const rows = x.list.slice(0, 3).map(i => `<li><button class="cn-thread" data-d="media-open" data-id="${esc(i.id)}">
+                <span class="cn-thread-top"><b>${esc(i.title)}</b><span class="cn-dmuted">${esc(i.when)}</span></span>
+                <span class="cn-thread-last">${esc(KIND_LABEL[i.kind])} · ${esc(i.copies.length ? i.copies.map(c => c.label).join(', ') : 'deleted')}</span></button></li>`).join('');
+            return `<section class="cn-tile"><div class="cn-kicker">Photos and videos${x.count ? ` <span class="cn-dmuted">${x.count}</span>` : ''}</div>
+                ${rows ? `<ul class="cn-needlist">${rows}</ul>` : '<div class="cn-dmuted">Nothing recorded yet.</div>'}
+                <button class="cn-gold" data-d="media" style="align-self:flex-start">${icon('camera', 18)}${rows ? 'All media' : 'Take a photo or video'}</button></section>`;
         }
         case 'next': {
             const x = m.next;
@@ -650,6 +688,10 @@ function onClick(e) {
     if (d === 'fans') { view = 'fans'; return render(); }
     if (d === 'texts') { view = 'texts'; form.thread = null; form.error = {}; return render(); }
     if (d === 'thread') return openThread(b.dataset.id);
+    if (d === 'media') { view = 'media'; form.mOpen = null; form.mAct = null; form.error = {}; return render(); }
+    if (d === 'media-open') { view = 'media'; form.mOpen = form.mOpen === b.dataset.id && view === 'media' && b.closest('.cn-media') ? null : b.dataset.id; form.mAct = null; form.error = {}; return render(); }
+    if (d === 'media-act') { form.mAct = form.mAct === b.dataset.act ? null : b.dataset.act; form.error = {}; return render(); }
+    if (d.startsWith('media-do-')) return mediaAction(d.slice(9), b);
     if (d === 'thread-back') { form.thread = null; form.textBody = ''; form.error = {}; return render(); }
     if (d === 'send-text' || d === 'await-add' || d === 'await-done') return textAction(d, b);
     if (d === 'panel') { closeDash(); return togglePanel(true); }
@@ -757,4 +799,106 @@ function openThread(name) {
     const s = store.current()?.state;
     const t = s && textsModel(s)?.threads.find(x => x.name === name);
     if (t?.unread) textAction('read', t.id);
+}
+
+// ---------- photos and videos (v0.58) ----------
+const KIND_LABEL = { photo: 'Photo', video: 'Video', audio: 'Voice clip' };
+const PURPOSE_LABEL = { private: 'Private', channel: 'For the channel', other: 'Other' };
+const WHO_TAG = { outside: 'outside this story', resident: 'in town' };
+
+function mediaView(s) {
+    const x = mediaModel(s);
+    if (!x) return '<div class="cn-empty">This chat has no player character.</div>';
+    const err = k => (form.error[k] ? `<div class="cn-err" role="alert">${esc(form.error[k])}</div>` : '');
+    const opt = (v, label, cur) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(label)}</option>`;
+    const people = `<datalist id="cn-d-mpeople">${[...x.people, ...(textsModel(s)?.contacts ?? [])].filter((v, i, a) => a.indexOf(v) === i).map(n => `<option value="${esc(n)}">`).join('')}</datalist>`;
+    const places = `<datalist id="cn-d-mdev">${x.devices.map(d => `<option value="${esc(d.label)}">`).join('')}</datalist>`;
+    const myDevices = x.devices.filter(d => d.mine);
+    const record = `<section class="cn-tile"><div class="cn-kicker">Take a photo or video (${esc(x.me)})</div>
+        <div class="cn-mrow"><label class="cn-flabel">Kind <select class="cn-input" data-f="mKind">${['photo', 'video', 'audio'].map(k => opt(k, KIND_LABEL[k], form.mKind)).join('')}</select></label>
+          <label class="cn-flabel">On <select class="cn-input" data-f="mOn">${(myDevices.length ? myDevices : [{ id: '', label: 'My phone' }]).map(d => opt(d.id, d.label, form.mOn)).join('')}</select></label></div>
+        <label class="cn-flabel">What it is <input class="cn-input" data-f="mTitle" value="${esc(form.mTitle)}" placeholder="In the green dress, from the doorway" autocomplete="off"></label>
+        <div class="cn-mrow"><label class="cn-flabel">Who is in it <input class="cn-input" list="cn-d-mpeople" data-f="mShows" value="${esc(form.mShows)}" placeholder="Names, comma between" autocomplete="off"></label>
+          <label class="cn-flabel">For <select class="cn-input" data-f="mPurpose">${['private', 'channel', 'other'].map(k => opt(k, PURPOSE_LABEL[k], form.mPurpose)).join('')}</select></label></div>
+        <button class="cn-gold" data-d="media-do-record" style="align-self:flex-start" ${form.busy ? 'disabled' : ''}>${icon('camera', 18)}Record it</button>${err('record')}
+        <div class="cn-dmuted">Records it on your device and adds a line to your message. Photos and takes from the story's cameras appear here by themselves.</div></section>`;
+    const cards = x.list.map(i => {
+        const open = form.mOpen === i.id;
+        const head = `<button class="cn-mhead" data-d="media-open" data-id="${esc(i.id)}" aria-expanded="${open}">
+            <span class="cn-mkind" aria-hidden="true">${icon(i.kind === 'photo' ? 'camera' : i.kind === 'audio' ? 'chat' : 'camera', 20)}</span>
+            <span><span class="cn-mtitle">${esc(i.title)}</span><span class="cn-dmuted">${esc(KIND_LABEL[i.kind])} · ${esc(i.when)}${i.minutes ? ` · ${i.minutes} min` : ''} · ${i.copies.length ? `${i.copies.length} cop${i.copies.length === 1 ? 'y' : 'ies'}` : 'deleted'}</span></span></button>`;
+        if (!open) return `<div class="cn-mcard">${head}</div>`;
+        const tag = h => h ? `${esc(h.name)}${WHO_TAG[h.kind] ? `<span class="cn-tag ${h.kind}">${WHO_TAG[h.kind]}</span>` : ''}` : '';
+        const copies = i.copies.map(c => `<li><span>${esc(c.label)}${c.online ? `<span class="cn-tag online">${c.public ? 'public' : 'online, private'}</span>` : ''}${c.holder && !c.label.startsWith(c.holder.name.split(' ')[0]) ? ` · ${tag(c.holder)}` : ''}</span>
+            <button class="cn-ghost" data-d="media-do-delete" data-copy="${esc(c.id)}" aria-label="Delete the copy on ${esc(c.label)}">${c.online ? 'Take down' : 'Delete'}</button></li>`).join('');
+        const facts = `<dl class="cn-mfacts">
+            <dt>Recorded by</dt><dd>${esc(i.by.join(' and ') || 'not known')}</dd>
+            ${i.shows.length ? `<dt>Shows</dt><dd>${esc(i.shows.join(', '))}</dd>` : ''}
+            <dt>For</dt><dd>${esc(PURPOSE_LABEL[i.purpose])}${i.project ? ` · ${esc(i.project)}${i.posted ? ' (posted)' : ' (not posted)'}` : ''}</dd>
+            <dt>Who has it</dt><dd>${i.holders.length ? i.holders.map(tag).join(', ') : 'Nobody (shared or online only)'}</dd></dl>`;
+        const acts = [['send', 'Send'], ['copy', 'Copy or move'], ['upload', 'Upload'], ['edit', 'For…']]
+            .map(([k, l]) => `<button class="cn-ghost ${form.mAct === k ? 'on' : ''}" data-d="media-act" data-act="${k}" aria-pressed="${form.mAct === k}">${l}</button>`).join('');
+        let panel = '';
+        if (form.mAct === 'send') panel = `<div class="cn-mform"><div class="cn-mrow">
+              <label class="cn-flabel">To <input class="cn-input" list="cn-d-mpeople" data-f="mTo" value="${esc(form.mTo)}" placeholder="Name" autocomplete="off"></label>
+              <label class="cn-flabel">How <select class="cn-input" data-f="mVia">${[['text', 'Text'], ['email', 'Email'], ['airdrop', 'AirDrop'], ['message', 'Message app']].map(([k, l]) => opt(k, l, form.mVia)).join('')}</select></label></div>
+            <label class="cn-flabel">Caption <input class="cn-input" data-f="mCaption" value="${esc(form.mCaption)}" placeholder="Optional" autocomplete="off"></label>
+            <button class="cn-gold" data-d="media-do-send" style="align-self:flex-start" ${form.busy ? 'disabled' : ''}>Send</button>
+            <div class="cn-dmuted">By text it also shows in your texts with them.</div></div>`;
+        else if (form.mAct === 'copy') panel = `<div class="cn-mform">
+            <label class="cn-flabel">To <input class="cn-input" list="cn-d-mdev" data-f="mDest" value="${esc(form.mDest)}" placeholder="A device, or anywhere: a thumb drive in the glovebox" autocomplete="off"></label>
+            <label class="cn-flabel">From <select class="cn-input" data-f="mFrom">${opt('', 'Keep the original (copy)', form.mFrom)}${i.copies.filter(c => !c.online).map(c => opt(c.label, `Move it off ${c.label}`, form.mFrom)).join('')}</select></label>
+            <button class="cn-gold" data-d="media-do-copy" style="align-self:flex-start" ${form.busy ? 'disabled' : ''}>${form.mFrom ? 'Move' : 'Copy'}</button></div>`;
+        else if (form.mAct === 'upload') panel = `<div class="cn-mform"><div class="cn-mrow">
+              <label class="cn-flabel">Where <input class="cn-input" data-f="mSite" value="${esc(form.mSite)}" placeholder="Cloud folder, server, a site" autocomplete="off"></label>
+              <label class="cn-flabel">Who can see it <select class="cn-input" data-f="mPublic">${opt('', 'Private', form.mPublic)}${opt('1', 'Public', form.mPublic)}</select></label></div>
+            <button class="cn-gold" data-d="media-do-upload" style="align-self:flex-start" ${form.busy ? 'disabled' : ''}>Upload</button>
+            <div class="cn-dmuted">Selling it on the channel is a release in the fan desk; this is a plain upload.</div></div>`;
+        else if (form.mAct === 'edit') panel = `<div class="cn-mform"><div class="cn-mactions">${['private', 'channel', 'other'].map(k => `<button class="cn-ghost ${i.purpose === k ? 'on' : ''}" data-d="media-do-purpose" data-p="${k}">${PURPOSE_LABEL[k]}</button>`).join('')}</div>
+            <button class="cn-ghost" data-d="media-do-delete" data-all="1" style="align-self:flex-start">Delete every copy</button></div>`;
+        const logs = i.log.length ? `<details><summary class="cn-dmuted">History</summary><ul class="cn-mlog">${i.log.map(l => `<li>${esc(l.when)} · ${esc(l.text)}</li>`).join('')}</ul></details>` : '';
+        return `<div class="cn-mcard open">${head}<div class="cn-mbody">${facts}
+            <div class="cn-kicker">Copies</div>${copies ? `<ul class="cn-copies">${copies}</ul>` : '<div class="cn-dmuted">No copies left.</div>'}
+            <div class="cn-mactions">${acts}</div>${panel}${err('item')}${logs}</div></div>`;
+    }).join('');
+    return `${people}${places}${record}<section class="cn-tile cn-media"><div class="cn-kicker">Photos and videos</div>
+        ${cards || '<div class="cn-dmuted">Nothing recorded yet. When someone takes a photo or video in the story, it shows here.</div>'}</section>`;
+}
+
+async function mediaAction(kind, b) {
+    const s = store.current()?.state;
+    if (!s || form.busy) return;
+    form.error = {};
+    const media = form.mOpen;
+    const devLabel = l => mediaModel(s).devices.find(d => d.label.toLowerCase() === String(l).trim().toLowerCase())?.id ?? l;
+    let r, key = kind === 'record' ? 'record' : 'item';
+    if (kind === 'record') r = recordMediaOps(s, { kind: form.mKind, title: form.mTitle, shows: form.mShows.split(',').map(x => x.trim()).filter(Boolean), on: form.mOn || undefined, purpose: form.mPurpose });
+    else if (kind === 'send') r = sendMediaOps(s, { media, to: form.mTo, via: form.mVia, caption: form.mCaption });
+    else if (kind === 'copy') r = copyMediaOps(s, { media, to: devLabel(form.mDest), from: form.mFrom ? devLabel(form.mFrom) : undefined, move: !!form.mFrom });
+    else if (kind === 'upload') r = uploadMediaOps(s, { media, to: form.mSite, isPublic: !!form.mPublic });
+    else if (kind === 'delete') r = deleteMediaOps(s, { media, copy: b.dataset.copy, all: !!b.dataset.all });
+    else if (kind === 'purpose') r = { ops: [{ op: 'media.set', media, purpose: b.dataset.p }], line: null };
+    if (r.error) { form.error[key] = r.error; return render(); }
+    if (kind === 'delete' && b.dataset.all && !globalThis.confirm?.('Delete every copy? Anyone it was sent to keeps theirs only if you leave their copy here.')) return;
+    form.busy = true;
+    render();
+    try {
+        const { rejected } = await store.commitOps(r.ops, 'user');
+        if (rejected.length) form.error[key] = rejected.map(x => x.reason).join(' ');
+        else {
+            const ta = document.getElementById('send_textarea');
+            if (ta && r.line) { ta.value = appendLine(ta.value, r.line); ta.dispatchEvent(new Event('input', { bubbles: true })); }
+            if (kind === 'record') { form.mTitle = ''; form.mShows = ''; form.mOpen = Object.values(store.current().state.media ?? {}).at(-1)?.id ?? null; }
+            if (kind === 'send') { form.mTo = ''; form.mCaption = ''; }
+            if (kind === 'copy') { form.mDest = ''; form.mFrom = ''; }
+            if (kind === 'upload') form.mSite = '';
+            form.mAct = null;
+            if (r.line) globalThis.toastr?.success('Done. It is in your message too.', '', { timeOut: 1800 });
+        }
+    } catch (e) {
+        form.error[key] = e.message;
+    }
+    form.busy = false;
+    window.dispatchEvent(new Event('cn:changed'));
+    render();
 }

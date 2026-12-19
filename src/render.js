@@ -27,6 +27,7 @@ import { calendarLines } from './state/calendar.js';
 import { marketingLines } from './state/marketing.js';
 import { gameLines } from './state/games.js';
 import { playerId } from './state/model.js';
+import { galleryLines } from './state/gallery.js';
 
 const money = c => `${c < 0 ? '-' : ''}$${(Math.abs(c) / 100).toLocaleString('en-US', { minimumFractionDigits: Math.abs(c) % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
 
@@ -347,6 +348,7 @@ export function sections(s, opts = {}) {
     const media = mediaLines(s);
     if (media.cams.length) add(1, 'Camera', media.cams, { trim: 'end' });
     if (media.releases.length) add(3, 'Releases', media.releases, { trim: 'end' });
+    add(2, 'Photos and videos', galleryLines(s), { trim: 'end' });
     const mkt = marketingLines(s);
     if (mkt.length) add(3, 'Marketing', mkt, { trim: 'end' });
     const fans = fanLines(s, opts.recentText);

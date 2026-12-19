@@ -2,6 +2,7 @@
 // The model never writes state directly: its proposals are validated by ops.js,
 // and anything that fails goes to the review queue.
 
+import { copyLabel } from './state/gallery.js';
 import { headerDate } from './dates.js';
 import { residentIndex } from './state/residents.js';
 import { serviceIndex } from './state/services.js';
@@ -69,6 +70,11 @@ const OP_GUIDE = `Allowed operations (use names or ids exactly as listed in STAT
 {"op":"order.set","order":"id","status":"received|cancelled"}   delivery taken in / cancelled
 {"op":"text.add","from":"Name","to":"Name","text":"..."}   a text message actually sent or received (anyone, even people not in STATE)
 {"op":"text.read","who":"Name","from":"Name"}   someone reads their unread texts
+{"op":"media.add","kind":"photo|video|audio","title":"...","by":"Name","shows":["Name"],"on":"Robin's phone|device","purpose":"private|channel"}   a photo, video or voice clip is taken outside a project camera (a project's takes and camera.set photos are recorded automatically)
+{"op":"media.copy","media":"id","to":"device or place","from":"device","move":true|false}   a file copied or moved to a drive, laptop, card, another phone
+{"op":"media.send","media":"id","from":"Name","to":"Name","via":"text|email|airdrop|message","caption":"..."}   sent to someone (by text it shows in their texts)
+{"op":"media.upload","media":"id","to":"site, cloud or server","public":true|false}   uploaded somewhere online (selling it on the channel is project.release)
+{"op":"media.delete","media":"id","from":"device"}   a copy deleted ("all":true for every copy)
 {"op":"await.add","who":"Name","from":"Name","about":"...","kind":"person|business"}   someone is now waiting to hear back from someone (a message or text sent, a call that ends "I'll get back to you"); the reply comes on its own later
 {"op":"await.done","who":"Name","from":"Name","how":"answered|dropped"}   that wait ended another way: they called, said it in person, or the waiting person gives up
 {"op":"habit.done","habit":"id"}   a listed habit actually happens (a gym session, a yoga class)
@@ -144,6 +150,7 @@ const RULES = `Rules:
 - Changed facts: when something already in KNOWN FACTS changes or is restated with new detail, use fact.change on that id instead of a new fact.add.
 - Facts: fact.add records only what a message states plainly. Do not turn an example, a joke or a number into a fact it did not state ("a ten-dollar sale leaves eight" is not a signup fee).
 - Items: before item.add, check ITEMS: an existing thing that moves is item.move, never a new copy. Use the id in brackets when names repeat.
+- Media: photos and videos are things with copies (see Media). Record a copy only when the story shows it copied, moved, sent, uploaded or deleted, with the id from Media; never invent copies. Who took a channel video is everyone in it unless the story says otherwise.
 - Cameras: photos use photo:true, never on:true; on:true is only for video. Use camera.set when a phone or camera is actually set up, handed over, aimed or started/stopped; starting a camera linked to a project starts that project's recording. Audience numbers (views, followers, subscribers) and sales on a platform with an audience simulation are computed automatically: never record them from the story. privacy.set only from what that person says themselves.
 - Milestones and drives: milestone.add only for a real first between two people that just happened (check Milestones so nothing is recorded twice). rel.status only when the characters themselves clearly name or agree to the change; attraction, flirting or one kiss is not a status change. drive.shift when a listed drive is clearly fed or frustrated; never for the player character.
 - Beliefs: a guess, suspicion, assumption, rumor or something someone was told but could not check is belief.set, not fact.add. If it is false (including a lie the player character tells), set wrong:true and give the truth. Only what a character saw for themselves, or can be sure of, is a fact. When the truth comes out, belief.confirm or belief.drop. Never infer what the player character believes beyond what their message says.
@@ -158,14 +165,14 @@ Return ONLY a JSON object: {"ops":[ ... ]}. No commentary.`;
 // v0.49: the tracker gets the operations and rules for the systems a scene touches, not all of
 // them every call. Core ones always go; each group joins when the state or the messages call for it.
 const OP_GROUP = [
-    [/^(camera\.set|project\.|privacy\.set)/, 'media'],
+    [/^(camera\.set|project\.|privacy\.set|media\.)/, 'media'],
     [/^(promo\.run|fans?\.|comment\.|business\.|message\.reply|request\.|outlet\.|ads?\.|sale\.record)/, 'fans'],
     [/^(resident\.|venue\.offer|job\.|service\.use|calendar\.add|news\.add|city\.event)/, 'world'],
     [/^(travel|gear\.|skill\.practice|timer\.start|task\.do)/, 'gear'],
 ];
-const RULE_GROUP = { '- Productions:': 'media', '- Cameras:': 'media', '- Prices:': 'fans', '- Releases ': 'fans', '- Marketing:': 'fans', '- Fans:': 'fans', 'A reply goes only': 'fans' };
+const RULE_GROUP = { '- Productions:': 'media', '- Media:': 'media', '- Cameras:': 'media', '- Prices:': 'fans', '- Releases ': 'fans', '- Marketing:': 'fans', '- Fans:': 'fans', 'A reply goes only': 'fans' };
 const GROUP_WORDS = {
-    media: /\b(camera|film|filming|record|recording|video|photo|photos|pic|pics|picture|shot|shoot|shooting|tripod|footage|ring light|edit|editing|upload|release|privacy|selfie|lens|rolling)\b/i,
+    media: /\b(camera|film|filming|record|recording|recorded|video|videos|photo|photos|pic|pics|picture|pictures|shot|shoot|shooting|tripod|footage|ring light|edit|editing|upload|uploaded|release|privacy|selfie|selfies|lens|rolling|clip|file|files|drive|disk|thumb drive|sd card|airdrop|transfer|copy|copied|export|exported|deleted?)\b/i,
     fans: /\b(fans?|comments?|inbox|dms?|tipped|tipper|requests?|subscribers?|subs|promo|promote|post|posts|posted|posting|ads?|sales?|sold|price|business|release|upload|uploaded|reply|replies|pin|block|channel|handle|register|registered|platform|followers?)\b/i,
     world: /\b(jobs?|hire|hired|shift|interview|news|article|paper|market|festival|concert|class|subscribe|book|booked|appointment|service|shop|store|caf[eé]|bar|restaurant|menu|gym|studio|downtown|neighbou?r|town|city)\b/i,
     gear: /\b(drive|drove|car|gas|fuel|bus|ferry|rideshare|bike|repair|fix|fixed|broke|broken|battery|charge|charging|oven|bake|baking|timer|cook|cooking|practice|practi[cs]ed|lesson|training|garden|watered|watering|herbs?|computer|laptop|pc|server|solder|hike|hiking|workout|weights|yoga)\b/i,
@@ -185,7 +192,7 @@ export function trackerGroups(s, msgText = '') {
     if (GROUP_WORDS.fans.test(t) || named([...Object.values(s.businesses ?? {}), ...outs].map(b => b.name)) || outs.some(o => (o.inbox ?? []).some(m => m.req?.status === 'accepted'))) g.add('fans');
     // Projects are named, priced and released in money talk too, so fans brings media; and any
     // unreleased project keeps it (a title can be settled in a line with no camera words).
-    if (g.has('fans') || GROUP_WORDS.media.test(t) || projects.some(p => p.recording || !['released', 'archived'].includes(p.stage)) || Object.values(s.cameras ?? {}).some(c => c.on)) g.add('media');
+    if (g.has('fans') || GROUP_WORDS.media.test(t) || projects.some(p => p.recording || !['released', 'archived'].includes(p.stage)) || Object.values(s.cameras ?? {}).some(c => c.on) || (Object.keys(s.media ?? {}).length && /\b(send|sends|sent|sending|show|showed|shows|forward|forwarded|share|shared|delete|deleted|back(?:ed)? up)\b/i.test(t))) g.add('media');
     if (GROUP_WORDS.world.test(t) || named(Object.values(s.residents ?? {}).map(r => r.name.split(' ')[0])) || named(Object.values(s.places ?? {}).filter(p => !['room', 'apartment', 'house', 'home'].includes(p.kind)).map(p => p.name))) g.add('world');
     if (GROUP_WORDS.gear.test(t) || named(Object.values(s.items ?? {}).filter(i => i.gear).map(i => i.name)) || named(Object.values(s.taskDefs ?? {}).map(x => x.name)) || s.timers?.length) g.add('gear');
     return g;
@@ -246,6 +253,9 @@ function compactState(s, msgText = '', groups = null) {
     if (unread.length) lines.push('Unread texts: ' + unread.slice(-8).map(x => `to ${s.characters[x.to]?.name ?? x.to} from ${s.characters[x.from]?.name ?? x.from}: "${x.text.slice(0, 80)}"`).join('; '));
     const cams = Object.values(s.cameras ?? {});
     if (cams.length) lines.push('Cameras: ' + cams.map(c => `${c.name} [${c.id}] ${c.holder ? `held by ${s.characters[c.holder]?.name}` : `at ${s.places[c.place]?.name}`}, ${c.shot}${c.target ? ` on ${s.characters[c.target]?.name}` : ''}, ${c.on ? 'recording' : 'off'}${c.project ? ` for ${c.project}` : ''}`).join('; '));
+    // Photos and videos with their copies, so copies, sends and deletes can name them (v0.58).
+    const media = Object.values(s.media ?? {}).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 15);
+    if (media.length && (!groups || groups.has('media'))) lines.push('Media: ' + media.map(m => `${m.kind} "${m.title}" [${m.id}] copies: ${m.copies.map(c => copyLabel(s, c)).join(', ') || 'none'}`).join('; '));
     const priv = Object.entries(s.privacy ?? {});
     if (priv.length) lines.push('Camera privacy: ' + priv.map(([w, r]) => `${s.characters[w]?.name}: ${Object.entries(r).map(([k, v]) => `${k} ${v}`).join(', ')}`).join('; '));
     const bonds = Object.values(s.bonds ?? {});

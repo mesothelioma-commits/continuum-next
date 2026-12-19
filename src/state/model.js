@@ -36,6 +36,7 @@ export function emptyState() {
         orders: {},
         texts: [],
         awaits: {},
+        media: {},
         habits: {},
         habitLog: {},
         beliefs: {},

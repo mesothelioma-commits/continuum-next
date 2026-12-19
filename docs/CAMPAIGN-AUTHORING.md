@@ -719,6 +719,16 @@ The story dashboard (engine 0.51) shows tiles drawn from the state. A campaign c
 - The **Texts** tile and screen (engine 0.57) need no settings: the player's conversations, sending a text as the player, and the replies anyone is waiting on.
 - The **Needs you** tile (engine 0.56) needs no settings. It lists, most urgent first: debts due within 7 days, bills not on autopay due within 3 days, events starting within the hour or past their time and not marked, finished timers, the player's unread texts, new fan requests and unread fan messages and comments, another character's routine on its last call, and agreements to ask about again. It is hidden when nothing is waiting.
 
+## Photos and videos
+
+Every photo, video and voice clip is kept with its copies (engine 0.58). Nothing needs setting up: cameras add takes and photos by themselves, and the tracker records copies, sends, uploads and deletes when the story shows them. Give the devices that hold files an owner (`item.add` with `owner`) so a copy on "Robin's phone" or "Sam's laptop" lands on the right item; a device with no owner shows as shared. A start op can place media that already exists:
+
+```json
+{ "op": "media.add", "kind": "photo", "title": "Graduation photo", "by": "Sam Carter", "shows": ["Robin Hale"], "on": "Robin's phone" }
+```
+
+Anything not in this list cannot be shown or watched in the story.
+
 ## Texts and replies people are waiting on
 
 Texting works in every campaign with no setup (engine 0.57). People who are not in the scene, both characters and the world's residents tied to someone who is, may text when they have a reason, and the story is told who could. When the opening has someone waiting to hear back, start the chat with the wait so the reply comes by itself:

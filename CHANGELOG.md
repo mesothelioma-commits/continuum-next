@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.58.0 (2026-12-19)
+- Photos, videos and voice clips are now things in the world, each with every copy: on which device (a phone, laptop, external drive, SD card, thumb drive, or anywhere the story names), who holds it (a character, someone in town, or anyone from outside this story), and how it got there. New ops: `media.add`, `media.set`, `media.copy` (copy or move), `media.send` (by text, email, AirDrop or a message app; by text it also shows in the texts), `media.upload` and `media.delete`.
+- Cameras fill it in by themselves: a camera photo is taken by whoever holds the camera and sits on that device; a project's take is a video recorded by everyone in the project ("both" for a channel video unless the story says otherwise), on the camera that shot it; a private clip filmed with no project becomes a video too.
+- The story sees a "Photos and videos" section: what exists, who took it, who is in it, whether it is private or for the channel, and where every copy is. Only listed copies exist, so nobody shows or watches what they do not have.
+- Dashboard: a Media tab and a "Photos and videos" tile. Record a photo, video or voice clip on your own device; then send it to anyone (a text with it shows in your texts), copy or move it to another device or a place you name, upload it, mark it private or for the channel, or delete one copy or all. Each action also adds a line to your message, so the story sees it.
+
 ## 0.57.1 (2026-12-19)
 - Routines: 45 minutes into the usual time, if nobody has mentioned it in the last few messages, the note asks for it in this reply: the character brings it up (going now, later, or skipping and why). Any mention of it, or of its place, turns that off.
 - Facts the story established in play in the last two story days now outrank the campaign's background facts and always join the most relevant ones, so this session's continuity is not cut first. Before, campaign facts that matched a keyword (and starting facts that carry a time) crowded them into the "More facts" section, which goes first when space is short: in one long chat 20 of 25 recent facts were cut; now 1 is. Facts added in play are marked (`played`).

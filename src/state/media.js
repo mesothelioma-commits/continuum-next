@@ -16,6 +16,7 @@ import { charId, fail, lookup, newId, placeId, playerId } from './model.js';
 import { exposure, lightAt } from './physical.js';
 import { engagement, fanComments, retention, simulateFans } from './fans.js';
 import { simulateLocals } from './services.js';
+import { addMedia } from './gallery.js';
 
 // ---------- audience ----------
 export const SIMULATED = ['views', 'followers', 'subscribers'];
@@ -274,6 +275,8 @@ export const MEDIA_OPS = {
             const fr = frame(s, cam);
             (cam.photos ??= []).push({ at: s.clock.now, people: fr.people.map(x => x.id), bare: Object.fromEntries(fr.people.filter(x => x.bare.length).map(x => [x.id, x.bare])) });
             if (cam.photos.length > 20) cam.photos.splice(0, cam.photos.length - 20);
+            // v0.58: the photo exists now, on the device that took it.
+            cameraMedia(s, cam, 'photo', fr.people.map(x => x.id), op.title);
             if (op.on === undefined) return id;
         }
         if (op.on !== undefined && !!op.on !== cam.on) {
@@ -284,6 +287,8 @@ export const MEDIA_OPS = {
                 cam.startedIn = cameraPlace(s, cam);
                 if (p && !p.recording) OPS['project.record'](s, { project: p.id, on: true }, ctx);
             } else {
+                // A video with no project (a private clip): it exists now, on this camera.
+                if (!p) cameraMedia(s, cam, 'video', frame(s, cam).people.map(x => x.id), op.title, Math.round(diffMinutes(cam.since, s.clock.now)));
                 // Close the take first (it logs this camera's last frame), unless another camera still records it.
                 if (p?.recording && !Object.values(s.cameras).some(c => c !== cam && c.on && c.project === p.id)) OPS['project.record'](s, { project: p.id, on: false }, ctx);
                 else if (p) capture(s, cam, p);
@@ -307,6 +312,18 @@ export const MEDIA_OPS = {
     },
 };
 export const MEDIA_MODEL_OPS = ['camera.set', 'project.quality', 'privacy.set'];
+
+/** A photo or a private clip from a camera: on the device it names ("Robin's phone"), taken by whoever holds it. */
+function cameraMedia(s, cam, kind, people, title, minutes = null) {
+    const by = cam.holder ?? null;
+    const names = people.map(id => s.characters[id]?.name.split(' ')[0]).filter(Boolean);
+    try {
+        addMedia(s, {
+            kind, on: cam.name, by: by ?? undefined, shows: people, minutes,
+            title: String(title ?? '').trim() || `${kind === 'photo' ? 'Photo' : 'Video'}${names.length ? ` of ${names.join(' and ')}` : ''}, ${formatClock(s.clock.now)}`,
+        });
+    } catch { /* never let the record of a file stop the camera itself */ }
+}
 
 /** After each step: recording cameras log what their take captured. */
 export function cameraPass(s) {
