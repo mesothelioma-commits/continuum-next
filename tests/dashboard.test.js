@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildBase, CAMPAIGN_FORMAT, checkCampaign } from '../src/campaign.js';
 import { applyOp } from '../src/state/ops.js';
-import { bondModel, metersModel, moneyModel, moveOps, payOps, todayModel, toCents, columns, latestModel, recentModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, sceneArt, studioModel, sceneModel, spanText, tileOrder, toggleTile } from '../src/dashboard.js';
+import { bondModel, metersModel, moneyModel, moveOps, needsModel, payOps, todayModel, toCents, columns, latestModel, recentModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, sceneArt, studioModel, sceneModel, spanText, tileOrder, toggleTile } from '../src/dashboard.js';
 
 function base(time = '2026-10-05T09:46') {
     return buildBase({
@@ -34,10 +34,10 @@ test('layouts by width: a wide foldable front screen, open, and a computer', () 
 });
 
 test('tiles: saved order is cleaned, moved, turned off; the chat tile cannot be removed', () => {
-    assert.deepEqual(tileOrder({ front: ['next', 'bogus', 'next'] }, 'front'), ['next', 'chat']);
-    let saved = moveTile({}, 'front', 'portrait', -1);
-    assert.deepEqual(tileOrder(saved, 'front').slice(0, 2), ['portrait', 'scene']);
-    assert.deepEqual(moveTile(saved, 'front', 'portrait', -1), saved); // already first
+    assert.deepEqual(tileOrder({ front: ['next', 'bogus', 'next'] }, 'front'), ['needs', 'next', 'chat']); // a tile newer than the saved list joins it
+    let saved = moveTile({}, 'front', 'needs', -1);
+    assert.deepEqual(tileOrder(saved, 'front').slice(0, 2), ['needs', 'scene']);
+    assert.deepEqual(moveTile(saved, 'front', 'needs', -1), saved); // already first
     saved = toggleTile(saved, 'front', 'objective', false);
     assert.ok(!tileOrder(saved, 'front').includes('objective'));
     assert.deepEqual(toggleTile(saved, 'front', 'chat', false), saved);
@@ -50,7 +50,7 @@ test('wide layouts put the chat in the middle and the portrait on the right', ()
     const c = columns(tileOrder({}, 'desk'), 'desk');
     assert.ok(!c.left.includes('chat') && !c.right.includes('chat'));
     assert.deepEqual(c.right, ['portrait', 'meters', 'bond', 'studio']);
-    assert.deepEqual(c.left, ['scene', 'next', 'objective', 'today', 'accounts', 'actions']);
+    assert.deepEqual(c.left, ['scene', 'needs', 'next', 'objective', 'today', 'accounts', 'actions']);
     assert.deepEqual(columns(['scene', 'chat'], 'front'), { main: ['scene', 'chat'] });
 });
 
@@ -184,4 +184,39 @@ test('right now and you two: the main character’s meters, statuses, agreements
     assert.equal(b.status, 'best friends + friends with benefits');
     assert.deepEqual(b.deals.map(d => d.title), ['Start a channel together']);
     assert.equal(b.permissions.length, 1);
+});
+
+test('needs you: due debts and bills, events about to start or overdue, unread texts, last calls; urgent first', () => {
+    const s = base();
+    assert.deepEqual(needsModel(s).items.map(i => i.text), ['In 14 min: Robin calls the agency']); // rent is two weeks out
+    run(s, [
+        { op: 'debt.set', debt: 'Card bill', cents: 4500, due: '2026-10-06T12:00' },
+        { op: 'bill.set', name: 'Phone', cents: 3000, day: 7, account: 'Sam checking' },
+        { op: 'bill.set', name: 'Streaming', cents: 1500, day: 6, account: 'Sam checking', autopay: true },
+        { op: 'habit.set', who: 'Robin', what: 'swim', perWeek: 3, days: [1, 3, 5], hours: { from: 9, to: 11 } },
+        { op: 'text.add', from: 'Robin', to: 'Sam', text: 'Bring milk', at: '2026-10-05T09:40', read: false },
+    ]);
+    const n = needsModel(s);
+    assert.deepEqual(n.items.map(i => [i.level, i.text, i.go]), [
+        ['urgent', 'Card bill: $45 owed', 'money'],
+        ['soon', 'In 14 min: Robin calls the agency', 'chat'],
+        ['soon', 'Robin\'s swim: last call', 'chat'],
+        ['soon', '1 unread text', 'panel'],
+        ['soon', 'Phone: $30', 'money'],
+    ]);
+    assert.match(n.items[0].detail, /^due in 1d 2h 14m/);
+    assert.equal(n.items[2].detail, 'start by 10 AM');
+    assert.equal(n.items[3].detail, 'from Robin');
+    // Half an hour after the call should have happened, still pending: overdue, and urgent.
+    run(s, [{ op: 'clock.set', time: '2026-10-05T10:30' }]);
+    assert.deepEqual(needsModel(s).items.slice(0, 2).map(i => i.text), ['Overdue: Robin calls the agency', 'Card bill: $45 owed']); // already late beats due tomorrow
+    assert.equal(needsModel(s, 2).more, 3);
+});
+
+test('tiles added in a later version show up in a saved layout once, then stay where the player puts them', () => {
+    const old = { front: ['scene', 'portrait', 'chat', 'today'] }; // saved before "Needs you" existed
+    assert.deepEqual(tileOrder(old, 'front'), ['scene', 'needs', 'portrait', 'chat', 'today']);
+    const off = toggleTile(old, 'front', 'needs', false);
+    assert.ok(off.seen.includes('needs'));
+    assert.deepEqual(tileOrder(off, 'front'), ['scene', 'portrait', 'chat', 'today']);
 });

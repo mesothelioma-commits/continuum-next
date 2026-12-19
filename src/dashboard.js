@@ -6,7 +6,7 @@ import { diffMinutes, formatClock, toMs } from './clock.js';
 import { statusText } from './state/bonds.js';
 import { playerId } from './state/model.js';
 import { dealStatus, factLive } from './state/ops.js';
-import { habitNow, habitWhen } from './state/life.js';
+import { arrivedTexts, habitNow, habitWhen } from './state/life.js';
 import { isPermission } from './render.js';
 import { openRequests, unread } from './state/fans.js';
 import { outletMoney } from './state/production.js';
@@ -14,6 +14,7 @@ import { outletMoney } from './state/production.js';
 /** Every tile there is. `fixed`: always shown (it cannot be turned off). */
 export const TILES = {
     scene: { label: 'Time and place', note: 'Clock, place and weather over the scene’s picture' },
+    needs: { label: 'Needs you', note: 'What is due, waiting or running late; hidden when nothing is' },
     next: { label: 'Next on the clock', note: 'Countdown to the next scheduled thing' },
     objective: { label: 'Objective', note: 'Progress toward what is due' },
     portrait: { label: 'Portrait', note: 'The main character, your status together' },
@@ -37,18 +38,34 @@ export function layoutFor(width) {
 }
 
 export const DEFAULT_TILES = {
-    front: ['scene', 'portrait', 'next', 'objective', 'chat', 'today', 'meters', 'bond', 'studio', 'accounts', 'actions'],
-    open: ['scene', 'next', 'objective', 'today', 'actions', 'chat', 'portrait', 'meters', 'bond', 'studio', 'accounts'],
-    desk: ['scene', 'next', 'objective', 'today', 'accounts', 'actions', 'chat', 'portrait', 'meters', 'bond', 'studio'],
+    front: ['scene', 'needs', 'portrait', 'next', 'objective', 'chat', 'today', 'meters', 'bond', 'studio', 'accounts', 'actions'],
+    open: ['scene', 'needs', 'next', 'objective', 'today', 'actions', 'chat', 'portrait', 'meters', 'bond', 'studio', 'accounts'],
+    desk: ['scene', 'needs', 'next', 'objective', 'today', 'accounts', 'actions', 'chat', 'portrait', 'meters', 'bond', 'studio'],
 };
 
-/** The tile list for a layout: the saved one, cleaned up (unknown tiles out, fixed tiles in). */
+/**
+ * The tile list for a layout: the saved one, cleaned up (unknown tiles out, fixed tiles in). A tile
+ * added in a later version, which the saved list has never seen (`seen`), goes in at its default place,
+ * so arranging your tiles once does not hide every tile that comes after.
+ */
 export function tileOrder(saved, layout) {
-    const base = Array.isArray(saved?.[layout]) ? saved[layout] : DEFAULT_TILES[layout] ?? DEFAULT_TILES.front;
-    const list = [...new Set(base.filter(id => TILES[id]))];
+    const def = DEFAULT_TILES[layout] ?? DEFAULT_TILES.front;
+    const mine = Array.isArray(saved?.[layout]);
+    const list = [...new Set((mine ? saved[layout] : def).filter(id => TILES[id]))];
+    if (mine) {
+        const seen = new Set(Array.isArray(saved.seen) ? saved.seen : LEGACY_TILES);
+        def.forEach((id, i) => {
+            if (seen.has(id) || list.includes(id)) return;
+            const before = def.slice(0, i).reverse().find(x => list.includes(x));
+            list.splice(before ? list.indexOf(before) + 1 : 0, 0, id);
+        });
+    }
     for (const [id, t] of Object.entries(TILES)) if (t.fixed && !list.includes(id)) list.push(id);
     return list;
 }
+// The tiles there were before `seen` was kept (0.51–0.55).
+const LEGACY_TILES = ['scene', 'next', 'objective', 'portrait', 'chat', 'actions', 'studio', 'accounts', 'today', 'meters', 'bond'];
+const withSeen = (saved, layout, list) => ({ ...(saved ?? {}), [layout]: list, seen: Object.keys(TILES) });
 
 /** A new saved-tiles object with one tile moved by `step` places. */
 export function moveTile(saved, layout, id, step) {
@@ -56,7 +73,7 @@ export function moveTile(saved, layout, id, step) {
     const i = list.indexOf(id), j = i + step;
     if (i < 0 || j < 0 || j >= list.length) return saved ?? {};
     [list[i], list[j]] = [list[j], list[i]];
-    return { ...(saved ?? {}), [layout]: list };
+    return withSeen(saved, layout, list);
 }
 
 /** A new saved-tiles object with a tile turned on (added at the end) or off. Fixed tiles stay. */
@@ -64,7 +81,7 @@ export function toggleTile(saved, layout, id, on) {
     if (!TILES[id] || (TILES[id].fixed && !on)) return saved ?? {};
     const list = tileOrder(saved, layout).filter(x => x !== id);
     if (on) list.push(id);
-    return { ...(saved ?? {}), [layout]: list };
+    return withSeen(saved, layout, list);
 }
 
 /** Wide screens: which tiles go in the side columns. The chat takes the middle. */
@@ -287,6 +304,65 @@ export function todayModel(s) {
     }).filter(r => r.state !== 'off');
     const timers = (s.timers ?? []).map(t => ({ what: t.what, left: Math.round(diffMinutes(now, t.until)) })).filter(t => t.left > -180);
     return { events, routines, timers };
+}
+
+/**
+ * "Needs you": what is due, waiting or running late, most urgent first. Each item says where to go
+ * to deal with it: 'money', 'fans', 'chat' or 'panel' (the tracker). `level` is 'urgent' or 'soon'.
+ */
+export function needsModel(s, max = 6) {
+    const now = s.clock.now;
+    const pid = playerId(s);
+    const out = [];
+    const add = (level, text, detail, go, order) => out.push({ level, text, detail, go, order });
+    const inDays = m => m < 0 ? `${spanText(-m)} overdue` : `due in ${spanText(m)}`;
+    for (const d of Object.values(s.debts ?? {})) {
+        if (!(d.cents > 0) || !d.due) continue;
+        const left = diffMinutes(now, d.due);
+        if (left > 7 * 1440) continue;
+        add(left <= 2 * 1440 ? 'urgent' : 'soon', `${d.name}: ${dollars(d.cents)} owed`, `${inDays(left)} · ${formatClock(d.due)}`, 'money', left);
+    }
+    for (const b of Object.values(s.bills ?? {})) {
+        if (b.autopay || !b.next) continue;
+        const left = diffMinutes(now, b.next);
+        if (left > 3 * 1440) continue;
+        add(left <= 1440 ? 'urgent' : 'soon', `${b.name}: ${dollars(b.cents)}`, `${inDays(left)} · not on autopay`, 'money', left);
+    }
+    for (const e of Object.values(s.schedule ?? {})) {
+        if (e.status !== 'pending' && e.status !== 'due') continue; // 'due': its time came and it is not marked done yet
+        const left = diffMinutes(now, e.at);
+        if (left < -15) add('urgent', `Overdue: ${e.title}`, `was ${formatClock(e.at)} · mark it done or missed`, 'panel', left);
+        else if (left <= 60) add('soon', `${left <= 0 ? 'Now' : `In ${Math.max(1, Math.round(left))} min`}: ${e.title}`, formatClock(e.at), 'chat', left);
+    }
+    for (const t of s.timers ?? []) {
+        const left = diffMinutes(now, t.until);
+        if (left <= 0 && left > -180) add('soon', `Timer done: ${t.what}`, `${Math.round(-left)} min ago`, 'chat', 0);
+    }
+    const unreadTexts = pid ? arrivedTexts(s).filter(x => x.to === pid && !x.read) : [];
+    if (unreadTexts.length) {
+        const from = [...new Set(unreadTexts.map(x => s.characters?.[x.from]?.name.split(' ')[0] ?? x.from))];
+        add('soon', `${unreadTexts.length} unread text${unreadTexts.length === 1 ? '' : 's'}`, `from ${from.join(', ')}`, 'panel', 30);
+    }
+    let requests = 0, inbox = 0, comments = 0;
+    for (const o of Object.values(s.outlets ?? {})) {
+        if (!o.fans && !o.inbox && !o.comments) continue;
+        requests += openRequests(o).filter(m => m.req?.status === 'new').length;
+        const u = unread(o);
+        inbox += u.inbox.filter(m => !m.req).length;
+        comments += u.comments.length;
+    }
+    if (requests) add('soon', `${requests} fan request${requests === 1 ? '' : 's'} to answer`, 'accept, counter or decline', 'fans', 40);
+    if (inbox || comments) add('soon', [inbox && `${inbox} fan message${inbox === 1 ? '' : 's'}`, comments && `${comments} comment${comments === 1 ? '' : 's'}`].filter(Boolean).join(' · '), 'unread', 'fans', 50);
+    for (const h of Object.values(s.habits ?? {})) {
+        if (!s.characters?.[h.who] || h.who === pid || h.private) continue;
+        const x = habitNow(s, h);
+        if (x.now && x.late) add('soon', `${s.characters[h.who].name.split(' ')[0]}'s ${h.what}: last call`, `start by ${x.startBy}`, 'chat', 20);
+    }
+    for (const d of Object.values(s.deals ?? {})) {
+        if (dealStatus(d) === 'recheck') add('soon', `Ask again: ${d.title}`, 'an agreement to check in on', 'chat', 60);
+    }
+    out.sort((a, b) => (a.level === b.level ? 0 : a.level === 'urgent' ? -1 : 1) || a.order - b.order);
+    return { items: out.slice(0, max).map(({ order, ...x }) => x), more: Math.max(0, out.length - max) };
 }
 
 /** The main character's visible meters, as bars with what the reading means. */

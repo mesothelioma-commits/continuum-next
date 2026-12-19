@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.56.0 (2026-12-19)
+- Story dashboard, step 5: the **Needs you** tile, near the top on every screen size. It lists what is due, waiting or running late, most urgent first, each with a button to the place that deals with it (Money, Fan desk, Chat or the tracker): debts due within a week and bills not on autopay due within 3 days, events starting within the hour or overdue, finished timers, your unread texts, new fan requests and unread fan messages and comments, a character's routine on its last call, and agreements to ask about again. Hidden when nothing is waiting.
+- A layout you arranged before now gets tiles added in later versions at their usual place, once; turn one off and it stays off.
+
 ## 0.55.0 (2026-12-19)
 - Routines with usual hours now have a deadline. While it is the usual time, the story is told the latest start that still fits an hour's session (for example "has to start by 2 PM") and that the character brings it up at the next natural pause: going, going later, or skipping and why. In the last 90 minutes it becomes a last call: in that reply the character heads out or says they are skipping. Once the window closes without it, the day counts as skipped, and the story hears it (and whether it puts them behind for the week).
 - Dashboard: the Today tile shows "start by" next to a routine that is on now, and "last call" and "missed" tags.

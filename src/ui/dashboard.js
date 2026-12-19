@@ -6,7 +6,7 @@
 import * as store from '../store.js';
 import { formatClock, toMs } from '../clock.js';
 import { library } from '../library.js';
-import { TILES, bondModel, columns, dollars, latestModel, metersModel, moneyModel, moveOps, payOps, recentModel, toCents, todayModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, sceneModel, studioModel, tileOrder, toggleTile } from '../dashboard.js';
+import { TILES, bondModel, columns, dollars, latestModel, metersModel, moneyModel, moveOps, needsModel, payOps, recentModel, toCents, todayModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, sceneModel, studioModel, tileOrder, toggleTile } from '../dashboard.js';
 import { addAction } from './actionbar.js';
 import { fanCount, mountDesk, unmountDesk } from './fandesk.js';
 import { toggle as togglePanel } from './panel.js';
@@ -158,6 +158,17 @@ button.cn-tile { text-align: left; width: 100%; display: block; }
 .cn-fans-top .cn-studio { min-height: 0; }
 .cn-dash-front .cn-fans-top .cn-stats, .cn-dash-front .cn-fans-top .cn-dmuted { display: none; }
 .cn-dash .cn-fans-grid { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+
+.cn-needs { border-color: #8A6A2E; }
+.cn-needs.urgent { border-color: #A3434A; background: linear-gradient(180deg, #2A1216, #1A1517); }
+.cn-needlist { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.cn-dash .cn-need { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 8px 12px; border-radius: 14px; border: 1px solid #3A3134; background: #241D20; text-align: left; cursor: pointer; }
+.cn-dash .cn-need:hover, .cn-dash .cn-need:focus-visible { border-color: #F8CF88; }
+.cn-need-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: #FFD58A; }
+.cn-need.urgent .cn-need-dot { background: #FF6B6B; box-shadow: 0 0 0 3px #FF6B6B33; }
+.cn-need-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.cn-need-text b { font-size: 15px; } .cn-need-text .cn-dmuted { font-size: 13px; }
+.cn-need-go { flex: none; font-size: 12px; font-weight: 700; color: #F8CF88; white-space: nowrap; }
 @media (prefers-reduced-motion: no-preference) { .cn-tile, .cn-gold, .cn-navb { transition: filter .12s, background-color .15s; } }
 `;
 
@@ -362,7 +373,7 @@ function models(s) {
     const c = cfg();
     return {
         scene: sceneModel(s, c), next: nextModel(s), objective: objectiveModel(s, c), portrait: portraitModel(s, c),
-        money: moneyModel(s), today: todayModel(s), meters: metersModel(s, c), bond: bondModel(s, c),
+        money: moneyModel(s), needs: needsModel(s), today: todayModel(s), meters: metersModel(s, c), bond: bondModel(s, c),
         latest: latestModel(store.ctx().chat), recent: layout === 'front' ? [] : recentModel(store.ctx().chat), studio: studioModel(s, c), actions: store.meta()?.campaign?.actions ?? [],
     };
 }
@@ -374,6 +385,17 @@ function tile(id, m) {
             return `<section class="cn-tile cn-scene"${bg(x.art, 'linear-gradient(90deg,#101720f0 0%,#10172099 45%,#1017200a 85%)')}>
                 <div class="cn-scene-time">${esc(x.time)}</div><div class="cn-scene-date">${esc(x.date)}</div>
                 <div class="cn-scene-where">${x.rain ? icon('rain', 16) : ''}${esc([x.place, x.weather].filter(Boolean).join(' · '))}</div></section>`;
+        }
+        case 'needs': {
+            const x = m.needs;
+            if (!x.items.length) return '';
+            const GO = { money: 'Money', fans: 'Fan desk', chat: 'Chat', panel: 'Tracker' };
+            const urgent = x.items.some(i => i.level === 'urgent');
+            return `<section class="cn-tile cn-needs ${urgent ? 'urgent' : ''}" aria-label="Needs you"><div class="cn-kicker">Needs you</div>
+                <ul class="cn-needlist">${x.items.map(i => `<li><button class="cn-need ${i.level}" data-d="${i.go}" title="Open ${GO[i.go]}">
+                    <span class="cn-need-dot" aria-hidden="true"></span><span class="cn-need-text"><b>${esc(i.text)}</b><span class="cn-dmuted">${esc(i.detail)}</span></span>
+                    <span class="cn-need-go">${GO[i.go]} ›</span></button></li>`).join('')}</ul>
+                ${x.more ? `<div class="cn-dmuted">and ${x.more} more</div>` : ''}</section>`;
         }
         case 'next': {
             const x = m.next;
