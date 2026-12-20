@@ -160,6 +160,12 @@ export function test(s, c, owner = null) {
             const held = statusesOf(s, p).map(x => x.toLowerCase());
             return !!p && [].concat(c.bond.status ?? []).some(x => held.includes(String(x).toLowerCase()));
         }
+        // v0.64: { shoot: 'on' } while a shoot is on set; 'planned' while one waits; 'any' for either.
+        if (c.shoot) {
+            const on = Object.values(s.shoots ?? {}).some(x => x.status === 'active');
+            const planned = Object.values(s.shoots ?? {}).some(x => x.status === 'planned');
+            return c.shoot === 'on' ? on : c.shoot === 'planned' ? planned : on || planned;
+        }
         if (c.rel) {
             const from = charRef(s, c.rel.from, owner), to = charRef(s, c.rel.to, owner);
             const v = s.relationships[`${from}>${to}`]?.values?.[c.rel.key];

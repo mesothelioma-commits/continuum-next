@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.64.0 (2026-12-19)
+- Shoots, step 4: concepts and the adult-studio pack. A concept is a kind of video to start a plan from: its beats (with the cast's names filled in), length, idea, wardrobe, props and how it plays on set. Pick one under "Start from" in the full planner or "Kind of video" in the quick planner; the tracker can also plan from one it hears in the story.
+- When the talk turns to making a video and nothing is planned, the story notes list the kinds of video they could pitch, so either character can pitch one that suits them.
+- A pack or campaign can set how the score weighs its parts (shoot.scoring), and a concept can carry its own weights.
+- New pack: adult-studio 1.0.0, twelve concepts for amateur adult creators (POV wake-up, shower, lingerie try-on, solo, massage, quickie, full scene, strangers roleplay, new toy, mirror, behind the scenes, with a guest), scored the way that audience watches: natural moments 25, light, angles and editing 15 each, thumbnail and beats 10, retakes and length 5.
+- Rules can test `{ "shoot": "on" }` (also "planned" or "any"), for notes that only matter while filming.
+- "Update rules and buttons" brings a campaign's concepts and scoring into an existing chat.
+
 ## 0.63.0 (2026-12-19)
 - Shoots, step 3: edit, score and post. A filmed shoot has "Edit & score" on the Shoots screen: choose who edits (with their editing skill) and which marked moment is the thumbnail, and see the score out of 100 before committing, with a bar and a tip for each part: light, angle variety, beats covered, natural moments (marked moments and unplanned turns you kept), retakes, editing, thumbnail and length against the plan. It also shows how long the cut runs and about how long editing takes.
 - Editing sets the video's quality from the score (78 → 7.8), which is what views, follows, sales and fan reactions already go by, and makes the project ready to post. You can edit again until it is posted.

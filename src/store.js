@@ -325,6 +325,8 @@ export async function refreshCampaign(c) {
         // Chance encounters (v0.60) are the campaign's setup, like its rules: they follow the campaign.
         // Encounters that already happened stay.
         base.encounterDefs = clone(fresh.encounterDefs ?? {});
+        base.shootConcepts = clone(fresh.shootConcepts ?? {});
+        base.shootScoring = clone(fresh.shootScoring ?? null);
         // Residents (v0.29): new ones from the world or campaign are added; the chat's own notes and changes stay.
         base.residents ??= {};
         for (const r of Object.values(fresh.residents ?? {})) {

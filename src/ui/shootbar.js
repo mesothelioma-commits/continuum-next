@@ -6,7 +6,7 @@
 
 import { appendLine, registerDealt } from '../actions.js';
 import { commitOps, current, isActive } from '../store.js';
-import { activeShoot, defaultRoles, shootBarModel } from '../state/shoot.js';
+import { activeShoot, conceptsFor, defaultRoles, shootBarModel } from '../state/shoot.js';
 import { cameraPlace } from '../state/media.js';
 import { itemLabel } from '../state/gallery.js';
 import { esc } from './panel.js';
@@ -123,7 +123,8 @@ function plannerHtml(st) {
     return `<div class="cn-sb-top"><b>🎬 Plan a shoot</b><span class="cn-sb-title"></span><button type="button" class="menu_button cn-sb-b" data-sb="full" title="Beats with minutes and framing, room, wardrobe, props, and your shoots so far">Full planner</button><button type="button" class="menu_button cn-sb-b cn-sb-min" data-sb="closeplan" title="Close">✕</button></div>
       ${list}
       <form class="cn-sb-form" data-sb-form>
-        <label>Title<input class="text_pole" name="title" required maxlength="120" placeholder="What is this video?"></label>
+        ${Object.keys(st.shootConcepts ?? {}).length ? `<label class="cn-sb-wide">Kind of video<select class="text_pole" name="concept"><option value="">My own plan</option>${conceptsFor(st, start.filter(r => r.role === 'cast').length).map(c => `<option value="${esc(c.id)}">${esc(c.name)}${c.length ? ` · ~${c.length} min` : ''}</option>`).join('')}</select></label>` : ''}
+        <label>Title<input class="text_pole" name="title" maxlength="120" placeholder="What is this video?"></label>
         <label>For<select class="text_pole" name="for"><option value="channel">The channel</option><option value="private">Just for us (private)</option></select></label>
         <label class="cn-sb-wide">Idea<input class="text_pole" name="idea" maxlength="400" placeholder="One line: the concept"></label>
         <label>Length (min)<input class="text_pole" name="length" type="number" min="1" max="240" inputmode="numeric" placeholder="optional"></label>
@@ -227,8 +228,12 @@ document.addEventListener('submit', e => {
         crew: roles.filter(([, v]) => v === 'crew').map(([k]) => name(k.slice(5))),
         ...(beats.length ? { beats } : {}),
         ...(Number(d.get('length')) > 0 ? { length: Number(d.get('length')) } : {}),
+        ...(d.get('concept') ? { concept: String(d.get('concept')) } : {}),
     };
-    if (!op.title) return;
+    // A kind of video with no title of its own is called by the kind's name.
+    if (!op.title && op.concept) op.title = st.shootConcepts?.[op.concept]?.name ?? '';
+    if (!op.idea) delete op.idea;
+    if (!op.title) return toastr.info('Give it a title, or pick a kind of video', 'Continuum Next');
     planOpen = !startIt && planOpen;
     now(startIt ? [op, { op: 'shoot.start', shoot: op.title }] : [op], startIt ? 'Shoot on set' : 'Plan saved').then(renderShootBar);
 });

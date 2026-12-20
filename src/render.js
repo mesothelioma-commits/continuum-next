@@ -249,7 +249,7 @@ export function sections(s, opts = {}) {
             `- ${o.name}${o.handle ? ` (${o.handle})` : ''} is EMPTY: nothing has been posted there. Until a video is actually posted on it, it has 0 views, 0 followers, 0 subscribers and 0 sales, and nobody can watch or buy anything; time passing or promotion elsewhere does not change that. Do not describe any activity on it.`));
     }
     add(1, 'Someone here tonight', encounterLines(s));
-    add(0, activeShoot(s) ? 'On set' : 'Shoots', shootLines(s));
+    add(0, activeShoot(s) ? 'On set' : 'Shoots', shootLines(s, opts.recentText ?? null));
     add(0, 'Due now', events.filter(e => e.status === 'due').map(e => {
         const late = diffMinutes(e.at, now);
         const what = `- ${e.title}${e.detail ? ` (${e.detail})` : ''}`;

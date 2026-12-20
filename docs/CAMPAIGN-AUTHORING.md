@@ -674,6 +674,7 @@ Give a platform a fan simulation and its audience starts talking back:
 | `{"hour":{"from":22,"to":6}}` | time of day (wraps past midnight) |
 | `{"weekday":[0,6]}` | day of week, 0 = Sunday |
 | `{"bond":{"between":["Robin","Sam"],"status":["dating","engaged"]}}` | the pair's relationship status is one of these |
+| `{"shoot":"on"}` | a shoot is on set (`"planned"`: one is planned and waiting; `"any"`: either) |
 | `{"debt":"Rent","overdue":true}` | unpaid and past its due time |
 | `{"debt":"Rent","dueWithinHours":72}` | unpaid and due within 72 hours |
 | `{"debt":"Rent","atLeast":100000}` / `{"account":"Checking","below":0}` | amounts in cents |
@@ -721,7 +722,9 @@ The story dashboard (engine 0.51) shows tiles drawn from the state. A campaign c
 
 ## Shoots
 
-A shoot is a planned video, filmed beat by beat. `shoot.plan` takes a `title`, `private` (just for the people in it; no project), an `idea`, `room`, `wardrobe`, `props`, `cast` and `crew` (people helping, not in it), `beats` (text, or `{ text, minutes, angle }`) and a target `length` in minutes. A channel shoot creates or uses a project and writes the beats into its script. Pass `shoot` (its id) to change or rename a saved plan. `shoot.start` puts it on set; `shoot.beat`, `shoot.mark`, `shoot.retake`, `shoot.ooc` and `shoot.offscript` direct it; `shoot.wrap` ends it; `shoot.edit` (`by`, `thumb`: a marked moment) scores the cut out of 100 (light, angle variety, beats covered, natural moments, retakes, the editor's `editing` skill, thumbnail, length against the plan) and sets the project's quality to a tenth of the score. Takes open and close with the cameras linked to it, so a shoot works whether the player uses the director bar or types. Lengths: planned (the target, or the beats' minutes, 3 each by default), footage, and the likely final cut (kept takes less 12% for trimming).
+A shoot is a planned video, filmed beat by beat. `shoot.plan` takes a `title`, `private` (just for the people in it; no project), an `idea`, `room`, `wardrobe`, `props`, `cast` and `crew` (people helping, not in it), `beats` (text, or `{ text, minutes, angle }`) and a target `length` in minutes. A channel shoot creates or uses a project and writes the beats into its script. Pass `shoot` (its id) to change or rename a saved plan. `shoot.start` puts it on set; `shoot.beat`, `shoot.mark`, `shoot.retake`, `shoot.ooc` and `shoot.offscript` direct it; `shoot.wrap` ends it; `shoot.edit` (`by`, `thumb`: a marked moment) scores the cut out of 100 (light, angle variety, beats covered, natural moments, retakes, the editor's `editing` skill, thumbnail, length against the plan) and sets the project's quality to a tenth of the score. Takes open and close with the cameras linked to it, so a shoot works whether the player uses the director bar or types. Concepts are kinds of video to start a plan from: `shoot.concept` with `id`, `name`, `describe`, `direction` (how the story plays it, shown on set), `beats` (`{a}` and `{b}` are the first two people in the cast), `length`, `wardrobe`, `props`, `cast` (how many people it needs) and optional `weights`. `shoot.plan` with `concept` fills whatever the plan leaves open. `shoot.scoring` sets how the score weighs its parts (`light`, `angles`, `beats`, `moments`, `retakes`, `editing`, `thumb`, `length`; scaled to 100). Both are definitions: packs and campaigns set them, the tracker cannot. When the talk turns to making a video and nothing is planned, the story notes list the concepts so a character can pitch one. The `adult-studio` pack has twelve.
+
+Lengths: planned (the target, or the beats' minutes, 3 each by default), footage, and the likely final cut (kept takes less 12% for trimming).
 
 ## Chance encounters at venues
 

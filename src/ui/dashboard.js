@@ -6,7 +6,7 @@
 import * as store from '../store.js';
 import { formatClock, toMs } from '../clock.js';
 import { library } from '../library.js';
-import { TILES, bondModel, columns, dollars, latestModel, metersModel, moneyModel, moveOps, needsModel, payOps, sendTextOps, textsModel, mediaModel, portraitPeople, priceOps, undecidedPriceOps, recordMediaOps, sendMediaOps, copyMediaOps, uploadMediaOps, deleteMediaOps, shootsModel, shootDraft, draftLength, shootPlanOps, pitchLine, editModel, editOps, postModel, postOps, recentModel, toCents, todayModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, sceneModel, studioModel, tileOrder, toggleTile } from '../dashboard.js';
+import { TILES, bondModel, columns, dollars, latestModel, metersModel, moneyModel, moveOps, needsModel, payOps, sendTextOps, textsModel, mediaModel, portraitPeople, priceOps, undecidedPriceOps, recordMediaOps, sendMediaOps, copyMediaOps, uploadMediaOps, deleteMediaOps, shootsModel, shootDraft, draftLength, conceptChoices, applyConcept, shootPlanOps, pitchLine, editModel, editOps, postModel, postOps, recentModel, toCents, todayModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, sceneModel, studioModel, tileOrder, toggleTile } from '../dashboard.js';
 import { addAction } from './actionbar.js';
 import { appendLine } from '../actions.js';
 import { fanCount, mountDesk, unmountDesk } from './fandesk.js';
@@ -1180,6 +1180,13 @@ function shootInput(t) {
     if (ds.sdb != null) { const b = draft.beats[+ds.sdb]; if (b) b[ds.k] = t.value; return true; }
     if (ds.sdr) { draft.roles[ds.sdr] = t.value; return true; }
     if (ds.sdAdd !== undefined) { if (t.value) draft.roles[t.value] = 'cast'; return true; }
+    if (ds.sdConcept !== undefined) {
+        if (t.tagName === 'SELECT' && draft.concept !== t.value) {
+            const s = store.current()?.state;
+            if (s && (!draft.beats.some(b => String(b.text).trim()) || globalThis.confirm?.('Replace your beats with this kind of video\'s?') !== false)) draft = applyConcept(s, draft, t.value);
+        }
+        return true;
+    }
     return false;
 }
 
@@ -1248,6 +1255,8 @@ function plannerView(s, x, err) {
     const away = x.people.filter(p => !p.here && !d.roles[p.id]);
     return `<datalist id="cn-d-props">${x.props.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
       <section class="cn-tile"><div class="cn-phone-head"><button class="cn-ghost" data-d="sd-cancel" aria-label="Back to shoots">‹ Shoots</button><b>${d.id ? 'Edit the plan' : 'New plan'}</b></div>
+        ${(() => { const cs = conceptChoices(s, d); return cs.length ? `<label class="cn-flabel">Start from <select class="cn-input" data-sd-concept>${opt('', d.concept ? 'My own plan' : 'My own plan (or pick a kind of video)', d.concept)}${cs.map(c => opt(c.id, `${c.name}${c.cast !== 2 ? ` (${c.cast === 1 ? 'solo' : `${c.cast} people`})` : ''}${c.length ? ` · ~${c.length} min` : ''}`, d.concept)).join('')}</select></label>
+          ${d.concept && s.shootConcepts?.[d.concept]?.direction ? `<div class="cn-dmuted">How it plays: ${esc(s.shootConcepts[d.concept].direction)}</div>` : ''}` : ''; })()}
         <label class="cn-flabel">Title <input class="cn-input" data-sd="title" value="${esc(d.title)}" maxlength="120" placeholder="What is this video called?" autocomplete="off"></label>
         <div class="cn-mrow"><label class="cn-flabel">For <select class="cn-input" data-sd="private">${opt('channel', 'The channel', d.private ? 'private' : 'channel')}${opt('private', 'Just for us (private)', d.private ? 'private' : 'channel')}</select></label>
           <label class="cn-flabel">Target length (min) <input class="cn-input" type="number" min="1" max="240" inputmode="numeric" data-sd="length" value="${esc(d.length)}" placeholder="optional"></label></div>

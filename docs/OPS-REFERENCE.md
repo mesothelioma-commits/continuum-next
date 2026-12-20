@@ -1,6 +1,6 @@
 # Operation reference
 
-Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.63.0). Do not edit by hand: change the code or its doc comments and regenerate.
+Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.64.0). Do not edit by hand: change the code or its doc comments and regenerate.
 
 Every change to the story state is an **op**: a JSON object with an `"op"` name and fields. Campaigns, packs, buttons, hand edits and the AI tracker all send ops, and `applyOp` in `src/state/ops.js` validates each one before it changes anything. See [ARCHITECTURE.md](ARCHITECTURE.md) for how ops flow, and [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) for worked examples of most of them.
 
@@ -9,7 +9,7 @@ Columns:
 - **AI may send**: whether the tracking model may propose it. Ops marked "no" are for campaigns, packs, buttons and hand edits only; the tracker's proposals of them are refused.
 - **Guide**: whether [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) has an example.
 
-173 ops in 24 modules; 126 may be sent by the AI tracker.
+175 ops in 24 modules; 126 may be sent by the AI tracker.
 
 ## `src/state/ops.js`
 
@@ -256,7 +256,7 @@ Columns:
 
 | Op | Fields | AI may send | Guide | What it does |
 |---|---|---|---|---|
-| `shoot.plan` | `title`, `beats`, `cast`, `crew`, `length`, `room`, `shoot`, `private`, `idea`, `wardrobe`, `props`, `project` | yes | yes | { title, private?, idea?, room?, wardrobe?, props?, cast?, crew?, beats?: [text \| {text, minutes?, angle?}], length? (target minutes), project?, shoot? } Plans a shoot, or updates the plan with that title (or, with shoot, that plan: it may then be renamed). Beats: a given list replaces the plan's; while on set, the beat in progress keeps its place. |
+| `shoot.plan` | `title`, `beats`, `cast`, `crew`, `length`, `room`, `concept`, `shoot`, `private`, `idea`, `wardrobe`, `props`, `project` | yes | yes | { title, private?, idea?, room?, wardrobe?, props?, cast?, crew?, beats?: [text \| {text, minutes?, angle?}], length? (target minutes), project?, shoot? } Plans a shoot, or updates the plan with that title (or, with shoot, that plan: it may then be renamed). Beats: a given list replaces the plan's; while on set, the beat in progress keeps its place. |
 | `shoot.start` | `shoot` | yes | yes | Start filming a planned shoot: it is the one on set until it wraps. |
 | `shoot.beat` | `to` | yes | yes | Start filming a planned shoot: it is the one on set until it wraps. */ 'shoot.start'(s, op) { if (activeShoot(s)) fail(`"${activeShoot(s).title}" is still on set: wrap it first`); const sh = shootOf(s, op.shoot); if (sh.status === 'wrapped') fail(`"${sh.title}" is already wrapped`); sh.status = 'active'; sh.started = s.clock.now; s.shootOn = sh.id; return sh.id; }, /** The next (or a given) beat of the plan. |
 | `shoot.mark` | `note`, `thumb` | no | yes | The next (or a given) beat of the plan. */ 'shoot.beat'(s, op) { const sh = activeShoot(s) ?? fail('No shoot is on set'); if (!sh.beats.length) fail('This shoot has no beats'); const to = op.to === 'back' ? sh.beat - 1 : op.to === undefined \|\| op.to === 'next' ? sh.beat + 1 : Math.round(Number(op.to)) - 1; if (!(to >= 0 && to < sh.beats.length)) fail(to >= sh.beats.length ? 'That was the last beat' : 'No such beat'); sh.beat = to; sh.offScript = null; }, /** A moment worth keeping: a highlight or a thumbnail. |
@@ -265,7 +265,9 @@ Columns:
 | `shoot.offscript` | `resolve`, `note` | yes | yes | Stepping out of the scene (the camera may keep rolling), and back in. */ 'shoot.ooc'(s, op) { const sh = activeShoot(s) ?? fail('No shoot is on set'); sh.ooc = op.on === undefined ? !sh.ooc : !!op.on; }, /** The story went off the plan ({ note }); the director keeps it (the plan adapts) or goes back. |
 | `shoot.wrap` | — | yes | yes | That's a wrap: cameras stop, the takes go to editing. |
 | `shoot.edit` | `shoot`, `by`, `thumb` | yes | yes | { shoot?, by, thumb?: mark number (1-based) } The edit: who cuts it and which marked moment is the thumbnail. Scores the video and sets the project's quality; it is ready to post. Can be done again (a new cut) until the video is posted. |
-| `shoot.drop` | `shoot` | no | — | By hand: take a plan away (nothing filmed is lost: footage lives in Media). |
+| `shoot.concept` | `id`, `off`, `name`, `describe`, `direction`, `beats`, `length`, `wardrobe`, `props`, `cast`, `weights`, `tags` | no | yes | A kind of video a pack or campaign offers to start a plan from: { id, name, describe, direction? (how the story plays it), beats?: [text \| {text, minutes, angle}] with {a} and {b} for the first two cast members, length?, wardrobe?, props?, cast? (people it needs, default 2), weights? (score) } { id, off: true } removes one. |
+| `shoot.scoring` | `weights` | no | yes | How the score weighs its parts: { weights: { light, angles, beats, moments, retakes, editing, thumb, length } } (scaled to 100). |
+| `shoot.drop` | `shoot` | no | — | How the score weighs its parts: { weights: { light, angles, beats, moments, retakes, editing, thumb, length } } (scaled to 100). */ 'shoot.scoring'(s, op, ctx) { if (ctx?.src === 'model') fail('Scoring comes from the campaign or a pack'); s.shootScoring = op.weights ? { weights: weightsOf(op.weights) } : null; }, /** By hand: take a plan away (nothing filmed is lost: footage lives in Media). |
 
 ## `src/state/gallery.js`
 

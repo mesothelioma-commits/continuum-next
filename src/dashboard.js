@@ -11,7 +11,7 @@ import { isPermission } from './render.js';
 import { openRequests, unread } from './state/fans.js';
 import { outletMoney, unchosenPrices } from './state/production.js';
 import { copyLabel, holderKind, itemLabel, storageItems } from './state/gallery.js';
-import { BEAT_MINUTES, activeShoot, defaultRoles, rollingFor, shootLength, shootScore } from './state/shoot.js';
+import { BEAT_MINUTES, activeShoot, conceptsFor, defaultRoles, fillNames, fillText, rollingFor, shootLength, shootScore } from './state/shoot.js';
 import { skillLevel } from './state/gear.js';
 import { SHOTS } from './state/media.js';
 
@@ -694,6 +694,26 @@ export function shootDraft(s, id = null) {
         id: sh?.id ?? null, title: sh?.title ?? '', private: sh ? sh.private : !m?.hasChannel, idea: sh?.idea ?? '',
         room: sh?.room ?? s.scene?.location ?? '', wardrobe: sh?.wardrobe ?? '', props: sh?.props ?? '', length: sh?.length ?? '',
         beats: (sh?.beats ?? []).map(b => ({ text: b.text, minutes: b.minutes ?? '', angle: b.angle ?? '' })), roles,
+        concept: sh?.concept ?? '',
+    };
+}
+
+/** Concepts to start from, the ones that fit this many people first. */
+export function conceptChoices(s, d) {
+    const cast = Object.entries(d?.roles ?? {}).filter(([, v]) => v === 'cast').length || null;
+    return conceptsFor(s, cast).map(c => ({ id: c.id, name: c.name, cast: c.cast, length: c.length, describe: c.describe }));
+}
+
+/** Fill a draft from a concept: its idea, beats (with the cast's names), length, wardrobe and props. */
+export function applyConcept(s, d, id) {
+    const c = s.shootConcepts?.[id];
+    if (!c) return { ...d, concept: '' };
+    const me = playerId(s);
+    const cast = Object.entries(d.roles ?? {}).filter(([, v]) => v === 'cast').map(([k]) => k).sort((a, b) => (b === me) - (a === me));
+    return {
+        ...d, concept: c.id, title: d.title || c.name, idea: fillText(s, c.describe, cast), length: c.length ?? d.length,
+        wardrobe: c.wardrobe || d.wardrobe, props: c.props || d.props,
+        beats: fillNames(s, c.beats, cast).map(b => ({ text: b.text, minutes: b.minutes ?? '', angle: b.angle ?? '' })),
     };
 }
 
@@ -725,6 +745,7 @@ export function shootPlanOps(s, d, { start = false } = {}) {
         ...(d.room && s.places[d.room] ? { room: d.room } : {}),
         ...(Number(d.length) > 0 ? { length: Math.round(Number(d.length)) } : {}),
         ...(d.id && s.shoots?.[d.id] ? { shoot: d.id } : {}),
+        ...(d.concept && s.shootConcepts?.[d.concept] ? { concept: d.concept } : {}),
     };
     if (start && activeShoot(s) && activeShoot(s).id !== d.id) return { error: `"${activeShoot(s).title}" is still on set: wrap it first.` };
     return { ops: start ? [op, { op: 'shoot.start', shoot: d.id && s.shoots?.[d.id] ? d.id : title }] : [op] };

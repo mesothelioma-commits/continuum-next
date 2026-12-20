@@ -79,6 +79,7 @@ export const SHOOT_OPS = {
         const crew = op.crew !== undefined ? people(s, op.crew) : undefined;
         const length = op.length != null ? Math.max(1, Math.min(240, Math.round(Number(op.length)) || 0)) || fail('length is minutes') : undefined;
         const room = op.room ? (lookup(s.places, op.room) ?? fail(`Unknown place "${op.room}"`)) : undefined;
+        const concept = op.concept ? conceptOf(s, op.concept) : null;
         let sh = op.shoot ? shootOf(s, op.shoot) : Object.values(s.shoots).find(x => x.status !== 'wrapped' && x.title.toLowerCase() === title.toLowerCase());
         if (sh?.status === 'wrapped') fail(`"${sh.title}" is wrapped: plan a new shoot`);
         if (sh && op.shoot && sh.title !== title) {
@@ -99,6 +100,15 @@ export const SHOOT_OPS = {
         if (beats !== undefined) { sh.beats = beats; sh.beat = Math.min(sh.beat, Math.max(0, beats.length - 1)); }
         if (length !== undefined) sh.length = length;
         if (!sh.cast.length) sh.cast = [playerId(s)].filter(Boolean);
+        // A concept fills what the plan leaves open: its beats (with the cast's names), length, idea, wardrobe and props.
+        if (concept) {
+            sh.concept = concept.id;
+            if (beats === undefined && !sh.beats.length && concept.beats.length) sh.beats = beatsOf(fillNames(s, concept.beats, sh.cast));
+            if (length === undefined && sh.length == null && concept.length) sh.length = concept.length;
+            if (op.idea === undefined && !sh.idea) sh.idea = fillText(s, concept.describe, sh.cast);
+            if (op.wardrobe === undefined && !sh.wardrobe && concept.wardrobe) sh.wardrobe = concept.wardrobe;
+            if (op.props === undefined && !sh.props && concept.props) sh.props = concept.props;
+        }
         // For a channel: the video is a project, so it can be edited, priced and released.
         if (!sh.private) {
             if (op.project) sh.project = projectOf(s, op.project).id;
@@ -199,6 +209,32 @@ export const SHOOT_OPS = {
             p.assets.push({ kind: 'edit', label: `Final cut (${sc.final} min)`, at: s.clock.now, detail: `edited by ${first(s, by)}; score ${sc.score}/100` });
         }
         return sh.id;
+    },
+    /**
+     * A kind of video a pack or campaign offers to start a plan from:
+     * { id, name, describe, direction? (how the story plays it), beats?: [text | {text, minutes, angle}] with {a} and {b}
+     *   for the first two cast members, length?, wardrobe?, props?, cast? (people it needs, default 2), weights? (score) }
+     * { id, off: true } removes one.
+     */
+    'shoot.concept'(s, op, ctx) {
+        if (ctx?.src === 'model') fail('Concepts come from the campaign or a pack');
+        const id = str(op.id, 60).toLowerCase().replace(/[^a-z0-9-]+/g, '-') || fail('A concept needs an id');
+        s.shootConcepts ??= {};
+        if (op.off) { delete s.shootConcepts[id]; return id; }
+        s.shootConcepts[id] = {
+            id, name: str(op.name, 80) || fail('A concept needs a name'), describe: str(op.describe, 300), direction: str(op.direction, 400),
+            beats: beatsOf(op.beats ?? []), length: op.length ? Math.max(1, Math.min(240, Math.round(Number(op.length)) || 0)) || null : null,
+            wardrobe: str(op.wardrobe, 300), props: str(op.props, 300),
+            cast: Math.max(1, Math.min(6, Math.round(Number(op.cast ?? 2)) || 2)),
+            weights: op.weights ? weightsOf(op.weights) : null,
+            tags: [].concat(op.tags ?? []).map(t => str(t, 30).toLowerCase()).filter(Boolean).slice(0, 8),
+        };
+        return id;
+    },
+    /** How the score weighs its parts: { weights: { light, angles, beats, moments, retakes, editing, thumb, length } } (scaled to 100). */
+    'shoot.scoring'(s, op, ctx) {
+        if (ctx?.src === 'model') fail('Scoring comes from the campaign or a pack');
+        s.shootScoring = op.weights ? { weights: weightsOf(op.weights) } : null;
     },
     /** By hand: take a plan away (nothing filmed is lost: footage lives in Media). */
     'shoot.drop'(s, op, ctx) {
@@ -337,9 +373,41 @@ export function shootScore(s, sh, { by = null, thumb = null } = {}) {
         pts.length = off <= 0.25 ? 5 : Math.max(0, 5 - (off - 0.25) * 10);
         if (off > 0.25) tip.length = final < planned ? `The cut runs ~${final} min, short of the ~${planned} planned.` : `The cut runs ~${final} min, long for the ~${planned} planned.`;
     } else pts.length = 4;
-    const parts = SCORE_PARTS.map(p => ({ ...p, points: Math.round(pts[p.key] * 10) / 10, tip: tip[p.key] ?? null }));
+    // Weights: the concept's, else the campaign's or a pack's, else the defaults; the raw points scale to them.
+    const w = (sh.concept && s.shootConcepts?.[sh.concept]?.weights) || s.shootScoring?.weights || null;
+    const parts = SCORE_PARTS.map(p => {
+        const max = w ? w[p.key] ?? 0 : p.max;
+        return { ...p, max, points: Math.round(pts[p.key] / p.max * max * 10) / 10, tip: max ? tip[p.key] ?? null : null };
+    }).filter(p => p.max > 0);
     const score = Math.round(parts.reduce((a, p) => a + p.points, 0));
     return { score, quality: Math.round(score) / 10, final, editMinutes: Math.round(final * (20 - 12 * Math.min(100, skill) / 100)), parts };
+}
+
+/** Weights for the score parts, scaled so they add up to 100. */
+function weightsOf(v) {
+    const raw = Object.fromEntries(SCORE_PARTS.map(p => [p.key, Math.max(0, Number(v?.[p.key] ?? 0)) || 0]));
+    const sum = Object.values(raw).reduce((a, b) => a + b, 0) || fail(`weights need at least one of: ${SCORE_PARTS.map(p => p.key).join(', ')}`);
+    return Object.fromEntries(Object.entries(raw).map(([k, x]) => [k, Math.round(x / sum * 1000) / 10]));
+}
+
+export function conceptOf(s, ref) {
+    const id = lookup(s.shootConcepts ?? {}, String(ref)) ?? Object.values(s.shootConcepts ?? {}).find(c => c.name.toLowerCase() === String(ref).toLowerCase())?.id;
+    return (id && s.shootConcepts[id]) || fail(`Unknown concept "${ref}"`);
+}
+
+/** Text with {a} and {b} filled in from the cast (first names). */
+export function fillText(s, text, cast) {
+    const nm = i => (cast[i] ? first(s, cast[i]) : i ? 'the other' : 'one of them');
+    return String(text ?? '').replace(/\{a\}/g, nm(0)).replace(/\{b\}/g, nm(1));
+}
+export function fillNames(s, beats, cast) {
+    return beats.map(b => ({ ...b, text: fillText(s, b.text, cast) }));
+}
+
+/** Concepts for a cast of this size (all of them when it is not known), the closest fit first. */
+export function conceptsFor(s, castSize = null) {
+    const all = Object.values(s.shootConcepts ?? {});
+    return castSize == null ? all : all.filter(c => c.cast <= Math.max(castSize, 1)).sort((a, b) => Math.abs(a.cast - castSize) - Math.abs(b.cast - castSize));
 }
 
 const mins = m => (m == null ? '?' : `${m} min`);
@@ -351,13 +419,19 @@ export function lengthText(s, sh) {
 }
 
 /** Story notes while a shoot is on set (and the plans waiting). */
-export function shootLines(s) {
+export function shootLines(s, recentText = null) {
     const sh = activeShoot(s);
     const out = [];
     if (!sh) {
         const planned = Object.values(s.shoots ?? {}).filter(x => x.status === 'planned');
         for (const p of planned.slice(0, 3)) out.push(`- Planned shoot (not started): "${p.title}"${p.private ? ' (private, just for them)' : ''}${p.idea ? `: ${p.idea}` : ''}${p.beats.length ? `; ${p.beats.length} beats` : ''}${p.length ? `; about ${p.length} min` : ''}.`);
         // Filmed and not posted yet: waiting for an edit, or edited (with how it came out).
+        // Talk of making a video with nothing planned: the kinds of video they know, so a pitch draws on them
+        // (the campaign's own, defined last, first).
+        const talk = String(recentText ?? '').toLowerCase();
+        const concepts = Object.values(s.shootConcepts ?? {});
+        if (!planned.length && concepts.length && /\b(video|videos|film|filming|shoot|record|recording|content|clip|scene|idea for)\b/.test(talk))
+            out.push(`- Kinds of video they could pitch (each picks what suits who they are; mix or invent freely): ${[...concepts].reverse().slice(0, 14).map(c => `${c.name}${c.describe ? ` (${c.describe.replace(/\{a\}|\{b\}/g, 'one of them').replace(/\.$/, '')})` : ''}`).join('; ')}.`);
         const waiting = Object.values(s.shoots ?? {}).filter(x => x.status === 'wrapped' && !x.private && !s.projects?.[x.project]?.release).slice(-2);
         for (const w of waiting) {
             if (!w.edit) { out.push(`- Filmed, not edited yet: "${w.title}" (${shootLength(s, w).footage} min of footage). NOT posted anywhere.`); continue; }
@@ -378,6 +452,8 @@ export function shootLines(s) {
         out.push('- The cast plays the current beat in their roles and moves toward the next one, as real people acting it (they can improvise inside it); they do not skip ahead or end it early unless the player does.');
     } else if (sh.idea) out.push(`- The idea: ${sh.idea}. The cast plays it in their roles until the player steps out of it.`);
     if (sh.wardrobe) out.push(`- Wardrobe: ${sh.wardrobe}.`);
+    const style = sh.concept && s.shootConcepts?.[sh.concept]?.direction;
+    if (style) out.push(`- How it plays: ${style}`);
     if (sh.ooc) out.push('- OUT OF CHARACTER right now: everyone talks as themselves, not their roles' + (rolling.length ? ' (the camera is still rolling, so it is on the footage)' : '') + '.');
     if (sh.offScript) out.push(`- Went off the plan: ${sh.offScript}. Play it from where it is now.`);
     return out;
@@ -388,7 +464,8 @@ export function shootTrackerLine(s) {
     const sh = activeShoot(s);
     if (!sh) {
         const planned = Object.values(s.shoots ?? {}).filter(x => x.status === 'planned').map(x => `"${x.title}" [${x.id}]`);
-        return planned.length ? `Planned shoots: ${planned.join(', ')}` : '';
+        const ids = Object.keys(s.shootConcepts ?? {});
+        return [planned.length ? `Planned shoots: ${planned.join(', ')}` : '', ids.length ? `Video concepts (shoot.plan concept): ${ids.join(', ')}` : ''].filter(Boolean).join('; ');
     }
     const b = sh.beats[sh.beat];
     return `Shoot on set: "${sh.title}" [${sh.id}]${sh.project ? `, project ${sh.project}` : ', private'}; ${rollingFor(s, sh).length ? 'recording' : 'not recording'}${b ? `; beat ${sh.beat + 1}/${sh.beats.length}: ${b.text.slice(0, 80)}` : ''}${sh.ooc ? '; out of character' : ''}`;
