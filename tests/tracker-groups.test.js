@@ -21,3 +21,12 @@ test('the tracker gets only the operation groups a scene needs; core ones always
     assert.match(p.systemPrompt, /Return ONLY a JSON object/);
     assert.ok(p.systemPrompt.indexOf('Return ONLY') > p.systemPrompt.indexOf('"op":"fact.add"'));
 });
+
+test('the tracker keeps threads for committed goals and does not turn suggestions into rules (0.70.1)', async () => {
+    const { buildExtractionPrompt } = await import('../src/extract.js');
+    const { emptyState } = await import('../src/state/model.js');
+    const p = JSON.stringify(buildExtractionPrompt(emptyState(), [{ name: 'Sam', mes: 'Sounds good.', is_user: true }]));
+    assert.match(p, /never split one plan into several threads/);
+    assert.match(p, /Never open one to buy or get something they already own/);
+    assert.match(p, /Suggestions are not rules/);
+});

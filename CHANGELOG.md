@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.70.1 (2026-12-20)
+- Tracker: threads only for goals someone committed to, never one plan split into several threads, and never a thread to buy something they already own (a reply that forgets an owned item is not news). One character's suggestion is not recorded as their "rule", and a money total that contradicts the accounts is not a fact. From a play-test where small logistics in replies became threads and "rules" that kept the next replies circling back to them.
+
 ## 0.70.0 (2026-12-20)
 - Stances: how a character feels about doing something (a pack catalog act or any topic), on a ladder from hard limit to favorite. Set by the campaign or by hand (`stance.set`).
 - Willingness in the moment: the engine works out whether a character answers yes, yes on conditions, not now, or no, from their stance, arousal, stress, trust and resentment toward the other person, whether it was asked or presumed, recent pushing and impairment. Hard limits and firm limits are always no; an agreement both said a sober yes to is a yes; a strong dislike never gives way in the moment. Deterministic, so swipes agree.
