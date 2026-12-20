@@ -102,6 +102,7 @@ Packs included in [`packs/`](packs/):
 | `photo-video` | Tripod, ring light, portable drive, mirrorless camera, microphone kit; 10 skilled jobs |
 | `kitchen-garden` | Potted herbs that dry out and grow, a pantry that runs out and spoils, oven, knife, grill, kitchen timers; 11 skilled jobs |
 | `fitness-outdoors` | Muscle soreness, yoga mat, running shoes, hiking boots; 10 workout jobs that count toward habits |
+| `adult-studio` | 18+. Twelve kinds of adult video for the Shoots planner (beats, length, wardrobe, how each plays on set) and score weights tuned for that audience |
 
 The **Author** tab builds campaigns inside SillyTavern. You can start from the world of the chat you are playing.
 
