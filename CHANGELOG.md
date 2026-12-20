@@ -2,7 +2,7 @@
 
 ## 0.70.2 (2026-12-20)
 - A fact changed by hand (`fact.change` from the player or the panel) now reaches everyone, so nobody is left with the old version as an out-of-date belief. Before, a correction pasted while a character was in another room made the prompt say they "still think" the old version.
-- The afterglow note ends 20 minutes after the last orgasm once everyone is dressed again (an hour while someone is still bare or clothing is not tracked), so a showered, dressed scene is no longer pulled back to the mess.
+- The afterglow note ends 20 minutes after the last orgasm unless someone is known to be still bare (then an hour), so a scene that has showered, dressed or moved on is no longer pulled back to the mess.
 
 ## 0.70.1 (2026-12-20)
 - Tracker: threads only for goals someone committed to, never one plan split into several threads, and never a thread to buy something they already own (a reply that forgets an owned item is not news). One character's suggestion is not recorded as their "rule", and a money total that contradicts the accounts is not a fact. From a play-test where small logistics in replies became threads and "rules" that kept the next replies circling back to them.

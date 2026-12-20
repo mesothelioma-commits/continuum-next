@@ -59,6 +59,7 @@ test('a pee leak is not a climax, and fresh marks while still worked up are a pa
     go({ op: 'mark.add', on: 'Robin Hale', what: 'her juices', where: 'inner thighs' });
     assert.equal(stage(s), 'foreplay');
     go({ op: 'fluid.release', who: 'Sam Carter', kind: 'semen', on: 'Robin Hale', where: 'stomach' });
+    s.bodies = { 'robin-hale': { nude: true, nudeAt: s.clock.now } }; // still naked in bed (as the undressing ops set it)
     go({ op: 'clock.advance', minutes: 30 });
     assert.equal(stage(s), 'foreplay', 'someone came, but Robin is still worked up: another round');
     go({ op: 'fluid.set', who: 'Robin Hale', kind: 'squirt', label: 'squirt', verb: 'squirts', typical: 30, low: 10, high: 60, dryHours: 2 });
@@ -166,16 +167,15 @@ test('in a chat, a switched-on pack reaches the reply notes: banned phrases, sce
     assert.doesNotMatch(buildInjection().text, /\[Narration\]/);
 });
 
-test('the afterglow ends after 20 minutes once everyone is dressed again (0.70.2)', () => {
+test('the afterglow ends after 20 minutes unless someone is still bare (0.70.2)', () => {
     const { s, go } = bed();
     go({ op: 'fluid.release', who: 'Sam Carter', kind: 'semen', on: 'Robin Hale', where: 'stomach' });
     s.contacts = {};
     go({ op: 'clock.advance', minutes: 15 });
-    for (const who of ['Sam Carter', 'Robin Hale']) {
-        go({ op: 'item.add', name: `${who} jeans`, kind: 'clothing', wornBy: who });
-        go({ op: 'wear.set', item: `${who} jeans`, covers: ['hips', 'legs'] });
-    }
     assert.equal(stage(s), 'afterglow');
+    s.bodies = { 'robin-hale': { nude: true, nudeAt: s.clock.now } };
     go({ op: 'clock.advance', minutes: 20 });
-    assert.equal(stage(s), null, 'they have moved on');
+    assert.equal(stage(s), 'afterglow', 'Robin is still naked: within the hour');
+    s.bodies = {};
+    assert.equal(stage(s), null, 'dressed, or clothing never tracked: they have moved on');
 });
