@@ -79,7 +79,7 @@ const rules = [
 
 const pack = {
     format: 'continuum-next/pack@1',
-    id: 'adult-narration', title: 'Intimate narration', version: '1.1.0', kind: 'narration', adult: true,
+    id: 'adult-narration', title: 'Intimate narration', version: '1.1.1', kind: 'narration', adult: true,
     describe: 'Explicit, well-paced sex scenes in any campaign: tone, explicitness, pace and dirty talk to choose, guidance that follows the scene from flirting to afterglow, a catalog of sex acts, positions and places that the tracker follows and the narration describes, a ban on euphemisms, and modules to switch on (oral, anal, rougher sex, praise, degradation, being watched, fluids).',
     options,
     rules,

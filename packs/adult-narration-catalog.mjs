@@ -14,7 +14,7 @@ export const acts = [
         ['fucking her pussy', 'fuck her pussy', 'inside her pussy', 'slides into her', 'slide into her', 'push inside her', 'pushes inside her', 'sinks onto my cock', 'sink onto my cock', 'enters her'],
         '{a}\u2019s cock in {b}\u2019s pussy: the stretch on each stroke, how wet {b} is, the grip and drag along the shaft, how deep each angle reaches and what it hits, the sounds where they meet.'),
     A('anal', 'Anal sex', 'penetration', 'intercourse', null,
-        ['anal sex', 'do anal', 'in her ass', 'in his ass', 'in my ass', 'up her ass', 'fuck her ass', 'fuck his ass', 'fuck my ass', 'fucks my ass', 'into her ass', 'into his ass', 'into my ass'],
+        ['anal sex', 'do anal', 'in her ass', 'in his ass', 'in my ass', 'up her ass', 'fuck her ass', 'fuck his ass', 'fuck my ass', 'fucks my ass', 'into her ass', 'into his ass', 'into my ass', 'into your ass', 'in your ass', 'up your ass', 'fuck your ass', 'slide into her ass', 'slides into her ass', 'slid into her ass', 'slide into his ass', 'slides into his ass'],
         'Anal: lube, the slow first push past the ring of muscle, the tightness and the pressure that turns into fullness and pleasure; {a} reads {b}\u2019s breathing before going deeper or faster. No smells or messes beyond what the scene sets up.'),
     A('pegging', 'Pegging', 'penetration', 'intercourse', null,
         ['pegging', 'pegs me', 'peg me', 'pegs him', 'peg him'],

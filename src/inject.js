@@ -10,6 +10,7 @@ import { handoffText } from './handoff.js';
 import { gazeAt, sceneFocus, sceneStage } from './state/physical.js';
 import { activeNotes } from './rules.js';
 import { packText, sceneNow } from './packs.js';
+import { answerMessage } from './attempts.js';
 import { renderPrompt } from './render.js';
 import { measureInjection } from './model.js';
 import { ctx, current, isActive, meta, settings, chatStyle, chatId } from './store.js';
@@ -52,7 +53,7 @@ export function buildInjection(chatOverride = null) {
     const tail = chat.filter(x => !offStory(x)).slice(-2);
     const playerMsg = [...tail].reverse().find(x => x.is_user)?.mes ?? '';
     // v0.68: and the act or position it starts or changes (from the switched-on packs' catalogs).
-    const now = sceneNow(d.state, m.packs, playerMsg);
+    const now = sceneNow(d.state, m.packs, playerMsg, { refuse: answerMessage(d.state, m.packs, playerMsg).refuse });
     const anticipated = now.extra;
     const latestText = chat.filter(x => !offStory(x)).slice(-1)[0]?.mes ?? '';
     const r = renderPrompt(d.state, { budget, recentText, latestText, chapters, anticipate: anticipated });
@@ -75,7 +76,9 @@ export function buildStyle(chatOverride = null) {
     const pState = current(chatOverride)?.state;
     const pTail = chat.filter(x => !offStory(x)).slice(-2);
     const pMsg = [...pTail].reverse().find(x => x.is_user)?.mes ?? '';
-    const now = pState ? sceneNow(pState, meta()?.packs, pMsg) : null;
+    // v0.70: how the others answer what the player's message has them do (a pack with attempts).
+    const answers = pState ? answerMessage(pState, meta()?.packs, pMsg) : { lines: [], refuse: new Set() };
+    const now = pState ? sceneNow(pState, meta()?.packs, pMsg, { refuse: answers.refuse }) : null;
     const phys = now?.phys ?? null;
     const pk = pState && meta()?.packs ? packText(pState, meta().packs, { act: now.act, stage: sceneStage(pState, phys, { playerMsg: pMsg, recent: pTail.map(x => x.mes).join('\n') }) }) : null;
     if (pk?.avoid.length) style = { ...style, avoid: [...new Set([...(style.avoid ?? []), ...pk.avoid])] };
@@ -96,6 +99,7 @@ export function buildStyle(chatOverride = null) {
         // On the fan page: the comments that exist ride on the player's message, where the model follows them.
         const page = pageNote(state, tail.map(x => x.mes).join('\n'));
         if (page) scene = scene ? `${scene}\n${page}` : `[This scene]\n${page}`;
+        if (answers.lines.length) scene = `${scene ? `${scene}\n\n` : ''}[The player's message: how the others answer it]\n${answers.lines.join('\n')}`;
     }
     // When the voice drifts (tics, the same gestures, the wrong dialect), recall who they are.
     if (state && !voices.length && cues.some(c => c.kind === 'repetition' || c.kind === 'dialect')) {

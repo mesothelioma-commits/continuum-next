@@ -15,6 +15,7 @@ import { loadWorld, publishWorld, worldStatus } from '../worldsync.js';
 import { buildBase, checkCampaign, checkWorld, compareVersions, composeCampaign, unpackFile, withPacks } from '../campaign.js';
 import { checkPack, resolveActs, seedPacks } from '../packs.js';
 import { actsBlock, actsChange, actsFormOp, anatomyLine } from './acts-ui.js';
+import { stanceChangeOp, stanceFormOp, stancesBlock } from './stances-ui.js';
 import { castCampaign } from '../cast.js';
 import { openCustomize } from './customize.js';
 import { startCastChat } from './casthost.js';
@@ -642,6 +643,7 @@ function deals(s) {
         <select class="text_pole" name="from">${chars.map((c, i) => `<option value="${esc(c.id)}" ${i === 1 ? 'selected' : ''}>from ${esc(c.name)}</option>`).join('')}</select>
         <input class="text_pole" name="every" type="number" min="1" max="720" placeholder="hours (24)">
         <button class="menu_button" type="submit">Add go-ahead</button></form>` : ''}
+      ${stancesBlock(s, store.chatPacks())}
       <h4>Limits</h4>
       ${limits.map(l => `<div class="cn-row cn-wrap"><b>${esc(name(l.who))}</b> ${esc(l.text)} <span class="cn-tag">${l.firm ? 'firm' : 'soft'}</span>
         ${btn(l.firm ? 'Make soft' : 'Make firm', { op: 'limit.set', who: l.who, text: l.text, firm: !l.firm })}${btn('✕', { op: 'limit.remove', limit: l.id })}</div>`).join('') || '<p class="cn-muted">No limits recorded.</p>'}
@@ -1081,6 +1083,7 @@ function buildFromForm(form) {
         case 'belief.set': return { op: kind, who: g('who'), text: g('text'), certainty: g('certainty'), ...(g('source') ? { source: g('source') } : {}), ...(g('truth') ? { wrong: true, truth: g('truth') } : {}) };
         case 'limit.set': return { op: kind, who: g('who'), text: g('text'), firm: fd.has('firm') };
         case 'act.set': case 'anatomy.set': return actsFormOp(kind, form, fd);
+        case 'stance.set': return stanceFormOp(fd);
         case 'permit.add': return { op: kind, who: g('who'), from: g('from'), what: g('what'), ...(g('every') ? { every: Number(g('every')) } : {}) };
     }
     return null;
@@ -1121,6 +1124,8 @@ async function onChange(e) {
         return refresh();
     }
     if (actsChange(el)) return;
+    const so = stanceChangeOp(el, store.current().state);
+    if (so) return commit(so);
     if (authorChange(el)) return;
     if (await packsChange(el, { confirmBox, toast, refresh })) return;
     if (el.matches('[data-cn-import]')) return importCampaign(el);

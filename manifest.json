@@ -6,7 +6,7 @@
     "js": "index.js",
     "css": "style.css",
     "author": "AI-generated (Claude, Anthropic) with Continuum Next contributors",
-    "version": "0.69.0",
+    "version": "0.70.0",
     "homePage": "https://github.com/mesothelioma-commits/continuum-next",
     "auto_update": false,
     "generate_interceptor": "continuumNextInterceptor"

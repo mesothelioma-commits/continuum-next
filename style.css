@@ -175,3 +175,9 @@
 .cn-pack-catalog { margin-top: 6px; }
 .cn-pack-catalog details { margin: 4px 0 4px 8px; }
 .cn-cat-entry { margin: 3px 0; line-height: 1.35; overflow-wrap: anywhere; }
+/* v0.70: stances in the Agreements tab. */
+.cn-stance { align-items: center; gap: 6px; }
+.cn-stance > span:first-child { flex: 1 1 10em; min-width: 0; overflow-wrap: anywhere; }
+.cn-stance select { flex: 0 0 auto; max-width: 12em; }
+.cn-stance > div, .cn-stance details { flex-basis: 100%; }
+.cn-stance-form input[name="what"], .cn-stance-form input[name="words"] { flex: 1 1 14em; min-width: 0; }

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.70.0 (2026-12-20)
+- Stances: how a character feels about doing something (a pack catalog act or any topic), on a ladder from hard limit to favorite. Set by the campaign or by hand (`stance.set`).
+- Willingness in the moment: the engine works out whether a character answers yes, yes on conditions, not now, or no, from their stance, arousal, stress, trust and resentment toward the other person, whether it was asked or presumed, recent pushing and impairment. Hard limits and firm limits are always no; an agreement both said a sober yes to is a yes; a strong dislike never gives way in the moment. Deterministic, so swipes agree.
+- Stances change through the story, one step a day at most (`stance.shift`); a hard limit only with an agreement, and the story never creates one.
+- Reading the player's message as attempts (`src/attempts.js`): an act from a pack's catalog (and any position or modifier they have a stance on), any other stance by its words, money handed over (checked against their accounts), knowing something, agreeing to something, and anything else the message has another character do. Asked or suggested counts differently from written as happening; negated mentions and quoted speech are not narration. An act nobody has a stance on is never held back by a cold arousal meter: only a clear no gets a line.
+- New narration pack **Their own choices** (`own-choices`, not adult-only): turns on answering the player's message. The answers go after the player's message, where the model weighs them most; an act the other turns down is not also narrated as happening. Options: how they say no (their own way, gently, plainly), whether a maybe can become a yes (in the moment, only by talking it over, never), lasting effects of pushing, and the general "it is the player's hope" line. A pack declares this with `"attempts": true`.
+- Agreements tab: a Stances section per person: change a stance in place, remove it, add one (with a catalog entry and other words), see how it changed in the story, and who pushed past whose no in the last 12 hours.
+- The tracker can no longer record an act over someone's hard or firm limit (the player still can, by hand).
+- Stances take `words`: other ways a message says the same thing.
+- Intimate narration 1.1.1: more ways to say anal ("slide into her ass", "your ass"), which a shorter vaginal phrase used to win.
+- Pushing past a no (`push.record`) costs trust and adds resentment, more with each push and double over a hard limit. The story is told the character remembers it for 12 hours, and a third push ends the scene.
+
 ## 0.69.0 (2026-12-19)
 - Standing go-aheads: something one person may do without asking first ("photograph me whenever you want"). The tracker records them being given (`permit.add`), used (`permit.use`) and taken back (`permit.end`); they are listed for the story model. One left unused for its hours (24 by default) while both people are together is brought up as "Use it now": the one who has it acts on it on their own initiative when a moment fits. Never pushed for the player's character. Listed in the Agreements tab with Used it, Take back and a form to add one.
 - New releases say how far along they are ("4 hours in, about 7% of the views it will get so far: a new release finds most of its viewers and buyers over its first 3 days, so early numbers say little"), in the prompt and the panel, so hours-old numbers are not read as a verdict.

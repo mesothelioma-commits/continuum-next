@@ -14,6 +14,7 @@ import { arrivedTexts, habitCount, habitNow, habitWhen, openAwaits, openStatus, 
 import { beliefLines } from './state/knowledge.js';
 import { bondLines } from './state/bonds.js';
 import { permitLines } from './state/permits.js';
+import { pushLines } from './state/stances.js';
 import { mediaLines } from './state/media.js';
 import { fanLines } from './state/fans.js';
 import { businessLines } from './state/business.js';
@@ -430,6 +431,9 @@ export function sections(s, opts = {}) {
     // v0.69: standing go-aheads, and the ones gone unused long enough to bring up now.
     const permits = permitLines(s);
     if (permits.due.length) add(1, 'Use it now', permits.due, { trim: 'end' });
+    // v0.70: pushing past a no is remembered.
+    const pushed = pushLines(s);
+    if (pushed.length) add(1, 'After a no', pushed, { trim: 'end' });
     if (permits.lines.length) add(2, 'Standing go-aheads (no need to ask; the one who gave it wants it used)', permits.lines, { trim: 'end' });
     add(2, 'Relationships', rels, { trim: 'end' });
 

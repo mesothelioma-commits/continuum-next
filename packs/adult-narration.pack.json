@@ -2,7 +2,7 @@
   "format": "continuum-next/pack@1",
   "id": "adult-narration",
   "title": "Intimate narration",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "kind": "narration",
   "adult": true,
   "describe": "Explicit, well-paced sex scenes in any campaign: tone, explicitness, pace and dirty talk to choose, guidance that follows the scene from flirting to afterglow, a catalog of sex acts, positions and places that the tracker follows and the narration describes, a ban on euphemisms, and modules to switch on (oral, anal, rougher sex, praise, degradation, being watched, fluids).",
@@ -748,7 +748,16 @@
         "fucks my ass",
         "into her ass",
         "into his ass",
-        "into my ass"
+        "into my ass",
+        "into your ass",
+        "in your ass",
+        "up your ass",
+        "fuck your ass",
+        "slide into her ass",
+        "slides into her ass",
+        "slid into her ass",
+        "slide into his ass",
+        "slides into his ass"
       ],
       "narrate": "Anal: lube, the slow first push past the ring of muscle, the tightness and the pressure that turns into fullness and pleasure; {a} reads {b}’s breathing before going deeper or faster. No smells or messes beyond what the scene sets up."
     },

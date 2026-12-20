@@ -33,6 +33,8 @@ export function checkPack(p) {
     if (!VERSION_RE.test(p.version ?? '')) errs.push('version must look like 1.0.0');
     if (p.kind !== 'narration') return [...errs, 'only narration packs (kind "narration") can be switched per chat'];
     if (p.adult != null && typeof p.adult !== 'boolean') errs.push('adult must be true or false');
+    // v0.70: the pack reads the player's message as attempts (src/attempts.js); its options say, maybe, pushing, general steer it.
+    if (p.attempts != null && typeof p.attempts !== 'boolean') errs.push('attempts must be true or false');
     for (const k of ['describe', 'promptNotes', 'extractionNotes']) if (p[k] != null && !str(p[k], 20000)) errs.push(`${k} must be text`);
     for (const k of ['ops', 'macros', 'actions']) if (p[k]?.length) errs.push(`a narration pack has no ${k}: it only shapes what the story model is told`);
     const opts = p.options ?? [];
@@ -176,8 +178,8 @@ export function resolveActs(ops, chatPacks) {
 // ---------- the player's message (v0.68 step 2) ----------
 // Questions are proposals, not actions; a negation just before a phrase cancels it.
 const INTIMATE = ['kiss', 'lap', 'hand-breast', 'hand-penis', 'oral', 'intercourse'];
-const QUESTION = /[^.!?*"\n]*\?/g;
-const NOT_BEFORE = /\b(?:not|never|no|don'?t|doesn'?t|didn'?t|won'?t|can'?t|stop(?:s|ped|ping)?|instead of) (?:\w+ ){0,2}$/i;
+export const QUESTION = /[^.!?*"\n]*\?/g;
+export const NOT_BEFORE = /\b(?:not|never|no|don'?t|doesn'?t|didn'?t|won'?t|can'?t|stop(?:s|ped|ping)?|instead of) (?:\w+ ){0,2}$/i;
 const esc = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** The entry whose name, label or words the text says, and where (longest phrase wins, then the later one). */
 function hit(list, t) {
@@ -264,8 +266,13 @@ export function anticipateAct(s, chatPacks, playerMsg) {
  * The scene's physical picture for this reply: what is tracked plus what the player's newest message
  * implies (contacts, and the act and position from the packs' catalogs). `act` goes to packText.
  */
-export function sceneNow(s, chatPacks, playerMsg) {
-    const act = chatPacks ? anticipateAct(s, chatPacks, playerMsg) : null;
+export function sceneNow(s, chatPacks, playerMsg, { refuse = null } = {}) {
+    let act = chatPacks ? anticipateAct(s, chatPacks, playerMsg) : null;
+    // v0.70: what the other turned down (src/attempts.js) is not narrated as happening.
+    if (act && refuse?.size) {
+        if (refuse.has(act.act)) act = null;
+        else act = { ...act, position: act.position && refuse.has(act.position.id) ? null : act.position, mods: act.mods.filter(m => !refuse.has(m.id)) };
+    }
     const extra = [...anticipate(s, playerMsg), ...(act?.contact ? [{ a: act.a, b: act.b, kind: act.contact }] : [])];
     const phys = physicalLines(s, { extra });
     if (act?.family) phys.acts = [...(phys.acts ?? []).filter(x => [x.a, x.b].sort().join() !== [act.a, act.b].sort().join()), act];

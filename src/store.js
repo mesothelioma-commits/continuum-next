@@ -445,6 +445,8 @@ export async function refreshCampaign(c) {
                 else tg[k] = { ...v, ...(tg[k].zone && !v.zone ? { zone: tg[k].zone } : {}) };
             }
         }
+        // v0.70: starting stances take the campaign's current ones (shifts in play are ops on messages).
+        for (const [who, all] of Object.entries(fresh.stances ?? {})) if (base.characters[who]) ((base.stances ??= {})[who] = { ...(base.stances?.[who] ?? {}), ...clone(all) });
         // v0.69: drives follow the campaign's wording and settings; the starting level stays (play moves it with ops).
         for (const [who, all] of Object.entries(fresh.drives ?? {})) {
             if (!base.characters[who]) continue;

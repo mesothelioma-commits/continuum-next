@@ -1,6 +1,6 @@
 # Operation reference
 
-Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.69.0). Do not edit by hand: change the code or its doc comments and regenerate.
+Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.70.0). Do not edit by hand: change the code or its doc comments and regenerate.
 
 Every change to the story state is an **op**: a JSON object with an `"op"` name and fields. Campaigns, packs, buttons, hand edits and the AI tracker all send ops, and `applyOp` in `src/state/ops.js` validates each one before it changes anything. See [ARCHITECTURE.md](ARCHITECTURE.md) for how ops flow, and [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) for worked examples of most of them.
 
@@ -9,7 +9,7 @@ Columns:
 - **AI may send**: whether the tracking model may propose it. Ops marked "no" are for campaigns, packs, buttons and hand edits only; the tracker's proposals of them are refused.
 - **Guide**: whether [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) has an example.
 
-181 ops in 26 modules; 131 may be sent by the AI tracker.
+184 ops in 27 modules; 133 may be sent by the AI tracker.
 
 ## `src/state/ops.js`
 
@@ -78,6 +78,14 @@ Columns:
 | `promo.run` | `outlet`, `project`, `sites`, `by` | yes | yes | Posts on other sites point people to a release (default: the newest one). |
 | `sale.record` | `project`, `outlet`, `count`, `priceCents`, `memo` | yes | yes |  |
 | `outlet.payout` | `outlet` | no | yes |  |
+
+## `src/state/stances.js`
+
+| Op | Fields | AI may send | Guide | What it does |
+|---|---|---|---|---|
+| `stance.set` | `who`, `remove`, `what`, `stance`, `note`, `act`, `words` | no | — | Campaign or hand: { who, what, stance, act?, words?, note?, remove? } — how someone feels about doing something. act: a narration pack's catalog id it stands for. words: other ways a message says it ("record", "video" for filming). stance: one of STANCES. |
+| `stance.shift` | `who`, `stance`, `why`, `toward`, `deal` | yes | — | Story: { who, stance, toward: 'yes'\|'no', why, deal? } — talking it through, trying it and liking it, or a bad time moves a stance one step. Once a day per stance. A hard limit moves only with `deal`: an open agreement they said a sober yes to. |
+| `push.record` | `who`, `by`, `what` | yes | — | Story: { who, by, what } — `by` pushed again after `who` said no (asked again, kept going, pressed). Trust falls and resentment grows, more with each push and twice as much over a hard limit; at three pushes in PUSH_HOURS they end the scene. |
 
 ## `src/state/permits.js`
 

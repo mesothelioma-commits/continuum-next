@@ -104,6 +104,7 @@ Packs included in [`packs/`](packs/):
 | `fitness-outdoors` | Muscle soreness, yoga mat, running shoes, hiking boots; 10 workout jobs that count toward habits |
 | `adult-studio` | 18+. Twelve kinds of adult video for the Shoots planner (beats, length, wardrobe, how each plays on set) and score weights tuned for that audience |
 | `adult-narration` | 18+, narration pack, off until switched on per chat in the **Packs** tab. Explicit sex scenes in any campaign: tone, explicitness, pace and dirty talk to choose; guidance that follows the scene from flirting to afterglow; a catalog of 21 sex acts, 45 positions and 19 places and props that the tracker follows and each reply describes; a ban on euphemisms; modules for oral, anal, rougher sex, praise, degradation, being watched and fluids |
+| `own-choices` | Narration pack, off until switched on per chat (a campaign can carry it on). Other characters keep their own will: what your message has them do is your attempt, and they answer it (yes, yes on their terms, not now, no) from their stances and the moment. Nothing in your message is hidden from the story model. Options: how they say no, whether a maybe can become a yes, lasting effects of pushing, and treating everything written for others as a hope. |
 
 The **Author** tab builds campaigns inside SillyTavern. You can start from the world of the chat you are playing.
 

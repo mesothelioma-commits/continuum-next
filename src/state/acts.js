@@ -6,6 +6,7 @@
 
 import { addMinutes } from '../clock.js';
 import { charId, fail } from './model.js';
+import { willingness } from './stances.js';
 import { CONTACT_KINDS, FACING, POSES, bodyOf, factZone } from './physical.js';
 
 /** Body parts an act can need. Everyone has a mouth, hands and an anus. */
@@ -115,6 +116,12 @@ export const ACT_OPS = {
         if (lack.length && !missing(s, b, a, act, mods).length) { [a, b] = [b, a]; lack = []; }
         if (lack.length) fail(`${act.label} needs ${lack.map(l => `${s.characters[l.who].name.split(' ')[0]} to have a ${l.part}`).join(' and ')}, and the story says otherwise`);
         if (!s.characters[a].location && !s.characters[b].location) fail('They are nowhere');
+        // v0.70: the tracker never records something over a hard or firm limit (the player can, by hand).
+        if (ctx?.src === 'model') {
+            for (const [who, other] of [[a, b], [b, a]]) for (const [key, label] of [[act.id, act.label], ...(position ? [[position.id, position.label]] : []), ...mods.map(m => [m.id, m.label])]) {
+                if (willingness(s, who, other, key, { words: [label] }).fixed) fail(`${label} is over ${s.characters[who].name.split(' ')[0]}'s limit; it did not happen (only the player can record it by hand)`);
+            }
+        }
         const asked = op.minutes != null ? Math.max(1, Math.min(600, Number(op.minutes) || 1)) : null;
         const usual = CONTACT_KINDS[act.contact] ?? 15;
         const mins = asked == null ? usual : ctx?.src === 'model' ? Math.max(asked, usual) : asked;

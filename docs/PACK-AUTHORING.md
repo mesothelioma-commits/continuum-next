@@ -223,6 +223,18 @@ A narration pack (`"kind": "narration"`) adds nothing to the world. It only shap
 - **Where a chat gets it:** a campaign can carry it in `packs` (it is then listed in each of its chats, off unless the campaign's `packSettings` switches it on), or it can sit alone in the library (import the pack file), where any chat can add it.
 - A newer copy of a pack keeps each chat's on/off and option values; new options take their defaults.
 
+### Answering the player's message (`attempts`)
+
+A narration pack with `"attempts": true` makes the engine read the player's newest message as attempts (`src/attempts.js`): acts from any switched-on pack's catalog, other characters' stances by their words (`stance.set` with `words`), money handed over, knowing something, agreeing to something, and anything else the message has another character do. Each attempt gets the other character's answer from `willingness` in `src/state/stances.js`, and the lines go after the player's message. An act they turn down is not narrated as happening. The pack's options with these ids steer it:
+
+| Option id | Kind | Values |
+|---|---|---|
+| `say` | choice | `character` (their own way), `gentle`, `direct` |
+| `maybe` | choice | `moment` (a maybe can become a yes on their terms), `talk` (only by talking it over: conditions become not now), `never` (anything short of yes is no) |
+| `general` | toggle | the "everything written for others is a hope" line |
+
+Lasting effects of pushing come from the tracker's `push.record`; say in `extractionNotes` when to send it. See `packs/build-own-choices.mjs`.
+
 ### Acts, positions and modifiers
 
 A narration pack can carry a catalog of sex acts, positions and modifiers (places and props). While the pack is on, the tracker records what two people are doing with `act.set`, naming entries by id, label or one of their `words`. The engine looks the names up in the catalog, checks that the bodies fit, and sets the contact and both people's poses. The reply's scene note then says, for example: "Right now: Sam (penetrating) and Robin (receiving): Vaginal sex, Cowgirl; On the couch." It adds each entry's `narrate` text after that.

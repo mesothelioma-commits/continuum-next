@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 
 const pure = [...readdirSync('src/state').map(f => `src/state/${f}`),
-    ...['render.js', 'extract.js', 'campaign.js', 'rules.js', 'clock.js', 'style.js', 'dashboard.js'].map(f => `src/${f}`)].filter(f => f.endsWith('.js'))
+    ...['render.js', 'extract.js', 'campaign.js', 'rules.js', 'clock.js', 'style.js', 'dashboard.js', 'attempts.js', 'packs.js'].map(f => `src/${f}`)].filter(f => f.endsWith('.js'))
     .filter(f => !/from ['"][^'"]*(script\.js|extensions\.js)['"]/.test(readFileSync(f, 'utf8')));
 
 test('each pure module loads by itself', () => {

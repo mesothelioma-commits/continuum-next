@@ -28,7 +28,7 @@ How Continuum Next works inside: the data model, the path of a change from the A
 
 | Layer | Files | Rule |
 |---|---|---|
-| **Pure engine** | `src/state/*`, `src/clock.js`, `src/render.js`, `src/extract.js`, `src/campaign.js`, `src/cast.js`, `src/rules.js`, `src/packs.js`, `src/author.js`, `src/director.js`, `src/handoff.js`, `src/actions.js`, `src/dates.js`, `src/dashboard.js` | No SillyTavern, no DOM, no network. Runs in Node for the tests. |
+| **Pure engine** | `src/state/*`, `src/clock.js`, `src/render.js`, `src/extract.js`, `src/campaign.js`, `src/cast.js`, `src/rules.js`, `src/packs.js`, `src/attempts.js`, `src/author.js`, `src/director.js`, `src/handoff.js`, `src/actions.js`, `src/dates.js`, `src/dashboard.js` | No SillyTavern, no DOM, no network. Runs in Node for the tests. |
 | **SillyTavern glue** | `index.js`, `src/store.js`, `src/tracker.js`, `src/inject.js`, `src/model.js`, `src/library.js`, `src/worldsync.js`, `src/chapters.js`, `src/continue.js`, `src/fanwriter.js`, `src/newswriter.js`, `src/health.js`, `src/style.js`, `src/ui/*` | Reads and writes chat metadata, calls models, draws the panel. |
 
 Keep new logic in the pure layer whenever possible. It can then be tested with `node --test`.
@@ -205,6 +205,8 @@ They never decide outcomes; they only put decided things into words.
 | `life.js` | Opening hours, bills, deliveries, texts, habits and routine cues |
 | `physical.js` | Measurements, positions, contact, coverage, sight, light |
 | `acts.js` | Sex acts and positions from narration packs' catalogs: act.set, act.end, anatomy |
+| `permits.js` | Standing go-aheads: something one person may do without asking; brought up when left unused |
+| `stances.js` | How someone feels about doing something, how willing they are right now (`willingness`), stance shifts, and pushing past a no |
 | `knowledge.js` | Beliefs, outdated facts, last seen |
 | `bonds.js` | Relationship status track, firsts, drives |
 | `body.js` | Marks, cycles, traits, macros |
