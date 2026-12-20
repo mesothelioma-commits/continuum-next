@@ -19,7 +19,7 @@ function bed() {
     go({ op: 'fluid.set', who: 'Sam Carter', kind: 'semen', label: 'semen', verb: 'comes', typical: 10, low: 7, high: 15, recoverHours: 24, dryHours: 1.5 });
     return { s, go };
 }
-const stage = (s, extra = [], playerMsg = '') => sceneStage(s, physicalLines(s, { extra }), { playerMsg });
+const stage = (s, extra = [], playerMsg = '', recent = '') => sceneStage(s, physicalLines(s, { extra }), { playerMsg, recent });
 
 test('the stage follows the scene: nothing, flirting, foreplay, sex, close, climax, afterglow', () => {
     const { s, go } = bed();
@@ -64,6 +64,37 @@ test('a pee leak is not a climax, and fresh marks while still worked up are a pa
     go({ op: 'fluid.set', who: 'Robin Hale', kind: 'squirt', label: 'squirt', verb: 'squirts', typical: 30, low: 10, high: 60, dryHours: 2 });
     go({ op: 'fluid.release', who: 'Robin Hale', kind: 'squirt', on: 'Bedroom' });
     assert.equal(stage(s), 'afterglow', 'both came: their arousal no longer counts, contact is over');
+});
+
+test('everyday closeness is not flirting; flirting needs a kiss, a lap, flirty words or someone clearly worked up', () => {
+    const { s, go } = bed();
+    go({ op: 'contact.set', a: 'Sam', b: 'Robin', kind: 'cuddle', minutes: 90 });
+    assert.equal(stage(s, [], 'Did you know he directed Clerks too?'), null, 'a cuddle on the couch');
+    go({ op: 'meter.set', owner: 'Robin', meter: 'arousal', value: 40 });
+    assert.equal(stage(s), null, 'leftover arousal');
+    assert.equal(stage(s, [], 'You look really sexy tonight.'), 'flirting');
+    assert.equal(stage(s, [], 'My cock itches, I think it\u2019s the new detergent.'), null, 'an anatomy word in everyday talk');
+    go({ op: 'meter.set', owner: 'Robin', meter: 'arousal', value: 60 });
+    assert.equal(stage(s), 'flirting', 'close and clearly worked up');
+    s.contacts = {};
+    go({ op: 'meter.set', owner: 'Robin', meter: 'arousal', value: 60 });
+    assert.equal(stage(s), null, 'worked up, but nobody close and no cue');
+});
+
+test('masturbation, solo or watched, counts as sex once someone\u2019s genitals are bare', () => {
+    const { s, go } = bed();
+    assert.equal(stage(s, [], 'I tell her I masturbated twice yesterday.'), null, 'talk about it, clothes on');
+    go({ op: 'meter.set', owner: 'Sam', meter: 'arousal', value: 70 });
+    assert.equal(stage(s, [], '*I keep stroking it, watching her*'), 'sex', 'clearly aroused, clothes not tracked');
+    go({ op: 'meter.set', owner: 'Sam', meter: 'arousal', value: 0 });
+    go({ op: 'char.set', char: 'Sam', appearance: 'naked on the bed' });
+    assert.equal(stage(s, [], '*I keep stroking my cock, watching her*'), 'sex');
+    assert.equal(stage(s, [], '*I lean back and watch*', '*She slides two fingers into her pussy and fingers herself slowly*'), 'sex', 'ongoing in the reply before');
+    assert.equal(stage(s, [], '*I stroke myself faster* "I\u2019m going to cum"'), 'climax');
+    go({ op: 'meter.set', owner: 'Sam', meter: 'arousal', value: 95 });
+    assert.equal(stage(s, [], '*I jerk off slowly*'), 'close');
+    assert.equal(stage(s, [], '*I blow my load all over my stomach*', '*She watches you stroke yourself, faster now*'), 'climax');
+    assert.equal(stage(s, [], 'I want you to be up front with me.'), null, 'not a flirting cue');
 });
 
 const pack = {

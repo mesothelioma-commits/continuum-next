@@ -14,7 +14,7 @@ const options = [
     { id: 'explicit', label: 'Explicitness', kind: 'choice', default: 'frank', choices: [ch('frank', 'Frank'), ch('graphic', 'Graphic')], describe: 'Frank: plain words, everything named. Graphic: close-up, anatomical, nothing left out.' },
     { id: 'pace', label: 'Pace', kind: 'choice', default: 'steady', choices: [ch('slow', 'Slow burn'), ch('steady', 'Steady'), ch('fast', 'Fast')], describe: 'How much happens in one reply.' },
     { id: 'talk', label: 'Dirty talk', kind: 'choice', default: 'light', choices: [ch('off', 'Off'), ch('light', 'Light'), ch('heavy', 'Heavy')], describe: 'Always in each character\u2019s own voice.' },
-    { id: 'language', label: 'Explicit words, no euphemisms', kind: 'toggle', default: true, group: 'Narration', describe: 'Bans the usual stand-ins ("her core", "his length", "down there").' },
+    { id: 'language', label: 'Explicit words, no euphemisms', kind: 'toggle', default: true, group: 'Narration', describe: 'In every scene: cock and pussy, not "his length" or "down there". It never makes an everyday scene sexual.' },
     { id: 'senses', label: 'Senses rotation', kind: 'toggle', default: true, group: 'Narration', describe: 'Each reply leads with a different sense: touch, sound, smell, taste.' },
     { id: 'aftercare', label: 'Afterglow and aftercare', kind: 'toggle', default: true, group: 'Narration', describe: 'The scene does not cut away after climax: breathing, the mess, care, talk.' },
     { id: 'oral', label: 'Oral detail', kind: 'toggle', default: false, group: 'Modules' },
@@ -32,14 +32,14 @@ const EUPHEMISMS = ['her core', 'his length', 'his member', 'her heat', 'her sex
 
 const rules = [
     // ---- always, with the story notes ----
-    { id: 'ground-rules', when: { all: [] }, note: 'Sex scenes are welcome and written in full when the story goes there. Limits, refusals and agreements in the notes always hold: no option overrides them. Write only what the other characters do, feel and say; never act, speak or feel for the player\u2019s character.' },
+    { id: 'ground-rules', when: { all: [] }, note: 'Sex scenes are welcome and written in full when the story goes there. These notes never push an everyday scene toward sex: it goes there only when the characters or the player\u2019s message take it there. Limits, refusals and agreements in the notes always hold: no option overrides them. Write only what the other characters do, feel and say; never act, speak or feel for the player\u2019s character.' },
     { id: 'tone-raw', when: { option: { tone: 'raw' } }, note: 'Tone of sex scenes: raw and porny. Blunt, hungry, filthy; short punchy sentences in the heat of it; bodies, need and noise up front.' },
     { id: 'tone-sensual', when: { option: { tone: 'sensual' } }, note: 'Tone of sex scenes: sensual. Unhurried and felt from the inside: warmth, breath, skin, the build of want; explicit, but every touch lands.' },
     { id: 'tone-literary', when: { option: { tone: 'literary' } }, note: 'Tone of sex scenes: literary. Crafted prose with precise, specific images and rhythm; still explicit and concrete, never coy or purple.' },
     { id: 'tone-playful', when: { option: { tone: 'playful' } }, note: 'Tone of sex scenes: playful. Teasing, laughter, banter, fumbles that turn into fun; still explicit and hot.' },
-    { id: 'explicit-frank', when: { option: { explicit: 'frank' } }, note: 'Explicitness: frank. Name every body part and act plainly (cock, pussy, clit, tits, ass, balls, cum); show what happens without lingering on clinical close-ups.' },
-    { id: 'explicit-graphic', when: { option: { explicit: 'graphic' } }, note: 'Explicitness: graphic. Close-up and anatomical: exact parts, positions, angles, depth, texture, how flesh moves and changes as arousal builds; nothing is skipped or implied.' },
-    { id: 'language', when: { option: { language: true } }, note: 'Words: use the plain explicit word for anatomy and acts every time. No euphemisms or stand-ins.', avoid: EUPHEMISMS },
+    { id: 'explicit-frank', when: { option: { explicit: 'frank' } }, note: 'In sex scenes, explicitness: frank. Name every body part and act plainly (cock, pussy, clit, tits, ass, balls, cum); show what happens without lingering on clinical close-ups.' },
+    { id: 'explicit-graphic', when: { option: { explicit: 'graphic' } }, note: 'In sex scenes, explicitness: graphic. Close-up and anatomical: exact parts, positions, angles, depth, texture, how flesh moves and changes as arousal builds; nothing is skipped or implied.' },
+    { id: 'language', when: { option: { language: true } }, note: 'Words, in every scene, sexual or not: when a body part, a bodily function or sex comes up, narration and characters use the plain explicit word (cock, pussy, tits, ass, cum, piss), never a euphemism or a coy stand-in. Saying it does not make the moment sexual: an everyday scene stays everyday.', avoid: EUPHEMISMS },
     { id: 'banned', when: { all: [] }, avoid: ['{{opt.banned}}'] },
     { id: 'own-lines', when: { all: [] }, note: '{{opt.own}}' },
 
@@ -78,7 +78,7 @@ const rules = [
 
 const pack = {
     format: 'continuum-next/pack@1',
-    id: 'adult-narration', title: 'Intimate narration', version: '1.0.0', kind: 'narration', adult: true,
+    id: 'adult-narration', title: 'Intimate narration', version: '1.0.1', kind: 'narration', adult: true,
     describe: 'Explicit, well-paced sex scenes in any campaign: tone, explicitness, pace and dirty talk to choose, guidance that follows the scene from flirting to afterglow, a ban on euphemisms, and modules to switch on (oral, anal, rougher sex, praise, degradation, being watched, fluids).',
     options,
     rules,

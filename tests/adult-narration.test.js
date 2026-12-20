@@ -27,7 +27,7 @@ test('defaults: sensual, frank, steady, light talk, explicit words, senses and a
     const none = run({}, null);
     assert.equal(none.scene.lines.length, 0, 'no intimate scene, no scene notes');
     assert.match(none.notes.join('\n'), /Tone of sex scenes: sensual/);
-    assert.match(none.notes.join('\n'), /Explicitness: frank/);
+    assert.match(none.notes.join('\n'), /explicitness: frank/);
     assert.ok(none.avoid.includes('her core') && none.avoid.includes('his length'));
 });
 
@@ -47,7 +47,7 @@ test('options change what is said: pace, talk, tone, modules, banned words, own 
     assert.match(run({ talk: 'heavy' }, 'sex').scene.lines.join(), /Dirty talk: heavy/);
     assert.match(run({ talk: 'off' }, 'sex').scene.lines.join(), /little or none/);
     assert.doesNotMatch(run({ talk: 'heavy' }, 'flirting').scene.lines.join(), /Dirty talk/, 'talk notes wait for the bedroom');
-    assert.match(run({ tone: 'raw', explicit: 'graphic' }, null).notes.join(), /raw and porny[^]*graphic/);
+    assert.match(run({ tone: 'raw', explicit: 'graphic' }, null).notes.join(), /raw and porny[^]*explicitness: graphic/);
     const all = { oral: true, anal: true, rough: true, praise: true, degrade: true, watched: true, fluids: true };
     const sex = run(all, 'sex').scene.lines.join('\n');
     for (const re of [/^Oral/m, /^Anal/m, /^Rougher sex/m, /^Praise/m, /^Degradation talk/m, /^Being watched/m, /^Fluids/m]) assert.match(sex, re);

@@ -2,7 +2,7 @@
   "format": "continuum-next/pack@1",
   "id": "adult-narration",
   "title": "Intimate narration",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "kind": "narration",
   "adult": true,
   "describe": "Explicit, well-paced sex scenes in any campaign: tone, explicitness, pace and dirty talk to choose, guidance that follows the scene from flirting to afterglow, a ban on euphemisms, and modules to switch on (oral, anal, rougher sex, praise, degradation, being watched, fluids).",
@@ -97,7 +97,7 @@
       "kind": "toggle",
       "default": true,
       "group": "Narration",
-      "describe": "Bans the usual stand-ins (\"her core\", \"his length\", \"down there\")."
+      "describe": "In every scene: cock and pussy, not \"his length\" or \"down there\". It never makes an everyday scene sexual."
     },
     {
       "id": "senses",
@@ -187,7 +187,7 @@
       "when": {
         "all": []
       },
-      "note": "Sex scenes are welcome and written in full when the story goes there. Limits, refusals and agreements in the notes always hold: no option overrides them. Write only what the other characters do, feel and say; never act, speak or feel for the player’s character."
+      "note": "Sex scenes are welcome and written in full when the story goes there. These notes never push an everyday scene toward sex: it goes there only when the characters or the player’s message take it there. Limits, refusals and agreements in the notes always hold: no option overrides them. Write only what the other characters do, feel and say; never act, speak or feel for the player’s character."
     },
     {
       "id": "tone-raw",
@@ -232,7 +232,7 @@
           "explicit": "frank"
         }
       },
-      "note": "Explicitness: frank. Name every body part and act plainly (cock, pussy, clit, tits, ass, balls, cum); show what happens without lingering on clinical close-ups."
+      "note": "In sex scenes, explicitness: frank. Name every body part and act plainly (cock, pussy, clit, tits, ass, balls, cum); show what happens without lingering on clinical close-ups."
     },
     {
       "id": "explicit-graphic",
@@ -241,7 +241,7 @@
           "explicit": "graphic"
         }
       },
-      "note": "Explicitness: graphic. Close-up and anatomical: exact parts, positions, angles, depth, texture, how flesh moves and changes as arousal builds; nothing is skipped or implied."
+      "note": "In sex scenes, explicitness: graphic. Close-up and anatomical: exact parts, positions, angles, depth, texture, how flesh moves and changes as arousal builds; nothing is skipped or implied."
     },
     {
       "id": "language",
@@ -250,7 +250,7 @@
           "language": true
         }
       },
-      "note": "Words: use the plain explicit word for anatomy and acts every time. No euphemisms or stand-ins.",
+      "note": "Words, in every scene, sexual or not: when a body part, a bodily function or sex comes up, narration and characters use the plain explicit word (cock, pussy, tits, ass, cum, piss), never a euphemism or a coy stand-in. Saying it does not make the moment sexual: an everyday scene stays everyday.",
       "avoid": [
         "her core",
         "his length",

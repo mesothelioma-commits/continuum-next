@@ -597,7 +597,7 @@ const WARM_AT = 30;
  * intimate is going on. Narration packs key their notes to it.
  */
 // The player's message makes someone come now, or says someone is at the edge (negated forms do not count).
-const ORGASM = /\b(?:cum(?:s|ming)?|com(?:e|es|ing)(?! (?:on|back|here|over|with|to|up|down|out|along|by|around|across|from|after|inside the|in(?:to)? the|and)\b)|orgasm\w*|climax\w*|finish(?:es|ing)?(?! (?:the|my|your|her|his|their|it|up|off)\b)|unload\w*|squirt\w*|gush(?:es|ing)?)\b/i;
+const ORGASM = /\b(?:cum(?:s|ming)?|com(?:e|es|ing)(?! (?:on|back|here|over|with|to|up|down|out|along|by|around|across|from|after|inside the|in(?:to)? the|and)\b)|orgasm\w*|climax\w*|finish(?:es|ing)?(?! (?:the|my|your|her|his|their|it|up|off)\b)|unload\w*|squirt\w*|gush(?:es|ing)?|(?:blow|blows|blowing|shoot|shoots|shooting|dump|dumps|dumping) (?:my|his|a|their) load)\b/i;
 const EDGE = /\b(?:(?:i'?m|i am|she'?s|he'?s|they'?re|you'?re|getting|so|almost|really) close|on the edge|edg(?:e|es|ing) (?:me|her|him|them|you)|about to (?:cum|come))\b/i;
 const NEGATED = /\b(?:not|never|don'?t|doesn'?t|didn'?t|won'?t|can'?t|always) (?:\w+ ){0,2}$/i;
 function says(re, text) {
@@ -606,13 +606,22 @@ function says(re, text) {
     return false;
 }
 
-export function sceneStage(s, phys, { playerMsg = '' } = {}) {
+// v0.67.1: someone touching themselves (no contact kind covers it). Counts only with someone's genitals bare.
+const SELF = /\b(?:masturbat\w*|jerk\w* (?:off|myself|himself|herself|themselves|it)|strok\w* (?:my|his|her|their|your)(?:self| cock| dick| shaft)|strok\w* (?:myself|himself|herself|it)|finger\w* (?:myself|himself|herself|yourself|(?:my|her|your|their) (?:pussy|clit|ass))|rub\w* (?:my|her|his|your|their) (?:clit|pussy|cock|dick)|play\w* with (?:myself|himself|herself|yourself|(?:my|her|his|your) (?:clit|pussy|cock|dick))|touch\w* (?:myself|himself|herself|yourself|themselves))\b/i;
+// Flirty or sexual intent in the player's message (bare anatomy words do not count: they are everyday talk too).
+const FLIRT = /\b(?:sexy|horny|turn(?:s|ed|ing)? (?:me|you|her|him|them) on|kiss\w*|make out|making out|flirt\w*|teas(?:e|es|ed|ing)\b|seduc\w*|strip\w*|in the mood|wet for|hard for|fuck (?:me|you|her|him)|take (?:it|this) off|come to bed|bedroom eyes)\b/i;
+
+export function sceneStage(s, phys, { playerMsg = '', recent = '' } = {}) {
     if (!phys) return null;
     const k = new Set(phys.kinds ?? []);
     const present = phys.ids ?? [];
     if (present.length < 2) return phys.aftermath ? 'afterglow' : null;
     const arousal = id => Number(s.meters?.[id]?.arousal ?? 0);
-    const sex = k.has('oral') || k.has('intercourse');
+    const bare = present.some(id => { const ex = exposure(s, id); return ex && (ex.hips === 'bare' || ex.hips === 'sheer'); });
+    // Masturbation, in the player's message or the reply before it, with someone's genitals bare or someone
+    // clearly aroused (undressing is not always tracked): sex, for the stages. Talk about it alone is not.
+    const self = (bare || present.some(id => arousal(id) >= 50)) && (SELF.test(playerMsg) || SELF.test(recent));
+    const sex = k.has('oral') || k.has('intercourse') || self;
     const hands = k.has('hand-penis') || k.has('hand-breast');
     // Climax is the reply in which someone comes: the player's message makes it happen. (A release
     // the tracker has recorded was written in the reply before: the scene goes on from there.)
@@ -630,8 +639,11 @@ export function sceneStage(s, phys, { playerMsg = '' } = {}) {
     if (inBed && (present.some(id => arousal(id) >= CLOSE_AT) || says(EDGE, playerMsg))) return 'close';
     if (sex) return 'sex';
     if (hands || phys.heading) return 'foreplay';
-    const warm = ['kiss', 'hug', 'cuddle', 'lap', 'hand-waist', 'touch'].some(x => k.has(x));
-    if (warm || present.some(id => arousal(id) >= WARM_AT)) return 'flirting';
+    // Flirting needs a flirting cue: a kiss, a lap, flirty words, or closeness while someone is
+    // clearly worked up. A hug, a cuddle on the couch or arousal left over from earlier are not enough.
+    if (k.has('kiss') || k.has('lap') || says(FLIRT, playerMsg)) return 'flirting';
+    const close = ['hug', 'cuddle', 'hand-waist', 'touch'].some(x => k.has(x));
+    if (close && present.some(id => arousal(id) >= WARM_AT + 20)) return 'flirting';
     return null;
 }
 

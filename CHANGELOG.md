@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.67.1 (2026-12-19)
+- Narration packs no longer reach into everyday scenes: the flirting stage needs a kiss, a lap, flirty words in the player's message, or closeness while someone is clearly worked up. A cuddle while watching a movie, a hug, or arousal left over from earlier no longer count, and anatomy words alone are everyday talk.
+- Masturbation, solo or watched, now counts as sex for the stages (once someone's genitals are bare or someone is clearly aroused), so close and climax follow it. "Blow my load" and "shoot my load" count as coming.
+- Intimate narration 1.0.1: explicit words apply in every scene, sexual or not (cock and pussy, never a euphemism), and saying them never makes an everyday scene sexual; the explicitness setting applies to sex scenes only; the pack says outright that it never pushes an everyday scene toward sex.
+
 ## 0.67.0 (2026-12-19)
 - Narration packs: packs that only shape what the story model and the tracker are told, with options (toggles, choices, your own text). Each chat switches them on or off and changes their options at any time; the next reply follows. Their rules can test the pack's own options. A pack marked adult starts off and asks for a confirmation the first time it is switched on in a chat.
 - Narration packs can key their notes to where an intimate scene stands: flirting, foreplay, sex, close, climax or afterglow, worked out from contact, arousal, releases and fresh marks (and what the player's newest message implies). Their notes can go in the scene note after the player's message, add phrases to the banned list, replace the engine's own sex-scene line, and ask for a longer minimum. Pack notes can be up to 2,000 characters.
