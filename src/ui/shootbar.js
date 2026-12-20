@@ -6,10 +6,11 @@
 
 import { appendLine, registerDealt } from '../actions.js';
 import { commitOps, current, isActive } from '../store.js';
-import { activeShoot, shootBarModel } from '../state/shoot.js';
+import { activeShoot, defaultRoles, shootBarModel } from '../state/shoot.js';
 import { cameraPlace } from '../state/media.js';
 import { itemLabel } from '../state/gallery.js';
 import { esc } from './panel.js';
+import { openShoots } from './dashboard.js';
 
 let el = null;
 let collapsed = false;
@@ -111,17 +112,15 @@ function barHtml(st) {
 }
 
 function plannerHtml(st) {
-    const loc = st.scene?.location;
-    const people = Object.values(st.characters).filter(c => c.location === loc);
+    // In it by default: the player and whoever films with them (an agreement about videos), even
+    // from the next room; anyone else here is helping until changed.
+    const start = defaultRoles(st);
+    const people = start.map(r => st.characters[r.id]);
+    const roleOf = id => start.find(r => r.id === id)?.role ?? '';
     const planned = Object.values(st.shoots ?? {}).filter(x => x.status === 'planned');
-    // In it by default: the player and whoever shares an agreement with them (the release
-    // agreement for their videos); anyone else here is helping until changed.
-    const me = playerId(st);
-    const partners = new Set(Object.values(st.deals ?? {}).filter(d => (d.parties ?? []).includes(me)).flatMap(d => d.parties ?? []));
-    const roleOf = id => (id === me || partners.has(id) || !partners.size ? 'cast' : 'crew');
     const list = planned.map(x => `<div class="cn-sb-plan"><span><b>${esc(x.title)}</b>${x.private ? ' · private' : ''}${x.length ? ` · ~${x.length} min` : x.beats.length ? ` · ${x.beats.length} beats` : ''}</span>
         <button type="button" class="menu_button cn-sb-b cn-sb-recb" data-sb="start:${esc(x.id)}">▶ Start</button><button type="button" class="menu_button cn-sb-b" data-sb="drop:${esc(x.id)}">✕</button></div>`).join('');
-    return `<div class="cn-sb-top"><b>🎬 Plan a shoot</b><span class="cn-sb-title"></span><button type="button" class="menu_button cn-sb-b cn-sb-min" data-sb="closeplan" title="Close">✕</button></div>
+    return `<div class="cn-sb-top"><b>🎬 Plan a shoot</b><span class="cn-sb-title"></span><button type="button" class="menu_button cn-sb-b" data-sb="full" title="Beats with minutes and framing, room, wardrobe, props, and your shoots so far">Full planner</button><button type="button" class="menu_button cn-sb-b cn-sb-min" data-sb="closeplan" title="Close">✕</button></div>
       ${list}
       <form class="cn-sb-form" data-sb-form>
         <label>Title<input class="text_pole" name="title" required maxlength="120" placeholder="What is this video?"></label>
@@ -168,6 +167,7 @@ function onClick(e) {
     const target = sh ? (sh.cast.find(id => id !== me) ?? sh.cast[0]) : null;
     if (a === 'collapse') { collapsed = !collapsed; return renderShootBar(); }
     if (a === 'closeplan') return togglePlanner(false);
+    if (a === 'full') { planOpen = false; renderShootBar(); return openShoots(true); }
     if (a === 'angle') { angleOpen = !angleOpen; return renderShootBar(); }
     if (a.startsWith('start:')) { planOpen = false; return now([{ op: 'shoot.start', shoot: a.slice(6) }], 'Shoot on set'); }
     if (a.startsWith('drop:')) return now([{ op: 'shoot.drop', shoot: a.slice(5) }], 'Plan removed');
@@ -230,7 +230,7 @@ document.addEventListener('submit', e => {
     };
     if (!op.title) return;
     planOpen = !startIt && planOpen;
-    now(startIt ? [op, { op: 'shoot.start' }] : [op], startIt ? 'Shoot on set' : 'Plan saved').then(renderShootBar);
+    now(startIt ? [op, { op: 'shoot.start', shoot: op.title }] : [op], startIt ? 'Shoot on set' : 'Plan saved').then(renderShootBar);
 });
 
 // The camera picker.

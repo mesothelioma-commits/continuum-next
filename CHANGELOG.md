@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.62.0 (2026-12-19)
+- Shoots, step 2: the full planner, in the dashboard's new Shoots screen (a tab on wide screens; the Shoots tile, the quick planner's "Full planner" button, or 🎬 Shoot while the dashboard is open). A plan has a title, channel or private, the idea, where, wardrobe and props, a target length, and beats you can add, reorder and remove, each with its own minutes and framing. The planned length, what the beats add up to and the likely final cut update as you type.
+- Who is in it starts sensibly: you and whoever has a filming agreement with you (a video, the channel, recording) are in it, even from the next room; anyone else here is helping. Other agreements, like a night out, make no one cast. With no filming agreement yet, everyone here is in it.
+- Either of you can lead: "Pitch" puts your plan into your message as an in-story pitch, and "Ask … for an idea" asks the other character to pitch; the tracker saves a plan anyone describes in the story.
+- The list shows the shoot on set, plans waiting (start, edit, pitch, drop) and filmed shoots with their takes (length, beats, framing, retakes crossed out), which beats got filmed, and the marked moments.
+- Plans can be edited and renamed after saving. Save & start always starts the plan you just saved.
+
 ## 0.61.0 (2026-12-19)
 - Shoots, step 1 of the filming package. "🎬 Shoot" in the action bar plans a video: title, for the channel or just for them, a one-line idea, a target length, beats (one per line, with minutes if wanted), and who is in it and who is helping. A channel shoot is a project, with the beats as its script; a private one never is.
 - The director bar sits above the message box while a shoot is on set: recording or not and for how long, the camera and framing, the current and next beat, and the video's length (planned, and the likely final cut). Record, Cut, Angle (wide, medium, close, POV, selfie, hand the camera to someone, set it down), Retake and Out of character put a line in your message and record their change when it is sent; Next beat, Mark and the off-script choices (keep it, back to the plan) are recorded at once. Wrap ends the shoot. It shrinks to one line, and on a phone its buttons scroll in one row.

@@ -104,3 +104,45 @@ test('out of character and off script show in the notes; the tracker knows the s
     assert.match(tp, /Shoot on set: \\"Coming home late\\"/);
     assert.match(tp, /- Shoots: while a shoot is on set/);
 });
+
+test('the full planner: draft, save, rename by id, start, lengths and pitch lines', async () => {
+    const { shootsModel, shootDraft, draftLength, shootPlanOps, pitchLine } = await import('../src/dashboard.js');
+    const s = base();
+    const d = shootDraft(s);
+    assert.equal(d.room, 'bedroom');
+    assert.deepEqual(Object.entries(d.roles).filter(([, v]) => v).length, 3);
+    assert.equal(shootPlanOps(s, d).error, 'Give the video a title.');
+    Object.assign(d, { title: 'Morning light', idea: 'Slow, sleepy', length: '10', wardrobe: 'his shirt',
+        beats: [{ text: 'She wakes up', minutes: '4', angle: 'wide' }, { text: 'He joins her', minutes: '', angle: 'pov' }, { text: '', minutes: '', angle: '' }] });
+    const jordan = Object.values(s.characters).find(c => c.name === 'Jordan Vale').id;
+    d.roles[jordan] = 'crew';
+    assert.deepEqual(draftLength(d), { sum: 7, target: 10, planned: 10, final: 9, beats: 2, note: 'The beats fill ~7 min of the 10 min target.' });
+    for (const op of shootPlanOps(s, d).ops) ok(s, op);
+    const sh = Object.values(s.shoots)[0];
+    assert.deepEqual(sh.beats, [{ text: 'She wakes up', minutes: 4, angle: 'wide' }, { text: 'He joins her', angle: 'pov' }]);
+    assert.deepEqual([sh.room, sh.wardrobe, sh.length, sh.crew], ['bedroom', 'his shirt', 10, [jordan]]);
+    // Edit by id: a new title renames the same plan (and keeps one plan).
+    const e = shootDraft(s, sh.id);
+    assert.equal(e.roles[jordan], 'crew');
+    // A filming agreement makes its people cast (even out of the room); others in the room help.
+    const t = base();
+    const robin = Object.values(t.characters).find(c => c.name === 'Robin Hale');
+    ok(t, { op: 'deal.propose', title: 'Make videos for the channel together', by: 'Sam', with: ['Robin'] });
+    ok(t, { op: 'deal.respond', deal: Object.keys(t.deals)[0], who: 'Robin', answer: 'yes' });
+    ok(t, { op: 'deal.propose', title: 'Drinks on Friday', by: 'Sam', with: ['Jordan Vale'] });
+    ok(t, { op: 'deal.respond', deal: 'Drinks on Friday', who: 'Jordan Vale', answer: 'yes' });
+    robin.location = 'harbor-view';
+    const r2 = shootDraft(t).roles;
+    assert.deepEqual([r2[robin.id], r2[jordan]], ['cast', 'crew']);
+    e.title = 'Morning light (take two)';
+    for (const op of shootPlanOps(s, e, { start: true }).ops) ok(s, op);
+    assert.equal(Object.keys(s.shoots).length, 1);
+    assert.equal(activeShoot(s).title, 'Morning light (take two)');
+    const m = shootsModel(s);
+    assert.equal(m.onSet.beats[0].now, true);
+    assert.equal(m.partner, 'Robin');
+    // Another plan cannot start while one is on set.
+    assert.match(shootPlanOps(s, { ...shootDraft(s), title: 'Other' }, { start: true }).error, /still on set/);
+    assert.match(pitchLine(s, null), /^\*I ask Robin what we should film next/);
+    assert.match(pitchLine(s, e), /^\*I pitch Robin an idea for a video just for us: "Morning light \(take two\)", Slow, sleepy\. The way I see it: She wakes up; then He joins her\.\*$/);
+});

@@ -32,7 +32,7 @@ export function shootOf(s, ref) {
         const planned = Object.values(s.shoots ?? {}).filter(x => x.status === 'planned').sort((a, b) => String(b.at).localeCompare(String(a.at)));
         return planned[0] ?? fail('No shoot is planned');
     }
-    const id = lookup(s.shoots ?? {}, ref) ?? Object.values(s.shoots ?? {}).find(x => x.project && x.project === lookup(s.projects ?? {}, ref))?.id;
+    const id = lookup(s.shoots ?? {}, ref, { filter: x => x.status !== 'wrapped' }) ?? lookup(s.shoots ?? {}, ref) ?? Object.values(s.shoots ?? {}).find(x => x.project && x.project === lookup(s.projects ?? {}, ref))?.id;
     return (id && s.shoots[id]) || fail(`Unknown shoot "${ref}"`);
 }
 
@@ -66,7 +66,9 @@ export function rollingFor(s, sh) {
 export const SHOOT_OPS = {
     /**
      * { title, private?, idea?, room?, wardrobe?, props?, cast?, crew?, beats?: [text | {text, minutes?, angle?}],
-     *   length? (target minutes), project? } Plans a shoot, or updates the plan with that title.
+     *   length? (target minutes), project?, shoot? } Plans a shoot, or updates the plan with that title
+     *   (or, with shoot, that plan: it may then be renamed).
+     *   Beats: a given list replaces the plan's; while on set, the beat in progress keeps its place.
      */
     'shoot.plan'(s, op, ctx, { OPS }) {
         s.shoots ??= {};
@@ -76,7 +78,12 @@ export const SHOOT_OPS = {
         const crew = op.crew !== undefined ? people(s, op.crew) : undefined;
         const length = op.length != null ? Math.max(1, Math.min(240, Math.round(Number(op.length)) || 0)) || fail('length is minutes') : undefined;
         const room = op.room ? (lookup(s.places, op.room) ?? fail(`Unknown place "${op.room}"`)) : undefined;
-        let sh = Object.values(s.shoots).find(x => x.status !== 'wrapped' && x.title.toLowerCase() === title.toLowerCase());
+        let sh = op.shoot ? shootOf(s, op.shoot) : Object.values(s.shoots).find(x => x.status !== 'wrapped' && x.title.toLowerCase() === title.toLowerCase());
+        if (sh?.status === 'wrapped') fail(`"${sh.title}" is wrapped: plan a new shoot`);
+        if (sh && op.shoot && sh.title !== title) {
+            if (Object.values(s.shoots).some(x => x !== sh && x.status !== 'wrapped' && x.title.toLowerCase() === title.toLowerCase())) fail(`Another shoot is already called "${title}"`);
+            sh.title = title;
+        }
         if (!sh) {
             const id = newId(s.shoots, title);
             sh = s.shoots[id] = { id, title, private: !!op.private, status: 'planned', idea: '', room: null, wardrobe: '', props: '', cast: [], crew: [], beats: [], length: null, beat: 0, takes: [], marks: [], ooc: false, offScript: null, project: null, at: s.clock.now };
@@ -214,6 +221,31 @@ export function shootPass(s, OPS) {
         for (const c of rolling) { if (!now.shots.includes(c.shot)) now.shots.push(c.shot); if (!now.cams.includes(c.name)) now.cams.push(c.name); }
     }
 }
+
+/**
+ * Who a new plan starts with: the player and anyone in an agreement with them about filming
+ * (a video, the channel, recording) are in it, wherever they are; anyone else in the room helps.
+ * Other agreements (a date, a night out) make no one cast. With no filming agreement yet,
+ * everyone in the room starts as cast. Returns [{ id, role, here }].
+ */
+export function defaultRoles(s) {
+    const me = playerId(s);
+    const loc = s.scene?.location;
+    const outlets = Object.values(s.outlets ?? {}).map(o => o.name).filter(Boolean).map(n => n.toLowerCase());
+    const filming = d => /\b(video|videos|film|filming|record|recording|shoot|camera|channel|collab|collaboration|content)\b/i.test(`${d.title} ${[].concat(d.terms ?? []).map(t => t?.text ?? t).join(' ')}`)
+        || outlets.some(n => `${d.title}`.toLowerCase().includes(n));
+    const partners = new Set(Object.values(s.deals ?? {}).filter(d => (d.parties ?? []).includes(me) && filming(d) && dealLive(d)).flatMap(d => d.parties));
+    return Object.values(s.characters)
+        .filter(c => c.id === me || partners.has(c.id) || c.location === loc)
+        .map(c => ({ id: c.id, here: c.location === loc, role: c.id === me || partners.has(c.id) || !partners.size ? 'cast' : 'crew' }));
+}
+// Agreed (or done): not withdrawn, declined or cancelled. Same reading as dealStatus in ops.js,
+// kept here because ops.js imports this module.
+const dealLive = d => {
+    if (d.closed) return d.closed === 'done';
+    const r = Object.values(d.responses ?? {});
+    return r.length > 0 && r.every(x => x.answer === 'yes');
+};
 
 const mins = m => (m == null ? '?' : `${m} min`);
 

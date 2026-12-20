@@ -7,7 +7,7 @@
 import { offStory } from '../state/history.js';
 import { appendLine, registerDealt, removeLastLine } from '../actions.js';
 import { fanCount, openDesk } from './fandesk.js';
-import { isDashOpen, openDash } from './dashboard.js';
+import { isDashOpen, openDash, openShoots } from './dashboard.js';
 import { GAMES, handLine, playHand } from '../state/games.js';
 import { commitOps, ctx, current, isActive, meta, settings } from '../store.js';
 import { inboxLine, unread } from '../state/fans.js';
@@ -116,7 +116,7 @@ function onClick(e) {
         return renderActionBar();
     }
     if (b.dataset.a === 'deal') return deal();
-    if (b.dataset.a === 'shoot') return togglePlanner();
+    if (b.dataset.a === 'shoot') return isDashOpen() ? openShoots() : togglePlanner();
     if (b.dataset.a === 'desk') return isDashOpen() ? openDash('fans') : openDesk();
     if (b.dataset.a === 'dash') return openDash();
     if (!ta) return;

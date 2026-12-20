@@ -1,6 +1,6 @@
 # Operation reference
 
-Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.61.0). Do not edit by hand: change the code or its doc comments and regenerate.
+Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.62.0). Do not edit by hand: change the code or its doc comments and regenerate.
 
 Every change to the story state is an **op**: a JSON object with an `"op"` name and fields. Campaigns, packs, buttons, hand edits and the AI tracker all send ops, and `applyOp` in `src/state/ops.js` validates each one before it changes anything. See [ARCHITECTURE.md](ARCHITECTURE.md) for how ops flow, and [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) for worked examples of most of them.
 
@@ -256,7 +256,7 @@ Columns:
 
 | Op | Fields | AI may send | Guide | What it does |
 |---|---|---|---|---|
-| `shoot.plan` | `title`, `beats`, `cast`, `crew`, `length`, `room`, `private`, `idea`, `wardrobe`, `props`, `project` | yes | yes | Cameras rolling for this shoot right now. */ export function rollingFor(s, sh) { return Object.values(s.cameras ?? {}).filter(c => c.on && (sh.project ? c.project === sh.project : c.shoot === sh.id \|\| (!c.project && cameraPlace(s, c) === s.scene.location))); } export const SHOOT_OPS = { /** { title, private?, idea?, room?, wardrobe?, props?, cast?, crew?, beats?: [text \| {text, minutes?, angle?}], length? (target minutes), project? } Plans a shoot, or updates the plan with that title. |
+| `shoot.plan` | `title`, `beats`, `cast`, `crew`, `length`, `room`, `shoot`, `private`, `idea`, `wardrobe`, `props`, `project` | yes | yes | { title, private?, idea?, room?, wardrobe?, props?, cast?, crew?, beats?: [text \| {text, minutes?, angle?}], length? (target minutes), project?, shoot? } Plans a shoot, or updates the plan with that title (or, with shoot, that plan: it may then be renamed). Beats: a given list replaces the plan's; while on set, the beat in progress keeps its place. |
 | `shoot.start` | `shoot` | yes | yes | Start filming a planned shoot: it is the one on set until it wraps. |
 | `shoot.beat` | `to` | yes | yes | Start filming a planned shoot: it is the one on set until it wraps. */ 'shoot.start'(s, op) { if (activeShoot(s)) fail(`"${activeShoot(s).title}" is still on set: wrap it first`); const sh = shootOf(s, op.shoot); if (sh.status === 'wrapped') fail(`"${sh.title}" is already wrapped`); sh.status = 'active'; sh.started = s.clock.now; s.shootOn = sh.id; return sh.id; }, /** The next (or a given) beat of the plan. |
 | `shoot.mark` | `note`, `thumb` | no | yes | The next (or a given) beat of the plan. */ 'shoot.beat'(s, op) { const sh = activeShoot(s) ?? fail('No shoot is on set'); if (!sh.beats.length) fail('This shoot has no beats'); const to = op.to === 'back' ? sh.beat - 1 : op.to === undefined \|\| op.to === 'next' ? sh.beat + 1 : Math.round(Number(op.to)) - 1; if (!(to >= 0 && to < sh.beats.length)) fail(to >= sh.beats.length ? 'That was the last beat' : 'No such beat'); sh.beat = to; sh.offScript = null; }, /** A moment worth keeping: a highlight or a thumbnail. |

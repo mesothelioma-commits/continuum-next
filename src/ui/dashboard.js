@@ -6,14 +6,16 @@
 import * as store from '../store.js';
 import { formatClock, toMs } from '../clock.js';
 import { library } from '../library.js';
-import { TILES, bondModel, columns, dollars, latestModel, metersModel, moneyModel, moveOps, needsModel, payOps, sendTextOps, textsModel, mediaModel, portraitPeople, priceOps, undecidedPriceOps, recordMediaOps, sendMediaOps, copyMediaOps, uploadMediaOps, deleteMediaOps, recentModel, toCents, todayModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, sceneModel, studioModel, tileOrder, toggleTile } from '../dashboard.js';
+import { TILES, bondModel, columns, dollars, latestModel, metersModel, moneyModel, moveOps, needsModel, payOps, sendTextOps, textsModel, mediaModel, portraitPeople, priceOps, undecidedPriceOps, recordMediaOps, sendMediaOps, copyMediaOps, uploadMediaOps, deleteMediaOps, shootsModel, shootDraft, draftLength, shootPlanOps, pitchLine, recentModel, toCents, todayModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, sceneModel, studioModel, tileOrder, toggleTile } from '../dashboard.js';
 import { addAction } from './actionbar.js';
 import { appendLine } from '../actions.js';
 import { fanCount, mountDesk, unmountDesk } from './fandesk.js';
 import { toggle as togglePanel } from './panel.js';
 
 let root = null;
-let view = 'home'; // home, chat (phone screens), money, fans, texts, media or edit
+let view = 'home'; // home, chat (phone screens), money, fans, texts, media, shoots or edit
+let draft = null;  // the shoot being planned in the full planner (v0.62)
+let shootOpen = null; // a wrapped shoot opened to its takes
 const form = { pay: null, payAccount: '', payAmount: '', from: '', to: '', moveAmount: '', thread: null, textTo: '', textBody: '', waitWho: '', waitFrom: '', waitAbout: '', mOpen: null, mAct: null, mKind: 'photo', mTitle: '', mShows: '', mOn: '', mPurpose: 'private', mTo: '', mVia: 'text', mCaption: '', mDest: '', mFrom: '', mMove: '', mSite: '', mPublic: '', pVideo: '', pSub: '', error: {}, busy: false };
 let layout = 'front';
 
@@ -37,6 +39,8 @@ const ICON = {
     money: '<path d="M3 7h18v10H3zM7 12h.01M17 12h.01"/><circle cx="12" cy="12" r="2.5"/>',
     back: '<path d="M15 6l-6 6 6 6"/>',
     check: '<path d="M5 12l5 5 9-10"/>',
+    clap: '<path d="M4 10h16v10H4zM4 10l2-5 14 0-2 5M9 5l-2 5M14 5l-2 5"/>',
+    trash: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>',
     rain: '<path d="M7 16a4 4 0 0 1 .5-8A5.5 5.5 0 0 1 18 9a3.5 3.5 0 0 1 0 7zM9 19l-1 2M13 19l-1 2M17 19l-1 2"/>',
 };
 const icon = (n, size = 22) => `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[n]}</svg>`;
@@ -237,6 +241,42 @@ button.cn-tile { text-align: left; width: 100%; display: block; }
 .cn-dash .cn-prange::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: #F8CF88; border: 2px solid #120c0e; }
 .cn-dash .cn-prange:focus-visible { outline: 2px solid #FFE0A5; outline-offset: 2px; }
 @media (prefers-reduced-motion: no-preference) { .cn-tile, .cn-gold, .cn-navb { transition: filter .12s, background-color .15s; } }
+/* Shoots: the full planner (v0.62). Phone first: a beat is a card; its controls wrap under the text. */
+.cn-sd-card { display: flex; flex-direction: column; gap: 8px; padding: 12px; }
+.cn-media .cn-sd-card + .cn-sd-card { margin-top: 8px; }
+.cn-sd-len { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 10px 12px; border-radius: 14px; background: #241D20; border: 1px solid #3A3134; font-variant-numeric: tabular-nums; }
+.cn-sd-len b { color: #F8CF88; }
+.cn-sd-len .cn-sd-warn { flex-basis: 100%; color: #F0C070; font-size: 13px; }
+.cn-sd-beats { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; counter-reset: beat; }
+.cn-sd-beat { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 6px 8px; padding: 8px; border-radius: 14px; background: #211B1D; border: 1px solid #3A3134; }
+.cn-sd-beat.now { border-color: #E04848; }
+.cn-sd-beat.filmed .cn-sd-n { background: #3E6B4A; color: #EFFFF2; }
+.cn-sd-n { width: 28px; height: 28px; border-radius: 14px; background: #3A3134; display: grid; place-items: center; font-weight: 800; font-size: 13px; }
+.cn-sd-bctl { grid-column: 1 / -1; display: flex; gap: 6px; align-items: center; min-width: 0; }
+.cn-dash .cn-sd-bctl .cn-input { width: auto; flex: 1 1 0; min-width: 0; padding: 8px 10px; }
+.cn-dash .cn-sd-bctl .cn-sd-min { flex: 0 0 68px; width: 68px; }
+.cn-dash .cn-sd-ib { flex: 0 0 44px; }
+.cn-dash .cn-sd-ib { width: 44px; height: 44px; padding: 0; display: inline-grid; place-items: center; border-radius: 22px; background: #262022; border: 1px solid #3A3134; }
+.cn-dash .cn-sd-ib:disabled { opacity: .35; cursor: default; }
+.cn-sd-roles { display: flex; flex-direction: column; gap: 6px; }
+.cn-sd-role { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
+.cn-sd-role .cn-input { width: auto; min-width: 150px; }
+.cn-sd-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.cn-dash .cn-sd-sticky { position: sticky; bottom: 0; z-index: 1; padding: 10px 12px; border-color: #5A4A3A; box-shadow: 0 -8px 18px #0009; }
+.cn-sd-sticky .cn-sd-btns { flex-wrap: nowrap; }
+.cn-sd-sticky .cn-sd-btns > * { flex: 1 1 auto; padding: 0 12px; white-space: nowrap; }
+.cn-sd-takes { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.cn-sd-takes th { text-align: left; color: #CDBFAE; font-size: 12px; font-weight: 700; padding: 4px 6px; }
+.cn-sd-takes td { padding: 6px; border-top: 1px solid #2E2629; vertical-align: top; }
+.cn-sd-takes tr.retake td { color: #9C8F86; text-decoration: line-through; }
+.cn-sd-tag { display: inline-block; padding: 1px 8px; border-radius: 10px; background: #2E2629; font-size: 12px; margin: 0 4px 4px 0; }
+.cn-sd-tag.ok { background: #2F5038; } .cn-sd-tag.miss { background: #4A2A2A; }
+@media (min-width: 720px) {
+  .cn-sd-beat { grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; }
+  .cn-sd-bctl { grid-column: 3; }
+  .cn-dash .cn-sd-bctl .cn-input:not(.cn-sd-min) { flex: 0 0 140px; }
+}
+
 `;
 
 function addStyle() {
@@ -289,7 +329,7 @@ export function openDash(which = null) {
         // Escape inside the chat belongs to SillyTavern (it cancels an edit); elsewhere it closes the dashboard.
         document.addEventListener('keydown', e => { if (e.key === 'Escape' && isDashOpen() && !e.target.closest?.('#sheld, #cn-fandesk') && !document.querySelector('dialog[open]')) closeDash(); });
     }
-    view = which && ['home', 'chat', 'money', 'fans'].includes(which) ? which : (isDashOpen() ? view : 'home');
+    view = which && ['home', 'chat', 'money', 'fans', 'shoots'].includes(which) ? which : (isDashOpen() ? view : 'home');
     if (view === 'chat' && layoutFor(window.innerWidth) !== 'front') view = 'home';
     root.hidden = false;
     render();
@@ -321,6 +361,7 @@ function render() {
         ${s ? `<button class="cn-dash-tab ${view === 'money' ? 'on' : ''}" data-d="money">${icon('money', 18)}Money</button>` : ''}
         ${s && textsModel(s) ? `<button class="cn-dash-tab ${view === 'texts' ? 'on' : ''}" data-d="texts">${icon('phone', 18)}Texts${textBadge(s)}</button>` : ''}
         ${s && mediaModel(s) ? `<button class="cn-dash-tab ${view === 'media' ? 'on' : ''}" data-d="media">${icon('camera', 18)}Media</button>` : ''}
+        ${s && shootsModel(s) ? `<button class="cn-dash-tab ${view === 'shoots' ? 'on' : ''}" data-d="shoots">${icon('clap', 18)}Shoots</button>` : ''}
         ${s && studioModel(s) ? `<button class="cn-dash-tab ${view === 'fans' ? 'on' : ''}" data-d="fans">${icon('fans', 18)}Fans${badge()}</button>` : ''}
         <button class="cn-dash-tab" data-d="panel">${icon('panel', 18)}Tracker</button></nav>` : '';
     const head = `<header class="cn-dash-head">
@@ -337,6 +378,9 @@ function render() {
         body = wide && hasChat() ? `<div class="cn-dash-grid cn-fans-grid">${col}${CHAT_ANCHOR}</div>` : col;
     } else if (view === 'media') {
         const col = `<div class="cn-dash-col cn-texts" data-col="media">${mediaView(s)}</div>`;
+        body = wide && hasChat() ? `<div class="cn-dash-grid cn-fans-grid">${col}${CHAT_ANCHOR}</div>` : col;
+    } else if (view === 'shoots') {
+        const col = `<div class="cn-dash-col cn-texts" data-col="shoots">${shootsView(s)}</div>`;
         body = wide && hasChat() ? `<div class="cn-dash-grid cn-fans-grid">${col}${CHAT_ANCHOR}</div>` : col;
     } else if (view === 'fans') {
         const card = `<div class="cn-dash-col cn-fans-top" data-col="studio">${tile('studio', { studio: studioModel(s, cfg()) })}</div>`;
@@ -472,7 +516,7 @@ function models(s) {
     const c = cfg();
     return {
         scene: sceneModel(s, c), next: nextModel(s), objective: objectiveModel(s, c), portrait: portraitModel(s, c),
-        money: moneyModel(s), needs: needsModel(s), texts: textsModel(s), media: mediaModel(s), today: todayModel(s), meters: metersModel(s, c), bond: bondModel(s, c),
+        money: moneyModel(s), needs: needsModel(s), texts: textsModel(s), media: mediaModel(s), shoots: shootsModel(s), today: todayModel(s), meters: metersModel(s, c), bond: bondModel(s, c),
         latest: latestModel(store.ctx().chat), recent: layout === 'front' ? [] : recentModel(store.ctx().chat), studio: studioModel(s, c), actions: store.meta()?.campaign?.actions ?? [],
     };
 }
@@ -516,6 +560,17 @@ function tile(id, m) {
             return `<section class="cn-tile"><div class="cn-kicker">Photos and videos${x.count ? ` <span class="cn-dmuted">${x.count}</span>` : ''}</div>
                 ${rows ? `<ul class="cn-needlist">${rows}</ul>` : '<div class="cn-dmuted">Nothing recorded yet.</div>'}
                 <button class="cn-gold" data-d="media" style="align-self:flex-start">${icon('camera', 18)}${rows ? 'All media' : 'Take a photo or video'}</button></section>`;
+        }
+        case 'shoots': {
+            const x = m.shoots;
+            if (!x) return '';
+            const on = x.onSet;
+            const rows = [...(on ? [on] : []), ...x.planned].slice(0, 3).map(sh => `<li><button class="cn-thread" data-d="sd-edit" data-id="${esc(sh.id)}">
+                <span class="cn-thread-top"><b>${esc(sh.title)}</b><span class="cn-dmuted">${sh.status === 'active' ? (sh.rolling ? '● REC' : 'on set') : 'planned'}</span></span>
+                <span class="cn-thread-last">${esc(shootSummary(sh))}</span></button></li>`).join('');
+            return `<section class="cn-tile"><div class="cn-kicker">Shoots${x.wrapped.length ? ` <span class="cn-dmuted">${x.wrapped.length} filmed</span>` : ''}</div>
+                ${rows ? `<ul class="cn-needlist">${rows}</ul>` : '<div class="cn-dmuted">Nothing planned. Plan a video beat by beat, or ask for an idea.</div>'}
+                <button class="cn-gold" data-d="shoots" style="align-self:flex-start">${icon('clap', 18)}${rows ? 'Open the planner' : 'Plan a shoot'}</button></section>`;
         }
         case 'next': {
             const x = m.next;
@@ -679,6 +734,7 @@ function onInput(e) {
     if (e.target.dataset?.portraitY) { const t = e.target.closest('.cn-prow')?.querySelector('.cn-pthumb'); if (t) t.style.backgroundPosition = `center ${e.target.value}%`; return; }
     const k = e.target.dataset?.f;
     if (k) form[k] = e.target.value;
+    if (draft && shootInput(e.target)) updateTotal();
 }
 
 /** Wide screens: the middle column. The full chat arrives in a later step; for now the last few messages and a way back. */
@@ -717,6 +773,7 @@ function onClick(e) {
     if (d === 'pay-open') { form.pay = form.pay === b.dataset.id ? null : b.dataset.id; form.payAmount = ''; form.error = {}; return render(); }
     if (d === 'pay' || d === 'move') return moneyAction(d);
     if (d === 'fans') { view = 'fans'; return render(); }
+    if (d === 'shoots' || d.startsWith('sd-')) return shootClick(d, b);
     if (d === 'texts') { view = 'texts'; form.thread = null; form.error = {}; return render(); }
     if (d === 'thread') return openThread(b.dataset.id);
     if (d === 'media') { view = 'media'; form.mOpen = null; form.mAct = null; form.error = {}; return render(); }
@@ -742,6 +799,7 @@ function onChange(e) {
     if (e.target.dataset?.portraitY) { const own = { ...(cfg().portraits[e.target.dataset.portraitY] ?? {}) }; own.y = +e.target.value; return savePortraits({ [e.target.dataset.portraitY]: own }); }
     // A picked option redraws (amounts and names depend on it); typed text is already kept by onInput,
     // and redrawing when a box loses focus would swap out the button being clicked.
+    if (draft && shootInput(e.target)) { if (e.target.tagName === 'SELECT') render(); else updateTotal(); return; }
     if (e.target.dataset?.f) { form[e.target.dataset.f] = e.target.value; if (e.target.tagName === 'SELECT') { form.error = {}; render(); } return; }
     const id = e.target.dataset?.tile;
     if (id) save(toggleTile(saved(), layout, id, e.target.checked));
@@ -1073,4 +1131,175 @@ function resetPortrait(name) {
     const old = cfg().portraits[name];
     savePortraits({ [name]: null });
     if (old?.file) filesApi('delete', { path: `/user/files/${old.file}` }).catch(() => {});
+}
+
+// ---------- shoots: the full planner (v0.62) ----------
+/** Open the full planner (from the quick planner or the action bar): a new plan, or the Shoots list. */
+export function openShoots(newPlan = false) {
+    const s = store.isActive() ? store.current()?.state : null;
+    if (newPlan && s && !draft) draft = shootDraft(s);
+    openDash('shoots');
+}
+
+const KEEP = { title: 120, idea: 400, wardrobe: 300, props: 300 };
+
+function shootSummary(sh) {
+    const l = sh.length;
+    const bits = [sh.private ? 'private' : 'channel'];
+    if (sh.beats.length) bits.push(`${sh.beats.length} beat${sh.beats.length === 1 ? '' : 's'}`);
+    if (sh.status === 'planned') { if (l.planned) bits.push(`~${l.planned} min`); }
+    else bits.push(`${l.footage} min filmed`, `cut ~${l.final}${l.planned ? ` of ~${l.planned}` : ''} min`);
+    if (sh.cast.length) bits.push(sh.cast.join(' & '));
+    return bits.join(' · ');
+}
+
+/** Typing in the planner: kept in the draft, no redraw (focus and the keyboard stay put). */
+function shootInput(t) {
+    const ds = t.dataset ?? {};
+    if (ds.sd) {
+        const k = ds.sd;
+        draft[k] = k === 'private' ? t.value === 'private' : KEEP[k] ? t.value.slice(0, KEEP[k]) : t.value;
+        return true;
+    }
+    if (ds.sdb != null) { const b = draft.beats[+ds.sdb]; if (b) b[ds.k] = t.value; return true; }
+    if (ds.sdr) { draft.roles[ds.sdr] = t.value; return true; }
+    if (ds.sdAdd !== undefined) { if (t.value) draft.roles[t.value] = 'cast'; return true; }
+    return false;
+}
+
+function lengthHtml(d) {
+    const l = draftLength(d);
+    if (!l.planned) return '<span class="cn-dmuted">Add beats or a target length to see how long the video runs.</span>';
+    return `<span>Planned <b>~${l.planned} min</b></span>${l.sum != null && l.target ? `<span>Beats add up to ~${l.sum} min</span>` : ''}<span>Likely final cut <b>~${l.final} min</b></span>${l.note ? `<span class="cn-sd-warn">${esc(l.note)}</span>` : ''}`;
+}
+
+function updateTotal() {
+    const el = root?.querySelector('[data-sd-total]');
+    if (el) el.innerHTML = lengthHtml(draft);
+}
+
+function shootsView(s) {
+    const x = shootsModel(s);
+    if (!x) return '<div class="cn-empty">This chat has no player character.</div>';
+    const err = form.error.shoot ? `<div class="cn-err" role="alert">${esc(form.error.shoot)}</div>` : '';
+    if (draft) return plannerView(s, x, err);
+    const card = (sh, kind) => {
+        const open = kind === 'wrapped' && shootOpen === sh.id;
+        const btns = kind === 'active'
+            ? `<button class="cn-gold" data-d="chat">${icon('chat', 18)}Back on set</button><button class="cn-ghost" data-d="sd-edit" data-id="${esc(sh.id)}">Edit the plan</button>`
+            : kind === 'planned'
+                ? `<button class="cn-gold" data-d="sd-startplan" data-id="${esc(sh.id)}" ${x.onSet || form.busy ? 'disabled' : ''}>▶ Start</button><button class="cn-ghost" data-d="sd-edit" data-id="${esc(sh.id)}">Edit</button><button class="cn-ghost" data-d="sd-pitchplan" data-id="${esc(sh.id)}">Pitch it</button><button class="cn-ghost" data-d="sd-drop" data-id="${esc(sh.id)}">Drop</button>`
+                : `<button class="cn-ghost" data-d="sd-open" data-id="${esc(sh.id)}" aria-expanded="${open}">${open ? 'Hide takes' : 'Takes and moments'}</button>${sh.project ? '<button class="cn-ghost" data-d="media">Footage in Media</button>' : ''}`;
+        return `<div class="cn-mcard cn-sd-card"><div class="cn-thread-top"><b>${esc(sh.title)}</b><span class="cn-dmuted">${kind === 'active' ? (sh.rolling ? '<span style="color:#FF6B6B">● REC</span>' : 'on set') : kind === 'planned' ? 'planned' : esc(sh.when)}</span></div>
+            <div class="cn-dmuted">${esc(shootSummary(sh))}${sh.project && kind === 'wrapped' ? ` · project: ${esc(sh.project.stage)}${sh.project.posted ? ', posted' : ''}` : ''}</div>
+            ${sh.idea ? `<div>${esc(sh.idea)}</div>` : ''}
+            ${kind === 'active' && sh.beats.length ? `<div class="cn-dmuted">Beat ${sh.beats.findIndex(b => b.now) + 1} of ${sh.beats.length}</div>` : ''}
+            <div class="cn-sd-btns">${btns}</div>${open ? takesHtml(sh) : ''}</div>`;
+    };
+    const lead = `<section class="cn-tile"><div class="cn-kicker">Plan a video</div>
+        <div class="cn-dmuted">Plan it yourself beat by beat, or let ${esc(x.partner ?? 'them')} pitch: the tracker saves a plan anyone describes in the story.</div>
+        <div class="cn-sd-btns"><button class="cn-gold" data-d="sd-new">${icon('clap', 18)}New plan</button><button class="cn-ghost" data-d="sd-ask">Ask ${esc(x.partner ?? 'them')} for an idea</button></div>${err}</section>`;
+    const sect = (label, list, kind) => list.length ? `<section class="cn-tile cn-media"><div class="cn-kicker">${label}</div>${list.map(sh => card(sh, kind)).join('')}</section>` : '';
+    return `${lead}${x.onSet ? sect('On set', [x.onSet], 'active') : ''}${sect('Planned', x.planned, 'planned')}${sect('Filmed', x.wrapped, 'wrapped')}`;
+}
+
+function takesHtml(sh) {
+    const rows = sh.takes.map(t => `<tr class="${t.retake ? 'retake' : ''}"><td>${t.n}</td><td>${t.minutes} min</td><td>${t.beats.join(', ')}</td><td>${esc(t.shots.join(', '))}</td><td>${t.retake ? 'retake' : t.open ? 'rolling' : ''}</td></tr>`).join('');
+    const cover = sh.beats.length ? `<div>${sh.beats.map(b => `<span class="cn-sd-tag ${b.filmed ? 'ok' : 'miss'}" title="${esc(b.text)}">${b.n} ${b.filmed ? '✓' : '—'}</span>`).join('')}<span class="cn-dmuted">beats filmed</span></div>` : '';
+    const marks = sh.marks.length ? `<div class="cn-dmuted">Marked moments: ${sh.marks.map(m => `${esc(m.when)} (beat ${m.beat}${m.note && !/^beat \d+$/.test(m.note) ? `, ${esc(m.note)}` : ''})`).join('; ')}</div>` : '';
+    return `<div class="cn-mform">${rows ? `<table class="cn-sd-takes"><thead><tr><th>Take</th><th>Length</th><th>Beats</th><th>Framing</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="cn-dmuted">No takes: the camera never rolled.</div>'}${cover}${marks}
+        <div class="cn-dmuted">Footage ${sh.length.footage} min · likely final cut ~${sh.length.final} min${sh.length.planned ? ` (planned ~${sh.length.planned})` : ''}. Editing, posting and the score come next.</div></div>`;
+}
+
+function plannerView(s, x, err) {
+    const d = draft;
+    const opt = (v, label, cur) => `<option value="${esc(v)}" ${String(v) === String(cur) ? 'selected' : ''}>${esc(label)}</option>`;
+    const editingOn = d.id && s.shoots?.[d.id]?.status === 'active';
+    const beats = d.beats.map((b, i) => `<li class="cn-sd-beat"><span class="cn-sd-n" aria-hidden="true">${i + 1}</span>
+        <textarea class="cn-input" rows="2" data-sdb="${i}" data-k="text" aria-label="Beat ${i + 1}" placeholder="What happens in this beat" maxlength="300">${esc(b.text)}</textarea>
+        <div class="cn-sd-bctl"><input class="cn-input cn-sd-min" type="number" min="0.5" max="120" step="0.5" inputmode="decimal" data-sdb="${i}" data-k="minutes" value="${esc(b.minutes)}" placeholder="min" aria-label="Minutes for beat ${i + 1}">
+          <select class="cn-input" data-sdb="${i}" data-k="angle" aria-label="Framing for beat ${i + 1}">${opt('', 'Any framing', b.angle)}${x.shots.map(o => opt(o.id, o.label, b.angle)).join('')}</select>
+          <button class="cn-sd-ib" data-d="sd-beat-up" data-i="${i}" ${i === 0 ? 'disabled' : ''} aria-label="Move beat ${i + 1} up">${icon('up', 18)}</button>
+          <button class="cn-sd-ib" data-d="sd-beat-down" data-i="${i}" ${i === d.beats.length - 1 ? 'disabled' : ''} aria-label="Move beat ${i + 1} down">${icon('down', 18)}</button>
+          <button class="cn-sd-ib" data-d="sd-beat-del" data-i="${i}" aria-label="Remove beat ${i + 1}">${icon('trash', 18)}</button></div></li>`).join('');
+    const roles = x.people.filter(p => p.here || d.roles[p.id]).map(p => `<label class="cn-sd-role"><span>${esc(p.name)}${p.me ? ' <span class="cn-dmuted">(you)</span>' : ''}${p.here ? '' : ' <span class="cn-dmuted">(not here)</span>'}</span>
+        <select class="cn-input" data-sdr="${esc(p.id)}">${opt('cast', 'In it', d.roles[p.id])}${opt('crew', 'Helping (crew)', d.roles[p.id])}${opt('', 'Not part of it', d.roles[p.id] ?? '')}</select></label>`).join('');
+    const away = x.people.filter(p => !p.here && !d.roles[p.id]);
+    return `<datalist id="cn-d-props">${x.props.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+      <section class="cn-tile"><div class="cn-phone-head"><button class="cn-ghost" data-d="sd-cancel" aria-label="Back to shoots">‹ Shoots</button><b>${d.id ? 'Edit the plan' : 'New plan'}</b></div>
+        <label class="cn-flabel">Title <input class="cn-input" data-sd="title" value="${esc(d.title)}" maxlength="120" placeholder="What is this video called?" autocomplete="off"></label>
+        <div class="cn-mrow"><label class="cn-flabel">For <select class="cn-input" data-sd="private">${opt('channel', 'The channel', d.private ? 'private' : 'channel')}${opt('private', 'Just for us (private)', d.private ? 'private' : 'channel')}</select></label>
+          <label class="cn-flabel">Target length (min) <input class="cn-input" type="number" min="1" max="240" inputmode="numeric" data-sd="length" value="${esc(d.length)}" placeholder="optional"></label></div>
+        <label class="cn-flabel">Idea <textarea class="cn-input" rows="2" data-sd="idea" maxlength="400" placeholder="The concept in a line or two">${esc(d.idea)}</textarea></label>
+        <div class="cn-mrow"><label class="cn-flabel">Where <select class="cn-input" data-sd="room">${opt('', 'Decide later', d.room)}${x.rooms.map(r => opt(r.id, r.name, d.room)).join('')}</select></label>
+          <label class="cn-flabel">Wardrobe <input class="cn-input" data-sd="wardrobe" value="${esc(d.wardrobe)}" maxlength="300" placeholder="What they wear" autocomplete="off"></label></div>
+        <label class="cn-flabel">Props <input class="cn-input" list="cn-d-props" data-sd="props" value="${esc(d.props)}" maxlength="300" placeholder="What is on set" autocomplete="off"></label></section>
+      <section class="cn-tile"><div class="cn-kicker">Beats</div>
+        <div class="cn-dmuted">The scenes in order. A beat with no minutes counts as 3. Framing is a suggestion for whoever holds the camera.</div>
+        ${beats ? `<ol class="cn-sd-beats">${beats}</ol>` : ''}
+        <button class="cn-ghost" data-d="sd-beat-add" style="align-self:flex-start">+ Add a beat</button>
+        <div class="cn-sd-len" data-sd-total aria-live="polite">${lengthHtml(d)}</div></section>
+      <section class="cn-tile"><div class="cn-kicker">Who is in it</div>
+        <div class="cn-dmuted">Helping means crew: they hold a camera or the lights and stay out of frame unless asked. Privacy and a pay split are for official collaborations, agreed in the story.</div>
+        <div class="cn-sd-roles">${roles}</div>
+        ${away.length ? `<label class="cn-flabel">Add someone who is not here <select class="cn-input" data-sd-add>${opt('', 'Choose…', '')}${away.map(p => opt(p.id, p.name, '')).join('')}</select></label>` : ''}</section>
+      <section class="cn-tile cn-sd-sticky">${err}<div class="cn-sd-btns">
+        <button class="cn-gold" data-d="sd-save" ${form.busy ? 'disabled' : ''}>Save</button>
+        ${editingOn ? '' : `<button class="cn-gold" data-d="sd-start" ${form.busy || (x.onSet && x.onSet.id !== d.id) ? 'disabled' : ''} title="${x.onSet && x.onSet.id !== d.id ? 'Wrap the shoot on set first' : 'Save it and put it on set: the director bar appears in the chat'}">▶ Save &amp; start</button>`}
+        <button class="cn-ghost" data-d="sd-pitch" title="Put the idea in your message, so it comes up in the story">Pitch</button></div></section>`;
+}
+
+async function shootClick(d, b) {
+    const s = store.current()?.state;
+    if (!s) return;
+    form.error = {};
+    if (d === 'shoots') { view = 'shoots'; return render(); }
+    if (d === 'sd-new') { draft = shootDraft(s); view = 'shoots'; render(); return root.querySelector('[data-sd=title]')?.focus(); }
+    if (d === 'sd-edit') { draft = shootDraft(s, b.dataset.id); view = 'shoots'; return render(); }
+    if (d === 'sd-cancel') { draft = null; return render(); }
+    if (d === 'sd-open') { shootOpen = shootOpen === b.dataset.id ? null : b.dataset.id; return render(); }
+    if (d === 'sd-ask') return toMessage(pitchLine(s, null), 'Added to your message. When the idea comes up in the story, it is saved as a plan.');
+    if (d === 'sd-pitch') return toMessage(pitchLine(s, draft), 'Your pitch is in the message box. Save the plan too if you want it kept as it is.');
+    if (d === 'sd-pitchplan') return toMessage(pitchLine(s, shootDraft(s, b.dataset.id)), 'Your pitch is in the message box.');
+    if (d.startsWith('sd-beat-')) {
+        const i = +b.dataset.i, list = draft.beats;
+        if (d === 'sd-beat-add') { list.push({ text: '', minutes: '', angle: '' }); render(); return root.querySelectorAll('[data-k=text]')[list.length - 1]?.focus(); }
+        if (d === 'sd-beat-del') list.splice(i, 1);
+        if (d === 'sd-beat-up' && i > 0) [list[i - 1], list[i]] = [list[i], list[i - 1]];
+        if (d === 'sd-beat-down' && i < list.length - 1) [list[i + 1], list[i]] = [list[i], list[i + 1]];
+        return render();
+    }
+    let r;
+    if (d === 'sd-save' || d === 'sd-start') r = shootPlanOps(s, draft, { start: d === 'sd-start' });
+    else if (d === 'sd-startplan') r = { ops: [{ op: 'shoot.start', shoot: b.dataset.id }] };
+    else if (d === 'sd-drop') {
+        if (!globalThis.confirm?.('Drop this plan? Nothing filmed is lost.')) return;
+        r = { ops: [{ op: 'shoot.drop', shoot: b.dataset.id }] };
+    } else return;
+    if (r.error) { form.error.shoot = r.error; return render(); }
+    form.busy = true;
+    render();
+    try {
+        const { rejected } = await store.commitOps(r.ops, 'user');
+        if (rejected.length) form.error.shoot = rejected.map(x => x.reason).join(' ');
+        else {
+            const started = d === 'sd-start' || d === 'sd-startplan';
+            draft = null;
+            globalThis.toastr?.success(started ? 'On set: the director bar is above the message box.' : d === 'sd-drop' ? 'Plan dropped.' : 'Plan saved.', '', { timeOut: 2200 });
+            if (started) { form.busy = false; window.dispatchEvent(new Event('cn:changed')); view = layout === 'front' ? 'chat' : 'shoots'; return render(); }
+        }
+    } catch (e) {
+        form.error.shoot = e.message;
+    }
+    form.busy = false;
+    window.dispatchEvent(new Event('cn:changed'));
+    render();
+}
+
+function toMessage(line, note) {
+    const ta = document.getElementById('send_textarea');
+    if (!ta || !line) return;
+    ta.value = appendLine(ta.value, line);
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+    globalThis.toastr?.success(note, '', { timeOut: 2600 });
 }

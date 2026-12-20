@@ -721,7 +721,7 @@ The story dashboard (engine 0.51) shows tiles drawn from the state. A campaign c
 
 ## Shoots
 
-A shoot is a planned video, filmed beat by beat. `shoot.plan` takes a `title`, `private` (just for the people in it; no project), an `idea`, `room`, `wardrobe`, `props`, `cast` and `crew` (people helping, not in it), `beats` (text, or `{ text, minutes, angle }`) and a target `length` in minutes. A channel shoot creates or uses a project and writes the beats into its script. `shoot.start` puts it on set; `shoot.beat`, `shoot.mark`, `shoot.retake`, `shoot.ooc` and `shoot.offscript` direct it; `shoot.wrap` ends it. Takes open and close with the cameras linked to it, so a shoot works whether the player uses the director bar or types. Lengths: planned (the target, or the beats' minutes, 3 each by default), footage, and the likely final cut (kept takes less 12% for trimming).
+A shoot is a planned video, filmed beat by beat. `shoot.plan` takes a `title`, `private` (just for the people in it; no project), an `idea`, `room`, `wardrobe`, `props`, `cast` and `crew` (people helping, not in it), `beats` (text, or `{ text, minutes, angle }`) and a target `length` in minutes. A channel shoot creates or uses a project and writes the beats into its script. Pass `shoot` (its id) to change or rename a saved plan. `shoot.start` puts it on set; `shoot.beat`, `shoot.mark`, `shoot.retake`, `shoot.ooc` and `shoot.offscript` direct it; `shoot.wrap` ends it. Takes open and close with the cameras linked to it, so a shoot works whether the player uses the director bar or types. Lengths: planned (the target, or the beats' minutes, 3 each by default), footage, and the likely final cut (kept takes less 12% for trimming).
 
 ## Chance encounters at venues
 

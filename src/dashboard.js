@@ -11,6 +11,8 @@ import { isPermission } from './render.js';
 import { openRequests, unread } from './state/fans.js';
 import { outletMoney, unchosenPrices } from './state/production.js';
 import { copyLabel, holderKind, itemLabel, storageItems } from './state/gallery.js';
+import { BEAT_MINUTES, activeShoot, defaultRoles, rollingFor, shootLength } from './state/shoot.js';
+import { SHOTS } from './state/media.js';
 
 /** Every tile there is. `fixed`: always shown (it cannot be turned off). */
 export const TILES = {
@@ -18,6 +20,7 @@ export const TILES = {
     needs: { label: 'Needs you', note: 'What is due, waiting or running late; hidden when nothing is' },
     texts: { label: 'Texts', note: 'Your phone: conversations, unread texts, replies you are waiting on' },
     media: { label: 'Photos and videos', note: 'Everything recorded, who has a copy and where it is' },
+    shoots: { label: 'Shoots', note: 'Videos you are planning or filming; opens the planner' },
     next: { label: 'Next on the clock', note: 'Countdown to the next scheduled thing' },
     objective: { label: 'Objective', note: 'Progress toward what is due' },
     portrait: { label: 'Portrait', note: 'The main character, your status together' },
@@ -41,9 +44,9 @@ export function layoutFor(width) {
 }
 
 export const DEFAULT_TILES = {
-    front: ['scene', 'needs', 'portrait', 'next', 'objective', 'chat', 'texts', 'media', 'today', 'meters', 'bond', 'studio', 'accounts', 'actions'],
-    open: ['scene', 'needs', 'next', 'objective', 'today', 'texts', 'media', 'actions', 'chat', 'portrait', 'meters', 'bond', 'studio', 'accounts'],
-    desk: ['scene', 'needs', 'next', 'objective', 'today', 'texts', 'media', 'accounts', 'actions', 'chat', 'portrait', 'meters', 'bond', 'studio'],
+    front: ['scene', 'needs', 'portrait', 'next', 'objective', 'chat', 'texts', 'media', 'shoots', 'today', 'meters', 'bond', 'studio', 'accounts', 'actions'],
+    open: ['scene', 'needs', 'next', 'objective', 'today', 'texts', 'media', 'shoots', 'actions', 'chat', 'portrait', 'meters', 'bond', 'studio', 'accounts'],
+    desk: ['scene', 'needs', 'next', 'objective', 'today', 'texts', 'media', 'shoots', 'accounts', 'actions', 'chat', 'portrait', 'meters', 'bond', 'studio'],
 };
 
 /**
@@ -608,4 +611,131 @@ export function undecidedPriceOps(s, outlet) {
     const o = s.outlets?.[outlet];
     if (!o) return { error: 'No such platform.' };
     return { ops: [{ op: 'outlet.set', outlet: o.id, suggested: o.audience ? ['price', 'sub'] : ['price'] }], line: null };
+}
+
+// ---------- shoots: the full planner (v0.62) ----------
+
+const SHOT_WORDS = { wide: 'Wide', medium: 'Medium', close: 'Close', selfie: 'Selfie', pov: 'POV' };
+export const SHOT_CHOICES = SHOTS.map(k => ({ id: k, label: SHOT_WORDS[k] ?? k }));
+
+/** Rooms to film in: the scene's place, the rooms beside it, and the ones inside it. */
+function shootRooms(s) {
+    const loc = s.scene?.location;
+    const parent = s.places[loc]?.parent;
+    const out = Object.values(s.places).filter(p => p.id === loc || (parent && p.parent === parent) || p.parent === loc);
+    return out.map(p => ({ id: p.id, name: p.name }));
+}
+
+/** Everyone who could be in a shoot or help: who is here first, then the rest of the cast list. */
+function shootPeople(s) {
+    const me = playerId(s);
+    const loc = s.scene?.location;
+    const start = new Map(defaultRoles(s).map(r => [r.id, r.role]));
+    return Object.values(s.characters)
+        .map(c => ({ id: c.id, name: c.name, first: c.name.split(' ')[0], here: c.location === loc, me: c.id === me, role: start.get(c.id) ?? '' }))
+        .sort((a, b) => b.me - a.me || b.here - a.here || a.name.localeCompare(b.name));
+}
+
+function shootCard(s, sh) {
+    const nm = id => s.characters[id]?.name.split(' ')[0] ?? id;
+    const len = shootLength(s, sh);
+    const filmed = new Set(sh.takes.filter(t => !t.retake).flatMap(t => t.beats));
+    const p = sh.project ? s.projects?.[sh.project] : null;
+    return {
+        id: sh.id, title: sh.title, private: sh.private, status: sh.status, idea: sh.idea,
+        room: sh.room ? s.places[sh.room]?.name ?? null : null, roomId: sh.room, wardrobe: sh.wardrobe, props: sh.props,
+        cast: sh.cast.map(nm), crew: sh.crew.map(nm), castIds: sh.cast, crewIds: sh.crew,
+        beats: sh.beats.map((b, i) => ({ ...b, n: i + 1, filmed: filmed.has(i), now: sh.status === 'active' && i === sh.beat })),
+        beatMinutes: sh.beats.length ? Math.round(sh.beats.reduce((a, b) => a + (b.minutes ?? BEAT_MINUTES), 0)) : null,
+        target: sh.length, length: len,
+        takes: sh.takes.map(t => ({ n: t.n, minutes: t.end ? t.minutes : Math.max(0, Math.round(diffMinutes(t.at, s.clock.now))), open: !t.end,
+            beats: t.beats.map(i => i + 1), shots: t.shots.map(x => SHOT_WORDS[x] ?? x), cams: t.cams, retake: t.retake, when: formatClock(t.at) })),
+        marks: sh.marks.map(m => ({ when: formatClock(m.at), beat: m.beat + 1, take: m.take, note: m.note, thumb: m.thumb })),
+        rolling: sh.status === 'active' ? rollingFor(s, sh).length > 0 : false,
+        project: p ? { title: p.title, stage: p.stage, posted: !!p.release } : null,
+        when: formatLong(sh.wrapped ?? sh.started ?? sh.at),
+    };
+}
+
+/** The Shoots screen: the one on set, the plans waiting, the wrapped ones; and what a plan can use. */
+export function shootsModel(s) {
+    const pid = playerId(s);
+    if (!pid) return null;
+    const all = Object.values(s.shoots ?? {});
+    const on = activeShoot(s);
+    const loc = s.scene?.location;
+    const here = new Set(Object.values(s.characters).filter(c => c.location === loc).map(c => c.id));
+    const props = Object.values(s.items ?? {})
+        .filter(i => (i.holder?.type === 'place' && i.holder.ref === loc) || (i.holder?.type === 'char' && here.has(i.holder.ref)))
+        .map(i => itemLabel(s, i));
+    const byNew = (a, b) => toMs(b.wrapped ?? b.at) - toMs(a.wrapped ?? a.at);
+    const other = s.characters[Object.values(s.deals ?? {}).find(d => (d.parties ?? []).includes(pid))?.parties.find(p => p !== pid)]
+        ?? Object.values(s.characters).find(c => c.id !== pid && here.has(c.id));
+    return {
+        me: s.characters[pid].name.split(' ')[0],
+        partner: other?.name.split(' ')[0] ?? null,
+        onSet: on ? shootCard(s, on) : null,
+        planned: all.filter(x => x.status === 'planned').sort(byNew).map(x => shootCard(s, x)),
+        wrapped: all.filter(x => x.status === 'wrapped').sort(byNew).map(x => shootCard(s, x)),
+        people: shootPeople(s), rooms: shootRooms(s), props: [...new Set(props)].slice(0, 40), shots: SHOT_CHOICES,
+        hasChannel: Object.values(s.outlets ?? {}).some(o => o.registered || o.fans),
+        count: all.length,
+    };
+}
+
+/** A blank draft for the planner, or one filled from a plan. */
+export function shootDraft(s, id = null) {
+    const m = shootsModel(s);
+    const sh = id ? s.shoots?.[id] : null;
+    const roles = {};
+    for (const p of m?.people ?? []) roles[p.id] = sh ? (sh.cast.includes(p.id) ? 'cast' : sh.crew.includes(p.id) ? 'crew' : '') : p.role;
+    return {
+        id: sh?.id ?? null, title: sh?.title ?? '', private: sh ? sh.private : !m?.hasChannel, idea: sh?.idea ?? '',
+        room: sh?.room ?? s.scene?.location ?? '', wardrobe: sh?.wardrobe ?? '', props: sh?.props ?? '', length: sh?.length ?? '',
+        beats: (sh?.beats ?? []).map(b => ({ text: b.text, minutes: b.minutes ?? '', angle: b.angle ?? '' })), roles,
+    };
+}
+
+/** Beats' total, the target, and how the two compare. */
+export function draftLength(d) {
+    const beats = (d.beats ?? []).filter(b => String(b.text ?? '').trim());
+    const sum = Math.round(beats.reduce((a, b) => a + (Number(b.minutes) > 0 ? Number(b.minutes) : BEAT_MINUTES), 0));
+    const target = Number(d.length) > 0 ? Math.round(Number(d.length)) : null;
+    const planned = target ?? (beats.length ? sum : null);
+    let note = '';
+    if (target && beats.length && Math.abs(sum - target) > Math.max(2, target * 0.2)) note = sum > target ? `The beats run ~${sum} min, over the ${target} min target.` : `The beats fill ~${sum} min of the ${target} min target.`;
+    return { sum: beats.length ? sum : null, target, planned, final: planned ? Math.round(planned * 0.88) : null, beats: beats.length, note };
+}
+
+/** The ops for saving a draft (and starting it). */
+export function shootPlanOps(s, d, { start = false } = {}) {
+    const title = String(d.title ?? '').trim();
+    if (!title) return { error: 'Give the video a title.' };
+    const name = id => s.characters[id]?.name;
+    const roles = Object.entries(d.roles ?? {});
+    const cast = roles.filter(([, v]) => v === 'cast').map(([k]) => name(k)).filter(Boolean);
+    if (!cast.length) return { error: 'Someone has to be in it.' };
+    const beats = (d.beats ?? []).map(b => ({ text: String(b.text ?? '').trim(), minutes: Number(b.minutes), angle: b.angle }))
+        .filter(b => b.text).map(b => ({ text: b.text, ...(b.minutes > 0 ? { minutes: b.minutes } : {}), ...(b.angle ? { angle: b.angle } : {}) }));
+    if (Number(d.length) && !(Number(d.length) >= 1 && Number(d.length) <= 240)) return { error: 'Length is 1 to 240 minutes.' };
+    const op = {
+        op: 'shoot.plan', title, private: !!d.private, idea: String(d.idea ?? '').trim(), wardrobe: String(d.wardrobe ?? '').trim(), props: String(d.props ?? '').trim(),
+        cast, crew: roles.filter(([, v]) => v === 'crew').map(([k]) => name(k)).filter(Boolean), beats,
+        ...(d.room && s.places[d.room] ? { room: d.room } : {}),
+        ...(Number(d.length) > 0 ? { length: Math.round(Number(d.length)) } : {}),
+        ...(d.id && s.shoots?.[d.id] ? { shoot: d.id } : {}),
+    };
+    if (start && activeShoot(s) && activeShoot(s).id !== d.id) return { error: `"${activeShoot(s).title}" is still on set: wrap it first.` };
+    return { ops: start ? [op, { op: 'shoot.start', shoot: d.id && s.shoots?.[d.id] ? d.id : title }] : [op] };
+}
+
+/** Lines for the message box: pitching a plan to the others, or asking them to pitch. */
+export function pitchLine(s, d) {
+    const m = shootsModel(s);
+    const who = m?.partner ?? 'them';
+    const title = String(d?.title ?? '').trim();
+    if (!title) return `*I ask ${who} what we should film next, and how it should go.*`;
+    const idea = String(d.idea ?? '').trim();
+    const beats = (d.beats ?? []).map(b => String(b.text ?? '').trim()).filter(Boolean);
+    return `*I pitch ${who} an idea for ${d.private ? 'a video just for us' : 'our next video'}: "${title}"${idea ? `, ${idea}` : ''}.${beats.length ? ` The way I see it: ${beats.join('; then ')}.` : ''}*`;
 }
