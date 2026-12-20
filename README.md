@@ -103,7 +103,7 @@ Packs included in [`packs/`](packs/):
 | `kitchen-garden` | Potted herbs that dry out and grow, a pantry that runs out and spoils, oven, knife, grill, kitchen timers; 11 skilled jobs |
 | `fitness-outdoors` | Muscle soreness, yoga mat, running shoes, hiking boots; 10 workout jobs that count toward habits |
 | `adult-studio` | 18+. Twelve kinds of adult video for the Shoots planner (beats, length, wardrobe, how each plays on set) and score weights tuned for that audience |
-| `adult-narration` | 18+, narration pack, off until switched on per chat in the **Packs** tab. Explicit sex scenes in any campaign: tone, explicitness, pace and dirty talk to choose; guidance that follows the scene from flirting to afterglow; a ban on euphemisms; modules for oral, anal, rougher sex, praise, degradation, being watched and fluids |
+| `adult-narration` | 18+, narration pack, off until switched on per chat in the **Packs** tab. Explicit sex scenes in any campaign: tone, explicitness, pace and dirty talk to choose; guidance that follows the scene from flirting to afterglow; a catalog of 21 sex acts, 45 positions and 19 places and props that the tracker follows and each reply describes; a ban on euphemisms; modules for oral, anal, rougher sex, praise, degradation, being watched and fluids |
 
 The **Author** tab builds campaigns inside SillyTavern. You can start from the world of the chat you are playing.
 

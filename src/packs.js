@@ -4,7 +4,9 @@
 // and needs no replay.
 
 import { test, fill } from './rules.js';
-import { STAGES } from './state/physical.js';
+import { FACING, POSES, STAGES, actLine, anticipate, physicalLines } from './state/physical.js';
+import { FAMILIES, PARTS, liveActs, missing } from './state/acts.js';
+import { playerId } from './state/model.js';
 
 export const PACK_FORMAT = 'continuum-next/pack@1';
 const ID_RE = /^[a-z0-9][a-z0-9-]{1,63}$/;
@@ -76,7 +78,210 @@ export function checkPack(p) {
             for (const k of m[1].match(/"([a-z0-9-]+)":/g) ?? []) if (!ids.has(k.slice(1, -2))) errs.push(`${at}.when tests an option "${k.slice(1, -2)}" the pack does not have`);
         }
     }
+    errs.push(...checkCatalog(p, ids));
     return errs;
+}
+
+const CATALOG = { acts: 'acts', positions: 'positions', mods: 'mods' };
+/**
+ * v0.68: a narration pack's catalog of sex acts, positions and modifiers (places, props).
+ *   acts:      { id, label, family, contact?, needs?: { a: [part], b: [part] }, words?, narrate?, when? }
+ *   positions: { id, label, fits: [family], a?: { pose, facing? }, b?: { pose, facing? }, words?, narrate?, when? }
+ *   mods:      { id, label, gives?: 'penis', words?, narrate?, when? }
+ * Role a is the one penetrating, using the mouth or the hands; b receives. narrate may use {a} and {b}.
+ */
+function checkCatalog(p, optionIds) {
+    const errs = [];
+    for (const list of Object.keys(CATALOG)) {
+        const v = p[list];
+        if (v == null) continue;
+        if (!Array.isArray(v) || v.length > 200) { errs.push(`${list} must be a list (max 200)`); continue; }
+        const seen = new Set();
+        for (const [i, e] of v.entries()) {
+            const at = `${list}[${i}]`;
+            if (!isObj(e)) { errs.push(`${at} must be an object`); continue; }
+            if (!ID_RE.test(e.id ?? '')) errs.push(`${at}.id invalid`);
+            if (seen.has(e.id)) errs.push(`${at}.id "${e.id}" is used twice`);
+            seen.add(e.id);
+            if (!str(e.label, 80) || !e.label) errs.push(`${at}.label required (max 80)`);
+            if (e.narrate != null && !str(e.narrate, 800)) errs.push(`${at}.narrate must be text (max 800)`);
+            if (e.words != null && (!Array.isArray(e.words) || e.words.length > 30 || e.words.some(w => !str(w, 60) || !w))) errs.push(`${at}.words must be a list of up to 30 short phrases`);
+            if (e.when != null && !isObj(e.when)) errs.push(`${at}.when must be a condition`);
+            for (const m of JSON.stringify(e.when ?? {}).matchAll(/"option":\{([^}]*)\}/g)) {
+                for (const k of m[1].match(/"([a-z0-9-]+)":/g) ?? []) if (!optionIds.has(k.slice(1, -2))) errs.push(`${at}.when tests an option "${k.slice(1, -2)}" the pack does not have`);
+            }
+            if (list === 'acts') {
+                if (!(e.family in FAMILIES)) errs.push(`${at}.family must be one of: ${Object.keys(FAMILIES).join(', ')}`);
+                if (e.contact != null && !/^[a-z-]+$/.test(e.contact)) errs.push(`${at}.contact invalid`);
+                for (const r of ['a', 'b']) if (e.needs?.[r] != null && (!Array.isArray(e.needs[r]) || e.needs[r].some(x => !PARTS.includes(x)))) errs.push(`${at}.needs.${r} must list: ${PARTS.join(', ')}`);
+            }
+            if (list === 'positions') {
+                if (!Array.isArray(e.fits) || !e.fits.length || e.fits.some(f => !(f in FAMILIES))) errs.push(`${at}.fits must list families: ${Object.keys(FAMILIES).join(', ')}`);
+                for (const r of ['a', 'b']) {
+                    if (e[r] == null) continue;
+                    if (e[r].pose != null && !POSES.includes(e[r].pose)) errs.push(`${at}.${r}.pose must be one of: ${POSES.join(', ')}`);
+                    if (e[r].facing != null && !FACING.includes(e[r].facing)) errs.push(`${at}.${r}.facing must be one of: ${FACING.join(', ')}`);
+                }
+            }
+            if (list === 'mods' && e.gives != null && e.gives !== 'penis') errs.push(`${at}.gives can only be "penis" (a strap-on)`);
+        }
+    }
+    return errs;
+}
+
+const norm = t => String(t ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+/** The catalogs of the narration packs switched on, merged (the first pack to name an id wins). */
+export function catalogOf(chatPacks) {
+    const out = { acts: [], positions: [], mods: [] };
+    for (const e of Object.values(chatPacks ?? {})) {
+        if (!e?.on || !isNarration(e.pack)) continue;
+        for (const list of Object.keys(out)) for (const x of e.pack[list] ?? []) if (!out[list].some(y => y.id === x.id)) out[list].push(x);
+    }
+    return out;
+}
+function find(list, name) {
+    const n = norm(name);
+    if (!n) return null;
+    return list.find(x => norm(x.id) === n) ?? list.find(x => norm(x.label) === n) ?? list.find(x => (x.words ?? []).some(w => norm(w) === n)) ?? null;
+}
+
+/**
+ * The tracker names acts, positions and modifiers in words; this finds them in the switched-on
+ * packs' catalogs and puts the entries on each act.set as `spec`, so the op stands alone in replays.
+ * An act no pack has keeps no spec and is refused when applied. Unknown positions and modifiers
+ * are left out (the act still counts); `dropped` lists them.
+ */
+export function resolveActs(ops, chatPacks) {
+    const cat = catalogOf(chatPacks);
+    const dropped = [];
+    const out = (ops ?? []).map(o => {
+        if (o?.op !== 'act.set' || o.spec) return o;
+        const act = find(cat.acts, o.act);
+        if (!act) return o;
+        let position = o.position ? find(cat.positions, o.position) : null;
+        if (o.position && !position) dropped.push(`position "${o.position}"`);
+        if (position && !(position.fits ?? []).includes(act.family)) { dropped.push(`position "${o.position}" (not for ${act.label})`); position = null; }
+        const mods = [];
+        for (const m of [].concat(o.mods ?? [])) { const x = find(cat.mods, m); if (x) mods.push(x); else dropped.push(`modifier "${m}"`); }
+        const pick = (x, keys) => Object.fromEntries(keys.filter(k => x[k] != null).map(k => [k, x[k]]));
+        return { ...o, spec: {
+            act: pick(act, ['id', 'label', 'family', 'contact', 'needs']),
+            position: position ? pick(position, ['id', 'label', 'fits', 'a', 'b']) : null,
+            mods: mods.map(m => pick(m, ['id', 'label', 'gives'])),
+        } };
+    });
+    return { ops: out, dropped };
+}
+
+// ---------- the player's message (v0.68 step 2) ----------
+// Questions are proposals, not actions; a negation just before a phrase cancels it.
+const INTIMATE = ['kiss', 'lap', 'hand-breast', 'hand-penis', 'oral', 'intercourse'];
+const QUESTION = /[^.!?*"\n]*\?/g;
+const NOT_BEFORE = /\b(?:not|never|no|don'?t|doesn'?t|didn'?t|won'?t|can'?t|stop(?:s|ped|ping)?|instead of) (?:\w+ ){0,2}$/i;
+const esc = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** The entry whose name, label or words the text says, and where (longest phrase wins, then the later one). */
+function hit(list, t) {
+    let best = null;
+    for (const e of list) {
+        for (const ph of [e.id.replace(/-/g, ' '), e.label, ...(e.words ?? [])].map(x => String(x).toLowerCase().replace(/[’]/g, "'").trim()).filter(Boolean)) {
+            for (const m of t.matchAll(new RegExp(`\\b${esc(ph).replace(/\s+/g, '\\s+')}\\b`, 'g'))) {
+                if (NOT_BEFORE.test(t.slice(Math.max(0, m.index - 40), m.index))) continue;
+                if (!best || ph.length > best.len || (ph.length === best.len && m.index > best.at)) best = { e, len: ph.length, at: m.index };
+            }
+        }
+    }
+    return best;
+}
+const said = (list, t) => hit(list, t)?.e ?? null;
+function saidAll(list, t) {
+    return list.filter(e => said([e], t));
+}
+
+/**
+ * What the player's newest message starts or changes: an act, a position, a place or prop, from the
+ * switched-on packs' catalogs. For this reply only (never stored; the tracker records what happened).
+ * Returns an act record like the stored ones (act may be missing when only the position is said), or null.
+ */
+export function anticipateAct(s, chatPacks, playerMsg) {
+    const cat = catalogOf(chatPacks);
+    if (!cat.acts.length && !cat.positions.length) return null;
+    const t = String(playerMsg ?? '').toLowerCase().replace(/[’]/g, "'").replace(QUESTION, ' ');
+    const ha = hit(cat.acts, t), hp = hit(cat.positions, t);
+    let act = ha?.e ?? null, pos = hp?.e ?? null;
+    const at = (ha ?? hp)?.at ?? 0;
+    const mods = saidAll(cat.mods, t);
+    // A place or prop alone ("I sit on the couch") is everyday talk.
+    if (!act && !pos) return null;
+    const here = s.scene?.location;
+    const present = Object.values(s.characters ?? {}).filter(c => here && c.location === here).map(c => c.id);
+    const live = liveActs(s, present)[0] ?? null;
+    let a, b;
+    if (live) [a, b] = [live.a, live.b];
+    else {
+        const p = playerId(s);
+        const others = present.filter(id => id !== p);
+        // The person named nearest the act; someone named who is not here means the state is behind.
+        const first = id => String(s.characters[id].name).split(' ')[0].toLowerCase();
+        const dist = id => Math.min(...[...t.matchAll(new RegExp(`\\b${esc(first(id))}\\b`, 'g'))].map(m => Math.abs(m.index - at)), Infinity);
+        const named = Object.keys(s.characters ?? {}).filter(id => id !== p && dist(id) < Infinity).sort((x, y) => dist(x) - dist(y));
+        const other = named.length ? (others.includes(named[0]) ? named[0] : null) : others.length === 1 ? others[0] : null;
+        if (!p || !present.includes(p) || !other) return null;
+        [a, b] = [p, other];
+        // A position alone ("I bend over") starts nothing unless the two are already intimate.
+        if (!act) {
+            const warm = Object.values(s.contacts ?? {}).some(c => [c.a, c.b].includes(p) && [c.a, c.b].includes(other) && INTIMATE.includes(c.kind))
+                || [p, other].some(id => Number(s.meters?.[id]?.arousal ?? 0) >= 50);
+            if (!warm) return null;
+        }
+    }
+    // Only a position: it goes on with the act they are in, if it fits.
+    const entry = act ?? (live && cat.acts.find(x => x.id === live.act)) ?? null;
+    if (pos && entry && !(pos.fits ?? []).includes(entry.family)) {
+        if (act) pos = null; else return null;
+    }
+    const family = entry?.family ?? (pos?.fits?.length === 1 ? pos.fits[0] : null);
+    // Roles: as in the act going on, unless the kind of act changes; then by the bodies.
+    if (!(live && live.family === family)) {
+        const needs = entry?.needs ?? (family === 'penetration' ? { a: ['penis'] } : {});
+        const spec = { needs };
+        if (missing(s, a, b, spec, mods).length) {
+            if (!missing(s, b, a, spec, mods).length) [a, b] = [b, a];
+            else if (act) return null;
+        }
+    }
+    const rec = {
+        a, b, act: entry?.id ?? null, label: entry?.label ?? null, family, contact: entry?.contact ?? null,
+        position: pos ? { id: pos.id, label: pos.label } : live?.position ?? null,
+        mods: mods.length ? mods.map(m => ({ id: m.id, label: m.label })) : live?.mods ?? [],
+        fromMessage: true,
+    };
+    // Nothing new: the act going on, as it is.
+    if (live && rec.act === live.act && rec.position?.id === live.position?.id && rec.a === live.a && !mods.length) return null;
+    return rec;
+}
+
+/**
+ * The scene's physical picture for this reply: what is tracked plus what the player's newest message
+ * implies (contacts, and the act and position from the packs' catalogs). `act` goes to packText.
+ */
+export function sceneNow(s, chatPacks, playerMsg) {
+    const act = chatPacks ? anticipateAct(s, chatPacks, playerMsg) : null;
+    const extra = [...anticipate(s, playerMsg), ...(act?.contact ? [{ a: act.a, b: act.b, kind: act.contact }] : [])];
+    const phys = physicalLines(s, { extra });
+    if (act?.family) phys.acts = [...(phys.acts ?? []).filter(x => [x.a, x.b].sort().join() !== [act.a, act.b].sort().join()), act];
+    return { phys, act, extra };
+}
+
+/** For the tracker: how to record acts, with the catalog's ids. Empty when no pack has a catalog. */
+function actExtraction(p) {
+    if (!p.acts?.length) return '';
+    const ids = l => (p[l] ?? []).map(x => x.id).join(', ');
+    return [
+        'Sex acts: whenever two people are doing something sexual together, ALSO record it with {"op":"act.set","a":…,"b":…,"act":…,"position":…,"mods":[…]} (position and mods optional). a is the one penetrating (with a strap-on too), using the mouth, or using the hands; b is the one receiving. Record a new act.set when they change act or position; {"op":"act.end","a":…,"b":…} when they stop. Someone alone gets no act.set.',
+        `Acts: ${ids('acts')}.`,
+        p.positions?.length ? `Positions: ${ids('positions')}.` : '',
+        p.mods?.length ? `Modifiers (where, props): ${ids('mods')}.` : '',
+    ].filter(Boolean).join('\n');
 }
 
 /** The pack's options with their defaults, then the given values where the option allows them. */
@@ -126,7 +331,7 @@ function newer(a, b) {
  *   avoid            phrases to keep out of replies (joins the reply style's banned list)
  *   promptNotes, extractionNotes   the packs' fixed notes
  */
-export function packText(s, chatPacks, { stage = null } = {}) {
+export function packText(s, chatPacks, { stage = null, act = null } = {}) {
     const notes = [], promptNotes = [], extractionNotes = [], on = [], avoid = [];
     const scene = { lines: [], replaceIntimate: false, words: 0 };
     for (const e of Object.values(chatPacks ?? {})) {
@@ -152,8 +357,27 @@ export function packText(s, chatPacks, { stage = null } = {}) {
                 if (r.words) scene.words = Math.max(scene.words, r.words);
             }
         }
+        // v0.68: the act and position two people are in now, with the pack's way of narrating them.
+        if (stage && p.acts?.length) {
+            const here = s.scene?.location;
+            const pair = x => [x.a, x.b].sort().join();
+            // What the player's message starts or changes replaces what was tracked for that pair.
+            const now = [...(act ? [act] : []), ...Object.values(s.acts ?? {}).filter(x => !act || pair(x) !== pair(act))];
+            for (const x of now) {
+                if (!here || s.characters?.[x.a]?.location !== here || s.characters?.[x.b]?.location !== here) continue;
+                const first = id => String(s.characters[id]?.name ?? id).split(' ')[0];
+                const say = e => (e?.narrate && (!e.when || test(view, e.when, null)) ? put(e.narrate.replace(/\{a\}/g, first(x.a)).replace(/\{b\}/g, first(x.b))) : '');
+                const parts = [
+                    say(x.position && p.positions?.find(y => y.id === x.position.id)),
+                    say(p.acts.find(y => y.id === x.act)),
+                    ...(x.mods ?? []).map(m => say(p.mods?.find(y => y.id === m.id))),
+                ].filter(Boolean);
+                scene.lines.push(`${x.fromMessage ? 'Now (the player\u2019s message)' : 'Right now'}: ${actLine(s, x)}.${parts.length ? ` ${parts.join(' ')}` : ''}`);
+            }
+        }
         if (p.promptNotes) promptNotes.push(put(p.promptNotes));
-        if (p.extractionNotes) extractionNotes.push(put(p.extractionNotes));
+        const ex = [p.extractionNotes ? put(p.extractionNotes) : '', actExtraction(p)].filter(Boolean).join('\n\n');
+        if (ex) extractionNotes.push(ex);
     }
     scene.lines = [...new Set(scene.lines)];
     return { notes: [...new Set(notes)], scene, avoid: [...new Set(avoid.map(a => a.slice(0, 80)))], promptNotes: promptNotes.filter(Boolean).join('\n\n'), extractionNotes: extractionNotes.filter(Boolean).join('\n\n'), on, stage };

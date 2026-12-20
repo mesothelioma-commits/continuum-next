@@ -13,7 +13,8 @@ import { validChapters } from '../chapters.js';
 import { library } from '../library.js';
 import { loadWorld, publishWorld, worldStatus } from '../worldsync.js';
 import { buildBase, checkCampaign, checkWorld, compareVersions, composeCampaign, unpackFile, withPacks } from '../campaign.js';
-import { checkPack, seedPacks } from '../packs.js';
+import { checkPack, resolveActs, seedPacks } from '../packs.js';
+import { actsBlock, actsChange, actsFormOp, anatomyLine } from './acts-ui.js';
 import { castCampaign } from '../cast.js';
 import { openCustomize } from './customize.js';
 import { startCastChat } from './casthost.js';
@@ -318,6 +319,7 @@ function bodyTab(s) {
           <div class="cn-small"><b>On body:</b> ${marks.map(m => `${esc(m.what)}${m.where ? ` (${esc(m.where)})` : ''} <a href="#" data-cn="op" data-op="${attr({ op: 'mark.clear', mark: m.id })}" title="Clean off">✕</a>`).join(' · ') || 'nothing'}</div>
           <form class="cn-form" data-form="mark.add" data-on="${esc(c.id)}"><input class="text_pole" name="what" placeholder="Add a mark (e.g. lipstick)" required><input class="text_pole" name="where" placeholder="where (neck…)"><button class="menu_button" type="submit">Add</button></form>
           ${positionForm(s, c)}
+          ${anatomyLine(s, c)}
           ${coverageLine(s, c)}
           ${measurements(s, c)}
           ${cycles.map(cy => {
@@ -362,6 +364,7 @@ function presenceBlock(s) {
       <div class="cn-row cn-wrap"><b>Light in ${esc(s.places[loc]?.name ?? '?')}:</b> ${['lit', 'dim', 'dark'].map(l => l === light ? `<b>${l}</b>` : btn(l, { op: 'light.set', place: loc, light: l })).join(' ')}</div>
       <div class="cn-small"><b>Contact:</b> ${contacts.map(c => `${esc(s.characters[c.a]?.name.split(' ')[0])} ${esc(CONTACT_TEXT[c.kind] ?? c.kind)} ${esc(s.characters[c.b]?.name.split(' ')[0])} <span class="cn-muted">(until ${esc(c.until.slice(11, 16))})</span> <a href="#" data-cn="op" data-op="${attr({ op: 'contact.end', a: c.a, b: c.b, kind: c.kind })}" title="End">✕</a>`).join(' · ') || 'none'}</div>
       ${here.length >= 2 ? `<form class="cn-form" data-form="contact.set">${who('a', here[0].id)}<select class="text_pole" name="kind">${Object.keys(CONTACT_KINDS).map(k => `<option value="${k}">${esc(CONTACT_TEXT[k] ?? k)}</option>`).join('')}</select>${who('b', here[1].id)}<input class="text_pole" name="minutes" type="number" min="1" max="600" placeholder="minutes"><button class="menu_button" type="submit">Add contact</button></form>` : ''}
+      ${actsBlock(s, store.chatPacks())}
       ${p.notes.length || p.just.length ? `<div class="cn-small"><b>What the AI is told about bodies right now:</b><ul>${[...p.just, ...p.notes].map(l => `<li>${esc(l)}</li>`).join('')}</ul></div>` : '<p class="cn-muted">No physical notes right now (they appear with standing, sitting together, contact…).</p>'}`;
 }
 
@@ -1067,13 +1070,17 @@ function buildFromForm(form) {
         case 'drive.set': return { op: kind, who: g('who'), drive: g('drive'), ...(g('level') ? { level: Number(g('level')) } : {}), ...(g('grow') ? { grow: Number(g('grow')) } : {}), ...(g('act') ? { act: g('act') } : {}) };
         case 'belief.set': return { op: kind, who: g('who'), text: g('text'), certainty: g('certainty'), ...(g('source') ? { source: g('source') } : {}), ...(g('truth') ? { wrong: true, truth: g('truth') } : {}) };
         case 'limit.set': return { op: kind, who: g('who'), text: g('text'), firm: fd.has('firm') };
+        case 'act.set': case 'anatomy.set': return actsFormOp(kind, form, fd);
     }
     return null;
 }
 
 async function commit(ops) {
     try {
-        const { applied, rejected } = await store.commitOps(Array.isArray(ops) ? ops : [ops], 'user');
+        // An act set by hand is looked up in the switched-on packs' catalogs, as the tracker's are.
+        const acts = resolveActs(Array.isArray(ops) ? ops : [ops], store.chatPacks());
+        if (acts.dropped.length) toast('warning', `Left out: ${acts.dropped.join(', ')}`);
+        const { applied, rejected } = await store.commitOps(acts.ops, 'user');
         if (rejected.length) toast('warning', rejected.map(r => r.reason).join('\n'));
         else if (!applied) toast('info', 'Nothing changed');
     } catch (e) {
@@ -1102,6 +1109,7 @@ async function onChange(e) {
         window.dispatchEvent(new Event('cn:changed'));
         return refresh();
     }
+    if (actsChange(el)) return;
     if (authorChange(el)) return;
     if (await packsChange(el, { confirmBox, toast, refresh })) return;
     if (el.matches('[data-cn-import]')) return importCampaign(el);

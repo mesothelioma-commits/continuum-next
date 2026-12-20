@@ -168,3 +168,10 @@
     .cn-pack-toggles { grid-template-columns: 1fr; }
     .cn-pack-lib .menu_button { margin-left: 0; width: 100%; }
 }
+
+/* v0.68: acts in the Body tab and the catalog in the Packs tab */
+.cn-act-form details { flex-basis: 100%; }
+.cn-act-form .cn-muted { flex-basis: 100%; }
+.cn-pack-catalog { margin-top: 6px; }
+.cn-pack-catalog details { margin: 4px 0 4px 8px; }
+.cn-cat-entry { margin: 3px 0; line-height: 1.35; overflow-wrap: anywhere; }

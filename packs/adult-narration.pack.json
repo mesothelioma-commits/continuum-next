@@ -2,10 +2,10 @@
   "format": "continuum-next/pack@1",
   "id": "adult-narration",
   "title": "Intimate narration",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "kind": "narration",
   "adult": true,
-  "describe": "Explicit, well-paced sex scenes in any campaign: tone, explicitness, pace and dirty talk to choose, guidance that follows the scene from flirting to afterglow, a ban on euphemisms, and modules to switch on (oral, anal, rougher sex, praise, degradation, being watched, fluids).",
+  "describe": "Explicit, well-paced sex scenes in any campaign: tone, explicitness, pace and dirty talk to choose, guidance that follows the scene from flirting to afterglow, a catalog of sex acts, positions and places that the tracker follows and the narration describes, a ban on euphemisms, and modules to switch on (oral, anal, rougher sex, praise, degradation, being watched, fluids).",
   "options": [
     {
       "id": "tone",
@@ -702,6 +702,1743 @@
       "note": "Show what is left: the wet spots, what is drying on skin and sheets, and how they deal with it."
     }
   ],
+  "acts": [
+    {
+      "id": "vaginal",
+      "label": "Vaginal sex",
+      "family": "penetration",
+      "contact": "intercourse",
+      "needs": {
+        "a": [
+          "penis"
+        ],
+        "b": [
+          "vulva"
+        ]
+      },
+      "words": [
+        "fucking her pussy",
+        "fuck her pussy",
+        "inside her pussy",
+        "slides into her",
+        "slide into her",
+        "push inside her",
+        "pushes inside her",
+        "sinks onto my cock",
+        "sink onto my cock",
+        "enters her"
+      ],
+      "narrate": "{a}’s cock in {b}’s pussy: the stretch on each stroke, how wet {b} is, the grip and drag along the shaft, how deep each angle reaches and what it hits, the sounds where they meet."
+    },
+    {
+      "id": "anal",
+      "label": "Anal sex",
+      "family": "penetration",
+      "contact": "intercourse",
+      "words": [
+        "anal sex",
+        "do anal",
+        "in her ass",
+        "in his ass",
+        "in my ass",
+        "up her ass",
+        "fuck her ass",
+        "fuck his ass",
+        "fuck my ass",
+        "fucks my ass",
+        "into her ass",
+        "into his ass",
+        "into my ass"
+      ],
+      "narrate": "Anal: lube, the slow first push past the ring of muscle, the tightness and the pressure that turns into fullness and pleasure; {a} reads {b}’s breathing before going deeper or faster. No smells or messes beyond what the scene sets up."
+    },
+    {
+      "id": "pegging",
+      "label": "Pegging",
+      "family": "penetration",
+      "contact": "intercourse",
+      "words": [
+        "pegging",
+        "pegs me",
+        "peg me",
+        "pegs him",
+        "peg him"
+      ],
+      "narrate": "{a} wears the strap-on and fucks {b}’s ass: the harness snug at {a}’s hips, lube, a slow start, {b} opening up, the power and closeness of {a} setting the rhythm; the toy’s base grinds where it rests on {a}."
+    },
+    {
+      "id": "blowjob",
+      "label": "Blowjob",
+      "family": "oral",
+      "contact": "oral",
+      "needs": {
+        "b": [
+          "penis"
+        ]
+      },
+      "words": [
+        "blowjob",
+        "blow job",
+        "sucks my cock",
+        "suck my cock",
+        "sucking my cock",
+        "sucks his cock",
+        "sucking his cock",
+        "suck his cock",
+        "sucks me off",
+        "suck him off",
+        "cock in her mouth",
+        "cock in his mouth",
+        "goes down on me",
+        "go down on him"
+      ],
+      "narrate": "{a} sucks {b}’s cock: lips sealed around the shaft, the tongue on the underside and the head, a hand working what the mouth does not reach, spit, the pull of suction, {b}’s hips and hands and the sounds {b} makes."
+    },
+    {
+      "id": "deepthroat",
+      "label": "Deepthroat",
+      "family": "oral",
+      "contact": "oral",
+      "needs": {
+        "b": [
+          "penis"
+        ]
+      },
+      "words": [
+        "deepthroat",
+        "deep throat",
+        "down her throat",
+        "down his throat",
+        "down my throat",
+        "takes me all the way"
+      ],
+      "narrate": "{a} takes {b}’s cock all the way into the throat: breathing through the nose, the throat working around the head, tears and drool, pulling off to gasp, {b} feeling the squeeze and seeing lips at the base."
+    },
+    {
+      "id": "face-fucking",
+      "label": "Face-fucking",
+      "family": "oral",
+      "contact": "oral",
+      "needs": {
+        "b": [
+          "penis"
+        ]
+      },
+      "words": [
+        "face fuck",
+        "facefuck",
+        "fuck her face",
+        "fuck his face",
+        "fucks my face",
+        "fucking her face",
+        "fucking his face",
+        "fucking my mouth",
+        "fuck her mouth",
+        "fuck his mouth"
+      ],
+      "narrate": "{b} holds {a}’s head and thrusts into {a}’s mouth, setting the pace: wet sounds, spit, {a}’s hands on {b}’s thighs to signal, the line between rough and too much kept in view."
+    },
+    {
+      "id": "cunnilingus",
+      "label": "Eating pussy",
+      "family": "oral",
+      "contact": "oral",
+      "needs": {
+        "b": [
+          "vulva"
+        ]
+      },
+      "words": [
+        "eats her out",
+        "eat her out",
+        "eating her out",
+        "eats me out",
+        "eat me out",
+        "eating me out",
+        "eats her pussy",
+        "eat her pussy",
+        "eating her pussy",
+        "eat my pussy",
+        "licks her pussy",
+        "lick her pussy",
+        "licking her pussy",
+        "lick my pussy",
+        "licks her clit",
+        "lick her clit",
+        "licking her clit",
+        "cunnilingus",
+        "goes down on her",
+        "go down on her",
+        "going down on her"
+      ],
+      "narrate": "{a} eats {b}’s pussy: the flat of the tongue, then the tip on the clit, lips sucking, fingers inside if they go there; taste and wetness, {b}’s thighs tensing around {a}’s head, hips lifting, what {b} says or can’t."
+    },
+    {
+      "id": "rimming",
+      "label": "Rimming",
+      "family": "oral",
+      "contact": "oral",
+      "words": [
+        "rimming",
+        "rims me",
+        "rim me",
+        "rims her",
+        "rim her",
+        "rims him",
+        "rim him",
+        "rimjob",
+        "rim job",
+        "eats my ass",
+        "eat my ass",
+        "eats her ass",
+        "eat her ass",
+        "eats his ass",
+        "eat his ass",
+        "tongue in my ass"
+      ],
+      "narrate": "{a}’s tongue on {b}’s asshole: hands spreading the cheeks, slow licks and circling, the tip pressing in; how sensitive and exposed it feels for {b}, the shiver and the sounds."
+    },
+    {
+      "id": "sixty-nine",
+      "label": "Sixty-nine",
+      "family": "mutual",
+      "contact": "oral",
+      "words": [
+        "sixty-nine",
+        "sixty nine",
+        "69 with"
+      ],
+      "narrate": "Both mouths at once: each one’s pleasure keeps breaking their rhythm on the other; moans muffled against skin, hips moving into each mouth, the race of who loses focus first."
+    },
+    {
+      "id": "handjob",
+      "label": "Handjob",
+      "family": "hands",
+      "contact": "hand-penis",
+      "needs": {
+        "b": [
+          "penis"
+        ]
+      },
+      "words": [
+        "handjob",
+        "hand job",
+        "strokes my cock",
+        "stroke my cock",
+        "stroking my cock",
+        "strokes his cock",
+        "stroke his cock",
+        "stroking his cock",
+        "jerks me off",
+        "jerk me off",
+        "jerking me off",
+        "jerks him off",
+        "jerk him off",
+        "jerking him off"
+      ],
+      "narrate": "{a}’s hand around {b}’s cock: grip and speed, a twist over the head, spit or lube, the other hand on the balls or the base; precum, the hips pushing into the fist."
+    },
+    {
+      "id": "fingering",
+      "label": "Fingering",
+      "family": "hands",
+      "contact": "touch",
+      "needs": {
+        "b": [
+          "vulva"
+        ]
+      },
+      "words": [
+        "fingers her",
+        "finger her",
+        "fingering her",
+        "fingers me",
+        "finger me",
+        "fingering me",
+        "fingers inside her",
+        "fingers inside me",
+        "fingers in her pussy",
+        "rubs her clit",
+        "rub her clit",
+        "rubbing her clit",
+        "rub my clit",
+        "rubs my clit"
+      ],
+      "narrate": "{a}’s fingers on and in {b}’s pussy: circling the clit, one finger then two, curling toward the front wall, the wet sounds and how {b}’s body chases the hand."
+    },
+    {
+      "id": "anal-fingering",
+      "label": "Fingering the ass",
+      "family": "hands",
+      "contact": "touch",
+      "words": [
+        "finger in her ass",
+        "finger in his ass",
+        "finger in my ass",
+        "fingers her ass",
+        "fingers his ass",
+        "fingers my ass",
+        "fingering her ass",
+        "fingering his ass",
+        "fingering my ass"
+      ],
+      "narrate": "{a} works a lubed finger into {b}’s ass, slowly; the tight ring giving way, the pressure, finding the spot that makes {b} gasp."
+    },
+    {
+      "id": "fisting",
+      "label": "Fisting",
+      "family": "hands",
+      "contact": "touch",
+      "words": [
+        "fisting",
+        "fists me",
+        "fist me",
+        "fists her",
+        "fist her",
+        "whole hand inside"
+      ],
+      "narrate": "Fisting: a lot of lube, patience, fingers added one at a time and folded together, {b} breathing through the stretch; {a} watches and listens and goes only as {b} opens."
+    },
+    {
+      "id": "toy",
+      "label": "Using a toy",
+      "family": "hands",
+      "contact": "touch",
+      "words": [
+        "vibrator on her",
+        "vibrator on his",
+        "vibrator on my",
+        "vibrator against",
+        "dildo inside",
+        "dildo into",
+        "fucks her with the dildo",
+        "fuck her with the dildo",
+        "fucks me with the dildo",
+        "wand on her clit",
+        "wand against",
+        "plug into",
+        "slides the plug",
+        "uses the toy on",
+        "use the toy on"
+      ],
+      "narrate": "{a} uses the toy on {b}: its hum or its size and shape, where it presses, how {a} angles and moves it, and how {b} reacts."
+    },
+    {
+      "id": "breast-play",
+      "label": "Playing with breasts",
+      "family": "hands",
+      "contact": "hand-breast",
+      "needs": {
+        "b": [
+          "breasts"
+        ]
+      },
+      "words": [
+        "plays with her tits",
+        "play with her tits",
+        "playing with her tits",
+        "play with my tits",
+        "plays with my tits",
+        "sucks her nipples",
+        "suck her nipples",
+        "sucking her nipples",
+        "suck my nipples",
+        "pinches her nipples",
+        "pinch her nipples",
+        "squeezes her tits",
+        "squeeze her tits"
+      ],
+      "narrate": "{a} on {b}’s tits: the weight in the hands, squeezing, thumbs over the nipples, pinching, mouth and tongue sucking them stiff; how sensitive {b} is there."
+    },
+    {
+      "id": "titjob",
+      "label": "Titjob",
+      "family": "breasts",
+      "contact": "touch",
+      "needs": {
+        "a": [
+          "breasts"
+        ],
+        "b": [
+          "penis"
+        ]
+      },
+      "words": [
+        "titjob",
+        "titty fuck",
+        "titfuck",
+        "tit fuck",
+        "between her tits",
+        "between my tits",
+        "fucks her tits",
+        "fuck her tits",
+        "fucking her tits"
+      ],
+      "narrate": "{b}’s cock between {a}’s tits: {a} pressing them together, spit or lube for the slide, the head appearing at the top of each stroke, maybe {a}’s tongue catching it."
+    },
+    {
+      "id": "grinding",
+      "label": "Grinding",
+      "family": "rub",
+      "contact": "touch",
+      "words": [
+        "grinding on my",
+        "grinds on my",
+        "grind on my",
+        "grinding on his",
+        "grinding on her",
+        "grinding her hips against",
+        "grinds her hips against",
+        "grinds his hips against",
+        "dry humping",
+        "dry hump",
+        "frottage"
+      ],
+      "narrate": "Grinding: bodies pressed together, rocking where they meet, through fabric or skin; friction and heat, the hard or wet spot growing, breath catching in sync."
+    },
+    {
+      "id": "scissoring",
+      "label": "Scissoring",
+      "family": "rub",
+      "contact": "touch",
+      "needs": {
+        "a": [
+          "vulva"
+        ],
+        "b": [
+          "vulva"
+        ]
+      },
+      "words": [
+        "scissoring",
+        "scissor me",
+        "tribbing",
+        "tribadism",
+        "pussy against pussy",
+        "pussies together"
+      ],
+      "narrate": "Scissoring: legs interlocked, pussy pressed to pussy, grinding clit against clit; wet slide, the shared rhythm, hands gripping thighs for leverage."
+    },
+    {
+      "id": "thigh-sex",
+      "label": "Thigh sex",
+      "family": "rub",
+      "contact": "touch",
+      "words": [
+        "between her thighs",
+        "between his thighs",
+        "between my thighs",
+        "thigh fuck",
+        "thighjob"
+      ],
+      "narrate": "A cock slick between squeezed thighs: tight, warm, sliding along the pussy or the balls on each thrust, teasing without going in."
+    },
+    {
+      "id": "mutual-masturbation",
+      "label": "Mutual masturbation",
+      "family": "mutual",
+      "words": [
+        "mutual masturbation",
+        "masturbate together",
+        "masturbating together",
+        "jerk off together",
+        "touch ourselves",
+        "touching ourselves"
+      ],
+      "narrate": "Each one touches themselves while watching the other: the pace of each hand, eyes locked or roaming, matching rhythms, who breaks first."
+    },
+    {
+      "id": "watched-masturbation",
+      "label": "Touching themselves for the other",
+      "family": "watch",
+      "words": [
+        "watch me jerk off",
+        "watches me jerk off",
+        "watch me touch myself",
+        "watches me touch myself",
+        "watch me masturbate",
+        "watches me masturbate",
+        "jerks off for me",
+        "touches herself for me",
+        "touches himself for me",
+        "show you how i touch myself"
+      ],
+      "narrate": "{a} touches themselves for {b} to watch: how {a} likes it, the show and the self-consciousness melting, {b}’s eyes and what {b} says or does with them."
+    }
+  ],
+  "positions": [
+    {
+      "id": "missionary",
+      "label": "Missionary",
+      "fits": [
+        "penetration",
+        "rub",
+        "hands"
+      ],
+      "a": {
+        "pose": "lying down",
+        "facing": "toward"
+      },
+      "b": {
+        "pose": "lying down",
+        "facing": "toward"
+      },
+      "words": [
+        "missionary",
+        "on top of her",
+        "on top of him",
+        "climbs on top of her",
+        "climb on top of her"
+      ],
+      "narrate": "Face to face, {a} on top between {b}’s spread thighs, weight on forearms: kissing, eye contact, {b}’s hands on {a}’s back or ass pulling in, {a} sets the pace."
+    },
+    {
+      "id": "legs-wrapped",
+      "label": "Legs wrapped around",
+      "fits": [
+        "penetration",
+        "rub"
+      ],
+      "a": {
+        "pose": "lying down",
+        "facing": "toward"
+      },
+      "b": {
+        "pose": "lying down",
+        "facing": "toward"
+      },
+      "words": [
+        "legs wrapped around",
+        "wraps her legs around",
+        "wraps his legs around",
+        "wrap my legs around",
+        "locks her legs around",
+        "locks his legs around",
+        "heels dig into"
+      ],
+      "narrate": "Missionary with {b}’s legs locked around {a}’s waist, heels pulling {a} deeper on each thrust: close, deep, {b} controlling how far {a} can pull back."
+    },
+    {
+      "id": "legs-on-shoulders",
+      "label": "Legs on the shoulders",
+      "fits": [
+        "penetration"
+      ],
+      "a": {
+        "pose": "kneeling",
+        "facing": "toward"
+      },
+      "b": {
+        "pose": "lying down",
+        "facing": "toward"
+      },
+      "words": [
+        "legs on my shoulders",
+        "legs over my shoulders",
+        "ankles on my shoulders",
+        "legs on her shoulders",
+        "legs on his shoulders",
+        "legs over her shoulders",
+        "legs over his shoulders"
+      ],
+      "narrate": "{b} on the back with legs up on {a}’s shoulders, {a} kneeling upright: a steep angle and very deep, {a} can see everything and hold {b}’s thighs; {b} is folded and open."
+    },
+    {
+      "id": "knees-to-chest",
+      "label": "Knees to chest",
+      "fits": [
+        "penetration"
+      ],
+      "a": {
+        "pose": "kneeling",
+        "facing": "toward"
+      },
+      "b": {
+        "pose": "lying down",
+        "facing": "toward"
+      },
+      "words": [
+        "knees to her chest",
+        "knees to his chest",
+        "knees to my chest",
+        "knees pushed back",
+        "pushes her knees back",
+        "pushes his knees back"
+      ],
+      "narrate": "{b}’s knees pressed back toward the chest, {a} leaning over: the deepest angle, {b} wide open and barely able to move, faces close."
+    },
+    {
+      "id": "mating-press",
+      "label": "Mating press",
+      "fits": [
+        "penetration"
+      ],
+      "a": {
+        "pose": "leaning forward",
+        "facing": "toward"
+      },
+      "b": {
+        "pose": "lying down",
+        "facing": "toward"
+      },
+      "words": [
+        "mating press",
+        "folded in half",
+        "folds her in half",
+        "folds him in half"
+      ],
+      "narrate": "{b} folded in half beneath {a}, legs pinned back by {a}’s weight, {a} driving down from above: pinned, deep, relentless; {b} can only take it and hold on."
+    },
+    {
+      "id": "piledriver",
+      "label": "Piledriver",
+      "fits": [
+        "penetration"
+      ],
+      "a": {
+        "pose": "crouching",
+        "facing": "toward"
+      },
+      "b": {
+        "pose": "lying down",
+        "facing": "toward"
+      },
+      "words": [
+        "piledriver",
+        "pile driver",
+        "hips in the air"
+      ],
+      "narrate": "{b} on the shoulders with hips lifted high and legs over, {a} squatting above and thrusting straight down: blood rushing to {b}’s head, a full view for both, demanding and intense."
+    },
+    {
+      "id": "coital-alignment",
+      "label": "Grinding missionary",
+      "fits": [
+        "penetration",
+        "rub"
+      ],
+      "a": {
+        "pose": "lying down",
+        "facing": "toward"
+      },
+      "b": {
+        "pose": "lying down",
+        "facing": "toward"
+      },
+      "words": [
+        "coital alignment",
+        "grinding missionary"
+      ],
+      "narrate": "{a} rides higher up {b}’s body and rocks instead of thrusting, the base grinding against {b}’s clit or front with each roll: slow, close, steady pressure that builds."
+    },
+    {
+      "id": "edge-of-bed",
+      "label": "Edge of the bed",
+      "fits": [
+        "penetration",
+        "oral",
+        "hands"
+      ],
+      "a": {
+        "pose": "standing",
+        "facing": "toward"
+      },
+      "b": {
+        "pose": "lying down",
+        "facing": "toward"
+      },
+      "words": [
+        "edge of the bed",
+        "end of the bed",
+        "pulls her to the edge",
+        "pulls him to the edge",
+        "pull her to the edge",
+        "pull him to the edge"
+      ],
+      "narrate": "{b} on the back at the edge, {a} standing (or kneeling, for mouths and hands) between {b}’s legs: {a} has footing and leverage and a full view; {b} can grab the sheets."
+    },
+    {
+      "id": "butterfly",
+      "label": "Butterfly",
+      "fits": [
+        "penetration"
+      ],
+      "a": {
+        "pose": "standing",
+        "facing": "toward"
+      },
+      "b": {
+        "pose": "lying down",
+        "facing": "toward"
+      },
+      "words": [
+        "butterfly position",
+        "hips at the edge"
+      ],
+      "narrate": "{b} lying with hips at the edge and legs raised against {a}’s chest or shoulders, {a} standing and holding {b}’s thighs: hips tilted up, every thrust aimed."
+    },
+    {
+      "id": "t-square",
+      "label": "T-square",
+      "fits": [
+        "penetration"
+      ],
+      "a": {
+        "pose": "kneeling",
+        "facing": "side-on"
+      },
+      "b": {
+        "pose": "lying down",
+        "facing": "side-on"
+      },
+      "words": [
+        "t-square",
+        "t square"
+      ],
+      "narrate": "{b} on the back, {a} kneeling at a right angle with {b}’s legs draped over one hip: an unusual angle, hands free to roam {b}’s body."
+    },
+    {
+      "id": "cowgirl",
+      "label": "Riding on top",
+      "fits": [
+        "penetration",
+        "rub",
+        "hands"
+      ],
+      "a": {
+        "pose": "lying down",
+        "facing": "toward"
+      },
+      "b": {
+        "pose": "straddling",
+        "facing": "toward"
+      },
+      "words": [
+        "cowgirl",
+        "cowboy",
+        "rides me",
+        "riding me",
+        "ride me",
+        "rides him",
+        "riding him",
+        "ride him",
+        "rides you",
+        "riding you",
+        "climbs on top of me",
+        "climb on top of me",
+        "on top of me"
+      ],
+      "narrate": "{b} straddles {a} on the knees and rides, setting the depth and speed; {a} on the back watches {b}’s body move and holds {b}’s hips, can thrust up or reach for {b}’s chest or clit."
+    },
+    {
+      "id": "squatting-cowgirl",
+      "label": "Squatting on top",
+      "fits": [
+        "penetration"
+      ],
+      "a": {
+        "pose": "lying down",
+        "facing": "toward"
+      },
+      "b": {
+        "pose": "crouching",
+        "facing": "toward"
+      },
+      "words": [
+        "squatting over me",
+        "squats over me",
+        "squats on my cock",
+        "bouncing on my cock",
+        "bounces on my cock",
+        "bouncing on his cock"
+      ],
+      "narrate": "{b} squats over {a} with feet planted and bounces on the cock: full length each drop, thighs burning, the slap of skin; {a} has a full view of where they are joined."
+    },
+    {
+      "id": "reverse-cowgirl",
+      "label": "Reverse cowgirl",
+      "fits": [
+        "penetration"
+      ],
+      "a": {
+        "pose": "lying down"
+      },
+      "b": {
+        "pose": "straddling",
+        "facing": "away"
+      },
+      "words": [
+        "reverse cowgirl",
+        "reverse cowboy",
+        "rides me backwards",
+        "facing my feet",
+        "facing away and rides"
+      ],
+      "narrate": "{b} straddles {a} facing {a}’s feet and rides: {a} sees {b}’s back and ass and the cock disappearing into {b}, hands on hips or ass; {b} can lean forward on {a}’s legs or back onto {a}’s chest. No eye contact."
+    },
+    {
+      "id": "reverse-squat",
+      "label": "Reverse squat",
+      "fits": [
+        "penetration"
+      ],
+      "a": {
+        "pose": "lying down"
+      },
+      "b": {
+        "pose": "crouching",
+        "facing": "away"
+      },
+      "words": [
+        "reverse squat",
+        "squats facing away"
+      ],
+      "narrate": "{b} squats over {a} facing away, feet planted, dropping onto the cock: a show of {b}’s ass bouncing, all of it in {a}’s view, no faces."
+    },
+    {
+      "id": "lying-on-top",
+      "label": "Chest to chest on top",
+      "fits": [
+        "penetration",
+        "rub",
+        "mutual"
+      ],
+      "a": {
+        "pose": "lying down",
+        "facing": "toward"
+      },
+      "b": {
+        "pose": "lying down",
+        "facing": "toward"
+      },
+      "words": [
+        "chest to chest",
+        "lies on top of me",
+        "lying on top of me"
+      ],
+      "narrate": "{b} lies full length on top of {a}, chest to chest, moving in small grinds and rolls: mouths close for kissing and whispering, {a}’s hands free on {b}’s back and ass."
+    },
+    {
+      "id": "amazon",
+      "label": "Amazon",
+      "fits": [
+        "penetration"
+      ],
+      "a": {
+        "pose": "lying down",
+        "facing": "toward"
+      },
+      "b": {
+        "pose": "crouching",
+        "facing": "toward"
+      },
+      "words": [
+        "amazon position"
+      ],
+      "narrate": "{a} on the back with knees pulled up, {b} squatting over and lowering onto the cock, fully in charge of angle and pace: power flipped, {a} held still and watching."
+    },
+    {
+      "id": "lotus",
+      "label": "Lotus",
+      "fits": [
+        "penetration",
+        "rub",
+        "mutual",
+        "hands"
+      ],
+      "a": {
+        "pose": "seated",
+        "facing": "toward"
+      },
+      "b": {
+        "pose": "straddling",
+        "facing": "toward"
+      },
+      "words": [
+        "lotus position",
+        "in my lap facing me",
+        "wraps her legs around my back",
+        "wraps his legs around my back"
+      ],
+      "narrate": "{a} sits cross-legged, {b} in the lap facing {a} with legs wrapped around {a}’s back: chest to chest, rocking rather than thrusting, kissing and breathing into each other."
+    },
+    {
+      "id": "rocking-horse",
+      "label": "Rocking horse",
+      "fits": [
+        "penetration"
+      ],
+      "a": {
+        "pose": "seated",
+        "facing": "toward"
+      },
+      "b": {
+        "pose": "straddling",
+        "facing": "toward"
+      },
+      "words": [
+        "rocking horse"
+      ],
+      "narrate": "{a} seated cross-legged leaning back on the hands, {b} kneeling astride and rocking back and forth: a grinding rhythm, {b}’s clit or front pressed against {a}."
+    },
+    {
+      "id": "lap-facing",
+      "label": "In the lap, facing",
+      "fits": [
+        "penetration",
+        "rub",
+        "hands",
+        "mutual"
+      ],
+      "a": {
+        "pose": "seated",
+        "facing": "toward"
+      },
+      "b": {
+        "pose": "straddling",
+        "facing": "toward"
+      },
+      "words": [
+        "straddles my lap",
+        "straddling my lap",
+        "straddle my lap",
+        "straddles his lap",
+        "straddling his lap",
+        "straddles her lap",
+        "straddling her lap",
+        "sinks down in my lap"
+      ],
+      "narrate": "{a} sits (chair, couch, edge of the bed), {b} straddles the lap facing {a}: faces close, {b} rides with feet or knees for leverage, {a}’s hands on {b}’s ass guiding the pace and mouth at {b}’s chest."
+    },
+    {
+      "id": "lap-facing-away",
+      "label": "In the lap, facing away",
+      "fits": [
+        "penetration",
+        "rub",
+        "hands"
+      ],
+      "a": {
+        "pose": "seated",
+        "facing": "toward"
+      },
+      "b": {
+        "pose": "seated",
+        "facing": "away"
+      },
+      "words": [
+        "reverse lap",
+        "sits in my lap facing away",
+        "back against my chest in my lap",
+        "sits back on my cock",
+        "sit back on my cock"
+      ],
+      "narrate": "{b} sits back on {a}’s lap facing away: {a}’s arms free to reach around for chest and between {b}’s legs, mouth at the neck; {b} rides with hands on {a}’s knees."
+    },
+    {
+      "id": "doggy",
+      "label": "Doggy style",
+      "fits": [
+        "penetration",
+        "hands"
+      ],
+      "a": {
+        "pose": "kneeling",
+        "facing": "toward"
+      },
+      "b": {
+        "pose": "on all fours",
+        "facing": "away"
+      },
+      "words": [
+        "doggy",
+        "doggystyle",
+        "doggy style",
+        "from behind",
+        "on her hands and knees",
+        "on his hands and knees",
+        "on my hands and knees",
+        "on all fours"
+      ],
+      "narrate": "{b} on hands and knees, {a} kneeling behind and holding {b}’s hips: deep, hard strokes, a view of {b}’s ass and back and where they meet; {a} can grab hips, hair or shoulders, reach under. No eye contact: sounds and the arch of {b}’s back carry it."
+    },
+    {
+      "id": "face-down-ass-up",
+      "label": "Face down, ass up",
+      "fits": [
+        "penetration",
+        "oral",
+        "hands"
+      ],
+      "a": {
+        "pose": "kneeling",
+        "facing": "toward"
+      },
+      "b": {
+        "pose": "on all fours",
+        "facing": "away"
+      },
+      "words": [
+        "face down ass up",
+        "face down, ass up",
+        "ass in the air",
+        "face in the pillow",
+        "face pressed into the",
+        "leapfrog"
+      ],
+      "narrate": "{b}’s chest and face down on the bed, ass raised, back arched; {a} kneeling behind: the deepest angle from behind, {b} muffled into the sheets, {a} with a full view and a grip on {b}’s hips."
+    },
+    {
+      "id": "prone-bone",
+      "label": "Flat on the stomach",
+      "fits": [
+        "penetration",
+        "rub"
+      ],
+      "a": {
+        "pose": "lying down",
+        "facing": "toward"
+      },
+      "b": {
+        "pose": "lying down",
+        "facing": "away"
+      },
+      "words": [
+        "prone bone",
+        "onto her stomach",
+        "onto his stomach",
+        "onto my stomach",
+        "on her stomach",
+        "on his stomach",
+        "flat on her stomach",
+        "flat on his stomach",
+        "flat on my stomach",
+        "onto her belly",
+        "flat against the bed",
+        "flat on the bed"
+      ],
+      "narrate": "{b} flat on the stomach, legs together, {a} lying on top along {b}’s back: the closed legs make it tight, {a}’s weight pins {b}, mouth at {b}’s ear and neck, short deep thrusts."
+    },
+    {
+      "id": "bent-over",
+      "label": "Bent over",
+      "fits": [
+        "penetration",
+        "oral",
+        "hands"
+      ],
+      "a": {
+        "pose": "standing",
+        "facing": "toward"
+      },
+      "b": {
+        "pose": "leaning forward",
+        "facing": "away"
+      },
+      "words": [
+        "bent over",
+        "bend her over",
+        "bend him over",
+        "bends her over",
+        "bends him over",
+        "bend me over",
+        "bends me over",
+        "bending her over",
+        "bending him over"
+      ],
+      "narrate": "{b} bent over (the bed, a table, a counter, the couch arm), {a} standing behind: hands on {b}’s hips or wrists, {b} braced and pushing back; a quick, urgent, can’t-wait feel."
+    },
+    {
+      "id": "kneeling-from-behind",
+      "label": "Kneeling, back to chest",
+      "fits": [
+        "penetration",
+        "hands"
+      ],
+      "a": {
+        "pose": "kneeling",
+        "facing": "toward"
+      },
+      "b": {
+        "pose": "kneeling",
+        "facing": "away"
+      },
+      "words": [
+        "back to my chest",
+        "back against my chest",
+        "kneeling upright behind"
+      ],
+      "narrate": "Both kneeling upright, {b}’s back pressed to {a}’s chest: {a}’s arms wrap around to the chest and between {b}’s legs, mouth on the neck; shallow, grinding thrusts, whispered words."
+    },
+    {
+      "id": "spooning",
+      "label": "Spooning",
+      "fits": [
+        "penetration",
+        "hands",
+        "rub"
+      ],
+      "a": {
+        "pose": "lying down",
+        "facing": "toward"
+      },
+      "b": {
+        "pose": "lying down",
+        "facing": "away"
+      },
+      "words": [
+        "spooning",
+        "spoons me",
+        "spoon her from behind",
+        "spoon him from behind",
+        "on our sides from behind"
+      ],
+      "narrate": "Both on their sides, {a} curled behind {b}: lazy and intimate, slow strokes, {a}’s arm around to the chest or between {b}’s legs, kisses on the neck and shoulder; low effort, long-lasting."
+    },
+    {
+      "id": "side-facing",
+      "label": "Side by side, face to face",
+      "fits": [
+        "penetration",
+        "hands",
+        "rub",
+        "mutual"
+      ],
+      "a": {
+        "pose": "lying down",
+        "facing": "toward"
+      },
+      "b": {
+        "pose": "lying down",
+        "facing": "toward"
+      },
+      "words": [
+        "facing each other on our sides",
+        "face to face on our sides"
+      ],
+      "narrate": "On their sides face to face, {b}’s top leg over {a}’s hip: tender, slow, lots of kissing and eye contact, hands everywhere."
+    },
+    {
+      "id": "pretzel",
+      "label": "Pretzel",
+      "fits": [
+        "penetration"
+      ],
+      "a": {
+        "pose": "kneeling",
+        "facing": "side-on"
+      },
+      "b": {
+        "pose": "lying down",
+        "facing": "side-on"
+      },
+      "words": [
+        "pretzel"
+      ],
+      "narrate": "{b} on one side, {a} kneeling and straddling {b}’s lower leg while holding the upper one against {a}’s side: a deep twisting angle, eye contact still possible."
+    },
+    {
+      "id": "standing-facing",
+      "label": "Standing, face to face",
+      "fits": [
+        "penetration",
+        "hands",
+        "rub"
+      ],
+      "a": {
+        "pose": "standing",
+        "facing": "toward"
+      },
+      "b": {
+        "pose": "standing",
+        "facing": "toward"
+      },
+      "words": [
+        "standing up face to face",
+        "standing sex",
+        "hitches her leg",
+        "hitch her leg",
+        "lifts her leg",
+        "lift her leg",
+        "leg around my hip"
+      ],
+      "narrate": "Standing face to face, one of {b}’s legs hooked around {a}’s hip: shallow, urgent, bodies pressed together, a wall or a counter to lean on helps."
+    },
+    {
+      "id": "lifted",
+      "label": "Lifted against the wall",
+      "fits": [
+        "penetration"
+      ],
+      "a": {
+        "pose": "standing",
+        "facing": "toward"
+      },
+      "b": {
+        "pose": "straddling",
+        "facing": "toward"
+      },
+      "words": [
+        "picks me up",
+        "pick her up",
+        "picks her up",
+        "pick him up",
+        "picks him up",
+        "lifts her up against",
+        "lifts me up against",
+        "legs around my waist",
+        "legs around his waist",
+        "legs around her waist"
+      ],
+      "narrate": "{a} holds {b} up, {b}’s legs around {a}’s waist and back against a wall: gravity does the work, {b} clings to {a}’s shoulders, raw and strenuous; it doesn’t last long before arms give out."
+    },
+    {
+      "id": "standing-from-behind",
+      "label": "Standing, from behind",
+      "fits": [
+        "penetration",
+        "hands"
+      ],
+      "a": {
+        "pose": "standing",
+        "facing": "toward"
+      },
+      "b": {
+        "pose": "standing",
+        "facing": "away"
+      },
+      "words": [
+        "standing from behind",
+        "from behind against the wall",
+        "pressed against the wall from behind",
+        "hands on the wall"
+      ],
+      "narrate": "{b} standing with hands on the wall (or a window, the shower tile), {a} behind: {a}’s hands on hips or wrapped around, {b} arching back to meet the thrusts; height differences matter here."
+    },
+    {
+      "id": "wheelbarrow",
+      "label": "Wheelbarrow",
+      "fits": [
+        "penetration"
+      ],
+      "a": {
+        "pose": "standing",
+        "facing": "toward"
+      },
+      "b": {
+        "pose": "leaning forward",
+        "facing": "away"
+      },
+      "words": [
+        "wheelbarrow"
+      ],
+      "narrate": "{b} on the hands with legs lifted and held around {a}’s waist, {a} standing behind: acrobatic, blood to the head, laughter likely; short-lived."
+    },
+    {
+      "id": "kneeling-oral",
+      "label": "Kneeling in front",
+      "fits": [
+        "oral",
+        "hands",
+        "breasts"
+      ],
+      "a": {
+        "pose": "kneeling",
+        "facing": "toward"
+      },
+      "b": {
+        "pose": "standing",
+        "facing": "toward"
+      },
+      "words": [
+        "on her knees",
+        "on his knees",
+        "on my knees",
+        "drops to her knees",
+        "drops to his knees",
+        "drop to my knees",
+        "drops to my knees",
+        "kneels in front of me",
+        "kneel in front of her",
+        "kneel in front of him",
+        "kneeling in front of"
+      ],
+      "narrate": "{a} on the knees, {b} standing (or seated) above: {b} looks down at {a}’s mouth and eyes, hands in {a}’s hair; {a} has hands free for thighs, ass, balls or a leg hooked over a shoulder."
+    },
+    {
+      "id": "between-legs",
+      "label": "Lying between the legs",
+      "fits": [
+        "oral",
+        "hands"
+      ],
+      "a": {
+        "pose": "lying down",
+        "facing": "toward"
+      },
+      "b": {
+        "pose": "lying down",
+        "facing": "toward"
+      },
+      "words": [
+        "between her legs",
+        "between his legs",
+        "between my legs",
+        "head between her thighs",
+        "head between my thighs"
+      ],
+      "narrate": "{b} on the back with legs open, {a} lying on the stomach between them: unhurried, {a}’s arms under and around {b}’s thighs holding {b} in place, {b}’s hands in {a}’s hair."
+    },
+    {
+      "id": "kneeling-between",
+      "label": "Kneeling between the legs",
+      "fits": [
+        "oral",
+        "hands",
+        "breasts"
+      ],
+      "a": {
+        "pose": "kneeling",
+        "facing": "toward"
+      },
+      "b": {
+        "pose": "seated",
+        "facing": "toward"
+      },
+      "words": [
+        "kneels between my legs",
+        "kneel between her legs",
+        "kneel between his legs",
+        "kneeling between her legs",
+        "kneeling between his legs",
+        "kneeling between my legs"
+      ],
+      "narrate": "{b} sits on the edge (bed, couch, chair) with legs spread, {a} kneeling on the floor between them: eye level with {b}’s crotch, {b} leaning back to watch."
+    },
+    {
+      "id": "facesitting",
+      "label": "Sitting on the face",
+      "fits": [
+        "oral"
+      ],
+      "a": {
+        "pose": "lying down",
+        "facing": "toward"
+      },
+      "b": {
+        "pose": "straddling",
+        "facing": "toward"
+      },
+      "words": [
+        "sits on my face",
+        "sit on my face",
+        "sitting on my face",
+        "sits on her face",
+        "sits on his face",
+        "facesitting",
+        "face sitting",
+        "rides my face",
+        "riding my face",
+        "ride my face",
+        "rides her face",
+        "rides his face"
+      ],
+      "narrate": "{b} kneels astride {a}’s face and lowers down, gripping the headboard or {a}’s hair: {b} controls the pressure and grinds, {a} below with hands on {b}’s thighs or ass, smothered and eager."
+    },
+    {
+      "id": "reverse-facesitting",
+      "label": "Sitting on the face, facing away",
+      "fits": [
+        "oral"
+      ],
+      "a": {
+        "pose": "lying down"
+      },
+      "b": {
+        "pose": "straddling",
+        "facing": "away"
+      },
+      "words": [
+        "reverse facesitting",
+        "sits on my face facing"
+      ],
+      "narrate": "{b} astride {a}’s face facing {a}’s feet: free to lean forward over {a}’s body (and toward {a}’s crotch); {a} sees and holds {b}’s ass."
+    },
+    {
+      "id": "sixty-nine-top",
+      "label": "Sixty-nine, one on top",
+      "fits": [
+        "mutual"
+      ],
+      "a": {
+        "pose": "lying down",
+        "facing": "toward"
+      },
+      "b": {
+        "pose": "straddling",
+        "facing": "toward"
+      },
+      "words": [
+        "69 on top"
+      ],
+      "narrate": "One on the back, the other on top head to toe, mouths on each other: the one on top controls the depth on both ends."
+    },
+    {
+      "id": "sixty-nine-side",
+      "label": "Sixty-nine on the side",
+      "fits": [
+        "mutual"
+      ],
+      "a": {
+        "pose": "lying down",
+        "facing": "toward"
+      },
+      "b": {
+        "pose": "lying down",
+        "facing": "toward"
+      },
+      "words": [
+        "69 on our sides",
+        "sixty-nine on our sides"
+      ],
+      "narrate": "Both on their sides head to toe, each using the other’s thigh as a pillow: relaxed, nobody bearing weight, easy to keep going."
+    },
+    {
+      "id": "head-off-bed",
+      "label": "Head over the edge",
+      "fits": [
+        "oral"
+      ],
+      "a": {
+        "pose": "lying down",
+        "facing": "toward"
+      },
+      "b": {
+        "pose": "standing",
+        "facing": "toward"
+      },
+      "words": [
+        "head off the edge",
+        "head hanging off",
+        "hanging off the edge of the bed",
+        "head over the edge"
+      ],
+      "narrate": "{a} on the back with the head hanging off the edge, {b} standing over: the throat in a straight line, deep, {b} sees {a}’s throat and body stretched out; a hand on {b}’s thigh to signal."
+    },
+    {
+      "id": "straddling-chest",
+      "label": "Straddling the chest",
+      "fits": [
+        "breasts",
+        "hands"
+      ],
+      "a": {
+        "pose": "lying down",
+        "facing": "toward"
+      },
+      "b": {
+        "pose": "straddling",
+        "facing": "toward"
+      },
+      "words": [
+        "straddles my chest",
+        "straddling my chest",
+        "straddles her chest",
+        "straddling her chest",
+        "straddle her chest"
+      ],
+      "narrate": "{b} kneels astride {a}’s chest, {a} lying below: {a} pushes the tits together around {b}’s cock or works it by hand, looking up the length of {b}’s body."
+    },
+    {
+      "id": "sitting-behind",
+      "label": "Sitting behind, reaching around",
+      "fits": [
+        "hands"
+      ],
+      "a": {
+        "pose": "seated",
+        "facing": "toward"
+      },
+      "b": {
+        "pose": "seated",
+        "facing": "away"
+      },
+      "words": [
+        "reaches around",
+        "reach around",
+        "reaching around",
+        "sitting between my legs with her back",
+        "sitting between my legs with his back"
+      ],
+      "narrate": "{b} sits between {a}’s legs leaning back against {a}’s chest, {a}’s arms around: one hand working between {b}’s legs, the other on the chest or throat, mouth at the ear."
+    },
+    {
+      "id": "side-by-side",
+      "label": "Lying side by side",
+      "fits": [
+        "hands",
+        "mutual",
+        "watch"
+      ],
+      "a": {
+        "pose": "lying down",
+        "facing": "side-on"
+      },
+      "b": {
+        "pose": "lying down",
+        "facing": "side-on"
+      },
+      "words": [
+        "lying next to each other",
+        "side by side on the bed"
+      ],
+      "narrate": "Lying next to each other on their backs or sides: hands reaching across, or each on themselves, faces turned in to watch."
+    },
+    {
+      "id": "scissored-legs",
+      "label": "Legs scissored",
+      "fits": [
+        "rub"
+      ],
+      "a": {
+        "pose": "lying down",
+        "facing": "side-on"
+      },
+      "b": {
+        "pose": "lying down",
+        "facing": "side-on"
+      },
+      "words": [
+        "legs scissored",
+        "legs interlocked",
+        "interlock our legs",
+        "scissor our legs"
+      ],
+      "narrate": "Facing each other with legs interlocked like scissors, crotches pressed together, both leaning back on their hands or holding each other’s thighs to grind."
+    },
+    {
+      "id": "watching-from-across",
+      "label": "Watching from across the room",
+      "fits": [
+        "watch"
+      ],
+      "a": {
+        "pose": "seated",
+        "facing": "toward"
+      },
+      "b": {
+        "pose": "seated",
+        "facing": "toward"
+      },
+      "words": [
+        "from across the room",
+        "watches from the chair",
+        "watch from the chair"
+      ],
+      "narrate": "{a} on show, {b} watching from a chair or across the bed: distance makes it a performance; looks, instructions and want carry the scene."
+    }
+  ],
+  "mods": [
+    {
+      "id": "strap-on",
+      "label": "Strap-on",
+      "gives": "penis",
+      "words": [
+        "strap-on",
+        "strapon",
+        "strap on",
+        "harness"
+      ],
+      "narrate": "The strap-on: the harness straps at the hips, the shaft’s weight and give, lube on it, and the base pressing on the wearer."
+    },
+    {
+      "id": "bed",
+      "label": "On the bed",
+      "words": [
+        "on the bed",
+        "onto the bed",
+        "in bed"
+      ],
+      "narrate": "The bed: the mattress giving and creaking, sheets twisting and getting wet."
+    },
+    {
+      "id": "couch",
+      "label": "On the couch",
+      "words": [
+        "on the couch",
+        "onto the couch",
+        "on the sofa",
+        "onto the sofa"
+      ],
+      "narrate": "The couch: cushions sliding and sinking, limited room, knees braced on the back or the arm."
+    },
+    {
+      "id": "couch-arm",
+      "label": "Over the couch arm",
+      "words": [
+        "over the arm of the couch",
+        "over the couch arm",
+        "over the arm of the sofa"
+      ],
+      "narrate": "Bent over the couch arm: it props the hips up and the feet just reach the floor."
+    },
+    {
+      "id": "chair",
+      "label": "In a chair",
+      "words": [
+        "in the chair",
+        "on the chair",
+        "in a chair"
+      ],
+      "narrate": "The chair: armrests in the way or used for grip, the legs scraping, someone’s feet on the floor for leverage."
+    },
+    {
+      "id": "table",
+      "label": "On a table",
+      "words": [
+        "on the table",
+        "onto the table",
+        "on the kitchen table",
+        "on the desk",
+        "onto the desk"
+      ],
+      "narrate": "The table or desk: hard edge at the hips, things pushed aside or knocked over, the right height to stand and thrust."
+    },
+    {
+      "id": "counter",
+      "label": "On the counter",
+      "words": [
+        "on the counter",
+        "onto the counter",
+        "kitchen counter",
+        "bathroom counter"
+      ],
+      "narrate": "The counter: cold stone or laminate under skin, the right height, cabinets thumping."
+    },
+    {
+      "id": "wall",
+      "label": "Against a wall",
+      "words": [
+        "against the wall",
+        "up against the wall",
+        "into the wall",
+        "against the door"
+      ],
+      "narrate": "The wall or door: cool and hard at the back or chest, nothing to grab, thuds others could hear."
+    },
+    {
+      "id": "floor",
+      "label": "On the floor",
+      "words": [
+        "on the floor",
+        "onto the floor",
+        "on the carpet",
+        "on the rug"
+      ],
+      "narrate": "The floor: carpet burn or cold tile, knees and elbows taking it, no edge to fall off."
+    },
+    {
+      "id": "shower",
+      "label": "In the shower",
+      "words": [
+        "in the shower",
+        "into the shower"
+      ],
+      "narrate": "The shower: water running over both, slippery footing, steam, hands on tile; water washes away wetness, so lube or spit matters."
+    },
+    {
+      "id": "bath",
+      "label": "In the bath",
+      "words": [
+        "in the bath",
+        "in the tub",
+        "in the hot tub"
+      ],
+      "narrate": "In the water: buoyancy, splashing over the edge, the water slowing movement."
+    },
+    {
+      "id": "car",
+      "label": "In a car",
+      "words": [
+        "in the car",
+        "in the back seat",
+        "backseat",
+        "front seat"
+      ],
+      "narrate": "The car: cramped, steering wheel and headrests in the way, windows fogging, the worry of being seen."
+    },
+    {
+      "id": "mirror",
+      "label": "In front of a mirror",
+      "words": [
+        "in front of the mirror",
+        "in the mirror"
+      ],
+      "narrate": "A mirror: they can watch themselves, faces and bodies from a second angle."
+    },
+    {
+      "id": "window",
+      "label": "Against a window",
+      "words": [
+        "against the window",
+        "against the glass"
+      ],
+      "narrate": "The window: cold glass, the city or street beyond, the chance of someone looking up."
+    },
+    {
+      "id": "pillow",
+      "label": "Pillow under the hips",
+      "words": [
+        "pillow under her hips",
+        "pillow under his hips",
+        "pillow under my hips",
+        "pillow under her ass",
+        "pillow under my ass"
+      ],
+      "narrate": "A pillow under the hips tilts them up: deeper, better angle, the pillow getting wet."
+    },
+    {
+      "id": "pinned",
+      "label": "Wrists pinned",
+      "words": [
+        "pins her wrists",
+        "pins his wrists",
+        "pin her wrists",
+        "pin his wrists",
+        "pins my wrists",
+        "wrists pinned",
+        "hands pinned above"
+      ],
+      "narrate": "Wrists pinned: one held down by the other’s hands, unable to touch, only to take it and squirm."
+    },
+    {
+      "id": "lube",
+      "label": "Lube",
+      "words": [
+        "lube",
+        "lubricant"
+      ],
+      "narrate": "Lube: the cold squirt, warming on skin, the slick sounds and easy glide."
+    },
+    {
+      "id": "condom",
+      "label": "Condom",
+      "words": [
+        "condom",
+        "rubber"
+      ],
+      "narrate": "A condom: the tear of the wrapper, rolling it on, the slightly different feel."
+    },
+    {
+      "id": "blindfold",
+      "label": "Blindfold",
+      "words": [
+        "blindfold",
+        "blindfolded"
+      ],
+      "narrate": "Blindfolded: no sight, every touch a surprise, sound and anticipation heightened."
+    }
+  ],
   "promptNotes": "",
-  "extractionNotes": "Intimate scenes: keep the tracking close, because the narration follows it. Record each new kind of contact (contact.set with kind oral or intercourse, hand-penis, hand-breast, kiss and so on) and each new position (pos.set). Raise arousal as it builds (meter.set). When someone comes, send fluid.release for each person with a fluid profile, with where it lands; record lasting marks (mark.add) such as grip marks or hickeys."
+  "extractionNotes": "Intimate scenes: keep the tracking close, because the narration follows it. Record each new kind of contact (contact.set with kind oral or intercourse, hand-penis, hand-breast, kiss and so on) and each new position (pos.set; act.set below sets both for sex acts). Raise arousal as it builds (meter.set). When someone comes, send fluid.release for each person with a fluid profile, with where it lands; record lasting marks (mark.add) such as grip marks or hickeys."
 }

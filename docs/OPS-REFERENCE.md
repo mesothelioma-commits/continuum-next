@@ -1,6 +1,6 @@
 # Operation reference
 
-Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.67.1). Do not edit by hand: change the code or its doc comments and regenerate.
+Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.68.0). Do not edit by hand: change the code or its doc comments and regenerate.
 
 Every change to the story state is an **op**: a JSON object with an `"op"` name and fields. Campaigns, packs, buttons, hand edits and the AI tracker all send ops, and `applyOp` in `src/state/ops.js` validates each one before it changes anything. See [ARCHITECTURE.md](ARCHITECTURE.md) for how ops flow, and [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) for worked examples of most of them.
 
@@ -9,7 +9,7 @@ Columns:
 - **AI may send**: whether the tracking model may propose it. Ops marked "no" are for campaigns, packs, buttons and hand edits only; the tracker's proposals of them are refused.
 - **Guide**: whether [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) has an example.
 
-175 ops in 24 modules; 126 may be sent by the AI tracker.
+178 ops in 25 modules; 128 may be sent by the AI tracker.
 
 ## `src/state/ops.js`
 
@@ -221,6 +221,14 @@ Columns:
 | `wear.set` | `item`, `open`, `sheer`, `covers` | yes | yes |  |
 | `wear.off` | `who`, `keep` | yes | — | Someone takes off everything (a shower, bed). keep: words for what stays on (earrings, piercing jewelry). |
 | `light.set` | `place`, `light` | yes | yes |  |
+
+## `src/state/acts.js`
+
+| Op | Fields | AI may send | Guide | What it does |
+|---|---|---|---|---|
+| `act.set` | `a`, `b`, `spec`, `minutes` | yes | — | { a, b, act, position?, mods?, minutes?, spec } — a: the one penetrating, using the mouth or the hands; b: the one receiving. If the bodies only fit the other way round, the roles swap. |
+| `act.end` | `a`, `b` | yes | — | { a, b? } — they stop (b left out: everything a is doing with anyone). |
+| `anatomy.set` | `who`, `has` | no | — | { who, has: ['penis' \| 'vulva' \| 'breasts', …] \| null } — what someone's body has (null: read it from the story). |
 
 ## `src/state/life.js`
 

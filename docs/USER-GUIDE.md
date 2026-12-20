@@ -34,7 +34,7 @@ Everything shown can be edited by hand. Every hand edit is recorded on the lates
 |---|---|
 | **Scene** | Time, weather, where the scene is, who is present, the scene summary, open threads. Move the clock, change the scene. |
 | **People** | Each character: where they are, appearance, posture and position, clothing by body zone, what they know and believe, voice sheet. |
-| **Body** | Measurements turned into physical facts, contact between people, marks, cycles, traits, and fluids where a story uses them. |
+| **Body** | Measurements turned into physical facts, contact between people, marks, cycles, traits, and fluids where a story uses them. With a narration pack that has a catalog: what two people are doing ("Doing: … Blowjob, Kneeling in front; On the couch"), a form to set or end it by hand (positions that don't fit the act are greyed out), and each person's anatomy (read from the story or set by hand). |
 | **Items** | Every tracked object: who holds or wears it, where it is, its gear readings and worn parts. Fix, refill and service gear here. |
 | **Places** | Places and how they nest (room in house in town), opening hours, the map and travel times. |
 | **Stats & money** | Meters (energy, hunger, soreness…), skills, accounts, debts, bills, prices, jobs and shifts. |
@@ -45,7 +45,7 @@ Everything shown can be edited by hand. Every hand edit is recorded on the lates
 | **City** | The world's residents, businesses, the city calendar and local news, and changes shared by other stories in the same world. |
 | **Picture** | The Scene Director: builds an image prompt from the state for SillyTavern's Image Generation. |
 | **Style** | Reply style presets and a measurement of your recent replies (length, dialogue share). |
-| **Packs** | Narration packs for this chat: switch each on or off and set its options (tone, pace, modules, your own lines…); the next reply follows. Shows where an intimate scene stands (flirting, foreplay, sex, close, climax, afterglow) and lets you add packs from the library. Adult packs start off and ask once before they go on. |
+| **Packs** | Narration packs for this chat: switch each on or off and set its options (tone, pace, modules, your own lines…); the next reply follows. Shows where an intimate scene stands (flirting, foreplay, sex, close, climax, afterglow) and lets you add packs from the library. Adult packs start off and ask once before they go on. A pack with a catalog lists its acts, positions and places with how each is written. |
 | **Review** | Changes the tracker proposed that failed a check, each with the reason. **Accept** (after fixing), or **Dismiss**. |
 | **Health** | Checks that catch slow problems in long chats: summaries falling behind, recent facts cut from the prompt, prompt size, untracked replies, refused time jumps, a clock behind the story, Review piling up, replies shrinking, voice drift, slow rebuilds. Most come with a fix button. |
 | **Prompt** | The exact text sent to the story model, and the tracker's last prompt and raw answer. The first place to look when something seems off. |

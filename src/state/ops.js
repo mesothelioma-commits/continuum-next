@@ -29,6 +29,7 @@ import { CALENDAR_MODEL_OPS, CALENDAR_OPS } from './calendar.js';
 import { CITYLIFE_OPS, runCityLife } from './citylife.js';
 import { FLUID_MODEL_OPS, FLUID_OPS } from './fluids.js';
 import { VOICE_OPS } from './voice.js';
+import { ACT_MODEL_OPS, ACT_OPS } from './acts.js';
 import { ageGear, bindGearOps, GEAR_MODEL_OPS, GEAR_OPS, TASK_OPS } from './gear.js';
 
 const MAX_TEXT = 2000;
@@ -770,6 +771,7 @@ export const MODEL_OPS = new Set([
     ...PRODUCTION_MODEL_OPS,
     ...BODY_MODEL_OPS,
     ...PHYSICAL_MODEL_OPS,
+    ...ACT_MODEL_OPS,
     ...LIFE_MODEL_OPS,
     ...KNOWLEDGE_MODEL_OPS,
     ...BOND_MODEL_OPS,
@@ -793,6 +795,7 @@ Object.assign(OPS, KNOWLEDGE_OPS, BOND_OPS, MARKETING_OPS, UPKEEP_OPS, GAME_OPS,
 bindGearOps(OPS);
 for (const [k, fn] of Object.entries(SERVICE_OPS)) OPS[k] = (s, op, ctx) => fn(s, op, ctx, { OPS });
 for (const [k, fn] of Object.entries(PHYSICAL_OPS)) OPS[k] = (s, op, ctx) => fn(s, op, ctx, { OPS });
+for (const [k, fn] of Object.entries(ACT_OPS)) OPS[k] = (s, op, ctx) => fn(s, op, ctx, { OPS });
 for (const [k, fn] of Object.entries(LIFE_OPS)) OPS[k] = (s, op, ctx) => fn(s, op, ctx, { OPS });
 for (const [k, fn] of Object.entries(MEDIA_OPS)) OPS[k] = (s, op, ctx) => fn(s, op, ctx, { OPS });
 Object.assign(OPS, ENCOUNTER_OPS);

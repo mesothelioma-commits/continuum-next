@@ -7,9 +7,9 @@ import { scriptNote } from './state/production.js';
 import { shootFocus } from './state/shoot.js';
 import { pageNote } from './state/fans.js';
 import { handoffText } from './handoff.js';
-import { anticipate, gazeAt, physicalLines, sceneFocus, sceneStage } from './state/physical.js';
+import { gazeAt, sceneFocus, sceneStage } from './state/physical.js';
 import { activeNotes } from './rules.js';
-import { packText } from './packs.js';
+import { packText, sceneNow } from './packs.js';
 import { renderPrompt } from './render.js';
 import { measureInjection } from './model.js';
 import { ctx, current, isActive, meta, settings, chatStyle, chatId } from './store.js';
@@ -51,12 +51,14 @@ export function buildInjection(chatOverride = null) {
     // Contact the player's newest message implies gets its physical notes in this very reply.
     const tail = chat.filter(x => !offStory(x)).slice(-2);
     const playerMsg = [...tail].reverse().find(x => x.is_user)?.mes ?? '';
-    const anticipated = anticipate(d.state, playerMsg);
+    // v0.68: and the act or position it starts or changes (from the switched-on packs' catalogs).
+    const now = sceneNow(d.state, m.packs, playerMsg);
+    const anticipated = now.extra;
     const latestText = chat.filter(x => !offStory(x)).slice(-1)[0]?.mes ?? '';
     const r = renderPrompt(d.state, { budget, recentText, latestText, chapters, anticipate: anticipated });
     let notes = m.campaign?.promptNotes ? `\n\n${m.campaign.promptNotes}` : '';
     // Narration packs switched on in this chat (v0.67), with what their options and the scene call for now.
-    const pk = packText(d.state, m.packs, { stage: m.packs ? sceneStage(d.state, physicalLines(d.state, { extra: anticipated }), { playerMsg, recent: tail.map(x => x.mes).join('\n') }) : null });
+    const pk = packText(d.state, m.packs, { act: now.act, stage: m.packs ? sceneStage(d.state, now.phys, { playerMsg, recent: tail.map(x => x.mes).join('\n') }) : null });
     const narration = [pk.promptNotes, ...pk.notes.map(n => `- ${n}`)].filter(Boolean).join('\n');
     if (narration) notes += `\n\n[Narration]\n${narration}`;
     // A chat continued from an earlier one: the handoff goes first until the first exchange is done.
@@ -73,8 +75,9 @@ export function buildStyle(chatOverride = null) {
     const pState = current(chatOverride)?.state;
     const pTail = chat.filter(x => !offStory(x)).slice(-2);
     const pMsg = [...pTail].reverse().find(x => x.is_user)?.mes ?? '';
-    const phys = pState ? physicalLines(pState, { extra: anticipate(pState, pMsg) }) : null;
-    const pk = pState && meta()?.packs ? packText(pState, meta().packs, { stage: sceneStage(pState, phys, { playerMsg: pMsg, recent: pTail.map(x => x.mes).join('\n') }) }) : null;
+    const now = pState ? sceneNow(pState, meta()?.packs, pMsg) : null;
+    const phys = now?.phys ?? null;
+    const pk = pState && meta()?.packs ? packText(pState, meta().packs, { act: now.act, stage: sceneStage(pState, phys, { playerMsg: pMsg, recent: pTail.map(x => x.mes).join('\n') }) }) : null;
     if (pk?.avoid.length) style = { ...style, avoid: [...new Set([...(style.avoid ?? []), ...pk.avoid])] };
     const replies = chat.filter(x => !x.is_user && !offStory(x)).slice(1).map(x => x.mes); // skip the greeting
     const state = current(chatOverride)?.state;

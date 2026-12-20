@@ -5,6 +5,7 @@ import * as store from '../store.js';
 import { library } from '../library.js';
 import { buildStyle } from '../inject.js';
 import { packOptions } from '../packs.js';
+import { catalogBlock } from './acts-ui.js';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const STAGE_TEXT = { flirting: 'Flirting', foreplay: 'Foreplay', sex: 'Sex', close: 'Close to coming', climax: 'Climax', afterglow: 'Afterglow' };
@@ -39,6 +40,7 @@ function card(id, e) {
         </div>
         ${p.describe ? `<div class="cn-small">${esc(p.describe)}</div>` : ''}
         ${e.on ? body : (p.options?.length ? '<div class="cn-small cn-muted">Switch it on to set its options.</div>' : '')}
+        ${catalogBlock(p)}
         ${e.from !== 'campaign' ? `<div class="cn-row"><button class="menu_button cn-btn" data-cn="pack-remove" data-id="${esc(id)}">Remove from this chat</button></div>` : ''}
       </div>`;
 }

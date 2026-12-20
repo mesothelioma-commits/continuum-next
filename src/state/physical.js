@@ -91,6 +91,8 @@ const contactKey = (a, b, kind) => `${[a, b].sort().join('+')}:${kind}`;
 
 export function expireContacts(s, to) {
     for (const [k, c] of Object.entries(s.contacts ?? {})) if (diffMinutes(c.until, to) >= 0) delete s.contacts[k];
+    // Acts (state/acts.js) run out the same way.
+    for (const [k, x] of Object.entries(s.acts ?? {})) if (diffMinutes(x.until, to) >= 0) delete s.acts[k];
 }
 
 // ---------- clothing coverage ----------
@@ -228,6 +230,10 @@ export function physicalPass(s) {
     for (const [k, c] of Object.entries(s.contacts ?? {})) {
         const A = s.characters[c.a], B = s.characters[c.b];
         if (!A || !B || !A.location || A.location !== B.location) delete s.contacts[k];
+    }
+    for (const [k, x] of Object.entries(s.acts ?? {})) {
+        const A = s.characters[x.a], B = s.characters[x.b];
+        if (!A || !B || !A.location || A.location !== B.location) delete s.acts[k];
     }
     for (const c of Object.values(s.characters)) {
         const p = c.position;
@@ -536,6 +542,9 @@ export function physicalLines(s, { extra = [] } = {}) {
     const live = Object.values(s.contacts ?? {}).filter(c => ids.has(c.a) && ids.has(c.b));
     const have = new Set(live.map(c => contactKey(c.a, c.b, c.kind)));
     for (const c of live) presence.push(`Touching: ${nm(s, c.a)} ${CONTACT_TEXT[c.kind] ?? c.kind} ${nm(s, c.b)}`);
+    // v0.68: the act and position they are in (state/acts.js), as recorded.
+    const acts = Object.values(s.acts ?? {}).filter(x => ids.has(x.a) && ids.has(x.b));
+    for (const x of acts) presence.push(`Doing: ${actLine(s, x)}`);
     const cand = [...live, ...extra.filter(c => ids.has(c.a) && ids.has(c.b) && !have.has(contactKey(c.a, c.b, c.kind))).map(c => ({ ...c, anticipated: true }))];
     for (const c of cand) {
         for (const line of contactNotes(s, c).filter(Boolean)) notes.push(c.anticipated ? `If this happens now: ${line}` : line);
@@ -584,7 +593,16 @@ export function physicalLines(s, { extra = [] } = {}) {
     // Amounts: what each person close to it would release now, and what just came out (from their profiles).
     const fluids = [...(intimate || heading ? fluidNotes(s, ids) : []), ...justReleased(s, ids)];
     return { presence, notes: [...new Set([...fluids, ...notes])].slice(0, 10), just, view: inViewLines(s), intimate: intimate || heading || fresh.length > 0, heading, aftermath: !intimate && !heading && fresh.length > 0, fresh,
-        kinds: [...new Set(cand.map(c => c.kind))], ids: [...ids], released: justReleased(s, ids).length > 0 };
+        kinds: [...new Set(cand.map(c => c.kind))], ids: [...ids], released: justReleased(s, ids).length > 0, acts };
+}
+
+// Who does what in each kind of act (state/acts.js FAMILIES; repeated here to keep imports one-way).
+const ROLE_WORDS = { penetration: ['penetrating', 'receiving'], oral: ['mouth', 'receiving'], hands: ['hands', 'receiving'], breasts: ['breasts', 'receiving'], watch: ['touching themselves', 'watching'] };
+/** "Sam (penetrating) and Robin (receiving): vaginal sex, reverse cowgirl; on the couch". */
+export function actLine(s, x) {
+    const r = ROLE_WORDS[x.family];
+    const who = r ? `${nm(s, x.a)} (${r[0]}) and ${nm(s, x.b)} (${r[1]})` : `${nm(s, x.a)} and ${nm(s, x.b)}`;
+    return `${who}: ${[x.label, x.position?.label].filter(Boolean).join(', ')}${x.mods?.length ? `; ${x.mods.map(m => m.label).join(', ')}` : ''}`;
 }
 
 export const STAGES = ['flirting', 'foreplay', 'sex', 'close', 'climax', 'afterglow'];
@@ -621,8 +639,10 @@ export function sceneStage(s, phys, { playerMsg = '', recent = '' } = {}) {
     // Masturbation, in the player's message or the reply before it, with someone's genitals bare or someone
     // clearly aroused (undressing is not always tracked): sex, for the stages. Talk about it alone is not.
     const self = (bare || present.some(id => arousal(id) >= 50)) && (SELF.test(playerMsg) || SELF.test(recent));
-    const sex = k.has('oral') || k.has('intercourse') || self;
-    const hands = k.has('hand-penis') || k.has('hand-breast');
+    // A recorded act says it outright: hands are foreplay, every other kind of act is sex.
+    const acts = phys.acts ?? [];
+    const sex = k.has('oral') || k.has('intercourse') || self || acts.some(x => x.family !== 'hands');
+    const hands = k.has('hand-penis') || k.has('hand-breast') || acts.some(x => x.family === 'hands');
     // Climax is the reply in which someone comes: the player's message makes it happen. (A release
     // the tracker has recorded was written in the reply before: the scene goes on from there.)
     const inBed = sex || hands || phys.heading;
@@ -891,6 +911,11 @@ export const PHYSICAL_OPS = {
         for (const [k, c] of Object.entries(s.contacts ?? {})) {
             const pair = (c.a === a || c.b === a) && (!b || c.a === b || c.b === b);
             if (pair && (!op.kind || c.kind === op.kind)) delete s.contacts[k];
+        }
+        // The act that contact belonged to is over too.
+        for (const [k, x] of Object.entries(s.acts ?? {})) {
+            const pair = (x.a === a || x.b === a) && (!b || x.a === b || x.b === b);
+            if (pair && (!op.kind || x.contact === op.kind)) delete s.acts[k];
         }
     },
     'wear.set'(s, op) {

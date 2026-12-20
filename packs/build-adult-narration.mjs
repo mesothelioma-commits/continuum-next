@@ -3,6 +3,7 @@
 // Stage notes go in the scene note after the player's message; tone and language go with the
 // story notes. Names no people or places, and assumes no one's anatomy or gender.
 import fs from 'fs';
+import { acts, mods, positions } from './adult-narration-catalog.mjs';
 
 const ch = (id, label) => ({ id, label });
 const IN_BED = ['foreplay', 'sex', 'close', 'climax'];
@@ -78,12 +79,15 @@ const rules = [
 
 const pack = {
     format: 'continuum-next/pack@1',
-    id: 'adult-narration', title: 'Intimate narration', version: '1.0.1', kind: 'narration', adult: true,
-    describe: 'Explicit, well-paced sex scenes in any campaign: tone, explicitness, pace and dirty talk to choose, guidance that follows the scene from flirting to afterglow, a ban on euphemisms, and modules to switch on (oral, anal, rougher sex, praise, degradation, being watched, fluids).',
+    id: 'adult-narration', title: 'Intimate narration', version: '1.1.0', kind: 'narration', adult: true,
+    describe: 'Explicit, well-paced sex scenes in any campaign: tone, explicitness, pace and dirty talk to choose, guidance that follows the scene from flirting to afterglow, a catalog of sex acts, positions and places that the tracker follows and the narration describes, a ban on euphemisms, and modules to switch on (oral, anal, rougher sex, praise, degradation, being watched, fluids).',
     options,
     rules,
+    acts,
+    positions,
+    mods,
     promptNotes: '',
-    extractionNotes: 'Intimate scenes: keep the tracking close, because the narration follows it. Record each new kind of contact (contact.set with kind oral or intercourse, hand-penis, hand-breast, kiss and so on) and each new position (pos.set). Raise arousal as it builds (meter.set). When someone comes, send fluid.release for each person with a fluid profile, with where it lands; record lasting marks (mark.add) such as grip marks or hickeys.',
+    extractionNotes: 'Intimate scenes: keep the tracking close, because the narration follows it. Record each new kind of contact (contact.set with kind oral or intercourse, hand-penis, hand-breast, kiss and so on) and each new position (pos.set; act.set below sets both for sex acts). Raise arousal as it builds (meter.set). When someone comes, send fluid.release for each person with a fluid profile, with where it lands; record lasting marks (mark.add) such as grip marks or hickeys.',
 };
 fs.writeFileSync(new URL('./adult-narration.pack.json', import.meta.url), JSON.stringify(pack, null, 2) + '\n');
-console.log(`adult-narration ${pack.version}: ${options.length} options, ${rules.length} rules`);
+console.log(`adult-narration ${pack.version}: ${options.length} options, ${rules.length} rules, ${acts.length} acts, ${positions.length} positions, ${mods.length} modifiers`);

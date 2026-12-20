@@ -1,6 +1,6 @@
 // Automatic tracking: after an AI reply, ask the same model for state changes.
 
-import { packText } from './packs.js';
+import { packText, resolveActs } from './packs.js';
 import { buildExtractionPrompt, morningSync, parseOps, partOfDaySync, screen, sendGuard, skipSync } from './extract.js';
 import { applyOp } from './state/ops.js';
 import { clone, messageKey, offStory } from './state/history.js';
@@ -93,8 +93,12 @@ export async function track(index, { force = false } = {}) {
             proposed = [];
             parseError = e.message;
         }
+        // v0.68: act.set names acts and positions in words; the switched-on packs' catalogs fill them in.
+        const acts = resolveActs(proposed, m.packs);
+        proposed = acts.ops;
         const screened = screen(proposed, { timeAlreadySet: timeSet, already, state: before });
         const dropped = screened.dropped;
+        if (acts.dropped.length) dropped.push({ op: { op: 'act.set', note: 'automatic correction' }, reason: `Not in the switched-on packs' catalog, left out of the act: ${acts.dropped.join(', ')}` });
         const guarded = sendGuard(screened.keep, msgs.map(x => x.mes));
         for (const n of guarded.notes) dropped.push({ op: { op: 'fans.draft', note: 'automatic correction' }, reason: n });
         const skip = skipSync(before, guarded.ops, userMsgs.map(x => x.mes).join('\n'), { timeAlreadySet: timeSet });

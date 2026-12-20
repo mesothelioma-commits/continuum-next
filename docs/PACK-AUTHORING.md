@@ -223,6 +223,32 @@ A narration pack (`"kind": "narration"`) adds nothing to the world. It only shap
 - **Where a chat gets it:** a campaign can carry it in `packs` (it is then listed in each of its chats, off unless the campaign's `packSettings` switches it on), or it can sit alone in the library (import the pack file), where any chat can add it.
 - A newer copy of a pack keeps each chat's on/off and option values; new options take their defaults.
 
+### Acts, positions and modifiers
+
+A narration pack can carry a catalog of sex acts, positions and modifiers (places and props). While the pack is on, the tracker records what two people are doing with `act.set`, naming entries by id, label or one of their `words`. The engine looks the names up in the catalog, checks that the bodies fit, and sets the contact and both people's poses. The reply's scene note then says, for example: "Right now: Sam (penetrating) and Robin (receiving): Vaginal sex, Cowgirl; On the couch." It adds each entry's `narrate` text after that.
+
+```json
+"acts": [
+  { "id": "blowjob", "label": "Blowjob", "family": "oral", "contact": "oral", "needs": { "b": ["penis"] },
+    "words": ["sucking off"], "narrate": "{a} works {b} with lips and tongue…", "when": { "option": { "oral": true } } }
+],
+"positions": [
+  { "id": "reverse-cowgirl", "label": "Reverse cowgirl", "fits": ["penetration"],
+    "a": { "pose": "lying down" }, "b": { "pose": "straddling", "facing": "away" },
+    "narrate": "{b} faces {a}'s feet; {a} sees {b}'s back and ass and where they are joined; {b} sets the pace." }
+],
+"mods": [ { "id": "strap-on", "label": "Strap-on", "gives": "penis" }, { "id": "couch", "label": "On the couch" } ]
+```
+
+- **Roles:** `a` is the one penetrating (with a strap-on too), using the mouth or using the hands; `b` receives. Roles follow bodies, not genders. In `rub` and `watch` acts, both are equal.
+- **`family`** is one of `penetration`, `oral`, `hands`, `rub`, `breasts`, `mutual` (both do the same to each other: sixty-nine, mutual masturbation) or `watch` (a touches themselves, b watches). A position's `fits` lists the families it works for; the tracker's position is dropped when it does not fit the act. Stages: an act of the `hands` family is foreplay, and every other family is sex.
+- **`contact`** is the engine contact kind the act sets (`intercourse`, `oral`, `hand-penis`, `touch`, …), so fluids, touch and undressing work as before.
+- **`needs`** lists the parts each role must have: `penis`, `vulva` or `breasts`. What a body has comes from `anatomy.set`, else from body measurements (penis sizes, bust) and body facts. A part counts as missing only when anatomy was set by hand, or when the other kind of genitals is known; knowing someone has breasts says nothing about the rest, and when nothing is known, nothing is refused. When only the other way round fits, the roles swap. A modifier with `"gives": "penis"` does for role `a`.
+- **Positions** set each role's `pose` and `facing` (the same values as `pos.set`), with the two touching.
+- **`narrate`** (up to 800 characters) may use `{a}` and `{b}` for first names, and `{{opt.<id>}}`. An entry's `when` (pack options) decides whether its narration is sent; the act is still recorded either way.
+- **The player's message:** an act, position or modifier it names (by id, label or `words`; the longest phrase wins) shapes the reply that answers it: "Now (the player's message): …". A position alone goes on with the act they are in. Questions, negated phrases, a modifier alone, and a position while nothing intimate is going on (no kiss or sexual contact, nobody at arousal 50+) count for nothing. So give `words` that only mean sex ("rides me", not "ride").
+- The tracker is told the catalog's ids. An `act.set` stores the entries it used, so replays need no pack. An act that no switched-on pack has is refused.
+
 ## Testing a pack
 
 Write a test with a tiny made-up campaign (never real story content). The included `tests/kitchen.test.js` and `tests/fitness.test.js` are good templates:

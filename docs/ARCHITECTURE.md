@@ -204,6 +204,7 @@ They never decide outcomes; they only put decided things into words.
 | `gear.js` | Gear profiles, parts, stats and drift, skills and rust, skilled jobs, timers, travel |
 | `life.js` | Opening hours, bills, deliveries, texts, habits and routine cues |
 | `physical.js` | Measurements, positions, contact, coverage, sight, light |
+| `acts.js` | Sex acts and positions from narration packs' catalogs: act.set, act.end, anatomy |
 | `knowledge.js` | Beliefs, outdated facts, last seen |
 | `bonds.js` | Relationship status track, firsts, drives |
 | `body.js` | Marks, cycles, traits, macros |
