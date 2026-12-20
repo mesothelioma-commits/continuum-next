@@ -1,0 +1,136 @@
+// v0.67 step 2: scene stages, and narration packs shaping the sex-scene note, length and banned words.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { applyOp } from '../src/state/ops.js';
+import { emptyState } from '../src/state/model.js';
+import { physicalLines, sceneFocus, sceneStage } from '../src/state/physical.js';
+import { PACK_FORMAT, checkPack, packText } from '../src/packs.js';
+
+const U = { src: 'user', limits: { maxAdvanceMinutes: 1e9 } };
+function bed() {
+    const s = emptyState();
+    s.clock.now = '2026-10-05T23:00:00';
+    const go = op => { const r = applyOp(s, op, U); assert.ok(r.ok, `${op.op}: ${r.reason}`); };
+    go({ op: 'place.add', name: 'Bedroom', kind: 'room' });
+    go({ op: 'meter.define', id: 'arousal', name: 'Arousal', private: true, bands: [{ atLeast: 0, text: '' }] });
+    go({ op: 'char.add', name: 'Robin Hale', location: 'Bedroom' });
+    go({ op: 'char.add', name: 'Sam Carter', player: true, location: 'Bedroom' });
+    go({ op: 'scene.set', location: 'Bedroom' });
+    go({ op: 'fluid.set', who: 'Sam Carter', kind: 'semen', label: 'semen', verb: 'comes', typical: 10, low: 7, high: 15, recoverHours: 24, dryHours: 1.5 });
+    return { s, go };
+}
+const stage = (s, extra = [], playerMsg = '') => sceneStage(s, physicalLines(s, { extra }), { playerMsg });
+
+test('the stage follows the scene: nothing, flirting, foreplay, sex, close, climax, afterglow', () => {
+    const { s, go } = bed();
+    assert.equal(stage(s), null);
+    go({ op: 'contact.set', a: 'Sam', b: 'Robin', kind: 'kiss' });
+    assert.equal(stage(s), 'flirting');
+    go({ op: 'contact.set', a: 'Sam', b: 'Robin', kind: 'hand-breast' });
+    assert.equal(stage(s), 'foreplay');
+    assert.equal(stage(s, [{ a: 'sam-carter', b: 'robin-hale', kind: 'intercourse' }]), 'sex', 'what the player\u2019s message implies counts now');
+    go({ op: 'contact.set', a: 'Sam', b: 'Robin', kind: 'intercourse' });
+    assert.equal(stage(s), 'sex');
+    go({ op: 'meter.set', owner: 'Sam', meter: 'arousal', value: 95 });
+    assert.equal(stage(s), 'close');
+    assert.equal(stage(s, [], 'I can\u2019t hold it, I\u2019m going to cum'), 'climax', 'the player\u2019s message makes it happen');
+    go({ op: 'meter.set', owner: 'Sam', meter: 'arousal', value: 60 });
+    assert.equal(stage(s, [], 'I\u2019m so close'), 'close');
+    assert.equal(stage(s, [], 'I don\u2019t always finish'), 'sex', 'negated');
+    assert.equal(stage(s, [], 'come on, roll over'), 'sex', 'not an orgasm');
+    go({ op: 'fluid.release', who: 'Sam Carter', kind: 'semen', on: 'Robin Hale', where: 'stomach' });
+    assert.equal(stage(s), 'sex', 'a recorded release was the reply before; the scene goes on');
+    go({ op: 'clock.advance', minutes: 20 });
+    go({ op: 'meter.set', owner: 'Sam', meter: 'arousal', value: 10 });
+    s.contacts = {};
+    s.fluidLog = [];
+    go({ op: 'mark.add', on: 'Robin Hale', what: 'semen', where: 'stomach' });
+    assert.equal(stage(s), 'afterglow');
+});
+
+test('a pee leak is not a climax, and fresh marks while still worked up are a pause, not the afterglow', () => {
+    const { s, go } = bed();
+    go({ op: 'fluid.set', who: 'Robin Hale', kind: 'pee', label: 'pee', verb: 'leaks', typical: 5, low: 2, high: 10, dryHours: 1 });
+    go({ op: 'contact.set', a: 'Sam', b: 'Robin', kind: 'intercourse' });
+    go({ op: 'fluid.release', who: 'Robin Hale', kind: 'pee', on: 'Bedroom' });
+    assert.equal(stage(s), 'sex');
+    s.contacts = {};
+    go({ op: 'meter.set', owner: 'Robin', meter: 'arousal', value: 80 });
+    go({ op: 'mark.add', on: 'Robin Hale', what: 'her juices', where: 'inner thighs' });
+    assert.equal(stage(s), 'foreplay');
+    go({ op: 'fluid.release', who: 'Sam Carter', kind: 'semen', on: 'Robin Hale', where: 'stomach' });
+    go({ op: 'clock.advance', minutes: 30 });
+    assert.equal(stage(s), 'foreplay', 'someone came, but Robin is still worked up: another round');
+    go({ op: 'fluid.set', who: 'Robin Hale', kind: 'squirt', label: 'squirt', verb: 'squirts', typical: 30, low: 10, high: 60, dryHours: 2 });
+    go({ op: 'fluid.release', who: 'Robin Hale', kind: 'squirt', on: 'Bedroom' });
+    assert.equal(stage(s), 'afterglow', 'both came: their arousal no longer counts, contact is over');
+});
+
+const pack = {
+    format: PACK_FORMAT, id: 'heat', title: 'Heat', version: '1.0.0', kind: 'narration', adult: true,
+    options: [
+        { id: 'pace', label: 'Pace', kind: 'choice', default: 'slow', choices: [{ id: 'slow', label: 'Slow burn' }, { id: 'fast', label: 'Fast' }] },
+        { id: 'banned', label: 'Extra banned words', kind: 'text', default: 'her core, his length' },
+    ],
+    rules: [
+        { id: 'flirt', when: { stage: 'flirting' }, place: 'scene', note: 'Let the tension build; no one undresses yet.' },
+        { id: 'sexy', when: { stage: ['sex', 'close'] }, place: 'scene', note: 'Name every body part plainly.', replaceIntimate: true },
+        { id: 'slow', when: { all: [{ stage: ['foreplay', 'sex'] }, { option: { pace: 'slow' } }] }, place: 'scene', note: 'One beat this reply; do not rush to the finish.', words: 450 },
+        { id: 'words', when: { all: [] }, avoid: ['the wet of her', '{{opt.banned}}'] },
+        { id: 'tone', when: { all: [] }, note: 'Frank, physical narration.' },
+    ],
+};
+
+test('stage-keyed pack rules: scene lines, the default sex line replaced, a longer minimum, banned phrases', () => {
+    assert.deepEqual(checkPack(pack), []);
+    const { s, go } = bed();
+    const chat = { heat: { on: true, options: {}, pack } };
+    go({ op: 'contact.set', a: 'Sam', b: 'Robin', kind: 'intercourse' });
+    const pk = packText(s, chat, { stage: stage(s) });
+    assert.equal(pk.stage, 'sex');
+    assert.deepEqual(pk.scene, { lines: ['Name every body part plainly.', 'One beat this reply; do not rush to the finish.'], replaceIntimate: true, words: 450 });
+    assert.deepEqual(pk.notes, ['Frank, physical narration.']);
+    assert.deepEqual(pk.avoid, ['the wet of her', 'her core', 'his length']);
+    const f = sceneFocus(s, physicalLines(s), { style: { enabled: true, max: 350 }, pack: pk.scene });
+    assert.doesNotMatch(f, /Write the bodies concretely/);
+    assert.match(f, /Name every body part plainly\.\nOne beat this reply/);
+    assert.match(f, /at least 450 words/);
+    const fast = packText(s, { heat: { on: true, options: { pace: 'fast' }, pack } }, { stage: 'sex' });
+    assert.equal(fast.scene.words, 0);
+    assert.equal(packText(s, chat, { stage: null }).scene.lines.length, 0, 'no stage, no stage notes');
+});
+
+test('a pack\u2019s flirting note stands on its own scene note, without a length of its own', () => {
+    const { s, go } = bed();
+    go({ op: 'contact.set', a: 'Sam', b: 'Robin', kind: 'kiss' });
+    const pk = packText(s, { heat: { on: true, options: {}, pack } }, { stage: stage(s) });
+    const f = sceneFocus(s, physicalLines(s), { style: { enabled: true, max: 350 }, pack: pk.scene });
+    assert.equal(f, '[This scene]\nLet the tension build; no one undresses yet.');
+});
+
+test('the new rule fields are checked', () => {
+    const bad = checkPack({ ...pack, rules: [{ id: 'x', when: { stage: 'orgy' }, place: 'end', avoid: 'x', words: 5, replaceIntimate: 'yes' }] });
+    for (const re of [/stage "orgy"/, /place must be/, /avoid must be a list/, /words must be a whole number/, /replaceIntimate must be/]) assert.ok(bad.some(e => re.test(e)), re);
+    assert.match(checkPack({ ...pack, rules: [{ id: 'y', when: { all: [] } }] }).join(), /needs a note, avoid/);
+});
+
+test('in a chat, a switched-on pack reaches the reply notes: banned phrases, scene lines, the usual length kept while flirting', async () => {
+    const { s, go } = bed();
+    go({ op: 'contact.set', a: 'Sam', b: 'Robin', kind: 'kiss' });
+    const md = {};
+    const chat = [{ is_user: false, mes: 'Hi.' }, { is_user: true, mes: 'I kiss Robin.' }];
+    globalThis.SillyTavern = { getContext: () => ({ chatMetadata: md, chat, name1: 'Sam Carter', extensionSettings: {}, saveSettingsDebounced() {}, saveMetadata: async () => {}, getCurrentChatId: () => 'st' }) };
+    const store = await import('../src/store.js');
+    const { buildStyle, buildInjection } = await import('../src/inject.js');
+    await store.enable({ base: s, campaign: { id: 'x', title: 'X', version: '1.0.0', style: { preset: 'Balanced' } }, packs: { heat: { on: true, adultOk: true, options: {}, pack } } });
+    const b = buildStyle();
+    assert.equal(b.stage, 'flirting');
+    assert.match(b.text, /Let the tension build/);
+    assert.match(b.closing, /Length: about/);
+    assert.match(b.upper, /the wet of her/);
+    assert.match(buildInjection().text, /\[Narration\]\n- Frank, physical narration\./);
+    await store.setChatPack('heat', { on: false });
+    const off = buildStyle();
+    assert.doesNotMatch(off.text + off.upper, /tension build|the wet of her/);
+    assert.doesNotMatch(buildInjection().text, /\[Narration\]/);
+});

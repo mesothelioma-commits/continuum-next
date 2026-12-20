@@ -8,7 +8,7 @@ import { residentIndex } from './state/residents.js';
 import { serviceIndex } from './state/services.js';
 import { calendarIndex } from './state/calendar.js';
 import { addMinutes, diffMinutes, formatLong } from './clock.js';
-import { MODEL_OPS, factLive } from './state/ops.js';
+import { MODEL_OPS, clockTarget, factLive } from './state/ops.js';
 import { sigWords } from './state/words.js';
 import { statusText } from './state/bonds.js';
 import { fanStateLine } from './state/fans.js';
@@ -18,6 +18,7 @@ import { shootTrackerLine } from './state/shoot.js';
 
 const OP_GUIDE = `Allowed operations (use names or ids exactly as listed in STATE):
 {"op":"clock.advance","minutes":N}                       in-story minutes that passed during these messages
+{"op":"clock.set","time":"2026-10-06T15:00"}             jump to a time; "time":"15:00" or "8 PM" means the next time the clock reaches it
 {"op":"weather.set","text":"..."}
 {"op":"scene.set","location":"Place","summary":"one line"}   where the main scene now is
 {"op":"char.add","name":"...","location":"Place","appearance":"...","description":"..."}  new named person who matters
@@ -164,6 +165,8 @@ const RULES = `Rules:
 - A fact the player character keeps to themselves is knownBy only them. Something said aloud is known by everyone present.
 - Happenings: a macro only for what happens in these messages to that person (orgasm only for whoever climaxes now, never for the partner who watches). Do not repeat one already done: drying off after a shower is not another shower. A climax is recorded once, in the messages where it actually happens: "come for me", "tell me when" or being close is not a climax, and one already recorded for the previous message is not recorded again. Do not add meter changes a happening already makes (arousal, recovery, sensitivity after an orgasm or ejaculation).
 - Sleep and waking: when they sleep until morning or the next day, use clock.set to the time they wake (morning is about 7–9 AM the next day unless the story says otherwise), not a guessed number of minutes.
+- Fans: never record what a fan wrote, offered or asked as a fact. Fans' comments, messages, offers and requests exist only on the platform page in STATE; if a reply describes one the page does not have, record nothing about it.
+- Skips to a time of day: "until the alarm at 3 PM", "meet back later that night", "that evening", "after lunch" → put a clock.set FIRST with that time of day ("time":"15:00"); when the story gives no hour, evening is about 18:00, night about 21:00, after lunch about 13:00. Never clock.advance 0 or a clock.set without a time for a skip.
 - Do not repeat changes already listed under ALREADY RECORDED.
 - A "[Cards dealt by the table, fixed: ...]" line in the player's message is a hand already settled and recorded: do not record it again; record only what the story then shows happening (a shot drunk, clothing taken off, money handed over).
 - If nothing changed, return {"ops":[]}.
@@ -363,6 +366,35 @@ export function buildExtractionPrompt(s, messages, { campaignNotes = '', already
 }
 
 /**
+ * v0.66: skips to a time of day in the player's message ("we sleep until the alarm goes off at
+ * 3 PM", "meet back later that night"). When the tracker's own clock ops stop short of that
+ * time, the clock goes there first. Returns {ops, note}.
+ */
+const PARTS = { afternoon: '15:00', evening: '18:00', night: '21:00' };
+export function partOfDaySync(state, ops, playerText, { timeAlreadySet = false } = {}) {
+    if (timeAlreadySet || !playerText) return { ops, note: null };
+    const now = state.clock.now;
+    const text = String(playerText);
+    let want = null, said = '';
+    const clock = text.match(/\b(?:sleep|sleeps|slept|nap|naps|napped|alarm|wake|wakes|woke|doze|dozes)\b[^.!?\n]{0,40}?\b(\d{1,2}(?::\d{2})?\s*[ap]\.?m\.?)/i);
+    if (clock) { want = clockTarget(now, clock[1].replace(/\./g, '')); said = clock[0]; }
+    else {
+        const part = text.match(/\blater (?:that|this|in the) (afternoon|evening|night)\b|\buntil (?:that|this) (afternoon|evening|night)\b|\b(?:meet|come|get|be) back (?:later )?(?:that|this) (afternoon|evening|night)\b/i);
+        const p = part && (part[1] ?? part[2] ?? part[3]).toLowerCase();
+        if (p && String(now).slice(11, 16) < PARTS[p]) { want = clockTarget(now, PARTS[p]); said = part[0]; }
+    }
+    if (!want) return { ops, note: null };
+    let t = now;
+    for (const o of ops) {
+        if (o.op === 'clock.advance') t = addMinutes(t, Number(o.minutes) || 0);
+        else if (o.op === 'clock.set' && (o.time ?? o.at ?? o.to)) t = clockTarget(t, String(o.time ?? o.at ?? o.to)) ?? t;
+    }
+    if (diffMinutes(t, want) <= 0) return { ops, note: null };
+    const keep = ops.filter(o => !(o.op === 'clock.set' && !clockTarget(now, String(o.time ?? o.at ?? o.to ?? ''))));
+    return { ops: [{ op: 'clock.set', time: want }, ...keep], note: `The player skipped ahead ("${said.trim()}"); the clock goes to ${want.slice(0, 16).replace('T', ' ')} first.` };
+}
+
+/**
  * Time skips the player writes: when the player's message opens on a later day ("Time skip:
  * Monday, October 12. At 7 PM we post…"), the clock goes there first, before anything that
  * happens then. Only when the model's own clock ops do not already reach that day, and never
@@ -376,7 +408,7 @@ export function skipSync(state, ops, playerText, { timeAlreadySet = false } = {}
     let t = now;
     for (const o of ops) {
         if (o.op === 'clock.advance') t = addMinutes(t, Number(o.minutes) || 0);
-        else if (o.op === 'clock.set' && o.time) t = String(o.time);
+        else if (o.op === 'clock.set' && (o.time ?? o.at ?? o.to)) t = clockTarget(t, String(o.time ?? o.at ?? o.to)) ?? t;
         if (String(t).slice(0, 10) >= d.day) return { ops, note: null };
     }
     return { ops: [{ op: 'clock.set', time: d.at }, ...ops], note: `The player moved the story to ${d.text}; the clock goes to ${d.at.slice(0, 16).replace('T', ' ')} first.` };
@@ -459,6 +491,21 @@ export function parseOps(raw) {
  * Drop ops the model may not emit, a clock.advance when buttons already set the time, and
  * meter changes that repeat what a button already recorded (one each, in order).
  */
+/**
+ * v0.66: a fact saying a fan wrote, offered or asked something. The story invented a fan's reply
+ * with a price ("harbor_fan9 wrote back… fifty dollars") and the tracker saved it as a fact, so the
+ * made-up offer became canon. Fans' words come only from the platform's own page.
+ */
+export function fanClaim(state, text) {
+    const outlets = Object.values(state.outlets ?? {}).filter(o => o.fans);
+    if (!outlets.length) return false;
+    const t = String(text ?? '');
+    const users = new Set(outlets.flatMap(o => [...(o.comments ?? []), ...(o.inbox ?? [])].map(x => String(x.user ?? '').toLowerCase())).filter(u => u.length > 2));
+    const who = /\b(a|the|one|another|some) (fan|viewer|subscriber|buyer|follower|commenter|poster)s?\b|\bfans?\b/i.test(t)
+        || [...t.toLowerCase().matchAll(/[a-z0-9_.]{3,}/g)].some(m => users.has(m[0]));
+    return who && /\b(offer(ed|s)?|wrote( back)?|writes|messag(ed|es)|replied|repl(y|ies) from|asked|asks|request(ed|s)?|commented|tipped|will pay|would pay|pays)\b/i.test(t);
+}
+
 export function screen(ops, { timeAlreadySet = false, already = [], state = null } = {}) {
     const keep = [], dropped = [];
     // Meters a happening in this same answer already sets for that person.
@@ -478,6 +525,7 @@ export function screen(ops, { timeAlreadySet = false, already = [], state = null
         else if (timeAlreadySet && (o.op === 'clock.advance' || o.op === 'clock.set')) dropped.push({ op: o, reason: 'Time for this turn was already set by an action' });
         else if (k && left.includes(k)) { left.splice(left.indexOf(k), 1); }
         else if (k && covered.has(k.split('|').slice(0, 2).join('|'))) dropped.push({ op: o, reason: 'A happening in the same answer already changes this meter' });
+        else if (o.op === 'fact.add' && state && fanClaim(state, o.text)) dropped.push({ op: o, reason: 'What fans write, offer or ask lives on the platform page, not in facts; the story described a fan message the page does not have' });
         else keep.push(o);
     }
     if (state) {

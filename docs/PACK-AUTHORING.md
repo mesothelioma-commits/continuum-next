@@ -190,6 +190,39 @@ import kitchenPack from './packs/kitchen-garden.pack.json' with { type: 'json' }
 - Fit only what the story establishes. If a setting doesn't have a grill, don't place the pack's grill; an unused profile costs nothing.
 - Existing chats pick up new packs, profiles, jobs and geared items with **Setup → Update rules and buttons**.
 
+## Narration packs
+
+A narration pack (`"kind": "narration"`) adds nothing to the world. It only shapes what the story model and the tracker are told, so each chat can switch it on or off and change its options at any time, and the next reply follows. It carries no `ops`, `macros` or `actions`.
+
+```json
+{
+  "format": "continuum-next/pack@1", "id": "my-narration", "title": "My narration", "version": "1.0.0",
+  "kind": "narration", "adult": false, "describe": "One line for the pack list.",
+  "options": [
+    { "id": "tone", "label": "Tone", "kind": "choice", "default": "warm", "choices": [{ "id": "warm", "label": "Warm" }, { "id": "dry", "label": "Dry" }] },
+    { "id": "senses", "label": "Senses rotation", "kind": "toggle", "default": true, "group": "Extras", "describe": "Shown under the switch." },
+    { "id": "own", "label": "Your own lines", "kind": "text" }
+  ],
+  "promptNotes": "Always sent while the pack is on. {{opt.own}}",
+  "extractionNotes": "Sent to the tracker while the pack is on.",
+  "rules": [
+    { "id": "dry-tone", "when": { "option": { "tone": "dry" } }, "note": "Keep the narration dry and understated." },
+    { "id": "close-senses", "when": { "all": [{ "option": { "senses": true } }, { "char": "*", "inContact": ["kiss", "touch"] }] }, "note": "{{ownerName}} is touching someone: give one sense besides sight." }
+  ]
+}
+```
+
+- **Options** are `toggle` (true/false), `choice` (one of `choices`) or `text` (up to 1,000 characters). `group` and `describe` are for the pack screen. A chat stores its own values; a value the option does not allow falls back to the default.
+- **Rules** are note-only (no `then`; notes up to 2,000 characters). Besides every usual condition, `{ "option": { "tone": "dry" } }` tests the pack's own options (a list allows several values). A rule note is sent while its condition holds.
+- `{{opt.<id>}}` in a note becomes the option's value: a text option's words, a choice's id, or yes/no.
+- **Scene stages:** `{ "stage": "sex" }` (or a list) holds while an intimate scene is at that stage: `flirting` (kissing, hugging, cuddling, or someone at arousal 30+), `foreplay` (hands on breasts or genitals, or touching with hips bare), `sex` (oral or intercourse), `close` (any of those with someone at arousal 90+, or the player's message says someone is close), `climax` (in bed and the player's newest message makes someone come: this is the reply that writes the orgasm), `afterglow` (contact over and someone came within the hour, or fresh marks with nobody worked up; arousal of someone who already came is not counted, since it is not lowered after an orgasm). A pee leak is not an orgasm. Contact the player's newest message implies counts for that reply. Negated words ("I don't always finish") do not count.
+- **Where a note goes:** `"place": "story"` (the default) sends it with the story notes, above the chat. `"place": "scene"` puts it in the scene note right after the player's message, which the model weighs most: use it for what to write in this reply.
+- **Other rule fields:** `"avoid": ["phrase", "{{opt.banned}}"]` adds phrases to the reply style's banned list while the rule holds (a text option splits on commas or lines). `"replaceIntimate": true` drops the engine's own "write the bodies concretely" line from the sex-scene note, for packs that say it their own way. `"words": 450` raises the sex-scene minimum length (100–1500).
+- A rule needs at least one of `note`, `avoid`, `replaceIntimate` or `words`.
+- **`adult: true`** marks adult content. Such a pack starts off, and switching it on in a chat asks the player to confirm once.
+- **Where a chat gets it:** a campaign can carry it in `packs` (it is then listed in each of its chats, off unless the campaign's `packSettings` switches it on), or it can sit alone in the library (import the pack file), where any chat can add it.
+- A newer copy of a pack keeps each chat's on/off and option values; new options take their defaults.
+
 ## Testing a pack
 
 Write a test with a tiny made-up campaign (never real story content). The included `tests/kitchen.test.js` and `tests/fitness.test.js` are good templates:

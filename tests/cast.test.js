@@ -43,7 +43,7 @@ test('a cast checks out, and mistakes are named', () => {
     const bad = campaign().cast;
     bad.roles[0].id = 'player';
     bad.pairings[0].versions.friend = 'nobody';
-    bad.fields[3].ops = undefined;
+    bad.fields[3].ops = "nope";
     const errs = checkCast(bad).join('\n');
     assert.match(errs, /reserved placeholder/);
     assert.match(errs, /pairings\[0\]\.versions\.friend/);
@@ -120,4 +120,46 @@ test('a version\'s character card is filled in for the chat, and kept out of the
     assert.equal(s.cast.roles[1].card, undefined);
     c.cast.roles[1].versions[0].card = { nope: 'x' };
     assert.match(checkCast(c.cast).join(), /card may hold/);
+});
+
+test('version words and field values fill placeholders; rules can test the cast', () => {
+    const c = campaign();
+    c.cast.roles[1].versions[0].words = { trade: 'lingerie' };
+    c.cast.roles[1].versions[1].words = { trade: 'menswear' };
+    c.promptNotes = '{Friend} sold {friend.trade}. {Lead} is {lead.orientation}.';
+    c.rules.push({ id: 'only-robin', title: 'Robin', when: { cast: { friend: 'robin', player: 'lead' } }, note: 'Robin note.' },
+        { id: 'not-mf', title: 'MM', when: { cast: { pairing: ['mm', 'ff'] } }, note: 'Same-sex note.' });
+    assert.equal(castCampaign(c, { pairing: 'mm' }).promptNotes, 'Rory sold menswear. Sam is bisexual.');
+    const notes = s => renderPrompt(s, { budget: 20000, recentText: '' }).text;
+    assert.match(notes(buildBase(c)), /Robin note\./);
+    assert.doesNotMatch(notes(buildBase(c)), /Same-sex note/);
+    assert.match(notes(buildBase(c, { picks: { pairing: 'mm' } })), /Same-sex note\./);
+    assert.doesNotMatch(notes(buildBase(c, { picks: { pairing: 'mf', player: 'friend' } })), /Robin note/);
+});
+
+test('toggles fill text, versions relabel and hide fields, rules read field values', () => {
+    const c = campaign();
+    c.cast.fields.push({ id: 'gush', role: 'friend', kind: 'toggle', mark: 'open', default: true, onText: '{Friend} gushes when {friend.he} comes.', offText: '' },
+        { id: 'cup', role: 'friend', mark: 'open', default: 'C', label: 'Size' });
+    c.cast.roles[1].versions[1].hide = ['cup'];
+    c.cast.roles[1].versions[0].labels = { cup: 'Bra cup' };
+    c.promptNotes = '{friend.gush}';
+    c.rules.push({ id: 'gush', title: 'G', when: { cast: { 'friend.gush': true } }, note: 'Gush rule.' });
+    assert.equal(castCampaign(c, { pairing: 'mm' }).promptNotes, 'Rory gushes when he comes.');
+    assert.equal(castCampaign(c, { pairing: 'mm', values: { 'friend.gush': false } }).promptNotes, '');
+    assert.equal(castFields(c.cast, { pairing: 'mf' }).find(f => f.key === 'friend.cup').label, 'Bra cup');
+    assert.equal(castFields(c.cast, { pairing: 'mm' }).find(f => f.key === 'friend.cup'), undefined);
+    const notes = s => renderPrompt(s, { budget: 20000, recentText: '' }).text;
+    assert.match(notes(buildBase(c)), /Gush rule/);
+    assert.doesNotMatch(notes(buildBase(c, { picks: { values: { 'friend.gush': false } } })), /Gush rule/);
+});
+
+test('a toggle fills several places; a hidden field leaves its places empty', () => {
+    const c = campaign();
+    c.cast.fields.push({ id: 'gush', role: 'friend', kind: 'toggle', mark: 'open', default: true, texts: { gushNote: 'Gush note. ', gushFilm: '{Friend.he} gushes on camera. ' } });
+    c.cast.roles[1].versions[1].hide = ['gush'];
+    c.promptNotes = '[{friend.gushnote}{friend.gushFilm}]';
+    assert.equal(castCampaign(c).promptNotes, '[Gush note. She gushes on camera. ]');
+    assert.equal(castCampaign(c, { values: { 'friend.gush': false } }).promptNotes, '[]');
+    assert.equal(castCampaign(c, { pairing: 'mm' }).promptNotes, '[]');
 });

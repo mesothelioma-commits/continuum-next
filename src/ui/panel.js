@@ -12,7 +12,8 @@ import { pressure } from '../inject.js';
 import { validChapters } from '../chapters.js';
 import { library } from '../library.js';
 import { loadWorld, publishWorld, worldStatus } from '../worldsync.js';
-import { buildBase, checkCampaign, checkWorld, compareVersions, composeCampaign, unpackFile } from '../campaign.js';
+import { buildBase, checkCampaign, checkWorld, compareVersions, composeCampaign, unpackFile, withPacks } from '../campaign.js';
+import { checkPack, seedPacks } from '../packs.js';
 import { castCampaign } from '../cast.js';
 import { openCustomize } from './customize.js';
 import { startCastChat } from './casthost.js';
@@ -31,6 +32,7 @@ import { VIEWS, castFor, directScene, imagineCommand } from '../director.js';
 import { continueInNewChat } from '../continue.js';
 import { authorTab, authorClick, authorChange } from './author-tab.js';
 import { healthBadge, healthClick, healthTab } from './health-tab.js';
+import { packsChange, packsClick, packsTab } from './packs-tab.js';
 import { MAIN, bucketText, fmtCost, fmtMs, fmtTok, lastText, priceFor, profileName } from '../model.js';
 import { SHOTS, SHOW, cameraPlace, churnRate, frame, waveText } from '../state/media.js';
 import { CALL_KINDS, REQUEST_KINDS, communityLine, focused, openRequests, requestText, showLine, unread } from '../state/fans.js';
@@ -40,7 +42,7 @@ import { BODY_FIELDS, BODY_LABELS, CONTACT_KINDS, CONTACT_TEXT, DISTANCE, FACING
 
 const TABS = [
     ['scene', 'Scene'], ['people', 'People'], ['body', 'Body'], ['items', 'Items'], ['places', 'Places'],
-    ['stats', 'Stats & money'], ['story', 'Story'], ['life', 'Life'], ['deals', 'Agreements'], ['biz', 'Business'], ['city', 'City'], ['picture', 'Picture'], ['style', 'Style'], ['review', 'Review'], ['health', 'Health'], ['prompt', 'Prompt'], ['setup', 'Setup'], ['author', 'Author'],
+    ['stats', 'Stats & money'], ['story', 'Story'], ['life', 'Life'], ['deals', 'Agreements'], ['biz', 'Business'], ['city', 'City'], ['picture', 'Picture'], ['style', 'Style'], ['packs', 'Packs'], ['review', 'Review'], ['health', 'Health'], ['prompt', 'Prompt'], ['setup', 'Setup'], ['author', 'Author'],
 ];
 
 let root = null;
@@ -115,7 +117,7 @@ export function refresh() {
     if (tab === 'author') body = authorTab();
     else if (!store.chatId()) body = `<p class="cn-muted">Open a chat first.</p>`;
     else if (!active && tab !== 'setup') body = `<p>Continuum Next is off for this chat. Turn it on in <a href="#" data-cn="tab" data-tab="setup">Setup</a>.</p>`;
-    else body = ({ scene, people, body: bodyTab, items, places, stats, story, life, deals, biz, city, picture, style, review, health: healthTab, prompt, setup })[tab](s, m, d);
+    else body = ({ scene, people, body: bodyTab, items, places, stats, story, life, deals, biz, city, picture, style, packs: packsTab, review, health: healthTab, prompt, setup })[tab](s, m, d);
     root.innerHTML = head + `<div class="cn-body">${body}</div>`;
 }
 
@@ -162,7 +164,8 @@ function scene(s) {
       <div class="cn-row"><b>Time</b> ${esc(formatLong(s.clock.now))}</div>
       <div class="cn-row cn-wrap">
         ${[5, 15, 30, 60].map(m => btn(`+${m < 60 ? m + ' min' : '1 h'}`, { op: 'clock.advance', minutes: m })).join('')}
-        <input type="datetime-local" class="text_pole cn-in cn-w" data-op="${attr({ op: 'clock.set' })}" data-field="time" value="${esc(nowLocal)}">
+        <input type="datetime-local" class="text_pole cn-in cn-w" data-cn-clock="1" value="${esc(nowLocal)}">
+        <button class="menu_button cn-btn" data-cn="clock-set" title="Set the story clock to this date and time">Set time</button>
         <label class="checkbox_label"><input type="checkbox" data-op="${attr({ op: 'clock.pause' })}" data-field="paused" data-bool="1" ${s.clock.paused ? 'checked' : ''}> Pause clock for automatic tracking</label>
       </div>
       <div class="cn-row"><b>Weather</b> ${field({ op: 'weather.set' }, 'text', s.clock.weather, { placeholder: 'e.g. overcast, 58°F' })}</div>
@@ -928,7 +931,7 @@ function prompt(s, m, d) {
       <h4>Injected into the next generation</h4>
       <div class="cn-small">${inj.text.length} characters · budget ${inj.budget}${inj.dropped.length ? ` · dropped: ${esc(inj.dropped.join(', '))}` : ''}${Object.keys(inj.trimmed || {}).length ? ` · trimmed: ${esc(Object.entries(inj.trimmed).map(([k, v]) => `${v} from ${k}`).join(', '))}` : ''}</div>
       <pre class="cn-pre">${esc(inj.text)}</pre>
-      ${buildStyle().text ? `<div class="cn-small">Reply-style note (depth ${store.settings().styleDepth}):</div><pre class="cn-pre">${esc(buildStyle().text)}</pre>` : ''}
+      ${(() => { const b = buildStyle(); return `${b.upper ? `<div class="cn-small">Reply style and voices (with the notes above):</div><pre class="cn-pre">${esc(b.upper)}</pre>` : ''}${b.text ? `<div class="cn-small">After your latest message (depth ${store.settings().styleDepth}):</div><pre class="cn-pre">${esc(b.text)}</pre>` : ''}`; })()}
       <h4>Tracking</h4>
       <div class="cn-row cn-wrap">
         ${lastAi > 0 ? `<button class="menu_button" data-cn="retrack" data-i="${lastAi}">Re-track last AI message (#${lastAi})</button>` : ''}
@@ -1006,7 +1009,7 @@ function setup(s, m) {
           return `<div class="cn-row"><b>${esc(c.title)}</b> ${esc(c.version)}${where} <span class="cn-small">${esc(c.id)}</span> <button class="menu_button" data-cn="lib-remove" data-id="${esc(c.id)}">Remove</button></div>`;
       }).join('') || '<p class="cn-muted">No campaigns imported.</p>'}
       ${library.worlds().length ? `<h4>Worlds</h4>${library.worlds().map(w => `<div class="cn-row"><b>${esc(w.title)}</b> ${esc(w.version)} <span class="cn-small">${esc(w.id)} · used by ${lib.filter(c => c.world === w.id).length} campaign(s)</span> <button class="menu_button" data-cn="lib-remove" data-id="world:${esc(w.id)}">Remove</button></div>`).join('')}` : ''}
-      <label class="menu_button" title="A campaign, a world, or a bundle of both">Import campaign or world file…<input type="file" accept=".json,application/json" data-cn-import hidden></label>
+      <label class="menu_button" title="A campaign, a world, a narration pack, or a bundle of them">Import campaign, world or pack file…<input type="file" accept=".json,application/json" data-cn-import hidden></label>
       <h4>Save files</h4>
       <div class="cn-row cn-wrap">
         ${active ? '<button class="menu_button" data-cn="export">Export this chat\'s state</button>' : ''}
@@ -1100,6 +1103,7 @@ async function onChange(e) {
         return refresh();
     }
     if (authorChange(el)) return;
+    if (await packsChange(el, { confirmBox, toast, refresh })) return;
     if (el.matches('[data-cn-import]')) return importCampaign(el);
     if (el.matches('[data-cn-import-save]')) return importSave(el);
     if (el.matches('[data-cn-outlet]')) {
@@ -1166,6 +1170,7 @@ async function onClick(e) {
     e.preventDefault();
     if (await authorClick(t)) return;
     if (healthClick(t)) { toast('success', 'Time-jump limit is back to 24 hours'); return refresh(); }
+    if (await packsClick(t, { confirmBox, toast, refresh })) return;
     const m = store.meta();
     switch (t.dataset.cn) {
         case 'close': return toggle(false);
@@ -1179,6 +1184,13 @@ async function onClick(e) {
             return;
         }
         case 'op': return commit(JSON.parse(t.dataset.op));
+        // v0.66: the date-time box changes nothing until Set time; it used to set the clock on
+        // every hour or minute change, so fixing a time took several jumps (some backward).
+        case 'clock-set': {
+            const v = t.parentElement?.querySelector('[data-cn-clock]')?.value;
+            if (!v) return toast('warning', 'Pick a date and time first');
+            return commit({ op: 'clock.set', time: v });
+        }
         case 'fan-show': {
             const ta = document.getElementById('send_textarea');
             const s = store.current()?.state;
@@ -1285,7 +1297,7 @@ document.addEventListener('submit', async e => {
 
 async function enableChat(campaignId, picks, { throwErrors = false } = {}) {
     try {
-        let base, campaign = null;
+        let base, campaign = null, packs = {};
         if (campaignId) {
             // A tab left open keeps the library it loaded with: check the server for newer versions first (v0.45).
             await library.sync();
@@ -1294,9 +1306,12 @@ async function enableChat(campaignId, picks, { throwErrors = false } = {}) {
             // A campaign with a cast (v0.65) is filled in with the player's picks (its defaults for now).
             const c = found.cast ? castCampaign(found, picks) : found;
             base = buildBase(c);
-            campaign = { id: c.id, title: c.title, version: c.version, actions: c.actions || [], extractionNotes: c.extractionNotes || '', promptNotes: c.promptNotes || '', style: c.style || null, dashboard: c.dashboard || null };
+            // v0.67: the notes come with the packs' notes merged in (they were missing until the next campaign update).
+            const w = withPacks(c);
+            campaign = { id: c.id, title: c.title, version: c.version, actions: c.actions || [], extractionNotes: w.extractionNotes || '', promptNotes: w.promptNotes || '', style: c.style || null, dashboard: c.dashboard || null };
+            packs = seedPacks(c);
         }
-        await store.enable({ base, campaign });
+        await store.enable({ base, campaign, packs });
         store.invalidate();
         window.dispatchEvent(new Event('cn:changed'));
         toast('success', 'Continuum Next is on for this chat');
@@ -1319,7 +1334,11 @@ async function importCampaign(input) {
     try {
         const file = await readFile(input);
         if (!file) return;
-        const { worlds, campaigns } = unpackFile(file);
+        const { worlds, campaigns, packs } = unpackFile(file);
+        for (const p of packs) {
+            const errs = checkPack(p);
+            if (errs.length) throw new Error(`${p.title ?? 'Pack'}: ${errs.join('\n')}`);
+        }
         for (const w of worlds) {
             const errs = checkWorld(w);
             if (errs.length) throw new Error(`${w.title ?? 'World'}: ${errs.join('\n')}`);
@@ -1331,10 +1350,10 @@ async function importCampaign(input) {
             const wid = c.world ? (c.world.id ?? c.world) : null;
             buildBase(composeCampaign(c, wid ? (worlds.find(w => w.id === wid) ?? library.world(wid)) : null));
         }
-        const replacing = [...worlds.filter(w => library.world(w.id)), ...campaigns.filter(c => library.get(c.id))];
+        const replacing = [...worlds.filter(w => library.world(w.id)), ...campaigns.filter(c => library.get(c.id)), ...packs.filter(p => library.pack(p.id))];
         if (replacing.length && !(await confirmBox(`Replace the library copy of ${replacing.map(x => x.title).join(', ')}? Chats already using it keep their own copy until you press "Update from library" in them.`))) return;
-        for (const x of [...worlds, ...campaigns]) await library.put(x);
-        toast('success', `Imported ${[...worlds, ...campaigns].map(x => `${x.title} ${x.version}`).join(', ')}`);
+        for (const x of [...worlds, ...packs, ...campaigns]) await library.put(x);
+        toast('success', `Imported ${[...worlds, ...packs, ...campaigns].map(x => `${x.title} ${x.version}`).join(', ')}`);
     } catch (e) {
         toast('error', `Import failed: ${e.message}`, { timeOut: 15000 });
     }

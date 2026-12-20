@@ -72,3 +72,9 @@ test('reply style tells the story to read the player\u2019s jokes as jokes', () 
     assert.match(t, /Read Sam's tone\. A joke, a tease or a deliberately absurd suggestion[^\n]*gets a reaction as a joke/);
     assert.match(t, /characters keep their own opinions instead of handing the choice to Sam/);
 });
+
+test('the reply style keeps references to the past to what really happened', () => {
+    const t = renderStyle({ ...defaultStyle('Balanced'), enabled: true }, { playerName: 'Sam' });
+    assert.match(t, /Continuity: a character refers back to something said or done only if it happened in this chat or is in the story notes\. Never invent an earlier conversation/);
+    assert.match(t, /what a character has just seen, read or heard, they do not ask for again/);
+});

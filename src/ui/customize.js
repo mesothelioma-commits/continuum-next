@@ -9,7 +9,7 @@ let root = null;
 let cur = null; // { campaign, cast, picks, role, tab, onStart, busy }
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const TAB_LABEL = { identity: 'Identity', look: 'Look', body: 'Body', personality: 'Personality', preferences: 'Preferences' };
+const TAB_LABEL = { identity: 'Identity', look: 'Look', body: 'Body', personality: 'Personality', skills: 'Skills', preferences: 'Preferences' };
 const BUILTIN_TAB = { name: 'identity', age: 'identity', pronouns: 'identity' };
 const tabOf = f => f.tab ?? BUILTIN_TAB[f.id] ?? 'identity';
 

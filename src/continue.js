@@ -53,6 +53,7 @@ export async function continueInNewChat({ onStep = () => {} } = {}) {
         base: state,
         campaign: clone(m.campaign ?? null),
         style: m.style ? clone(m.style) : undefined,
+        packs: m.packs ? clone(m.packs) : undefined, // narration packs and their options carry over (v0.67)
         turns: {}, review: [], lastExtraction: null,
         handoff, continuedFrom: fromId,
     };

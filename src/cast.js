@@ -8,7 +8,7 @@ const ID_RE = /^[a-z][a-z0-9-]{0,31}$/;
 const RESERVED = new Set(['value', 'handle', 'title', 'name', 'other', 'a', 'b', 'player', 'partner', 'char', 'user']);
 export const MARKS = ['open', 'choice', 'range', 'locked'];
 export const KINDS = ['text', 'long', 'number', 'choice', 'toggle'];
-export const TABS = ['identity', 'look', 'body', 'personality', 'preferences'];
+export const TABS = ['identity', 'look', 'body', 'personality', 'skills', 'preferences'];
 
 const PRONOUNS = {
     he: { he: 'he', him: 'him', his: 'his', hers: 'his', himself: 'himself', man: 'man', guy: 'guy', boy: 'boy', mr: 'Mr.' },
@@ -46,6 +46,10 @@ export function checkCast(cast) {
             if (!str(v?.name, 80) || !v.name.trim()) errs.push(`${vat}.name is required`);
             if (!PRONOUNS[v?.pronouns]) errs.push(`${vat}.pronouns must be one of ${PRONOUN_CHOICES.join(', ')}`);
             if (v?.char != null && !/^[a-z0-9][a-z0-9-]{0,63}$/.test(v.char)) errs.push(`${vat}.char must be a character id`);
+            if (v?.labels != null && !isObj(v.labels)) errs.push(`${vat}.labels must map field ids to labels`);
+            if (v?.hide != null && !Array.isArray(v.hide)) errs.push(`${vat}.hide must list field ids`);
+            if (v?.words != null && (!isObj(v.words) || Object.entries(v.words).some(([k, x]) => !/^[a-z][a-zA-Z0-9]*$/.test(k) || typeof x !== 'string')))
+                errs.push(`${vat}.words must map placeholder names to text`);
             if (v?.age != null && !(Number.isInteger(v.age) && v.age >= 18 && v.age <= 120)) errs.push(`${vat}.age must be a whole number 18–120`);
             if (v?.ops != null && !Array.isArray(v.ops)) errs.push(`${vat}.ops must be an array`);
             if (v?.defaults != null && !isObj(v.defaults)) errs.push(`${vat}.defaults must be an object`);
@@ -80,7 +84,9 @@ export function checkCast(cast) {
         if (f.tab != null && !TABS.includes(f.tab)) errs.push(`${at}.tab must be one of ${TABS.join(', ')}`);
         if (f.mark === 'choice' && !(Array.isArray(f.options) && f.options.length)) errs.push(`${at}: a choice needs options`);
         if (f.mark === 'range' && !(Number.isFinite(f.min) && Number.isFinite(f.max) && f.min <= f.max)) errs.push(`${at}: a range needs min and max`);
-        if (!builtin && f.mark !== 'locked' && !Array.isArray(f.ops)) errs.push(`${at}.ops must list the ops that apply the value`);
+        // A field with no ops is still useful: its value fills {role.field} placeholders.
+        if (f.ops != null && !Array.isArray(f.ops)) errs.push(`${at}.ops must be an array`);
+        if (f.offOps != null && !Array.isArray(f.offOps)) errs.push(`${at}.offOps must be an array`);
     });
     return errs;
 }
@@ -105,11 +111,11 @@ export function castFields(cast, picks) {
     for (const r of cast.roles) {
         const v = r.versions.find(x => x.id === p.versions[r.id]);
         const builtin = { name: v.name, age: v.age ?? null, pronouns: v.pronouns };
-        for (const f of (cast.fields ?? []).filter(x => x.role === r.id)) {
+        for (const f of (cast.fields ?? []).filter(x => x.role === r.id && !(v.hide ?? []).includes(x.id))) {
             const key = `${r.id}.${f.id}`;
             const dflt = pairing?.defaults?.[key] ?? v.defaults?.[f.id] ?? (f.id in builtin ? builtin[f.id] : f.default ?? (f.kind === 'toggle' ? false : ''));
             const given = p.values[key];
-            out.push({ ...f, key, default: dflt, value: f.mark === 'locked' || given === undefined ? dflt : cleanValue(f, given, dflt) });
+            out.push({ ...f, ...(v.labels?.[f.id] ? { label: v.labels[f.id] } : {}), key, default: dflt, value: f.mark === 'locked' || given === undefined ? dflt : cleanValue(f, given, dflt) });
         }
     }
     return out;
@@ -143,13 +149,30 @@ function normalizePicks(cast, picks = {}) {
 // Placeholder words per role: {lead} the short name, {lead.full}, {lead.first}, {lead.last}, {lead.age},
 // {lead.id}, and pronoun words written in their "he" form ({lead.he}, {lead.him}, {lead.his},
 // {lead.hers}, {lead.himself}, {lead.man}…); a capital ({Lead.he} or {lead.He}) capitalizes the result.
-function tokensFor(role, version, fields) {
+function tokensFor(role, version, fields, allFields = []) {
     const val = id => fields.find(f => f.role === role.id && f.id === id)?.value;
     const full = val('name') ?? version.name;
     const parts = full.trim().split(/\s+/);
     const pro = PRONOUNS[val('pronouns') ?? version.pronouns] ?? PRONOUNS.they;
     const age = val('age') ?? version.age ?? '';
-    return { '': version.short && full === version.name ? version.short : parts[0], full, first: parts[0], last: parts.length > 1 ? parts[parts.length - 1] : '', age: String(age), id: version.char ?? '', ...pro };
+    // The version's own words ({friend.trade}) and every field's value ({friend.orientation}) are placeholders too;
+    // the built-in names and pronouns win over them.
+    const own = Object.fromEntries(Object.entries(version.words ?? {}).map(([k, v]) => [k.toLowerCase(), v]));
+    // A toggle's placeholder is its onText or offText (a sentence that is there or not).
+    const shown = f => (f.kind === 'toggle' ? (f.value ? f.onText ?? '' : f.offText ?? '') : String(f.value ?? ''));
+    const tok = id => id.replace(/-/g, '').toLowerCase();
+    const vals = {};
+    // A field this version hides leaves its placeholders empty.
+    for (const f of allFields.filter(x => x.role === role.id && !['name', 'age', 'pronouns'].includes(x.id))) {
+        vals[tok(f.id)] = '';
+        for (const k of Object.keys(f.texts ?? {})) vals[tok(k)] = '';
+    }
+    for (const f of fields.filter(x => x.role === role.id && !['name', 'age', 'pronouns'].includes(x.id))) {
+        vals[tok(f.id)] = shown(f);
+        // A toggle can fill more than one place: texts { name: 'shown when on' }.
+        for (const [k, t] of Object.entries(f.texts ?? {})) vals[tok(k)] = f.value ? t : '';
+    }
+    return { ...vals, ...own, '': version.short && full === version.name ? version.short : parts[0], full, first: parts[0], last: parts.length > 1 ? parts[parts.length - 1] : '', age: String(age), id: version.char ?? '', ...pro };
 }
 
 const TOKEN_RE = /(?<!\{)\{([A-Za-z][a-z0-9-]*)(?:\.([A-Za-z]+))?\}(?!\})/g;
@@ -192,7 +215,7 @@ export function castCampaign(c, picks) {
     const fields = castFields(cast, p);
     const pairing = cast.pairings?.find(x => x.id === p.pairing);
     const table = {};
-    for (const r of cast.roles) table[r.id] = tokensFor(r, r.versions.find(v => v.id === p.versions[r.id]), fields);
+    for (const r of cast.roles) table[r.id] = tokensFor(r, r.versions.find(v => v.id === p.versions[r.id]), fields, cast.fields ?? []);
     if (p.player) {
         table.player = table[p.player];
         const other = cast.roles.find(r => r.id !== p.player);
@@ -215,10 +238,14 @@ export function castCampaign(c, picks) {
         if (v.char) extra.push({ op: 'char.set', char: v.char, name: table[r.id].full, player: r.id === p.player });
     }
     const { cast: _drop, ...rest } = c;
-    const filled = fillCast(rest, table);
-    filled.start = { ...(filled.start ?? {}), ops: [...(filled.start?.ops ?? []), ...fillCast(extra, table)] };
+    // Until nothing changes (at most four rounds): a version's words and a toggle's text may hold placeholders of their own.
+    const fill = v => { let a = v; for (let i = 0; i < 4; i++) { const b = fillCast(a, table); if (JSON.stringify(b) === JSON.stringify(a)) break; a = b; } return a; };
+    const filled = fill(rest);
+    filled.start = { ...(filled.start ?? {}), ops: [...(filled.start?.ops ?? []), ...fill(extra)] };
     filled._cast = {
         picks: p,
+        // Every field's value as played, for rules ({ cast: { 'friend.squirts': true } }).
+        values: Object.fromEntries(fields.map(f => [f.key, f.value])),
         roles: cast.roles.map(r => {
             const v = r.versions.find(x => x.id === p.versions[r.id]);
             // The character card SillyTavern shows for this lead, when the AI plays them (filled in, not kept in the story state).

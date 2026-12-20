@@ -8,6 +8,7 @@
 // newer version always wins and nothing is ever replaced by an older one.
 
 import { WORLD_FORMAT, composeCampaign, compareVersions } from './campaign.js';
+import { isNarration } from './packs.js';
 
 const INDEX = 'continuum-library.json';
 const INDEX_FORMAT = 'continuum-next/library@1';
@@ -31,7 +32,9 @@ async function writeJson(name, data) {
     const res = await fetch('/api/files/upload', { method: 'POST', headers: headers(), body: JSON.stringify({ name, data: btoa(bin) }) });
     if (!res.ok) throw new Error(`Could not save ${name} (${res.status})`);
 }
-const keyOf = c => (c.format === WORLD_FORMAT ? `world:${c.id}` : c.id);
+// Worlds and narration packs (v0.67) share the store under "world:<id>" and "pack:<id>" keys.
+const keyOf = c => (c.format === WORLD_FORMAT ? `world:${c.id}` : isNarration(c) ? `pack:${c.id}` : c.id);
+const kindOf = c => (c.format === WORLD_FORMAT ? 'world' : isNarration(c) ? 'pack' : 'campaign');
 async function readIndex() {
     const idx = await readJson(INDEX);
     return idx?.format === INDEX_FORMAT && Array.isArray(idx.items) ? idx : { format: INDEX_FORMAT, items: [], removed: [] };
@@ -43,7 +46,7 @@ async function pushOne(c) {
     await writeJson(file, c);
     const idx = await readIndex();
     idx.items = idx.items.filter(x => x.key !== key);
-    idx.items.push({ key, id: c.id, title: c.title, version: c.version, kind: c.format === WORLD_FORMAT ? 'world' : 'campaign', file, at: new Date().toISOString() });
+    idx.items.push({ key, id: c.id, title: c.title, version: c.version, kind: kindOf(c), file, at: new Date().toISOString() });
     idx.removed = (idx.removed ?? []).filter(k => k !== key);
     await writeJson(INDEX, idx);
 }
@@ -75,7 +78,7 @@ export const library = {
     async load() {
         try {
             const all = await tx('readonly', s => s.getAll());
-            mem = new Map((all || []).map(c => [c.format === WORLD_FORMAT ? `world:${c.id}` : c.id, c]));
+            mem = new Map((all || []).map(c => [keyOf(c), c]));
         } catch (e) {
             console.warn('[Continuum Next] campaign library unavailable', e);
         }
@@ -119,10 +122,17 @@ export const library = {
     },
     // Worlds share the store under "world:<id>" keys.
     list() {
-        return [...mem.entries()].filter(([k]) => !k.startsWith('world:')).map(([, c]) => ({ id: c.id, title: c.title, version: c.version, world: c.world ? (c.world.id ?? c.world) : null })).sort((a, b) => a.title.localeCompare(b.title));
+        return [...mem.entries()].filter(([k]) => !k.startsWith('world:') && !k.startsWith('pack:')).map(([, c]) => ({ id: c.id, title: c.title, version: c.version, world: c.world ? (c.world.id ?? c.world) : null })).sort((a, b) => a.title.localeCompare(b.title));
     },
     worlds() {
         return [...mem.entries()].filter(([k]) => k.startsWith('world:')).map(([, w]) => ({ id: w.id, title: w.title, version: w.version })).sort((a, b) => a.title.localeCompare(b.title));
+    },
+    /** Narration packs any chat can add (v0.67). */
+    packs() {
+        return [...mem.entries()].filter(([k]) => k.startsWith('pack:')).map(([, p]) => ({ id: p.id, title: p.title, version: p.version, adult: !!p.adult, describe: p.describe ?? '' })).sort((a, b) => a.title.localeCompare(b.title));
+    },
+    pack(id) {
+        return mem.get(`pack:${id}`) ?? null;
     },
     get(id) {
         return mem.get(id) ?? null;

@@ -161,6 +161,23 @@ export function test(s, c, owner = null) {
             return !!p && [].concat(c.bond.status ?? []).some(x => held.includes(String(x).toLowerCase()));
         }
         // v0.64: { shoot: 'on' } while a shoot is on set; 'planned' while one waits; 'any' for either.
+        // v0.65: { cast: { pairing: 'mf' } }, { cast: { friend: 'sasha' } } (a role's version), { cast: { player: 'lead' } }.
+        if (c.cast) {
+            const k = s.cast?.picks;
+            if (!k || typeof c.cast !== 'object') return false;
+            return Object.entries(c.cast).every(([key, want]) => {
+                const have = key === 'pairing' ? k.pairing : key === 'player' ? k.player : key.includes('.') ? s.cast.values?.[key] : k.versions?.[key];
+                return Array.isArray(want) ? want.includes(have) : have === want;
+            });
+        }
+        // v0.67: a narration pack's own options, { option: { tone: 'raw', oral: true } } (see packs.js).
+        if (c.option) {
+            const o = s.packOptions;
+            if (!o || typeof c.option !== 'object') return false;
+            return Object.entries(c.option).every(([k, want]) => (Array.isArray(want) ? want.includes(o[k]) : o[k] === want));
+        }
+        // v0.67: where an intimate scene stands (state/physical.js sceneStage); set while a narration pack is read.
+        if (c.stage) return !!s.sceneStage && [].concat(c.stage).includes(s.sceneStage);
         if (c.shoot) {
             const on = Object.values(s.shoots ?? {}).some(x => x.status === 'active');
             const planned = Object.values(s.shoots ?? {}).some(x => x.status === 'planned');

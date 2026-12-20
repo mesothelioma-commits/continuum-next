@@ -304,3 +304,24 @@ test('a routine nobody has mentioned 45 minutes into its window is brought up in
     assert.match(text(s, 'I should hit the gym later'), /at the next natural pause/);
     assert.match(text(s, 'Skipping the gym today.'), /at the next natural pause/);
 });
+
+test('refresh gives a chat started before its campaign had a cast the default cast (store)', async () => {
+    const md = {};
+    globalThis.SillyTavern = { getContext: () => ({ chatMetadata: md, chat: [], extensionSettings: {}, saveSettingsDebounced() {}, saveMetadata: async () => {}, getCurrentChatId: () => 'cast-old' }) };
+    const store = await import('../src/store.js');
+    const { buildBase: bb } = await import('../src/campaign.js');
+    const plain = { format: 'continuum-next/campaign@1', id: 'cast-old', title: 'Cast old', version: '1.0.0', start: { time: '2026-10-05T09:00', ops: [{ op: 'char.add', name: 'Sam Carter', player: true }, { op: 'char.add', name: 'Robin Hale' }] } };
+    store.enable({ base: bb(plain), campaign: plain });
+    const cast = {
+        roles: [
+            { id: 'lead', label: 'Lead', player: true, versions: [{ id: 'sam', name: 'Sam Carter', pronouns: 'he', char: 'sam-carter' }] },
+            { id: 'friend', label: 'Friend', versions: [{ id: 'robin', name: 'Robin Hale', pronouns: 'she', char: 'robin-hale' }] },
+        ],
+        pairings: [{ id: 'mf', label: 'Default', versions: { lead: 'sam', friend: 'robin' } }],
+    };
+    await store.refreshCampaign({ ...plain, version: '1.1.0', start: { time: '2026-10-05T09:00', ops: [] }, cast,
+        rules: [{ id: 'with-robin', title: 'With {friend}', when: { cast: { friend: 'robin' } }, note: '{Friend} is here.' }] });
+    const s = store.current().state;
+    assert.equal(s.cast?.picks?.pairing, 'mf');
+    assert.equal(s.ruleDefs.find(r => r.id === 'with-robin').note, 'Robin is here.');
+});

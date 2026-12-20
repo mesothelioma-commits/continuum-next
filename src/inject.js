@@ -7,8 +7,9 @@ import { scriptNote } from './state/production.js';
 import { shootFocus } from './state/shoot.js';
 import { pageNote } from './state/fans.js';
 import { handoffText } from './handoff.js';
-import { anticipate, gazeAt, physicalLines, sceneFocus } from './state/physical.js';
+import { anticipate, gazeAt, physicalLines, sceneFocus, sceneStage } from './state/physical.js';
 import { activeNotes } from './rules.js';
+import { packText } from './packs.js';
 import { renderPrompt } from './render.js';
 import { measureInjection } from './model.js';
 import { ctx, current, isActive, meta, settings, chatStyle, chatId } from './store.js';
@@ -53,7 +54,11 @@ export function buildInjection(chatOverride = null) {
     const anticipated = anticipate(d.state, playerMsg);
     const latestText = chat.filter(x => !offStory(x)).slice(-1)[0]?.mes ?? '';
     const r = renderPrompt(d.state, { budget, recentText, latestText, chapters, anticipate: anticipated });
-    const notes = m.campaign?.promptNotes ? `\n\n${m.campaign.promptNotes}` : '';
+    let notes = m.campaign?.promptNotes ? `\n\n${m.campaign.promptNotes}` : '';
+    // Narration packs switched on in this chat (v0.67), with what their options and the scene call for now.
+    const pk = packText(d.state, m.packs, { stage: m.packs ? sceneStage(d.state, physicalLines(d.state, { extra: anticipated }), { playerMsg }) : null });
+    const narration = [pk.promptNotes, ...pk.notes.map(n => `- ${n}`)].filter(Boolean).join('\n');
+    if (narration) notes += `\n\n[Narration]\n${narration}`;
     // A chat continued from an earlier one: the handoff goes first until the first exchange is done.
     const handoff = handoffText(m.handoff);
     return { text: (handoff ? handoff + '\n\n' : '') + r.text + notes, handoff: !!handoff, dropped: r.dropped, trimmed: r.trimmed, chapters: chapters.length, budget };
@@ -62,8 +67,15 @@ export function buildInjection(chatOverride = null) {
 /** Reply-style guidance plus any corrections from measuring recent AI replies. */
 export function buildStyle(chatOverride = null) {
     if (!isActive()) return { text: '', style: null, rows: [], cues: [] };
-    const style = chatStyle();
+    let style = chatStyle();
     const chat = chatOverride || ctx().chat || [];
+    // Narration packs (v0.67): the scene's stage picks their notes; their banned phrases join the style's.
+    const pState = current(chatOverride)?.state;
+    const pTail = chat.filter(x => !offStory(x)).slice(-2);
+    const pMsg = [...pTail].reverse().find(x => x.is_user)?.mes ?? '';
+    const phys = pState ? physicalLines(pState, { extra: anticipate(pState, pMsg) }) : null;
+    const pk = pState && meta()?.packs ? packText(pState, meta().packs, { stage: sceneStage(pState, phys, { playerMsg: pMsg }) }) : null;
+    if (pk?.avoid.length) style = { ...style, avoid: [...new Set([...(style.avoid ?? []), ...pk.avoid])] };
     const replies = chat.filter(x => !x.is_user && !offStory(x)).slice(1).map(x => x.mes); // skip the greeting
     const state = current(chatOverride)?.state;
     const { rows, cues } = style.enabled ? measure(replies, style, state ? { never: neverPhrases(state), american: wantsAmerican(state) } : {}) : { rows: [], cues: [] };
@@ -75,7 +87,7 @@ export function buildStyle(chatOverride = null) {
     if (state) {
         const tail = chat.filter(x => !offStory(x)).slice(-2);
         const playerMsg = [...tail].reverse().find(x => x.is_user)?.mes ?? '';
-        focus = sceneFocus(state, physicalLines(state, { extra: anticipate(state, playerMsg) }), { style, notes: activeNotes(state), gaze: gazeAt(state, playerMsg) });
+        focus = sceneFocus(state, phys, { style, notes: activeNotes(state), gaze: gazeAt(state, playerMsg), pack: pk?.scene });
         const plan = [scriptNote(state), shootFocus(state)].filter(Boolean).join('\n');
         scene = plan ? `[This scene]\n${plan}${focus ? `\n${focus.replace(/^\[This scene\]\n/, '')}` : ''}` : focus;
         // On the fan page: the comments that exist ride on the player's message, where the model follows them.
@@ -91,13 +103,37 @@ export function buildStyle(chatOverride = null) {
         }).filter(Boolean).slice(0, 3);
         if (voices.length) cues.push({ kind: 'voice', text: `Write each character in their own voice, as they are: ${voices.join('; ')}. Fresh wording each reply, not the habits of the last few.` });
     }
-    let base = renderStyle(style, { playerName, cues });
+    // v0.66: the rules and voices go above the player's message (with the state notes); what
+    // follows the player's message is only the scene and a closing turn. A small model weighs the
+    // last lines most: 4,000 characters of rules after the player's turn made it skip what the
+    // player just did and copy the short replies above instead of the length asked for.
+    let base = renderStyle(style, { playerName, cues: cues.filter(c => c.kind !== 'length'), noLength: true });
     // Each character's voice sheet, from the first reply (the player's character never has one here).
     if (voices.length) base += `\n\nVoices (how each one talks; fresh wording every reply):\n${voices.join('\n')}`;
     // The scene sets its own length and dialogue share; the usual ones would contradict it.
-    if (focus) base = base.split('\n').filter(l => !/^(Length|Dialogue):/.test(l)).join('\n');
-    const text = [base, scene].filter(Boolean).join('\n\n');
-    return { text, base, scene, style, rows, cues };
+    // Only a scene note that sets its own length (sex, a close look) replaces the usual length; a pack's
+    // flirting note does not.
+    const ownLength = /This reply: at least/.test(focus);
+    if (ownLength) base = base.split('\n').filter(l => !/^(Length|Dialogue):/.test(l)).join('\n');
+    const lastPlayer = [...chat].reverse().find(x => x.is_user && !offStory(x))?.mes ?? '';
+    const closing = closingNote({ style, playerName, playerMsg: lastPlayer, focus: ownLength, lengthCue: cues.find(c => c.kind === 'length') });
+    const text = [scene, closing].filter(Boolean).join('\n\n');
+    return { text, base, upper: base, scene, closing, style, rows, cues, stage: pk?.stage ?? null, packs: pk?.on ?? [] };
+}
+
+/** The last lines the model reads: answer the player's newest turn, at the length the style asks for. */
+export function closingNote({ style, playerName, playerMsg, focus = false, lengthCue = null }) {
+    const lines = [];
+    const said = String(playerMsg ?? '').replace(/\s+/g, ' ').trim();
+    if (said) {
+        const quote = said.length > 400 ? `${said.slice(0, 400).replace(/\s+\S*$/, '')}…` : said;
+        lines.push(`Reply to what ${playerName || 'the player'} just did and said, first and directly: "${quote}"`);
+    }
+    if (style?.enabled && style.min && style.max && !focus) {
+        lines.push(`Length: about ${style.min}–${style.max} words${style.pmin && style.pmax ? ` in ${style.pmin}–${style.pmax} paragraphs` : ''}. Develop the moment with action, setting, sensation and dialogue; do not match the length of earlier short replies.`);
+    }
+    if (lengthCue && !focus) lines.push(`Correction: ${lengthCue.text}`);
+    return lines.length ? `[Your turn]\n${lines.join('\n')}` : '';
 }
 
 /** How full the context is and how well the old messages are covered. */
@@ -105,7 +141,7 @@ export function pressure() {
     const chat = ctx().chat || [];
     const inj = buildInjection();
     const sty = buildStyle();
-    const ours = Math.round((inj.text.length + sty.text.length) / CHARS_PER_TOKEN);
+    const ours = Math.round((inj.text.length + (sty.upper ?? '').length + sty.text.length) / CHARS_PER_TOKEN);
     const cut = cutoff();
     const valid = validChapters(meta()?.chapters, chat);
     let covered = 0;
@@ -143,14 +179,16 @@ export function applyInjection(chatOverride = null) {
     const built = active ? buildStyle(chatOverride) : null;
     // A scene note can ride on the player's latest message instead (see sceneInUserTurn).
     const inUser = !!(built?.scene && set.sceneInUserTurn && chatOverride);
-    const sty = built ? (inUser ? built.base : built.text) : '';
-    c.setExtensionPrompt(PROMPT_KEY, inj, Number(set.position), Number(set.depth), false, Number(set.role));
+    // After the player's message: the scene (unless it rides on the message) and the closing turn.
+    const sty = built ? (inUser ? built.closing : built.text) : '';
+    const upper = built?.upper ? `${inj ? '\n\n' : ''}${built.upper}` : '';
+    c.setExtensionPrompt(PROMPT_KEY, inj + upper, Number(set.position), Number(set.depth), false, Number(set.role));
     c.setExtensionPrompt(STYLE_KEY, sty, 1, Number(set.styleDepth), false, 0);
     // Measure what the notes add to each story reply (only when they change).
-    const both = inj + sty;
+    const both = inj + upper + sty;
     if (active && both !== lastMeasured) { lastMeasured = both; measureInjection(both).catch(() => {}); }
     // Warn once per chat when our notes take a big share of the context.
-    const tokens = (inj.length + sty.length) / CHARS_PER_TOKEN;
+    const tokens = (inj.length + upper.length + sty.length) / CHARS_PER_TOKEN;
     const id = chatId();
     if (inUser) attachToPlayer(chatOverride, built.scene);
     if (active && contextTokens && tokens > contextTokens * 0.35 && !warned.has(id) && set.toasts) {

@@ -245,8 +245,24 @@ export function sections(s, opts = {}) {
         const empty = Object.values(s.outlets ?? {}).filter(o => o.registered && !Object.values(s.projects ?? {}).some(p => p.release?.outlet === o.id));
         const named = o => [o.name, o.handle].filter(Boolean).some(n => talk.includes(String(n).toLowerCase()));
         const numbers = /\b(views?|viewers?|followers?|subscribers?|subs|sales?|sold|buyers?|bought|traffic|clicks?|channel|profile|page|platform)\b/.test(talk);
-        add(0, 'Platform facts', empty.filter(o => named(o) || numbers).map(o =>
-            `- ${o.name}${o.handle ? ` (${o.handle})` : ''} is EMPTY: nothing has been posted there. Until a video is actually posted on it, it has 0 views, 0 followers, 0 subscribers and 0 sales, and nobody can watch or buy anything; time passing or promotion elsewhere does not change that. Do not describe any activity on it.`));
+        // v0.66: private messages to fans still waiting for an answer. The story invented a fan's
+        // reply (with a price) overnight; a reply exists only when the page shows it.
+        const clip = (t, n) => (t.length > n ? `${t.slice(0, n).replace(/\s+\S*$/, '')}…` : t);
+        const asked = /\b(wrote back|written back|writes? back|repl(y|ied|ies)|answer(ed)?|messag\w*|dms?|inbox|offer\w*)\b/.test(talk);
+        const waitingDm = Object.values(s.outlets ?? {}).filter(o => o.fans).flatMap(o => (o.inbox ?? [])
+            .filter(m => m.outbound && diffMinutes(m.at, now) <= 14 * 24 * 60)
+            .filter(m => asked || named(o) || talk.includes(String(m.user).toLowerCase()))
+            .map(m => {
+                // What the fan has written since, anywhere on the page: only that exists.
+                const since = (o.inbox ?? []).filter(r => r.user === m.user && !r.outbound && diffMinutes(m.at, r.at) >= 0).sort((a, b) => a.at.localeCompare(b.at));
+                const sent = `${m.by ? `${m.by.split(' ')[0]} messaged` : 'They messaged'} ${m.user} on ${o.name} privately (${formatLong(m.at)}): "${clip(String(m.text).replace(/^["“']+|["”']+$/g, ''), 160)}".`;
+                const answer = since.length
+                    ? `Since then ${m.user} has written only: ${since.slice(-3).map(r => `"${clip(String(r.text), 160)}"`).join(', ')}. Nothing else from them exists: no other reply, offer or price, until the page shows one.`
+                    : `${m.user} has NOT written back. Nobody reads, quotes or reacts to a reply from ${m.user}, and no offer or price from them exists, until the page shows one.`;
+                return `- ${sent} ${answer}`;
+            }));
+        add(0, 'Platform facts', [...empty.filter(o => named(o) || numbers).map(o =>
+            `- ${o.name}${o.handle ? ` (${o.handle})` : ''} is EMPTY: nothing has been posted there. Until a video is actually posted on it, it has 0 views, 0 followers, 0 subscribers and 0 sales, and nobody can watch or buy anything; time passing or promotion elsewhere does not change that. Do not describe any activity on it.`), ...waitingDm]);
     }
     add(1, 'Someone here tonight', encounterLines(s));
     add(0, activeShoot(s) ? 'On set' : 'Shoots', shootLines(s, opts.recentText ?? null));

@@ -1,11 +1,35 @@
 # Changelog
 
+## 0.67.0 (2026-12-19)
+- Narration packs: packs that only shape what the story model and the tracker are told, with options (toggles, choices, your own text). Each chat switches them on or off and changes their options at any time; the next reply follows. Their rules can test the pack's own options. A pack marked adult starts off and asks for a confirmation the first time it is switched on in a chat.
+- Narration packs can key their notes to where an intimate scene stands: flirting, foreplay, sex, close, climax or afterglow, worked out from contact, arousal, releases and fresh marks (and what the player's newest message implies). Their notes can go in the scene note after the player's message, add phrases to the banned list, replace the engine's own sex-scene line, and ask for a longer minimum. Pack notes can be up to 2,000 characters.
+- New **Packs** tab in the panel: each narration pack this chat has, with its on/off switch, its options (choices, switches and text boxes, grouped), the scene's current stage, and packs from the library to add. An adult pack asks for a confirmation the first time it is switched on in a chat. Setup's import now also takes pack files.
+- New pack **Intimate narration** (`adult-narration` 1.0.0, 18+): explicit sex scenes for any campaign, off until switched on in a chat. Options: tone (raw and porny, sensual, literary, playful), explicitness (frank, graphic), pace (slow burn, steady, fast), dirty talk (off, light, heavy), explicit words with a ban on euphemisms, senses rotation, afterglow and aftercare, and modules for oral, anal, rougher sex, praise talk, degradation talk, exhibitionism and being watched, and cum and fluids; plus your own banned words and lines. Limits and refusals in the notes always win over any option.
+- The sex-scene note's "use these" list only takes notes about bodies: rules such as "Hard rule: …" or text where something "comes up" no longer slip in.
+- A scene note that only adds guidance (a pack's flirting note) no longer drops the usual reply length; only a scene that sets its own length does.
+- A campaign can carry narration packs and say which start on (`packSettings`); the library can hold them on their own, so any chat can add one. A continued chat keeps its packs and options. The screen to choose them comes in a later version.
+- Fixed: a chat started from the library missed its packs' story and tracking notes (kitchen, car, fitness, electronics, camera, studio) until the next campaign update.
+
+## 0.66.0 (2026-12-19)
+- Replies follow your latest message and keep their length. After your message the model now reads only the scene note and a closing "Your turn": your message quoted and the reply length (with a correction when replies have run short). The reply-style rules and voice sheets moved up with the story notes. Before, about 4,000 characters of rules came after your message, and a small model skipped what you had just done and copied the short replies above it.
+- Time skips you write are kept. "We sleep until the alarm at 3 PM", "meet back later that night": when the tracker stops short of that time, the clock goes there first. The tracker can set the clock to a time of day ("15:00", "8 PM": the next time the clock reaches it), its instructions now show how, and a time written as "at" is accepted.
+- The time box in the panel changes nothing until you press Set time. It used to set the clock on every hour or minute change, so correcting a time took several jumps.
+- Fans' words come only from the platform. The tracker can no longer save what a fan wrote, offered or asked as a fact, and when the talk turns to it the story notes say which private messages to fans have no answer yet, so a fan's reply (or a price) is not invented.
+
+## 0.65.1 (2026-12-19)
+- Continuity in the reply style: characters refer back only to what was really said or done in the chat or the story notes, never an invented earlier conversation, and don't ask to hear something they have just seen or read.
+- A fact meant for one scene ("for tonight…") now ends for good when the scene moves on. Before, it came back whenever the story returned to the same room, so last night's rules applied again the next morning. A fact that has ended can be recorded again, so a rule meant to last can be stated for good.
+
 ## 0.65.0 (2026-12-19)
 - Customize before the story starts. A campaign can define its leads (`cast`): the versions each role can be played as, pairings of them, and which fields a player may change (open, a choice, a range, or locked). Picks are applied once, at the start.
 - Turning a chat on with such a campaign opens the Customize screen: choose the pairing and which lead you play, then edit each character by section (identity, look, body, personality, preferences). Phone first.
 - Saved profiles keep a customized character for the next story with the same campaign; they are stored with the extension's settings, so every device sees them.
 - Name and pronoun placeholders (`{lead}`, `{Lead.he}`, `{partner.his}`…) fill the campaign's text, rules, notes and buttons with the chosen names. "Update rules and buttons" keeps the picks a chat started with.
 - On Start, Continuum opens a chat with the AI's lead (finding their character card by name, or making one from the campaign) and selects a persona with your lead's name, locked to the chat.
+- A version can bring its own words (`{friend.trade}` → lingerie or menswear), its own field labels, and hide fields that do not apply to it (a counterpart without a vasectomy has no vasectomy field). A field a version hides fills its placeholder with nothing.
+- On/off fields can carry text for either state (`texts`), so notes and rules can say what the toggle means (`{friend.climaxNote}`); every field's value is a placeholder too (`{lead.height}`).
+- Rules can test the cast: `{ "cast": { "pairing": "mm" } }`, a role's version (`"friend": "rory"`), who the player plays (`"player": "lead"`), or a field's value (`"friend.squirts": true`).
+- The Customize screen has a Skills section.
 
 ## 0.64.0 (2026-12-19)
 - Shoots, step 4: concepts and the adult-studio pack. A concept is a kind of video to start a plan from: its beats (with the cast's names filled in), length, idea, wardrobe, props and how it plays on set. Pick one under "Start from" in the full planner or "Kind of video" in the quick planner; the tracker can also plan from one it hears in the story.

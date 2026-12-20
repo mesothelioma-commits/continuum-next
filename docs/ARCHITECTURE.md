@@ -28,7 +28,7 @@ How Continuum Next works inside: the data model, the path of a change from the A
 
 | Layer | Files | Rule |
 |---|---|---|
-| **Pure engine** | `src/state/*`, `src/clock.js`, `src/render.js`, `src/extract.js`, `src/campaign.js`, `src/cast.js`, `src/rules.js`, `src/author.js`, `src/director.js`, `src/handoff.js`, `src/actions.js`, `src/dates.js`, `src/dashboard.js` | No SillyTavern, no DOM, no network. Runs in Node for the tests. |
+| **Pure engine** | `src/state/*`, `src/clock.js`, `src/render.js`, `src/extract.js`, `src/campaign.js`, `src/cast.js`, `src/rules.js`, `src/packs.js`, `src/author.js`, `src/director.js`, `src/handoff.js`, `src/actions.js`, `src/dates.js`, `src/dashboard.js` | No SillyTavern, no DOM, no network. Runs in Node for the tests. |
 | **SillyTavern glue** | `index.js`, `src/store.js`, `src/tracker.js`, `src/inject.js`, `src/model.js`, `src/library.js`, `src/worldsync.js`, `src/chapters.js`, `src/continue.js`, `src/fanwriter.js`, `src/newswriter.js`, `src/health.js`, `src/style.js`, `src/ui/*` | Reads and writes chat metadata, calls models, draws the panel. |
 
 Keep new logic in the pure layer whenever possible. It can then be tested with `node --test`.
@@ -144,7 +144,7 @@ The tracker never sees its own earlier mistakes as fact. Refused ops stay out of
 3. The 12 most relevant facts form "Established facts" (priority 2); the rest are "More facts" (priority 4). Facts known only to the one AI-played character are marked `*`, explained once in a key line; facts everyone present knows carry no label.
 4. `pack()` fits everything into the budget, one priority level at a time from the lowest: it trims that level's lists to their three most relevant lines, and at levels 3 and below then drops its sections whole, before touching anything more important. A last pass trims the remaining levels to one line and drops sections, never priority 0.
 
-`src/inject.js` puts the result in SillyTavern's extension prompt slot `continuum-next`. Reply-style guidance and the scene focus note go in `continuum-next-style`. The budget is 15% of the model's context by default, between 2,000 and 16,000 characters.
+`src/inject.js` puts the result in SillyTavern's extension prompt slot `continuum-next`, followed by the reply-style rules and voice sheets. `continuum-next-style` (after the player's message by default) holds only the scene focus note and the closing turn: the player's latest message quoted and the reply length. A small model weighs the last lines most, so nothing else goes there. The budget is 15% of the model's context by default, between 2,000 and 16,000 characters.
 
 Some blocks appear only when relevant. Gear readings, skilled jobs and timers show when the conversation is about them. A routine shows when it's the usual time or someone is falling behind. "Where they stand" shows when both people in a relationship are present.
 

@@ -583,7 +583,56 @@ export function physicalLines(s, { extra = [] } = {}) {
         .map(m => `${m.on.type === 'char' ? nm(s, m.on.ref) : m.on.type === 'item' ? s.items[m.on.ref]?.name : s.places[m.on.ref]?.name}: ${m.what}${m.where ? ` (${m.where})` : ''}${m.drops ? ` — ${wetText(s, m)}` : ''}`);
     // Amounts: what each person close to it would release now, and what just came out (from their profiles).
     const fluids = [...(intimate || heading ? fluidNotes(s, ids) : []), ...justReleased(s, ids)];
-    return { presence, notes: [...new Set([...fluids, ...notes])].slice(0, 10), just, view: inViewLines(s), intimate: intimate || heading || fresh.length > 0, heading, aftermath: !intimate && !heading && fresh.length > 0, fresh };
+    return { presence, notes: [...new Set([...fluids, ...notes])].slice(0, 10), just, view: inViewLines(s), intimate: intimate || heading || fresh.length > 0, heading, aftermath: !intimate && !heading && fresh.length > 0, fresh,
+        kinds: [...new Set(cand.map(c => c.kind))], ids: [...ids], released: justReleased(s, ids).length > 0 };
+}
+
+export const STAGES = ['flirting', 'foreplay', 'sex', 'close', 'climax', 'afterglow'];
+const CLOSE_AT = 90;
+const WARM_AT = 30;
+
+/**
+ * v0.67: where an intimate scene stands, from what is tracked (contact now or implied by the
+ * player's message, arousal, a release in the last ten minutes, fresh marks). Null when nothing
+ * intimate is going on. Narration packs key their notes to it.
+ */
+// The player's message makes someone come now, or says someone is at the edge (negated forms do not count).
+const ORGASM = /\b(?:cum(?:s|ming)?|com(?:e|es|ing)(?! (?:on|back|here|over|with|to|up|down|out|along|by|around|across|from|after|inside the|in(?:to)? the|and)\b)|orgasm\w*|climax\w*|finish(?:es|ing)?(?! (?:the|my|your|her|his|their|it|up|off)\b)|unload\w*|squirt\w*|gush(?:es|ing)?)\b/i;
+const EDGE = /\b(?:(?:i'?m|i am|she'?s|he'?s|they'?re|you'?re|getting|so|almost|really) close|on the edge|edg(?:e|es|ing) (?:me|her|him|them|you)|about to (?:cum|come))\b/i;
+const NEGATED = /\b(?:not|never|don'?t|doesn'?t|didn'?t|won'?t|can'?t|always) (?:\w+ ){0,2}$/i;
+function says(re, text) {
+    const t = String(text ?? '');
+    for (const m of t.matchAll(new RegExp(re.source, 'gi'))) if (!NEGATED.test(t.slice(Math.max(0, m.index - 40), m.index))) return true;
+    return false;
+}
+
+export function sceneStage(s, phys, { playerMsg = '' } = {}) {
+    if (!phys) return null;
+    const k = new Set(phys.kinds ?? []);
+    const present = phys.ids ?? [];
+    if (present.length < 2) return phys.aftermath ? 'afterglow' : null;
+    const arousal = id => Number(s.meters?.[id]?.arousal ?? 0);
+    const sex = k.has('oral') || k.has('intercourse');
+    const hands = k.has('hand-penis') || k.has('hand-breast');
+    // Climax is the reply in which someone comes: the player's message makes it happen. (A release
+    // the tracker has recorded was written in the reply before: the scene goes on from there.)
+    const inBed = sex || hands || phys.heading;
+    if (inBed && says(ORGASM, playerMsg)) return 'climax';
+    // Someone came within the hour (not pee: an arousal leak is not an orgasm) and contact is over:
+    // the afterglow, unless they are still worked up for another round.
+    const spent = new Set((s.fluidLog ?? []).filter(e => present.includes(e.who) && e.kind !== 'pee' && diffMinutes(e.at, s.clock.now) <= 60).map(e => e.who));
+    const came = spent.size > 0;
+    // Arousal is not lowered after an orgasm, so only those who have not come yet count as worked up.
+    const hot = present.some(id => !spent.has(id) && arousal(id) >= 70);
+    if (!sex && !hands && came) return hot ? 'foreplay' : 'afterglow';
+    // Marks and no contact, but still worked up: a pause between acts, not the end.
+    if (phys.aftermath) return present.some(id => arousal(id) >= 50) ? 'foreplay' : 'afterglow';
+    if (inBed && (present.some(id => arousal(id) >= CLOSE_AT) || says(EDGE, playerMsg))) return 'close';
+    if (sex) return 'sex';
+    if (hands || phys.heading) return 'foreplay';
+    const warm = ['kiss', 'hug', 'cuddle', 'lap', 'hand-waist', 'touch'].some(x => k.has(x));
+    if (warm || present.some(id => arousal(id) >= WARM_AT)) return 'flirting';
+    return null;
 }
 
 /**
@@ -668,20 +717,25 @@ function gazeLines(s, gaze) {
     return lines;
 }
 
-export function sceneFocus(s, phys, { style = null, notes = [], gaze = [] } = {}) {
+export function sceneFocus(s, phys, { style = null, notes = [], gaze = [], pack = null } = {}) {
+    // Narration packs (v0.67): `pack` = { lines, replaceIntimate, words } for this stage.
+    const packLines = pack?.lines ?? [];
     if (!phys?.intimate) {
         const look = gazeLines(s, gaze);
-        if (!look.length) return '';
+        if (!look.length) return packLines.length ? `[This scene]\n${packLines.join('\n')}` : '';
+        look.push(...packLines);
         if (style?.enabled !== false) look.push(`This reply: at least ${Math.max(style?.max ?? 0, 300)} words, mostly what is seen, close up, and how she reacts to being looked at. Dialogue is at most a fifth of it, whatever the usual style says.`);
         return `[This scene]\n${look.join('\n')}`;
     }
     const lines = [phys.aftermath ? 'Right after sex.' : phys.heading ? 'Sex is starting now.' : 'Sex is happening now.'];
-    lines.push(s.physical?.intimateNote ?? 'Write the bodies concretely: what is seen, felt, tasted, smelled and heard, and how bodies respond (wetness, hardness, fluids). Do not skip past them or keep it vague.');
+    if (!pack?.replaceIntimate) lines.push(s.physical?.intimateNote ?? 'Write the bodies concretely: what is seen, felt, tasted, smelled and heard, and how bodies respond (wetness, hardness, fluids). Do not skip past them or keep it vague.');
+    lines.push(...packLines);
     if (style?.enabled !== false) {
-        const min = Math.max(style?.max ?? 0, 300);
+        const min = Math.max(style?.max ?? 0, 300, pack?.words ?? 0);
         lines.push(`This reply: at least ${min} words, and mostly physical description. Dialogue is at most a fifth of it, whatever the usual style says.`);
     }
-    const BODY = /\b(wet|soak|hard|erect|precum|leak|squirt|come|comes|cum|nipple|orgasm|sensitive|throb)\w*/i;
+    // v0.67: body states only. "Hard rule: …" and "comes up now and then" are not about bodies.
+    const BODY = /\b(?:wet\w*|soak\w*|erect\w*|precum|leak\w*|squirt\w*|cum|nipples?|orgasm\w*|throb\w*|hard-on|sensitive|(?:is|are|gets?|getting) (?:rock |fully |half )?hard|comes? (?:when|every|inside|on|in)|coming)\b/;
     const use = [
         ...notes.filter(n => BODY.test(n)),
         ...phys.fresh.map(f => `Fresh: ${f}`),

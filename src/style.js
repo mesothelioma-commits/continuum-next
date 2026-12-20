@@ -200,15 +200,17 @@ const END = {
     'Leave an opening for the player': 'End at a natural point where the player can respond.',
 };
 
-export function renderStyle(style, { playerName = '', cues = [] } = {}) {
+export function renderStyle(style, { playerName = '', cues = [], noLength = false } = {}) {
     if (!style?.enabled) return '';
     const lines = [];
-    if (style.min && style.max) lines.push(`Length: about ${style.min}–${style.max} words${style.pmin && style.pmax ? ` in ${style.pmin}–${style.pmax} paragraphs` : ''}.`);
+    if (style.min && style.max && !noLength) lines.push(`Length: about ${style.min}–${style.max} words${style.pmin && style.pmax ? ` in ${style.pmin}–${style.pmax} paragraphs` : ''}.`);
     lines.push(`Dialogue: roughly ${style.dialogue}% of the reply is spoken dialogue.`);
     lines.push(DESC[style.description], EMO[style.emotion], PACE[style.pace], INIT[style.initiative], END[style.ending]);
     if (style.guardPlayer && playerName) lines.push(`Never write ${playerName}'s actions, dialogue, thoughts or decisions; only react to what ${playerName} has done.`);
     // v0.46.1: models take a player's joke as a real proposal and then defer to it ("your call").
     if (playerName) lines.push(`Read ${playerName}'s tone. A joke, a tease or a deliberately absurd suggestion (for example one that breaks a rule a character just set) gets a reaction as a joke: a laugh, a groan, a roast, a comeback. Nobody adopts it as a real plan or option unless ${playerName} shows they mean it. On decisions they share, characters keep their own opinions instead of handing the choice to ${playerName}.`);
+    // v0.65.1: a guest "remembered" something nobody said ("she said last night…"), and read titles off a screen, then asked to hear them.
+    lines.push('Continuity: a character refers back to something said or done only if it happened in this chat or is in the story notes. Never invent an earlier conversation or quote someone saying what they never said. Keep each moment in order: what a character has just seen, read or heard, they do not ask for again as if it were new.');
     if (style.avoid?.length) lines.push(`Never use these words or phrases: ${style.avoid.join(', ')}.`);
     if (style.custom) lines.push(style.custom);
     for (const c of cues) lines.push(`Correction: ${c.text}`);

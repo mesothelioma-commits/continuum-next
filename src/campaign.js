@@ -10,6 +10,9 @@ import { applyOp } from './state/ops.js';
 import { normalize } from './clock.js';
 import { checkRules, runRules } from './rules.js';
 import { castCampaign, checkCast } from './cast.js';
+import { PACK_FORMAT, checkPack, isNarration } from './packs.js';
+
+export { PACK_FORMAT };
 
 export const CAMPAIGN_FORMAT = 'continuum-next/campaign@1';
 export const WORLD_FORMAT = 'continuum-next/world@1';
@@ -92,11 +95,14 @@ export function composeCampaign(c, world) {
 
 /** Split an imported file into worlds and campaigns (a bundle carries several). */
 export function unpackFile(f) {
-    if (f?.format === BUNDLE_FORMAT) {
-        if (!Array.isArray(f.items)) throw new Error('A bundle needs an items list');
-        return { worlds: f.items.filter(x => x?.format === WORLD_FORMAT), campaigns: f.items.filter(x => x?.format !== WORLD_FORMAT) };
-    }
-    return f?.format === WORLD_FORMAT ? { worlds: [f], campaigns: [] } : { worlds: [], campaigns: [f] };
+    // v0.67: narration packs can stand alone in the library, for any chat to switch on.
+    const items = f?.format === BUNDLE_FORMAT ? f.items : [f];
+    if (!Array.isArray(items)) throw new Error('A bundle needs an items list');
+    return {
+        worlds: items.filter(x => x?.format === WORLD_FORMAT),
+        packs: items.filter(x => isNarration(x)),
+        campaigns: items.filter(x => x?.format !== WORLD_FORMAT && !isNarration(x)),
+    };
 }
 
 /** Check shape. Returns a list of problems (empty = ok). */
@@ -125,6 +131,15 @@ export function checkCampaign(c) {
     if (c.style != null && (typeof c.style !== 'object' || Array.isArray(c.style))) errs.push('style must be an object (see docs)');
     errs.push(...checkDashboard(c.dashboard));
     errs.push(...checkCast(c.cast));
+    for (const p of Array.isArray(c.packs) ? c.packs : []) if (isNarration(p)) errs.push(...checkPack(p).map(e => `pack ${p.id}: ${e}`));
+    if (c.packSettings != null) {
+        if (typeof c.packSettings !== 'object' || Array.isArray(c.packSettings)) errs.push('packSettings must be an object of { "<pack id>": { on, options } }');
+        else for (const [id, v] of Object.entries(c.packSettings)) {
+            if (!(c.packs ?? []).some(p => p?.id === id && isNarration(p))) errs.push(`packSettings.${id}: the campaign carries no narration pack "${id}"`);
+            if (v?.on != null && typeof v.on !== 'boolean') errs.push(`packSettings.${id}.on must be true or false`);
+            if (v?.options != null && (typeof v.options !== 'object' || Array.isArray(v.options))) errs.push(`packSettings.${id}.options must be an object`);
+        }
+    }
     if (c.actions != null) {
         if (!Array.isArray(c.actions)) errs.push('actions must be an array');
         else c.actions.forEach((a, i) => {
@@ -158,7 +173,8 @@ export function fillOps(ops, vars) {
 export function withPacks(c) {
     if (!c?.packs?.length || c._packs) return c;
     const join = (a, b) => [a, b].filter(Boolean).join('\n\n');
-    const packs = c.packs.filter(p => p?.format === PACK_FORMAT);
+    // Narration packs (v0.67) are not built in: each chat switches them on or off (packs.js).
+    const packs = c.packs.filter(p => p?.format === PACK_FORMAT && !isNarration(p));
     return {
         ...c, _packs: packs.map(p => `${p.id}@${p.version}`),
         start: { ...(c.start ?? {}), ops: [...packs.flatMap(p => p.ops ?? []), ...(c.start?.ops ?? [])] },
@@ -200,7 +216,11 @@ function checkDashboard(d) {
     return errs;
 }
 
-export const PACK_FORMAT = 'continuum-next/pack@1';
+
+/** What a chat keeps of its cast: the picks, the field values and who plays whom (cards stay in the campaign). */
+export function castState(c) {
+    return { picks: structuredClone(c._cast.picks), values: structuredClone(c._cast.values ?? {}), roles: c._cast.roles.map(({ card, ...r }) => ({ ...r })) };
+}
 
 export function buildBase(c, { picks } = {}) {
     c = withPacks(c);
@@ -210,7 +230,7 @@ export function buildBase(c, { picks } = {}) {
     if (errs.length) throw new Error(`Campaign invalid:\n- ${errs.join('\n- ')}`);
     const s = emptyState();
     s.campaign = { id: c.id, title: c.title, version: c.version, ...(c.world?.title ? { world: { ...c.world } } : {}) };
-    if (c._cast) s.cast = { picks: structuredClone(c._cast.picks), roles: c._cast.roles.map(({ card, ...r }) => ({ ...r })) };
+    if (c._cast) s.cast = castState(c);
     if (c.start?.time) s.clock.now = normalize(c.start.time);
     s.macroDefs = structuredClone(c.macros ?? []);
     const problems = [];

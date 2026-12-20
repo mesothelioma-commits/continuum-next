@@ -57,6 +57,24 @@ function cents(v, name) {
     return Math.round(num(v, name, { min: -1e11, max: 1e11 }));
 }
 
+/**
+ * A clock target: a full time, or a time of day ("15:00", "3 PM", "8:30 pm") meaning the next
+ * time the clock reaches it (later today, else tomorrow). Null when it is neither.
+ */
+export function clockTarget(now, v) {
+    if (typeof v !== 'string') return null;
+    const m = v.trim().match(/^(\d{1,2})(?::(\d{2}))?\s*([ap])?\.?\s*m?\.?$/i);
+    if (!m || (!m[2] && !m[3])) return normalize(/^\d{4}-\d{2}-\d{2} \d/.test(v) ? v.replace(' ', 'T') : v) || null;
+    let h = Number(m[1]);
+    const min = Number(m[2] ?? 0);
+    if (m[3]) { if (h < 1 || h > 12) return null; h = (h % 12) + (m[3].toLowerCase() === 'p' ? 12 : 0); }
+    if (h > 23 || min > 59) return null;
+    const day = String(now).slice(0, 10);
+    let t = normalize(`${day}T${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`);
+    if (diffMinutes(now, t) < 0) t = addMinutes(t, 24 * 60);
+    return t;
+}
+
 function time(v, name) {
     const t = normalize(typeof v === 'string' && /^\d{4}-\d{2}-\d{2} \d/.test(v) ? v.replace(' ', 'T') : v);
     if (!t) fail(`${name} must be a time like 2026-10-05T09:15`);
@@ -201,7 +219,8 @@ export const OPS = {
         tick(s, from, s.clock.now);
     },
     'clock.set'(s, op, ctx) {
-        const t = time(op.time, 'time');
+        // v0.66: the tracker wrote "at" or "to" for the time, and could not say "later that night".
+        const t = clockTarget(s.clock.now, op.time ?? op.at ?? op.to) ?? time(op.time ?? op.at ?? op.to, 'time');
         const d = diffMinutes(s.clock.now, t);
         if (ctx.src === 'model') {
             if (d < 0) fail('Automatic tracking cannot move the clock backward');
@@ -458,7 +477,8 @@ export const OPS = {
     },
     'fact.add'(s, op, ctx = {}) {
         const t = text(op.text, 'text', { max: 1500 });
-        if (Object.values(s.facts).some(f => f.text.toLowerCase() === t.toLowerCase())) fail('That fact is already recorded');
+        // An ended fact (its scene or time is over) can be stated again and starts over.
+        if (Object.values(s.facts).some(f => factLive(s, f) && f.text.toLowerCase() === t.toLowerCase())) fail('That fact is already recorded');
         if (op.zone && op.zone !== 'any' && !ZONES.includes(op.zone)) fail(`zone must be any or one of: ${ZONES.join(', ')}`);
         const until = op.until === undefined || op.until === null ? null : op.until === 'scene' ? 'scene' : isTime(op.until) ? normalize(op.until) : fail('until must be "scene" or a time');
         const kb = knownBy(s, op.knownBy);
@@ -709,6 +729,7 @@ export function nearTwin(s, t) {
     const a = sigWords(t);
     if (a.size < 6) return null;
     for (const f of Object.values(s.facts)) {
+        if (!factLive(s, f)) continue; // restating an ended fact records it anew
         const b = sigWords(f.text);
         if (b.size < 6) continue;
         let h = 0;
@@ -716,6 +737,13 @@ export function nearTwin(s, t) {
         if (h / (a.size + b.size - h) >= 0.5 && h / Math.min(a.size, b.size) >= 0.75) return f;
     }
     return null;
+}
+
+// v0.65.1: a fact for one scene ends for good when the scene moves on. Before, it came back
+// whenever the story returned to that room, so last night's "for tonight" rules held the next morning.
+function endSceneFacts(s) {
+    const here = s.scene?.location ?? null;
+    for (const f of Object.values(s.facts ?? {})) if (f.until === 'scene' && f.scene !== here) f.until = s.clock.now;
 }
 
 /** Is a fact still in force? Facts for one occasion end with their scene or at their time. */
@@ -788,6 +816,7 @@ export function applyOp(s, op, { src = 'user', limits = DEFAULT_LIMITS } = {}) {
     if (src === 'model' && !MODEL_OPS.has(op.op)) return { ok: false, reason: `"${op.op}" is not allowed from automatic tracking` };
     try {
         const id = fn(s, { ...op, _src: src }, { src, limits });
+        endSceneFacts(s);
         return { ok: true, id };
     } catch (e) {
         return { ok: false, reason: String(e?.message || e) };

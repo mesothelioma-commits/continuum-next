@@ -1,6 +1,6 @@
 # Operation reference
 
-Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.65.0). Do not edit by hand: change the code or its doc comments and regenerate.
+Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.67.0). Do not edit by hand: change the code or its doc comments and regenerate.
 
 Every change to the story state is an **op**: a JSON object with an `"op"` name and fields. Campaigns, packs, buttons, hand edits and the AI tracker all send ops, and `applyOp` in `src/state/ops.js` validates each one before it changes anything. See [ARCHITECTURE.md](ARCHITECTURE.md) for how ops flow, and [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) for worked examples of most of them.
 
@@ -16,7 +16,7 @@ Columns:
 | Op | Fields | AI may send | Guide | What it does |
 |---|---|---|---|---|
 | `clock.advance` | `minutes` | yes | yes |  |
-| `clock.set` | `time` | yes | yes |  |
+| `clock.set` | `time`, `at`, `to` | yes | yes |  |
 | `clock.pause` | `paused` | no | yes |  |
 | `weather.set` | `text` | yes | yes |  |
 | `place.add` | `name`, `id`, `parent`, `kind`, `detail`, `hours` | yes | yes |  |

@@ -1,6 +1,7 @@
 // Automatic tracking: after an AI reply, ask the same model for state changes.
 
-import { buildExtractionPrompt, morningSync, parseOps, screen, sendGuard, skipSync } from './extract.js';
+import { packText } from './packs.js';
+import { buildExtractionPrompt, morningSync, parseOps, partOfDaySync, screen, sendGuard, skipSync } from './extract.js';
 import { applyOp } from './state/ops.js';
 import { clone, messageKey, offStory } from './state/history.js';
 import { ctx, meta, settings, setTurn, stateBefore, save, invalidate, turnFor } from './store.js';
@@ -75,7 +76,7 @@ export async function track(index, { force = false } = {}) {
             }
         }
         const { systemPrompt, prompt } = buildExtractionPrompt(before, msgs, {
-            campaignNotes: m.campaign?.extractionNotes || '',
+            campaignNotes: [m.campaign?.extractionNotes, packText(before, m.packs).extractionNotes].filter(Boolean).join('\n\n'),
             alreadyRecorded: already.map(({ src, ...o }) => o),
         });
 
@@ -98,7 +99,9 @@ export async function track(index, { force = false } = {}) {
         for (const n of guarded.notes) dropped.push({ op: { op: 'fans.draft', note: 'automatic correction' }, reason: n });
         const skip = skipSync(before, guarded.ops, userMsgs.map(x => x.mes).join('\n'), { timeAlreadySet: timeSet });
         if (skip.note) dropped.push({ op: { op: 'clock.set', note: 'automatic correction' }, reason: skip.note });
-        const sync = morningSync(before, skip.ops, msg.mes);
+        const part = partOfDaySync(before, skip.ops, userMsgs.map(x => x.mes).join('\n'), { timeAlreadySet: timeSet || !!skip.note });
+        if (part.note) dropped.push({ op: { op: 'clock.set', note: 'automatic correction' }, reason: part.note });
+        const sync = morningSync(before, part.ops, msg.mes);
         const keep = sync.ops;
         if (sync.note) dropped.push({ op: { op: 'clock.set', note: 'automatic correction' }, reason: sync.note });
 

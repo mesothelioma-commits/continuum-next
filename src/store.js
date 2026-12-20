@@ -13,8 +13,9 @@ import { encounterPass } from './state/encounters.js';
 import { shootPass } from './state/shoot.js';
 import { OPS } from './state/ops.js';
 import { normalizeStyle } from './style.js';
-import { buildBase, compareVersions, withPacks } from './campaign.js';
+import { buildBase, castState, compareVersions, withPacks } from './campaign.js';
 import { castCampaign } from './cast.js';
+import { checkPack, packOptions, packText, seedPacks } from './packs.js';
 import { applyFanText } from './state/fantext.js';
 import { applyNews } from './state/newstext.js';
 
@@ -89,7 +90,7 @@ export async function save() {
     else if (typeof c.saveChat === 'function') await c.saveChat();
 }
 
-export function enable({ base = emptyState(), campaign = null } = {}) {
+export function enable({ base = emptyState(), campaign = null, packs = {} } = {}) {
     const c = ctx();
     if (base?.clock?.now && !base.localFansFrom) base.localFansFrom = base.clock.now;
     c.chatMetadata[META_KEY] = {
@@ -98,6 +99,7 @@ export function enable({ base = emptyState(), campaign = null } = {}) {
         createdAt: Date.now(),
         base,
         campaign, // runtime parts of a campaign: actions, notes. Never start ops.
+        packs, // narration packs: { [id]: { on, options, pack } }, switched per chat (v0.67)
         turns: {},
         review: [],
         lastExtraction: null,
@@ -286,9 +288,13 @@ export async function refreshCampaign(c) {
     if (had?.world?.version && c.world?.version && compareVersions(c.world.version, had.world.version) < 0)
         throw new Error(`This chat already uses ${had.world.title} ${had.world.version}, and this browser's library has the older ${c.world.version}. Nothing was changed. Import the newer world file in this browser first.`);
     m.campaign = { ...(m.campaign || {}), id: c.id, title: c.title, version: c.version, actions: c.actions || [], extractionNotes: c.extractionNotes || '', promptNotes: c.promptNotes || '', style: c.style || null, dashboard: c.dashboard || null };
+    // Narration packs the campaign carries: newer copies come in; the chat's on/off and options stay.
+    m.packs = seedPacks(c, m.packs);
     const base = clone(m.base);
     // Locals who find the characters' sites on their own (v0.31): from now on, never back in time.
     if (!base.localFansFrom) { try { base.localFansFrom = current().state.clock.now; } catch { base.localFansFrom = base.clock.now; } }
+    // A chat started before its campaign had a cast plays the default cast, so the cast's rules apply to it.
+    if (c._cast && !base.cast) base.cast = castState(c);
     const enabled = new Map((base.ruleDefs || []).map(r => [r.id, r.enabled]));
     base.macroDefs = clone(c.macros || []);
     base.marks ??= {};
@@ -523,6 +529,57 @@ export async function refreshCampaign(c) {
     }
     m.base = base;
     invalidate();
+    await save();
+}
+
+// ---- narration packs (v0.67) ----
+
+/** This chat's narration packs: { [id]: { on, options, pack, from } }. */
+export function chatPacks() {
+    return meta()?.packs ?? {};
+}
+
+/** What the switched-on packs add for this state (notes for the story and the tracker). */
+export function packNotes(state) {
+    return packText(state, chatPacks());
+}
+
+/**
+ * Switch a pack on or off, or change its options. An adult pack needs `adultOk` the first time
+ * it is switched on in a chat (the person confirmed they want adult content), unless its
+ * campaign switched it on.
+ */
+export async function setChatPack(id, { on, options, adultOk = false } = {}) {
+    const m = meta();
+    const e = m?.packs?.[id];
+    if (!e) throw new Error(`This chat has no pack "${id}"`);
+    if (on === true && !e.on && e.pack.adult && !e.adultOk && !adultOk) throw new Error(`${e.pack.title} is for adult content: confirm before switching it on`);
+    if (on != null) e.on = !!on;
+    if (on === true && e.pack.adult) e.adultOk = true;
+    if (options) e.options = packOptions(e.pack, { ...e.options, ...options });
+    await save();
+    return e;
+}
+
+/** Add a pack to this chat (from the library or a file), off until switched on. A newer copy updates it. */
+export async function addChatPack(pack) {
+    const errs = checkPack(pack);
+    if (errs.length) throw new Error(`Pack invalid:\n- ${errs.join('\n- ')}`);
+    const m = meta();
+    if (!m) throw new Error('Continuum Next is not enabled for this chat');
+    const had = m.packs?.[pack.id];
+    m.packs = { ...(m.packs ?? {}), [pack.id]: had ? { ...had, pack, options: packOptions(pack, had.options) } : { on: false, options: packOptions(pack), pack, from: 'library' } };
+    await save();
+    return m.packs[pack.id];
+}
+
+/** Take a pack off this chat. A pack its campaign carries is only switched off. */
+export async function removeChatPack(id) {
+    const m = meta();
+    const e = m?.packs?.[id];
+    if (!e) return;
+    if (e.from === 'campaign') e.on = false;
+    else delete m.packs[id];
     await save();
 }
 
