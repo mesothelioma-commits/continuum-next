@@ -14,6 +14,7 @@ import { shootPass } from './state/shoot.js';
 import { OPS } from './state/ops.js';
 import { normalizeStyle } from './style.js';
 import { buildBase, compareVersions, withPacks } from './campaign.js';
+import { castCampaign } from './cast.js';
 import { applyFanText } from './state/fantext.js';
 import { applyNews } from './state/newstext.js';
 
@@ -276,6 +277,8 @@ export async function refreshCampaign(c) {
     c = withPacks(c);
     const m = meta();
     if (!m) throw new Error('Continuum Next is not enabled for this chat');
+    // A customized cast (v0.65): the newer copy is read with the picks this chat started with.
+    if (c.cast) c = castCampaign(c, m.base?.cast?.picks);
     // Never go back: a browser's library can hold an older copy (each web address has its own library).
     const had = m.base?.campaign;
     if (had?.version && compareVersions(c.version, had.version) < 0)

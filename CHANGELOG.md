@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.65.0 (2026-12-19)
+- Customize before the story starts. A campaign can define its leads (`cast`): the versions each role can be played as, pairings of them, and which fields a player may change (open, a choice, a range, or locked). Picks are applied once, at the start.
+- Turning a chat on with such a campaign opens the Customize screen: choose the pairing and which lead you play, then edit each character by section (identity, look, body, personality, preferences). Phone first.
+- Saved profiles keep a customized character for the next story with the same campaign; they are stored with the extension's settings, so every device sees them.
+- Name and pronoun placeholders (`{lead}`, `{Lead.he}`, `{partner.his}`…) fill the campaign's text, rules, notes and buttons with the chosen names. "Update rules and buttons" keeps the picks a chat started with.
+- On Start, Continuum opens a chat with the AI's lead (finding their character card by name, or making one from the campaign) and selects a persona with your lead's name, locked to the chat.
+
 ## 0.64.0 (2026-12-19)
 - Shoots, step 4: concepts and the adult-studio pack. A concept is a kind of video to start a plan from: its beats (with the cast's names filled in), length, idea, wardrobe, props and how it plays on set. Pick one under "Start from" in the full planner or "Kind of video" in the quick planner; the tracker can also plan from one it hears in the story.
 - When the talk turns to making a video and nothing is planned, the story notes list the kinds of video they could pitch, so either character can pitch one that suits them.

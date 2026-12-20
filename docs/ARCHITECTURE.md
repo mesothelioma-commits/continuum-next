@@ -28,7 +28,7 @@ How Continuum Next works inside: the data model, the path of a change from the A
 
 | Layer | Files | Rule |
 |---|---|---|
-| **Pure engine** | `src/state/*`, `src/clock.js`, `src/render.js`, `src/extract.js`, `src/campaign.js`, `src/rules.js`, `src/author.js`, `src/director.js`, `src/handoff.js`, `src/actions.js`, `src/dates.js`, `src/dashboard.js` | No SillyTavern, no DOM, no network. Runs in Node for the tests. |
+| **Pure engine** | `src/state/*`, `src/clock.js`, `src/render.js`, `src/extract.js`, `src/campaign.js`, `src/cast.js`, `src/rules.js`, `src/author.js`, `src/director.js`, `src/handoff.js`, `src/actions.js`, `src/dates.js`, `src/dashboard.js` | No SillyTavern, no DOM, no network. Runs in Node for the tests. |
 | **SillyTavern glue** | `index.js`, `src/store.js`, `src/tracker.js`, `src/inject.js`, `src/model.js`, `src/library.js`, `src/worldsync.js`, `src/chapters.js`, `src/continue.js`, `src/fanwriter.js`, `src/newswriter.js`, `src/health.js`, `src/style.js`, `src/ui/*` | Reads and writes chat metadata, calls models, draws the panel. |
 
 Keep new logic in the pure layer whenever possible. It can then be tested with `node --test`.
@@ -225,6 +225,7 @@ They never decide outcomes; they only put decided things into words.
 | File | Holds |
 |---|---|
 | `campaign.js` | Formats, `checkCampaign`, `composeCampaign`, `withPacks`, `buildBase` |
+| `cast.js` | Lead roles, their versions, pairings and customizable fields: `checkCast`, `castFields`, `castCampaign` (fills placeholders and adds the picks as start ops) |
 | `rules.js` | Rule conditions, `runRules`, `activeNotes` |
 | `render.js` | Prompt sections, relevance, budget packing |
 | `extract.js` | The tracker's prompt, parsing, screening and guards |

@@ -720,6 +720,37 @@ The story dashboard (engine 0.51) shows tiles drawn from the state. A campaign c
 - The **Texts** tile and screen (engine 0.57) need no settings: the player's conversations, sending a text as the player, and the replies anyone is waiting on.
 - The **Needs you** tile (engine 0.56) needs no settings. It lists, most urgent first: debts due within 7 days, bills not on autopay due within 3 days, events starting within the hour or past their time and not marked, finished timers, the player's unread texts, new fan requests and unread fan messages and comments, another character's routine on its last call, and agreements to ask about again. It is hidden when nothing is waiting.
 
+## Cast: who the leads are, and what a player may change
+
+A campaign can let the player choose who the leads are and customize them before the story starts. Nothing can be changed after the start. Add a `cast` section:
+
+```json
+"cast": {
+  "roles": [
+    { "id": "lead", "label": "The lead", "player": true, "versions": [
+      { "id": "sam", "name": "Sam Carter", "short": "Sam", "pronouns": "he", "char": "sam-carter", "age": 30 },
+      { "id": "sasha", "name": "Sasha Carter", "pronouns": "she", "char": "sasha-carter", "age": 30, "defaults": { "hair": "long black hair" } } ] },
+    { "id": "friend", "label": "The friend", "aiOps": [], "versions": [
+      { "id": "robin", "name": "Robin Hale", "pronouns": "she", "char": "robin-hale", "age": 30 } ] } ],
+  "pairings": [
+    { "id": "mf", "label": "Man + woman", "versions": { "lead": "sam", "friend": "robin" } },
+    { "id": "ff", "label": "Woman + woman", "versions": { "lead": "sasha", "friend": "robin" }, "defaults": { "lead.orientation": "lesbian" } } ],
+  "fields": [
+    { "id": "name", "role": "lead", "mark": "open" },
+    { "id": "age", "role": "lead", "mark": "range", "min": 25, "max": 35 },
+    { "id": "pronouns", "role": "lead", "mark": "locked" },
+    { "id": "hair", "role": "lead", "tab": "look", "mark": "open", "default": "short brown hair",
+      "ops": [{ "op": "char.set", "char": "{lead.id}", "appearance": "{value}" }] } ]
+}
+```
+
+- **Roles** are the leads. Each has one or more **versions** (who can fill it: a name, pronouns `he`, `she` or `they`, a character id, an age, and optional `ops` and `defaults`). `"player": true` marks the role the player takes by default; `"playable": false` keeps a role for the AI only. `playerOps` and `aiOps` run for the role the player takes and the one the AI plays.
+- **Pairings** say which versions play together. The player picks one, then picks which role they play. Without pairings, each role's first version is used.
+- **Fields** are what the customizer shows. Every field has a `mark`: `open` (type anything), `choice` (from `options`), `range` (a number from `min` to `max`) or `locked` (shown, not changed). `name`, `age` and `pronouns` are built in. Any other field lists `ops` that apply it, with `{value}` where the player's value goes; `kind` is `text`, `long`, `number`, `choice` or `toggle` (a toggle may give `offOps`), and `tab` is `identity`, `look`, `body`, `personality` or `preferences`. A field's default comes from the pairing's `defaults` (keyed `role.field`), then the version's `defaults`, then the field's own `default`.
+- **Placeholders** in all of the campaign's text and ops: `{lead}` (the short name), `{lead.full}`, `{lead.first}`, `{lead.last}`, `{lead.age}`, `{lead.id}`, and pronoun words written in their "he" form: `{lead.he}`, `{lead.him}`, `{lead.his}`, `{lead.hers}`, `{lead.himself}`, `{lead.man}` (man, woman, person), `{lead.guy}`, `{lead.boy}`, `{lead.mr}`. A capital (`{Lead.he}`) capitalizes the word. `{player.…}` and `{partner.…}` mean the role the player took and the other one. With `they`, write verbs that agree (`they are`) or lock the pronouns.
+- A version can carry a `card` (`description`, `personality`, `scenario`, `first_mes`, `mes_example`, with placeholders) for when the AI plays it. On Start, if the chat is not already with a character of that name, Continuum finds a SillyTavern card with that name or makes one from `card`, opens a new chat with it, and selects (or makes) a persona with the player's lead's name, locked to the chat. Without a `card`, the chat the player is in is used as it is.
+- Picks are applied after all of the campaign's start ops, so they override what the campaign set. "Update rules and buttons" reads a newer campaign with the picks the chat started with.
+
 ## Shoots
 
 A shoot is a planned video, filmed beat by beat. `shoot.plan` takes a `title`, `private` (just for the people in it; no project), an `idea`, `room`, `wardrobe`, `props`, `cast` and `crew` (people helping, not in it), `beats` (text, or `{ text, minutes, angle }`) and a target `length` in minutes. A channel shoot creates or uses a project and writes the beats into its script. Pass `shoot` (its id) to change or rename a saved plan. `shoot.start` puts it on set; `shoot.beat`, `shoot.mark`, `shoot.retake`, `shoot.ooc` and `shoot.offscript` direct it; `shoot.wrap` ends it; `shoot.edit` (`by`, `thumb`: a marked moment) scores the cut out of 100 (light, angle variety, beats covered, natural moments, retakes, the editor's `editing` skill, thumbnail, length against the plan) and sets the project's quality to a tenth of the score. Takes open and close with the cameras linked to it, so a shoot works whether the player uses the director bar or types. Concepts are kinds of video to start a plan from: `shoot.concept` with `id`, `name`, `describe`, `direction` (how the story plays it, shown on set), `beats` (`{a}` and `{b}` are the first two people in the cast), `length`, `wardrobe`, `props`, `cast` (how many people it needs) and optional `weights`. `shoot.plan` with `concept` fills whatever the plan leaves open. `shoot.scoring` sets how the score weighs its parts (`light`, `angles`, `beats`, `moments`, `retakes`, `editing`, `thumb`, `length`; scaled to 100). Both are definitions: packs and campaigns set them, the tracker cannot. When the talk turns to making a video and nothing is planned, the story notes list the concepts so a character can pitch one. The `adult-studio` pack has twelve.

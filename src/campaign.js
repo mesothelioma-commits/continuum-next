@@ -9,6 +9,7 @@ import { emptyState, playerId } from './state/model.js';
 import { applyOp } from './state/ops.js';
 import { normalize } from './clock.js';
 import { checkRules, runRules } from './rules.js';
+import { castCampaign, checkCast } from './cast.js';
 
 export const CAMPAIGN_FORMAT = 'continuum-next/campaign@1';
 export const WORLD_FORMAT = 'continuum-next/world@1';
@@ -123,6 +124,7 @@ export function checkCampaign(c) {
     errs.push(...checkMacros(c.macros));
     if (c.style != null && (typeof c.style !== 'object' || Array.isArray(c.style))) errs.push('style must be an object (see docs)');
     errs.push(...checkDashboard(c.dashboard));
+    errs.push(...checkCast(c.cast));
     if (c.actions != null) {
         if (!Array.isArray(c.actions)) errs.push('actions must be an array');
         else c.actions.forEach((a, i) => {
@@ -200,12 +202,15 @@ function checkDashboard(d) {
 
 export const PACK_FORMAT = 'continuum-next/pack@1';
 
-export function buildBase(c) {
+export function buildBase(c, { picks } = {}) {
     c = withPacks(c);
+    // A campaign with a cast (v0.65) is built as the player customized it, or with its defaults.
+    if (c.cast) c = castCampaign(c, picks);
     const errs = checkCampaign(c);
     if (errs.length) throw new Error(`Campaign invalid:\n- ${errs.join('\n- ')}`);
     const s = emptyState();
     s.campaign = { id: c.id, title: c.title, version: c.version, ...(c.world?.title ? { world: { ...c.world } } : {}) };
+    if (c._cast) s.cast = { picks: structuredClone(c._cast.picks), roles: c._cast.roles.map(({ card, ...r }) => ({ ...r })) };
     if (c.start?.time) s.clock.now = normalize(c.start.time);
     s.macroDefs = structuredClone(c.macros ?? []);
     const problems = [];

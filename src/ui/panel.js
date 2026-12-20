@@ -13,6 +13,9 @@ import { validChapters } from '../chapters.js';
 import { library } from '../library.js';
 import { loadWorld, publishWorld, worldStatus } from '../worldsync.js';
 import { buildBase, checkCampaign, checkWorld, compareVersions, composeCampaign, unpackFile } from '../campaign.js';
+import { castCampaign } from '../cast.js';
+import { openCustomize } from './customize.js';
+import { startCastChat } from './casthost.js';
 import { test as ruleTest, usesWildcard } from '../rules.js';
 import { buildInjection, buildStyle } from '../inject.js';
 import { CHOICES, PRESETS, applyPreset } from '../style.js';
@@ -1234,7 +1237,15 @@ async function onClick(e) {
             try { op = JSON.parse(root.querySelector('[data-cn-raw]').value); } catch { return toast('error', 'That is not valid JSON'); }
             return commit(op);
         }
-        case 'enable': return enableChat(root.querySelector('[data-cn-campaign]')?.value);
+        case 'enable': {
+            const id = root.querySelector('[data-cn-campaign]')?.value;
+            // A campaign with a cast (v0.65) opens the Customize screen first; Start turns the chat on.
+            let found = null;
+            try { if (id) found = library.playable(id); } catch { /* enableChat reports it */ }
+            if (found?.cast) return openCustomize(found, picks => startCastChat(found, picks, p => enableChat(id, p, { throwErrors: true }),
+                { onStep: t => toast('info', t, { timeOut: 2500 }) }));
+            return enableChat(id);
+        }
         case 'disable': await store.disable(); store.invalidate(); window.dispatchEvent(new Event('cn:changed')); return refresh();
         case 'reenable': await store.reenable(); store.invalidate(); window.dispatchEvent(new Event('cn:changed')); return refresh();
         case 'forget': {
@@ -1272,14 +1283,16 @@ document.addEventListener('submit', async e => {
     if (op) await commit(op);
 });
 
-async function enableChat(campaignId) {
+async function enableChat(campaignId, picks, { throwErrors = false } = {}) {
     try {
         let base, campaign = null;
         if (campaignId) {
             // A tab left open keeps the library it loaded with: check the server for newer versions first (v0.45).
             await library.sync();
-            const c = library.playable(campaignId);
-            if (!c) throw new Error('Campaign not found in library');
+            const found = library.playable(campaignId);
+            if (!found) throw new Error('Campaign not found in library');
+            // A campaign with a cast (v0.65) is filled in with the player's picks (its defaults for now).
+            const c = found.cast ? castCampaign(found, picks) : found;
             base = buildBase(c);
             campaign = { id: c.id, title: c.title, version: c.version, actions: c.actions || [], extractionNotes: c.extractionNotes || '', promptNotes: c.promptNotes || '', style: c.style || null, dashboard: c.dashboard || null };
         }
@@ -1289,6 +1302,7 @@ async function enableChat(campaignId) {
         toast('success', 'Continuum Next is on for this chat');
         tab = 'scene';
     } catch (e) {
+        if (throwErrors) { refresh(); throw e; }
         toast('error', e.message);
     }
     refresh();
