@@ -325,3 +325,17 @@ test('refresh gives a chat started before its campaign had a cast the default ca
     assert.equal(s.cast?.picks?.pairing, 'mf');
     assert.equal(s.ruleDefs.find(r => r.id === 'with-robin').note, 'Robin is here.');
 });
+
+test('refresh gives drives the campaign\u2019s current wording, keeping the chat\u2019s starting level (store)', async () => {
+    const md = {};
+    globalThis.SillyTavern = { getContext: () => ({ chatMetadata: md, chat: [], extensionSettings: {}, saveSettingsDebounced() {}, saveMetadata: async () => {}, getCurrentChatId: () => 'd' }) };
+    const store = await import('../src/store.js');
+    const { buildBase: bb } = await import('../src/campaign.js');
+    const camp = (act, level) => ({ format: 'continuum-next/campaign@1', id: 'drive-test', title: 'Drive test', version: '1.0.0', start: { time: '2026-10-05T09:00', ops: [
+        { op: 'char.add', name: 'Robin Hale' }, { op: 'drive.set', who: 'Robin', drive: 'security', level, act }] } });
+    store.enable({ base: bb(camp('check the numbers', 75)), campaign: camp('check the numbers', 75) });
+    await store.refreshCampaign({ ...camp('plan the next video', 20), version: '1.0.1' });
+    const d = store.current().state.drives['robin-hale'].security;
+    assert.equal(d.act, 'plan the next video');
+    assert.equal(d.level, 75);
+});

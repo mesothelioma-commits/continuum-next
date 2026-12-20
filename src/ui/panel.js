@@ -632,6 +632,16 @@ function deals(s) {
         <input class="text_pole" name="terms" placeholder="Terms, separated by ;">
         <button class="menu_button" type="submit">Propose</button></form>` : ''}
       ${closed.length ? `<details><summary><b>Closed (${closed.length})</b></summary>${closed.map(card).join('')}</details>` : ''}
+      <h4>Standing go-aheads</h4>
+      <p class="cn-muted">Something one person may do without asking. Left unused for its hours, the next reply is told to look for a moment.</p>
+      ${Object.values(s.permits ?? {}).map(p => `<div class="cn-row cn-wrap"><b>${esc(name(p.who))}</b> may, without asking ${esc(name(p.from).split(' ')[0])}: ${esc(p.what)} <span class="cn-tag">every ${p.every} h</span> <span class="cn-small cn-muted">${p.lastUsed ? `last used ${esc(p.lastUsed.replace('T', ' ').slice(0, 16))}` : 'not used yet'}</span>
+        ${btn('Used it', { op: 'permit.use', permit: p.id })}${btn('Take back', { op: 'permit.end', permit: p.id })}</div>`).join('') || '<p class="cn-muted">None.</p>'}
+      ${chars.length > 1 ? `<form class="cn-form" data-form="permit.add">
+        <select class="text_pole" name="who">${chars.map((c, i) => `<option value="${esc(c.id)}" ${i === 0 ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
+        <input class="text_pole" name="what" placeholder="may… (e.g. photograph or film me any time)" required>
+        <select class="text_pole" name="from">${chars.map((c, i) => `<option value="${esc(c.id)}" ${i === 1 ? 'selected' : ''}>from ${esc(c.name)}</option>`).join('')}</select>
+        <input class="text_pole" name="every" type="number" min="1" max="720" placeholder="hours (24)">
+        <button class="menu_button" type="submit">Add go-ahead</button></form>` : ''}
       <h4>Limits</h4>
       ${limits.map(l => `<div class="cn-row cn-wrap"><b>${esc(name(l.who))}</b> ${esc(l.text)} <span class="cn-tag">${l.firm ? 'firm' : 'soft'}</span>
         ${btn(l.firm ? 'Make soft' : 'Make firm', { op: 'limit.set', who: l.who, text: l.text, firm: !l.firm })}${btn('✕', { op: 'limit.remove', limit: l.id })}</div>`).join('') || '<p class="cn-muted">No limits recorded.</p>'}
@@ -1071,6 +1081,7 @@ function buildFromForm(form) {
         case 'belief.set': return { op: kind, who: g('who'), text: g('text'), certainty: g('certainty'), ...(g('source') ? { source: g('source') } : {}), ...(g('truth') ? { wrong: true, truth: g('truth') } : {}) };
         case 'limit.set': return { op: kind, who: g('who'), text: g('text'), firm: fd.has('firm') };
         case 'act.set': case 'anatomy.set': return actsFormOp(kind, form, fd);
+        case 'permit.add': return { op: kind, who: g('who'), from: g('from'), what: g('what'), ...(g('every') ? { every: Number(g('every')) } : {}) };
     }
     return null;
 }

@@ -445,6 +445,14 @@ export async function refreshCampaign(c) {
                 else tg[k] = { ...v, ...(tg[k].zone && !v.zone ? { zone: tg[k].zone } : {}) };
             }
         }
+        // v0.69: drives follow the campaign's wording and settings; the starting level stays (play moves it with ops).
+        for (const [who, all] of Object.entries(fresh.drives ?? {})) {
+            if (!base.characters[who]) continue;
+            for (const [id, d] of Object.entries(all)) {
+                const mine = ((base.drives ??= {})[who] ??= {});
+                mine[id] = mine[id] ? { ...mine[id], name: d.name, act: d.act, grow: d.grow, floor: d.floor } : clone(d);
+            }
+        }
         // Physical presence (v0.8): measurements fill in, settings follow the campaign,
         // and body facts learn which body and zone they describe (existing knowledge is kept).
         // Off-screen upkeep over time skips (v0.20) follows the campaign.

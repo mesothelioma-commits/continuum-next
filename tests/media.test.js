@@ -4,7 +4,7 @@ import { buildBase, CAMPAIGN_FORMAT } from '../src/campaign.js';
 import { applyOp } from '../src/state/ops.js';
 import { renderPrompt } from '../src/render.js';
 import { derive, messageKey } from '../src/state/history.js';
-import { frame } from '../src/state/media.js';
+import { frame, waveText } from '../src/state/media.js';
 
 function base(extra = []) {
     return buildBase({
@@ -122,4 +122,22 @@ test('tattoos: located from body facts, flagged only when bare in shot and not y
     assert.doesNotMatch(t, /chest\)/);                     // "Caribou" is not a rib
     ok(s, { op: 'wear.set', item: 'Silk robe', covers: ['chest', 'waist', 'hips'] }); // a short wrap: back and legs show
     assert.match(prompt(s), /! Robin's tattoos \((back, legs|legs, back)\) are in shot and identify them; Robin has not decided/);
+});
+
+test('a new release says how far along its wave it is, so hours-old numbers are not read as a verdict', () => {
+    const s = base();
+    ok(s, { op: 'project.release', project: 'test-clip', outlet: 'starlight' }, 'user');
+    ok(s, { op: 'clock.advance', minutes: 4 * 60 }, 'user');
+    const p = s.projects['test-clip'];
+    assert.match(waveText(s, p), /still picking up; 4 hours in, about 11% of the views it will get so far: a new release finds most of its viewers and buyers over its first 3 days, so early numbers say little\)/);
+    ok(s, { op: 'clock.advance', minutes: 3 * 24 * 60 }, 'user');
+    assert.doesNotMatch(waveText(s, p), /early numbers/, 'most of it is in');
+});
+
+test('a promoted new release gives its age and the same caution, without a share', () => {
+    const s = base();
+    ok(s, { op: 'project.release', project: 'test-clip', outlet: 'starlight' }, 'user');
+    s.outlets.starlight.promos = [{ project: 'test-clip', at: s.clock.now, done: false }];
+    ok(s, { op: 'clock.advance', minutes: 26 * 60 }, 'user');
+    assert.match(waveText(s, s.projects['test-clip']), /promotion running; 26 hours in: a new release finds most of its viewers and buyers over its first 3 days, so early numbers say little\)/);
 });

@@ -1,6 +1,6 @@
 # Operation reference
 
-Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.68.0). Do not edit by hand: change the code or its doc comments and regenerate.
+Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.69.0). Do not edit by hand: change the code or its doc comments and regenerate.
 
 Every change to the story state is an **op**: a JSON object with an `"op"` name and fields. Campaigns, packs, buttons, hand edits and the AI tracker all send ops, and `applyOp` in `src/state/ops.js` validates each one before it changes anything. See [ARCHITECTURE.md](ARCHITECTURE.md) for how ops flow, and [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) for worked examples of most of them.
 
@@ -9,7 +9,7 @@ Columns:
 - **AI may send**: whether the tracking model may propose it. Ops marked "no" are for campaigns, packs, buttons and hand edits only; the tracker's proposals of them are refused.
 - **Guide**: whether [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) has an example.
 
-178 ops in 25 modules; 128 may be sent by the AI tracker.
+181 ops in 26 modules; 131 may be sent by the AI tracker.
 
 ## `src/state/ops.js`
 
@@ -78,6 +78,14 @@ Columns:
 | `promo.run` | `outlet`, `project`, `sites`, `by` | yes | yes | Posts on other sites point people to a release (default: the newest one). |
 | `sale.record` | `project`, `outlet`, `count`, `priceCents`, `memo` | yes | yes |  |
 | `outlet.payout` | `outlet` | no | yes |  |
+
+## `src/state/permits.js`
+
+| Op | Fields | AI may send | Guide | What it does |
+|---|---|---|---|---|
+| `permit.add` | `who`, `from`, `what`, `every`, `permit` | yes | — | { who, from, what, every?, permit? } — who may do what without asking; from: who gave it. every: story hours after which an unused go-ahead is brought up (default 24). permit: an existing one to widen or reword (the same two people), instead of adding another. |
+| `permit.use` | `permit` | yes | — | { permit } — they just used it. |
+| `permit.end` | `permit` | yes | — | { permit } — they just used it. */ 'permit.use'(s, op) { const p = s.permits[permitId(s, op.permit)]; p.lastUsed = s.clock.now; p.uses = (p.uses ?? 0) + 1; }, /** { permit } — the one who gave it takes it back. |
 
 ## `src/state/knowledge.js`
 

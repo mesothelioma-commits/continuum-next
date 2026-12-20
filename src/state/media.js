@@ -151,7 +151,15 @@ export function waveText(s, p) {
     const forSubs = accessOf(p) === 'subscribers';
     const kind = forSubs ? 'for subscribers' : `pay-per-view ${usd(p.release.priceCents ?? 0)}`;
     const subs = p.newSubs ? `, ${p.newSubs} new subscriber${p.newSubs === 1 ? '' : 's'}` : '';
-    return `${kind}; ${(p.views ?? 0).toLocaleString('en-US')} view${p.views === 1 ? '' : 's'}${forSubs ? '' : `, ${p.sales} sold`}${subs} (${phase})`;
+    // v0.69: how far along its wave it is, so a few hours of numbers are not read as a verdict.
+    const half = o.audience?.halfLife ?? 36;
+    const share = 1 - 0.5 ** (h / half);
+    const age = h < 1 ? 'under an hour' : h < 48 ? `${Math.round(h)} hours` : `${Math.round(h / 24)} days`;
+    const days = Math.max(2, Math.round(half * 3 / 24));
+    const so = `a new release finds most of its viewers and buyers over its first ${days} days, so early numbers say little`;
+    // A promotion brings views on its own schedule, so only the age is given then.
+    const early = w.done || h >= half * 3 ? '' : promoting ? `; ${age} in: ${so}` : share < 0.8 ? `; ${age} in, about ${Math.max(1, Math.round(share * 100))}% of the views it will get so far: ${so}` : '';
+    return `${kind}; ${(p.views ?? 0).toLocaleString('en-US')} view${p.views === 1 ? '' : 's'}${forSubs ? '' : `, ${p.sales} sold`}${subs} (${phase}${early})`;
 }
 
 // ---------- camera ----------

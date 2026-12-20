@@ -13,6 +13,7 @@ import { physicalLines } from './state/physical.js';
 import { arrivedTexts, habitCount, habitNow, habitWhen, openAwaits, openStatus, partyName } from './state/life.js';
 import { beliefLines } from './state/knowledge.js';
 import { bondLines } from './state/bonds.js';
+import { permitLines } from './state/permits.js';
 import { mediaLines } from './state/media.js';
 import { fanLines } from './state/fans.js';
 import { businessLines } from './state/business.js';
@@ -426,6 +427,10 @@ export function sections(s, opts = {}) {
     const bonds = bondLines(s);
     if (bonds.milestones.length) add(1, 'Where they stand', ['Milestones already reached. Do not replay a first as if new, and do not move the relationship past its status unless both clearly choose to.', ...bonds.milestones], { trim: 'end' });
     if (bonds.drives.length) add(2, 'What pulls at them', ['Reasons to take initiative when the moment allows. They can ignore them; never force one into the scene.', ...bonds.drives], { trim: 'end' });
+    // v0.69: standing go-aheads, and the ones gone unused long enough to bring up now.
+    const permits = permitLines(s);
+    if (permits.due.length) add(1, 'Use it now', permits.due, { trim: 'end' });
+    if (permits.lines.length) add(2, 'Standing go-aheads (no need to ask; the one who gave it wants it used)', permits.lines, { trim: 'end' });
     add(2, 'Relationships', rels, { trim: 'end' });
 
     // Threads / goals

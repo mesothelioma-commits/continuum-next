@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.69.0 (2026-12-19)
+- Standing go-aheads: something one person may do without asking first ("photograph me whenever you want"). The tracker records them being given (`permit.add`), used (`permit.use`) and taken back (`permit.end`); they are listed for the story model. One left unused for its hours (24 by default) while both people are together is brought up as "Use it now": the one who has it acts on it on their own initiative when a moment fits. Never pushed for the player's character. Listed in the Agreements tab with Used it, Take back and a form to add one.
+- New releases say how far along they are ("4 hours in, about 7% of the views it will get so far: a new release finds most of its viewers and buyers over its first 3 days, so early numbers say little"), in the prompt and the panel, so hours-old numbers are not read as a verdict.
+- Updating a chat from the campaign now brings in the campaign's current drive wording and settings (the starting level stays).
+
 ## 0.68.0 (2026-12-19)
 - Narration packs can carry a catalog of sex acts, positions and modifiers (places, props). While one is on, the tracker records what two people are doing with the new `act.set` op ("Sam and Robin: vaginal sex, reverse cowgirl, on the couch") and `act.end` when they stop. The engine checks the catalog and that the bodies fit (a blowjob needs a penis; a strap-on does for penetrating), swaps the roles when only the other way fits, and sets the contact and both people's poses.
 - The prompt shows the act ("Doing: …"), and the sex-scene note narrates it from the pack ("Right now: …" plus how to write that act and position). An act of the hands family counts as foreplay, any other as sex.

@@ -40,7 +40,7 @@ Everything shown can be edited by hand. Every hand edit is recorded on the lates
 | **Stats & money** | Meters (energy, hunger, soreness…), skills, accounts, debts, bills, prices, jobs and shifts. |
 | **Story** | Facts with who knows them, relationship values and status, firsts, drives, story-so-far chapters, timers. |
 | **Life** | Habits with their days, hours and places and how this week is going; texts, deliveries, recurring bills. |
-| **Agreements** | Proposals, answers, terms and limits, and each person's current capacity to consent. |
+| **Agreements** | Proposals, answers, terms and limits, and each person's current capacity to consent. Also lists standing go-aheads (something one person may do without asking), with Used it and Take back. |
 | **Business** | Outlets (platforms), projects, recordings, releases, audience, fans, marketing, and the **Fan desk** pop-up. |
 | **City** | The world's residents, businesses, the city calendar and local news, and changes shared by other stories in the same world. |
 | **Picture** | The Scene Director: builds an image prompt from the state for SillyTavern's Image Generation. |
