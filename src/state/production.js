@@ -28,9 +28,25 @@ export function outletOf(s, ref) {
     return s.outlets[id];
 }
 export function projectOf(s, ref) {
-    const id = lookup(s.projects ?? {}, ref);
+    const id = lookup(s.projects ?? {}, ref) ?? sameProject(s, ref);
     if (!id) fail(`Unknown project "${ref}"`);
     return s.projects[id];
+}
+
+// v0.60.2: the tracker names one video several ways ("X", "X — take 1", "x-take-1", "x-3").
+// They are the same unreleased project; a take is not a new project.
+const plain = (v, ref) => {
+    let t = String(v ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\b(take|part|version)\s*\d+$/, '').trim();
+    // A reference may carry newId's "-2" suffix; a title's own number ("Shower 2") is kept.
+    if (ref) t = t.replace(/\s+\d+$/, '').trim();
+    return t;
+};
+function sameProject(s, ref, { title = false } = {}) {
+    const want = plain(ref, !title);
+    if (!want) return null;
+    const open = Object.values(s.projects ?? {}).filter(p => !['released', 'archived'].includes(p.stage));
+    const hits = open.filter(p => plain(p.title) === want || (!title && plain(p.id, true) === want));
+    return hits.length ? hits.sort((a, b) => String(a.at).localeCompare(String(b.at)))[0].id : null;
 }
 
 /** Credit an account and log it (same ledger as money.tx). */
@@ -157,9 +173,11 @@ export const PRODUCTION_OPS = {
         if (op.value !== undefined) o.metrics[k] = num(op.value, 'value', 0, 1e12);
         else o.metrics[k] = Math.max(0, (o.metrics[k] ?? 0) + num(op.delta, 'delta', -1e9, 1e9));
     },
-    'project.add'(s, op) {
+    'project.add'(s, op, ctx) {
         const title = str(op.title, 'title', 120, false);
         s.projects ??= {};
+        // The tracker adding a project that already exists under another wording: it is that one.
+        if (ctx?.src === 'model') { const same = sameProject(s, title, { title: true }); if (same) return same; }
         if (Object.values(s.projects).some(p => p.stage !== 'archived' && p.title.toLowerCase() === title.toLowerCase())) fail('That project already exists');
         const id = op.id && !s.projects[op.id] ? String(op.id) : newId(s.projects, title);
         const stage = op.stage ?? 'idea';
@@ -207,7 +225,7 @@ export const PRODUCTION_OPS = {
     'project.record'(s, op) {
         // Starting to record something that was never added as a project: add it now
         // (named after the agreement when the tracker gave an agreement's id).
-        if (op.on && op.project && !lookup(s.projects ?? {}, op.project)) {
+        if (op.on && op.project && !lookup(s.projects ?? {}, op.project) && !sameProject(s, op.project)) {
             const deal = lookup(s.deals ?? {}, op.project);
             const title = deal ? s.deals[deal].title : String(op.title ?? op.project).replace(/-/g, ' ').slice(0, 120);
             const id = PRODUCTION_OPS['project.add'](s, { title, kind: op.kind ?? 'video', deal: deal ?? undefined, participants: deal ? s.deals[deal].parties : undefined });

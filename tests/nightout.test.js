@@ -54,3 +54,29 @@ test('a phone handed over and aimed, then stopped, leaves a clip even with no re
     ok(t, { op: 'camera.set', camera: "Sam's phone", holder: 'Sam', on: false });
     assert.equal(Object.values(t.media ?? {}).length, 0);
 });
+
+test('one video named three ways by the tracker stays one project, and its take lands there', () => {
+    const s = base();
+    ok(s, { op: 'project.add', title: 'Found-footage POV: coming home late', kind: 'video', participants: ['Sam', 'Robin'] });
+    // A "take 1" project is the same project; recording under a guessed id still finds it.
+    const r = applyOp(s, { op: 'project.add', title: 'Found-footage POV: coming home late — take 1', kind: 'video' }, { src: 'model' });
+    assert.equal(r.ok, true);
+    ok(s, { op: 'project.record', project: 'found-footage-pov-coming-home-late-take-1', on: true });
+    ok(s, { op: 'clock.advance', minutes: 12 });
+    ok(s, { op: 'project.record', project: 'found-footage-pov-coming-home-late-3', on: false });
+    const ps = Object.values(s.projects);
+    assert.equal(ps.length, 1);
+    assert.equal(ps[0].stage, 'recorded');
+    // A title's own number is a different video.
+    ok(s, { op: 'project.add', title: 'Found-footage POV: coming home late 2', kind: 'video' });
+    assert.equal(Object.values(s.projects).length, 2);
+});
+
+test('while a project is filming, a phone stopped without a start leaves no extra private clip', () => {
+    const s = base();
+    ok(s, { op: 'project.add', title: 'Shoot', kind: 'video' });
+    ok(s, { op: 'camera.set', camera: "Sam's phone", holder: 'Sam', target: 'Robin' });
+    ok(s, { op: 'project.record', project: 'shoot', on: true });
+    ok(s, { op: 'camera.set', camera: "Sam's phone", holder: 'Sam', on: false });
+    assert.equal(Object.values(s.media ?? {}).filter(m => !m.project).length, 0);
+});

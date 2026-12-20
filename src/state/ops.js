@@ -156,7 +156,7 @@ export function tick(s, from, to) {
 
 // Cups, food and other things in hand get put down within half an hour; nobody holds a
 // mug for a day. Phones, bags and keys stay with their owner.
-const PUT_DOWN = /\b(tea|coffee|mug|cup|glass|drink|beer|wine|whiskey|vodka|shot|bottle|can|soda|water|juice|plate|bowl|sandwich|snack|toast|food|cushion|pillow|cards?|deck|pen|remote|towel|book|magazine)\b/i;
+const PUT_DOWN = /\b(soap|shampoo|conditioner|sponge|loofah|washcloth|lotion|lighter|tea|coffee|mug|cup|glass|drink|beer|wine|whiskey|vodka|shot|bottle|can|soda|water|juice|plate|bowl|sandwich|snack|toast|food|cushion|pillow|cards?|deck|pen|remote|towel|book|magazine)\b/i;
 const KEEP = /\b(phone|bag|purse|wallet|keys?|backpack|watch|vape|camera)\b/i;
 function setDownHeld(s, to) {
     for (const it of Object.values(s.items)) {

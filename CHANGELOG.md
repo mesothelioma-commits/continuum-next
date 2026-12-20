@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.60.2 (2026-12-19)
+- One video stays one project. When the tracker adds "X — take 1" while "X" is still unreleased, or starts or stops recording under a guessed id ("x-take-1", "x-3"), it is the same project. Before, one shoot became three projects, and the take landed on an empty one with no participants or agreement. A title's own number ("X 2") is still a different video.
+- A phone stopped without a recorded start leaves no extra private clip while a project is being filmed; the take is the footage.
+- Soap, shampoo, a washcloth, lotion or a lighter in someone's hand is put down within half an hour, like a cup.
+
 ## 0.60.1 (2026-12-19)
 - A rideshare, bus or ferry ride is always paid: when the tracker names no payer, the first person going who has an account pays the fare. Before, a ride home with no payer named cost nothing.
 - The tracker now sees the prices at the venue the player is in, and is told to record each drink, meal or ticket someone actually buys (from whoever pays), and to use travel rather than a plain move for going out.

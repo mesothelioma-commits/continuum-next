@@ -305,7 +305,8 @@ export const MEDIA_OPS = {
         else if (op.on === false && !cam.on && cam.readied && !op.photo && diffMinutes(cam.readied.at, s.clock.now) <= 180) {
             // Stopped without a recorded start: the clip ran from when the camera was readied.
             const people = [...new Set([...cam.readied.shows, ...frame(s, cam).people.map(x => x.id)])];
-            if (!cam.project) cameraMedia(s, cam, 'video', people, op.title, Math.round(diffMinutes(cam.readied.at, s.clock.now)));
+            // Not while a project is being filmed: its take is the footage (v0.60.2).
+            if (!cam.project && !Object.values(s.projects ?? {}).some(p => p.recording)) cameraMedia(s, cam, 'video', people, op.title, Math.round(diffMinutes(cam.readied.at, s.clock.now)));
             delete cam.readied;
         }
         if (cam.readied && !cam.on) for (const x of frame(s, cam).people.map(p => p.id)) if (!cam.readied.shows.includes(x)) cam.readied.shows.push(x);
