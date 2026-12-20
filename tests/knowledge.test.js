@@ -116,3 +116,10 @@ test('the dark hides what moved; last seen replays with the chat', () => {
     assert.equal(d.lastSeen['robin-hale'].people['sam-carter'], undefined); // she watched him go
     assert.equal(d.characters['sam-carter'].location, 'kitchen');
 });
+
+test('a correction by hand reaches everyone: nobody keeps the old version as an outdated belief (0.70.2)', () => {
+    const s = base();
+    ok(s, { op: 'char.move', char: 'Robin', to: 'Kitchen' });
+    ok(s, { op: 'fact.change', fact: 'call', text: 'The agency moved the call to 11 AM' }, 'user');
+    assert.equal(Object.values(s.beliefs ?? {}).filter(b => b.outdated).length, 0);
+});

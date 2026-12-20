@@ -100,8 +100,8 @@ export const KNOWLEDGE_OPS = {
         const id = findBelief(s, op.who ? charId(s, op.who) : null, op.belief) ?? fail(`Unknown belief "${op.belief}"`);
         delete s.beliefs[id];
     },
-    /** A fact changed. Only `toldTo` (default: everyone present) learn the new version. */
-    'fact.change'(s, op) {
+    /** A fact changed. Only `toldTo` (default: everyone present; everyone for a change by hand) learn the new version. */
+    'fact.change'(s, op, ctx = {}) {
         const id = lookup(s.facts, op.fact) ?? fail(`Unknown fact "${op.fact}"`);
         const f = s.facts[id];
         const next = String(op.text ?? '').trim().slice(0, 1500);
@@ -110,8 +110,11 @@ export const KNOWLEDGE_OPS = {
         const old = f.text;
         f.text = next;
         const loc = s.scene.location;
+        // v0.70.2: a correction by hand is not a story event: everyone learns it, so nobody is left
+        // holding the old version as an out-of-date belief.
         const told = op.toldTo != null
             ? [].concat(op.toldTo).map(x => charId(s, x))
+            : ctx.src === 'user' ? Object.keys(s.characters)
             : Object.values(s.characters).filter(c => loc && c.location === loc).map(c => c.id);
         outdateFact(s, f, old, told);
     },

@@ -649,7 +649,11 @@ export function sceneStage(s, phys, { playerMsg = '', recent = '' } = {}) {
     if (inBed && says(ORGASM, playerMsg)) return 'climax';
     // Someone came within the hour (not pee: an arousal leak is not an orgasm) and contact is over:
     // the afterglow, unless they are still worked up for another round.
-    const spent = new Set((s.fluidLog ?? []).filter(e => present.includes(e.who) && e.kind !== 'pee' && diffMinutes(e.at, s.clock.now) <= 60).map(e => e.who));
+    // v0.70.2: once everyone here is dressed again (a shower, a change of room), only 20 minutes: the
+    // story has moved on, and an afterglow note would drag it back to the mess. Untracked clothing
+    // counts as not dressed.
+    const dressed = present.every(id => { const ex = exposure(s, id); return ex && ex.hips !== 'bare' && ex.hips !== 'sheer'; });
+    const spent = new Set((s.fluidLog ?? []).filter(e => present.includes(e.who) && e.kind !== 'pee' && diffMinutes(e.at, s.clock.now) <= (dressed ? 20 : 60)).map(e => e.who));
     const came = spent.size > 0;
     // Arousal is not lowered after an orgasm, so only those who have not come yet count as worked up.
     const hot = present.some(id => !spent.has(id) && arousal(id) >= 70);

@@ -1,6 +1,6 @@
 # Operation reference
 
-Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.70.1). Do not edit by hand: change the code or its doc comments and regenerate.
+Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.70.2). Do not edit by hand: change the code or its doc comments and regenerate.
 
 Every change to the story state is an **op**: a JSON object with an `"op"` name and fields. Campaigns, packs, buttons, hand edits and the AI tracker all send ops, and `applyOp` in `src/state/ops.js` validates each one before it changes anything. See [ARCHITECTURE.md](ARCHITECTURE.md) for how ops flow, and [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) for worked examples of most of them.
 
@@ -101,7 +101,7 @@ Columns:
 |---|---|---|---|---|
 | `belief.set` | `who`, `text`, `belief`, `certainty`, `source`, `wrong`, `truth`, `fact` | yes | yes |  |
 | `belief.drop` | `who`, `belief` | yes | yes |  |
-| `fact.change` | `fact`, `text`, `toldTo` | yes | yes | A fact changed. Only `toldTo` (default: everyone present) learn the new version. |
+| `fact.change` | `fact`, `text`, `toldTo` | yes | yes | A fact changed. Only `toldTo` (default: everyone present; everyone for a change by hand) learn the new version. |
 | `belief.confirm` | `who`, `belief` | yes | yes | The belief turns out true and is now known: it becomes (or joins) a fact. |
 
 ## `src/state/bonds.js`

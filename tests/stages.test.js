@@ -165,3 +165,17 @@ test('in a chat, a switched-on pack reaches the reply notes: banned phrases, sce
     assert.doesNotMatch(off.text + off.upper, /tension build|the wet of her/);
     assert.doesNotMatch(buildInjection().text, /\[Narration\]/);
 });
+
+test('the afterglow ends after 20 minutes once everyone is dressed again (0.70.2)', () => {
+    const { s, go } = bed();
+    go({ op: 'fluid.release', who: 'Sam Carter', kind: 'semen', on: 'Robin Hale', where: 'stomach' });
+    s.contacts = {};
+    go({ op: 'clock.advance', minutes: 15 });
+    for (const who of ['Sam Carter', 'Robin Hale']) {
+        go({ op: 'item.add', name: `${who} jeans`, kind: 'clothing', wornBy: who });
+        go({ op: 'wear.set', item: `${who} jeans`, covers: ['hips', 'legs'] });
+    }
+    assert.equal(stage(s), 'afterglow');
+    go({ op: 'clock.advance', minutes: 20 });
+    assert.equal(stage(s), null, 'they have moved on');
+});
