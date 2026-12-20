@@ -1,6 +1,6 @@
 # Operation reference
 
-Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.62.0). Do not edit by hand: change the code or its doc comments and regenerate.
+Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.63.0). Do not edit by hand: change the code or its doc comments and regenerate.
 
 Every change to the story state is an **op**: a JSON object with an `"op"` name and fields. Campaigns, packs, buttons, hand edits and the AI tracker all send ops, and `applyOp` in `src/state/ops.js` validates each one before it changes anything. See [ARCHITECTURE.md](ARCHITECTURE.md) for how ops flow, and [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) for worked examples of most of them.
 
@@ -9,7 +9,7 @@ Columns:
 - **AI may send**: whether the tracking model may propose it. Ops marked "no" are for campaigns, packs, buttons and hand edits only; the tracker's proposals of them are refused.
 - **Guide**: whether [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) has an example.
 
-172 ops in 24 modules; 125 may be sent by the AI tracker.
+173 ops in 24 modules; 126 may be sent by the AI tracker.
 
 ## `src/state/ops.js`
 
@@ -264,7 +264,8 @@ Columns:
 | `shoot.ooc` | `on` | no | yes | Go again: the take so far is a retake (left out of the cut), and a new one starts here. */ 'shoot.retake'(s, op) { const sh = activeShoot(s) ?? fail('No shoot is on set'); const open = sh.takes.find(t => !t.end) ?? [...sh.takes].reverse().find(t => !t.retake) ?? fail('Nothing filmed yet to go again on'); open.retake = true; if (!open.end) { closeTake(s, sh, open); if (rollingFor(s, sh).length) openTake(s, sh); } }, /** Stepping out of the scene (the camera may keep rolling), and back in. |
 | `shoot.offscript` | `resolve`, `note` | yes | yes | Stepping out of the scene (the camera may keep rolling), and back in. */ 'shoot.ooc'(s, op) { const sh = activeShoot(s) ?? fail('No shoot is on set'); sh.ooc = op.on === undefined ? !sh.ooc : !!op.on; }, /** The story went off the plan ({ note }); the director keeps it (the plan adapts) or goes back. |
 | `shoot.wrap` | — | yes | yes | That's a wrap: cameras stop, the takes go to editing. |
-| `shoot.drop` | `shoot` | no | — | That's a wrap: cameras stop, the takes go to editing. */ 'shoot.wrap'(s, op, ctx, { OPS }) { const sh = activeShoot(s) ?? fail('No shoot is on set'); for (const c of rollingFor(s, sh)) OPS['camera.set'](s, { camera: c.id, on: false }, ctx, { OPS }); const open = sh.takes.find(t => !t.end); if (open) closeTake(s, sh, open); sh.status = 'wrapped'; sh.wrapped = s.clock.now; sh.ooc = false; s.shootOn = null; }, /** By hand: take a plan away (nothing filmed is lost: footage lives in Media). |
+| `shoot.edit` | `shoot`, `by`, `thumb` | yes | yes | { shoot?, by, thumb?: mark number (1-based) } The edit: who cuts it and which marked moment is the thumbnail. Scores the video and sets the project's quality; it is ready to post. Can be done again (a new cut) until the video is posted. |
+| `shoot.drop` | `shoot` | no | — | By hand: take a plan away (nothing filmed is lost: footage lives in Media). |
 
 ## `src/state/gallery.js`
 

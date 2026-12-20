@@ -58,6 +58,7 @@ test('a channel shoot: plan, start, record, beats, cut, retake, marks and the th
     assert.equal(activeShoot(s), null);
     assert.equal(s.shoots[bar.id].marks[0].note, 'her eyes opening');
     assert.doesNotMatch(renderPrompt(s, { budget: 9000 }).text, /On set:/);
+    assert.match(renderPrompt(s, { budget: 9000 }).text, /Shoots:\n- Filmed, not edited yet: "Coming home late" \(13 min of footage\)\. NOT posted anywhere\./);
 });
 
 test('the story turning a camera on during a channel shoot joins it; wrap stops it', () => {
@@ -145,4 +146,38 @@ test('the full planner: draft, save, rename by id, start, lengths and pitch line
     assert.match(shootPlanOps(s, { ...shootDraft(s), title: 'Other' }, { start: true }).error, /still on set/);
     assert.match(pitchLine(s, null), /^\*I ask Robin what we should film next/);
     assert.match(pitchLine(s, e), /^\*I pitch Robin an idea for a video just for us: "Morning light \(take two\)", Slow, sleepy\. The way I see it: She wakes up; then He joins her\.\*$/);
+});
+
+test('the edit: a score from light, angles, beats, moments, retakes, editing, thumbnail and length', async () => {
+    const { shootScore } = await import('../src/state/shoot.js');
+    const s = base();
+    ok(s, { ...PLAN, beats: PLAN.beats.slice(0, 2), length: 12 });
+    ok(s, { op: 'skill.set', who: 'Robin', skill: 'editing', level: 75 });
+    ok(s, { op: 'shoot.start' });
+    const p = Object.values(s.projects)[0];
+    ok(s, { op: 'camera.set', camera: "Sam's phone", holder: 'Sam', target: 'Robin', shot: 'pov', on: true, project: p.id });
+    ok(s, { op: 'clock.advance', minutes: 6 });
+    ok(s, { op: 'shoot.mark', note: 'the look', thumb: true });
+    ok(s, { op: 'shoot.beat', to: 'next' });
+    s.places.bedroom.light = 'dim';
+    ok(s, { op: 'camera.set', camera: "Sam's phone", shot: 'close' });
+    ok(s, { op: 'clock.advance', minutes: 7 });
+    ok(s, { op: 'camera.set', camera: "Sam's phone", on: false });
+    ok(s, { op: 'shoot.wrap' });
+    const sh = Object.values(s.shoots)[0];
+    assert.equal(sh.takes[0].light, 'dim');
+    // Before anyone edits: the score with no editor, and with Robin.
+    assert.equal(shootScore(s, sh).parts.find(x => x.key === 'editing').tip, 'Nobody has edited it yet.');
+    const sc = shootScore(s, sh, { by: Object.values(s.characters).find(c => c.name === 'Robin Hale').id });
+    const pts = Object.fromEntries(sc.parts.map(x => [x.key, x.points]));
+    assert.deepEqual(pts, { light: 10, angles: 11, beats: 20, moments: 5, retakes: 7, editing: 15, thumb: 5, length: 5 });
+    assert.equal(sc.score, 78);
+    assert.match(sc.parts.find(x => x.key === 'moments').tip, /Mark more/);
+    assert.equal(sc.final, 11);
+    assert.match(sc.parts[0].tip, /Dim light/);
+    // The edit: the project is ready, with that quality; the story hears how it came out.
+    ok(s, { op: 'shoot.edit', by: 'Robin' }, 'model');
+    assert.deepEqual([p.stage, p.quality, sh.edit.score], ['ready', 7.8, 78]);
+    assert.match(renderPrompt(s, { budget: 9000 }).text, /Edited, NOT posted yet: "Coming home late", a 11 min cut by Robin; it came out well \(78\/100\); weak spots: light, natural moments\./);
+    assert.equal(applyOp(s, { op: 'shoot.edit', thumb: 4 }, { src: 'user' }).ok, false);
 });

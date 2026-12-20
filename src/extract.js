@@ -42,6 +42,7 @@ const OP_GUIDE = `Allowed operations (use names or ids exactly as listed in STAT
 {"op":"camera.set","camera":"Sam's phone","holder":"Name","target":"Name","shot":"medium","photo":true}   a still photo is taken (no on: a photo does not start recording)
 {"op":"shoot.plan","title":"...","private":false,"idea":"...","beats":["...","..."],"cast":["Name"],"crew":["Name"],"length":15}   they actually settle the plan for a video they will film (update it by the same title)   {"op":"shoot.start"}   they actually begin the planned shoot   {"op":"shoot.wrap"}   they call it done
 {"op":"shoot.beat","to":"next"}   the scene being filmed clearly finished the current beat and moved on to the next   {"op":"shoot.offscript","note":"..."}   what is being filmed clearly departs from the plan   {"op":"shoot.retake"}   they stop and go again on the same bit
+{"op":"shoot.edit","shoot":"id","by":"Name"}   someone actually sits down and finishes editing a wrapped shoot (not just plans to)
 {"op":"project.quality","project":"id","quality":2-8}   how well a recording turned out (5 is ordinary), before release
 {"op":"privacy.set","who":"Name","face":"yes|no|undecided","tattoos":"yes|no","voice":"yes|no","because":"..."}   someone states what of them may be shown on camera
 {"op":"thread.add","title":"...","detail":"..."}   {"op":"thread.set","thread":"id","status":"done|dropped"}

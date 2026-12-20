@@ -6,7 +6,7 @@
 import * as store from '../store.js';
 import { formatClock, toMs } from '../clock.js';
 import { library } from '../library.js';
-import { TILES, bondModel, columns, dollars, latestModel, metersModel, moneyModel, moveOps, needsModel, payOps, sendTextOps, textsModel, mediaModel, portraitPeople, priceOps, undecidedPriceOps, recordMediaOps, sendMediaOps, copyMediaOps, uploadMediaOps, deleteMediaOps, shootsModel, shootDraft, draftLength, shootPlanOps, pitchLine, recentModel, toCents, todayModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, sceneModel, studioModel, tileOrder, toggleTile } from '../dashboard.js';
+import { TILES, bondModel, columns, dollars, latestModel, metersModel, moneyModel, moveOps, needsModel, payOps, sendTextOps, textsModel, mediaModel, portraitPeople, priceOps, undecidedPriceOps, recordMediaOps, sendMediaOps, copyMediaOps, uploadMediaOps, deleteMediaOps, shootsModel, shootDraft, draftLength, shootPlanOps, pitchLine, editModel, editOps, postModel, postOps, recentModel, toCents, todayModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, sceneModel, studioModel, tileOrder, toggleTile } from '../dashboard.js';
 import { addAction } from './actionbar.js';
 import { appendLine } from '../actions.js';
 import { fanCount, mountDesk, unmountDesk } from './fandesk.js';
@@ -15,7 +15,8 @@ import { toggle as togglePanel } from './panel.js';
 let root = null;
 let view = 'home'; // home, chat (phone screens), money, fans, texts, media, shoots or edit
 let draft = null;  // the shoot being planned in the full planner (v0.62)
-let shootOpen = null; // a wrapped shoot opened to its takes
+let shootOpen = null; // a wrapped shoot opened: { id, tab: 'takes' | 'edit' | 'post' }
+const ef = { by: null, thumb: null, outlet: '', access: 'ppv', price: '', title: '' }; // edit and post choices
 const form = { pay: null, payAccount: '', payAmount: '', from: '', to: '', moveAmount: '', thread: null, textTo: '', textBody: '', waitWho: '', waitFrom: '', waitAbout: '', mOpen: null, mAct: null, mKind: 'photo', mTitle: '', mShows: '', mOn: '', mPurpose: 'private', mTo: '', mVia: 'text', mCaption: '', mDest: '', mFrom: '', mMove: '', mSite: '', mPublic: '', pVideo: '', pSub: '', error: {}, busy: false };
 let layout = 'front';
 
@@ -276,6 +277,19 @@ button.cn-tile { text-align: left; width: 100%; display: block; }
   .cn-sd-bctl { grid-column: 3; }
   .cn-dash .cn-sd-bctl .cn-input:not(.cn-sd-min) { flex: 0 0 140px; }
 }
+
+/* The score (v0.63). */
+.cn-sd-score { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.cn-sd-score b { font-size: 30px; line-height: 1; font-variant-numeric: tabular-nums; }
+.cn-sd-score.great b { color: #8FE3A2; } .cn-sd-score.good b { color: #F8CF88; } .cn-sd-score.ok b { color: #F0B070; } .cn-sd-score.rough b { color: #F08080; }
+.cn-sd-parts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.cn-sd-part { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; font-size: 14px; }
+.cn-sd-part .cn-sd-bar { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: #2E2629; overflow: hidden; }
+.cn-sd-part .cn-sd-bar i { display: block; height: 100%; border-radius: 3px; background: #F8CF88; }
+.cn-sd-part.low .cn-sd-bar i { background: #E08070; }
+.cn-sd-part.full .cn-sd-bar i { background: #8FE3A2; }
+.cn-sd-part .cn-dmuted { grid-column: 1 / -1; }
+.cn-sd-pts { font-variant-numeric: tabular-nums; color: #CDBFAE; }
 
 `;
 
@@ -735,6 +749,7 @@ function onInput(e) {
     const k = e.target.dataset?.f;
     if (k) form[k] = e.target.value;
     if (draft && shootInput(e.target)) updateTotal();
+    if (e.target.dataset?.ef) ef[e.target.dataset.ef] = e.target.value;
 }
 
 /** Wide screens: the middle column. The full chat arrives in a later step; for now the last few messages and a way back. */
@@ -800,6 +815,7 @@ function onChange(e) {
     // A picked option redraws (amounts and names depend on it); typed text is already kept by onInput,
     // and redrawing when a box loses focus would swap out the button being clicked.
     if (draft && shootInput(e.target)) { if (e.target.tagName === 'SELECT') render(); else updateTotal(); return; }
+    if (e.target.dataset?.ef) { ef[e.target.dataset.ef] = e.target.value; form.error = {}; if (e.target.tagName === 'SELECT') render(); return; }
     if (e.target.dataset?.f) { form[e.target.dataset.f] = e.target.value; if (e.target.tagName === 'SELECT') { form.error = {}; render(); } return; }
     const id = e.target.dataset?.tile;
     if (id) save(toggleTile(saved(), layout, id, e.target.checked));
@@ -1184,17 +1200,22 @@ function shootsView(s) {
     const err = form.error.shoot ? `<div class="cn-err" role="alert">${esc(form.error.shoot)}</div>` : '';
     if (draft) return plannerView(s, x, err);
     const card = (sh, kind) => {
-        const open = kind === 'wrapped' && shootOpen === sh.id;
+        const tab = kind === 'wrapped' && shootOpen?.id === sh.id ? shootOpen.tab : null;
+        const em = kind === 'wrapped' ? editModel(s, sh.id) : null;
         const btns = kind === 'active'
             ? `<button class="cn-gold" data-d="chat">${icon('chat', 18)}Back on set</button><button class="cn-ghost" data-d="sd-edit" data-id="${esc(sh.id)}">Edit the plan</button>`
             : kind === 'planned'
                 ? `<button class="cn-gold" data-d="sd-startplan" data-id="${esc(sh.id)}" ${x.onSet || form.busy ? 'disabled' : ''}>▶ Start</button><button class="cn-ghost" data-d="sd-edit" data-id="${esc(sh.id)}">Edit</button><button class="cn-ghost" data-d="sd-pitchplan" data-id="${esc(sh.id)}">Pitch it</button><button class="cn-ghost" data-d="sd-drop" data-id="${esc(sh.id)}">Drop</button>`
-                : `<button class="cn-ghost" data-d="sd-open" data-id="${esc(sh.id)}" aria-expanded="${open}">${open ? 'Hide takes' : 'Takes and moments'}</button>${sh.project ? '<button class="cn-ghost" data-d="media">Footage in Media</button>' : ''}`;
-        return `<div class="cn-mcard cn-sd-card"><div class="cn-thread-top"><b>${esc(sh.title)}</b><span class="cn-dmuted">${kind === 'active' ? (sh.rolling ? '<span style="color:#FF6B6B">● REC</span>' : 'on set') : kind === 'planned' ? 'planned' : esc(sh.when)}</span></div>
+                : [em?.posted ? '' : `<button class="${em?.done ? 'cn-ghost' : 'cn-gold'} ${tab === 'edit' ? 'on' : ''}" data-d="sd-tab" data-tab="edit" data-id="${esc(sh.id)}" aria-expanded="${tab === 'edit'}">${em?.done ? 'Re-edit' : 'Edit &amp; score'}</button>`,
+                    em?.canPost && em.done ? `<button class="cn-gold ${tab === 'post' ? 'on' : ''}" data-d="sd-tab" data-tab="post" data-id="${esc(sh.id)}" aria-expanded="${tab === 'post'}">Post</button>` : '',
+                    `<button class="cn-ghost ${tab === 'takes' ? 'on' : ''}" data-d="sd-tab" data-tab="takes" data-id="${esc(sh.id)}" aria-expanded="${tab === 'takes'}">Takes</button>`,
+                    sh.project ? '<button class="cn-ghost" data-d="media">Footage</button>' : ''].join('');
+        return `<div class="cn-mcard cn-sd-card"><div class="cn-thread-top"><b>${esc(sh.title)}</b><span class="cn-dmuted">${kind === 'active' ? (sh.rolling ? '<span style="color:#FF6B6B">● REC</span>' : 'on set') : kind === 'planned' ? 'planned' : em?.posted ? 'posted' : em?.done ? 'edited' : 'filmed'}</span></div>
             <div class="cn-dmuted">${esc(shootSummary(sh))}${sh.project && kind === 'wrapped' ? ` · project: ${esc(sh.project.stage)}${sh.project.posted ? ', posted' : ''}` : ''}</div>
             ${sh.idea ? `<div>${esc(sh.idea)}</div>` : ''}
             ${kind === 'active' && sh.beats.length ? `<div class="cn-dmuted">Beat ${sh.beats.findIndex(b => b.now) + 1} of ${sh.beats.length}</div>` : ''}
-            <div class="cn-sd-btns">${btns}</div>${open ? takesHtml(sh) : ''}</div>`;
+            ${em?.done ? scoreBadge(em) : ''}
+            <div class="cn-sd-btns">${btns}</div>${tab === 'takes' ? takesHtml(sh) : tab === 'edit' ? editHtml(s, sh.id) : tab === 'post' ? postHtml(s, sh.id) : ''}</div>`;
     };
     const lead = `<section class="cn-tile"><div class="cn-kicker">Plan a video</div>
         <div class="cn-dmuted">Plan it yourself beat by beat, or let ${esc(x.partner ?? 'them')} pitch: the tracker saves a plan anyone describes in the story.</div>
@@ -1208,7 +1229,7 @@ function takesHtml(sh) {
     const cover = sh.beats.length ? `<div>${sh.beats.map(b => `<span class="cn-sd-tag ${b.filmed ? 'ok' : 'miss'}" title="${esc(b.text)}">${b.n} ${b.filmed ? '✓' : '—'}</span>`).join('')}<span class="cn-dmuted">beats filmed</span></div>` : '';
     const marks = sh.marks.length ? `<div class="cn-dmuted">Marked moments: ${sh.marks.map(m => `${esc(m.when)} (beat ${m.beat}${m.note && !/^beat \d+$/.test(m.note) ? `, ${esc(m.note)}` : ''})`).join('; ')}</div>` : '';
     return `<div class="cn-mform">${rows ? `<table class="cn-sd-takes"><thead><tr><th>Take</th><th>Length</th><th>Beats</th><th>Framing</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="cn-dmuted">No takes: the camera never rolled.</div>'}${cover}${marks}
-        <div class="cn-dmuted">Footage ${sh.length.footage} min · likely final cut ~${sh.length.final} min${sh.length.planned ? ` (planned ~${sh.length.planned})` : ''}. Editing, posting and the score come next.</div></div>`;
+        <div class="cn-dmuted">Footage ${sh.length.footage} min · likely final cut ~${sh.length.final} min${sh.length.planned ? ` (planned ~${sh.length.planned})` : ''}.</div></div>`;
 }
 
 function plannerView(s, x, err) {
@@ -1257,7 +1278,12 @@ async function shootClick(d, b) {
     if (d === 'sd-new') { draft = shootDraft(s); view = 'shoots'; render(); return root.querySelector('[data-sd=title]')?.focus(); }
     if (d === 'sd-edit') { draft = shootDraft(s, b.dataset.id); view = 'shoots'; return render(); }
     if (d === 'sd-cancel') { draft = null; return render(); }
-    if (d === 'sd-open') { shootOpen = shootOpen === b.dataset.id ? null : b.dataset.id; return render(); }
+    if (d === 'sd-tab') {
+        const same = shootOpen?.id === b.dataset.id && shootOpen.tab === b.dataset.tab;
+        shootOpen = same ? null : { id: b.dataset.id, tab: b.dataset.tab };
+        Object.assign(ef, { by: null, thumb: null, outlet: '', access: 'ppv', price: '', title: '' });
+        return render();
+    }
     if (d === 'sd-ask') return toMessage(pitchLine(s, null), 'Added to your message. When the idea comes up in the story, it is saved as a plan.');
     if (d === 'sd-pitch') return toMessage(pitchLine(s, draft), 'Your pitch is in the message box. Save the plan too if you want it kept as it is.');
     if (d === 'sd-pitchplan') return toMessage(pitchLine(s, shootDraft(s, b.dataset.id)), 'Your pitch is in the message box.');
@@ -1270,7 +1296,9 @@ async function shootClick(d, b) {
         return render();
     }
     let r;
-    if (d === 'sd-save' || d === 'sd-start') r = shootPlanOps(s, draft, { start: d === 'sd-start' });
+    if (d === 'sd-edit-do') r = editOps(s, { shoot: b.dataset.id, by: ef.by, thumb: ef.thumb });
+    else if (d === 'sd-post-do') r = postOps(s, { shoot: b.dataset.id, outlet: ef.outlet, access: ef.access, price: ef.price, title: ef.title });
+    else if (d === 'sd-save' || d === 'sd-start') r = shootPlanOps(s, draft, { start: d === 'sd-start' });
     else if (d === 'sd-startplan') r = { ops: [{ op: 'shoot.start', shoot: b.dataset.id }] };
     else if (d === 'sd-drop') {
         if (!globalThis.confirm?.('Drop this plan? Nothing filmed is lost.')) return;
@@ -1282,7 +1310,10 @@ async function shootClick(d, b) {
     try {
         const { rejected } = await store.commitOps(r.ops, 'user');
         if (rejected.length) form.error.shoot = rejected.map(x => x.reason).join(' ');
-        else {
+        else if (d === 'sd-edit-do' || d === 'sd-post-do') {
+            toMessage(r.line, d === 'sd-edit-do' ? 'Edited. The score is on the card; it is in your message too.' : 'Posted. It is in your message too.');
+            shootOpen = d === 'sd-edit-do' && postModel(store.current().state, b.dataset.id) ? { id: b.dataset.id, tab: 'post' } : null;
+        } else {
             const started = d === 'sd-start' || d === 'sd-startplan';
             draft = null;
             globalThis.toastr?.success(started ? 'On set: the director bar is above the message box.' : d === 'sd-drop' ? 'Plan dropped.' : 'Plan saved.', '', { timeOut: 2200 });
@@ -1302,4 +1333,55 @@ function toMessage(line, note) {
     ta.value = appendLine(ta.value, line);
     ta.dispatchEvent(new Event('input', { bubbles: true }));
     globalThis.toastr?.success(note, '', { timeOut: 2600 });
+}
+
+// ---------- shoots: edit, score and post (v0.63) ----------
+const scoreWord = n => (n >= 80 ? ['great', 'Great'] : n >= 60 ? ['good', 'Good'] : n >= 40 ? ['ok', 'Okay'] : ['rough', 'Rough']);
+
+function scoreBadge(em) {
+    const [cls, word] = scoreWord(em.done.score);
+    return `<div class="cn-sd-score ${cls}"><b>${em.done.score}</b><span>/ 100 · ${word} · ${em.done.final} min cut by ${esc(em.done.by)}</span>
+        ${em.posted ? `<span class="cn-dmuted">Posted on ${esc(em.posted.outlet)}, ${esc(em.posted.price)}, ${esc(em.posted.when)}</span>` : em.private ? '<span class="cn-dmuted">Private: just for you</span>' : '<span class="cn-dmuted">Not posted yet</span>'}</div>`;
+}
+
+function partsHtml(parts) {
+    return `<ul class="cn-sd-parts">${parts.map(p => {
+        const r = p.points / p.max;
+        return `<li class="cn-sd-part ${r >= 0.999 ? 'full' : r < 0.6 ? 'low' : ''}"><span>${esc(p.label)}</span><span class="cn-sd-pts">${Math.round(p.points)} / ${p.max}</span>
+            <span class="cn-sd-bar" aria-hidden="true"><i style="width:${Math.round(r * 100)}%"></i></span>${p.tip ? `<span class="cn-dmuted">${esc(p.tip)}</span>` : ''}</li>`;
+    }).join('')}</ul>`;
+}
+
+function editHtml(s, id) {
+    const m = editModel(s, id, { by: ef.by, thumb: ef.thumb });
+    if (!m) return '';
+    const err = form.error.shoot ? `<div class="cn-err" role="alert">${esc(form.error.shoot)}</div>` : '';
+    const opt = (v, label, cur) => `<option value="${esc(v)}" ${String(v) === String(cur ?? '') ? 'selected' : ''}>${esc(label)}</option>`;
+    const [cls, word] = scoreWord(m.score);
+    return `<div class="cn-mform">
+        <div class="cn-mrow"><label class="cn-flabel">Who edits <select class="cn-input" data-ef="by">${m.editors.map(e => opt(e.id, `${e.first}${e.me ? ' (you)' : ''} · editing ${e.skill}`, m.by)).join('')}</select></label>
+          <label class="cn-flabel">Thumbnail <select class="cn-input" data-ef="thumb">${opt('', m.marks.length ? 'Pick one later' : 'No marked moments', m.thumb ?? '')}${m.marks.map(x => opt(x.n, x.label, m.thumb)).join('')}</select></label></div>
+        <div class="cn-sd-score ${cls}"><b>${m.score}</b><span>/ 100 · ${word} · a ~${m.final} min cut · about ${esc(m.editTime)} of editing</span></div>
+        ${partsHtml(m.parts)}
+        ${err}<div class="cn-sd-btns"><button class="cn-gold" data-d="sd-edit-do" data-id="${esc(id)}" ${form.busy || !m.usable ? 'disabled' : ''}>${m.done ? 'Edit it again' : 'Edit it'}</button></div>
+        <div class="cn-dmuted">The score sets how good the video is, which is what the audience reacts to. Editing adds a line to your message, so the story knows it happened.</div></div>`;
+}
+
+function postHtml(s, id) {
+    const m = postModel(s, id);
+    if (!m) return '';
+    const err = form.error.shoot ? `<div class="cn-err" role="alert">${esc(form.error.shoot)}</div>` : '';
+    if (!m.outlets.length) return `<div class="cn-mform"><div class="cn-dmuted">No platform is registered yet. Sign up for one in the story first.</div></div>`;
+    const opt = (v, label, cur) => `<option value="${esc(v)}" ${String(v) === String(cur ?? '') ? 'selected' : ''}>${esc(label)}</option>`;
+    const o = m.outlets.find(x => x.id === ef.outlet) ?? m.outlets[0];
+    const ppv = ef.access !== 'subscribers';
+    return `<div class="cn-mform">
+        <label class="cn-flabel">Title <input class="cn-input" data-ef="title" value="${esc(ef.title)}" placeholder="${esc(m.title)}" maxlength="120" autocomplete="off"></label>
+        <div class="cn-mrow"><label class="cn-flabel">Where <select class="cn-input" data-ef="outlet">${m.outlets.map(x => opt(x.id, x.name, o.id)).join('')}</select></label>
+          ${o.subs ? `<label class="cn-flabel">Sold as <select class="cn-input" data-ef="access">${opt('ppv', 'Pay per view', ef.access)}${opt('subscribers', 'For subscribers', ef.access)}</select></label>` : ''}</div>
+        ${ppv ? `<label class="cn-flabel">Price ($) <input class="cn-input" inputmode="decimal" data-ef="price" value="${esc(ef.price)}" placeholder="${o.unchosen || !o.price ? 'not chosen yet' : esc((o.price / 100).toFixed(2))}"></label>
+          ${o.unchosen ? `<div class="cn-dmuted">You have not settled a ${esc(o.name)} video price yet: type the one you agreed on.</div>` : ''}` : ''}
+        ${m.edited ? '' : '<div class="cn-dmuted">Not edited yet: it goes up as raw footage, at an ordinary quality.</div>'}
+        ${err}<div class="cn-sd-btns"><button class="cn-gold" data-d="sd-post-do" data-id="${esc(id)}" ${form.busy ? 'disabled' : ''}>Post it</button></div>
+        <div class="cn-dmuted">Posting starts the audience's reaction: views, follows and sales over the next days.</div></div>`;
 }

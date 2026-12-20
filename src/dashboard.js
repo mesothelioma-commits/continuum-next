@@ -11,7 +11,8 @@ import { isPermission } from './render.js';
 import { openRequests, unread } from './state/fans.js';
 import { outletMoney, unchosenPrices } from './state/production.js';
 import { copyLabel, holderKind, itemLabel, storageItems } from './state/gallery.js';
-import { BEAT_MINUTES, activeShoot, defaultRoles, rollingFor, shootLength } from './state/shoot.js';
+import { BEAT_MINUTES, activeShoot, defaultRoles, rollingFor, shootLength, shootScore } from './state/shoot.js';
+import { skillLevel } from './state/gear.js';
 import { SHOTS } from './state/media.js';
 
 /** Every tile there is. `fixed`: always shown (it cannot be turned off). */
@@ -738,4 +739,71 @@ export function pitchLine(s, d) {
     const idea = String(d.idea ?? '').trim();
     const beats = (d.beats ?? []).map(b => String(b.text ?? '').trim()).filter(Boolean);
     return `*I pitch ${who} an idea for ${d.private ? 'a video just for us' : 'our next video'}: "${title}"${idea ? `, ${idea}` : ''}.${beats.length ? ` The way I see it: ${beats.join('; then ')}.` : ''}*`;
+}
+
+// ---------- shoots: edit, score and post (v0.63) ----------
+
+const hm = m => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`);
+
+/** The edit panel: who could cut it (with their editing), the marked moments, and the score with these picks. */
+export function editModel(s, id, { by = null, thumb = null } = {}) {
+    const sh = s.shoots?.[id];
+    if (!sh || sh.status !== 'wrapped') return null;
+    const pid = playerId(s);
+    const ids = [...new Set([pid, ...sh.cast, ...sh.crew].filter(Boolean))];
+    const editors = ids.map(x => ({ id: x, name: s.characters[x]?.name ?? x, first: s.characters[x]?.name.split(' ')[0] ?? x, skill: Math.round(skillLevel(s, x, 'editing')), me: x === pid }))
+        .sort((a, b) => b.skill - a.skill);
+    const pick = by ?? sh.edit?.by ?? editors[0]?.id ?? null;
+    const t = thumb === '' ? null : thumb != null ? Number(thumb) : sh.edit?.thumb ?? (sh.marks.findIndex(m => m.thumb) + 1 || null);
+    const sc = shootScore(s, sh, { by: pick, thumb: t });
+    const p = sh.project ? s.projects?.[sh.project] : null;
+    return {
+        id: sh.id, title: sh.title, private: sh.private, by: pick, thumb: t, editors,
+        marks: sh.marks.map((m, i) => ({ n: i + 1, label: `${formatClock(m.at)} · beat ${m.beat + 1}${m.note && !/^beat \d+$/.test(m.note) ? ` · ${m.note}` : ''}` })),
+        score: sc.score, final: sc.final, editTime: hm(sc.editMinutes), parts: sc.parts,
+        usable: sh.takes.some(x => !x.retake && x.minutes > 0),
+        done: sh.edit ? { score: sh.edit.score, by: s.characters[sh.edit.by]?.name.split(' ')[0] ?? sh.edit.by, final: sh.edit.final, when: formatLong(sh.edit.at) } : null,
+        posted: p?.release ? { outlet: s.outlets?.[p.release.outlet]?.name ?? p.release.outlet, when: formatLong(p.release.at), price: p.release.access === 'subscribers' ? 'for subscribers' : dollars(p.release.priceCents) } : null,
+        canPost: !!p && !p.release && !sh.private,
+    };
+}
+
+/** Edit it: the ops, and a line for the message box. */
+export function editOps(s, { shoot, by, thumb }) {
+    const m = editModel(s, shoot, { by, thumb });
+    if (!m) return { error: 'Only a wrapped shoot can be edited.' };
+    if (!m.usable) return { error: 'Nothing usable was filmed.' };
+    if (m.posted) return { error: 'It is already posted: the cut is final.' };
+    const who = m.editors.find(e => e.id === m.by);
+    const line = who?.me ? `*I sit down to edit "${m.title}" (about ${m.editTime}).*` : `*${who?.first ?? 'Someone'} sits down to edit "${m.title}" (about ${m.editTime}).*`;
+    return { ops: [{ op: 'shoot.edit', shoot, by: m.by, ...(m.thumb ? { thumb: m.thumb } : {}) }], line };
+}
+
+/** Where it can go up, and at what price. */
+export function postModel(s, shoot) {
+    const sh = s.shoots?.[shoot];
+    const p = sh?.project ? s.projects?.[sh.project] : null;
+    if (!p || p.release || sh.private) return null;
+    const outlets = Object.values(s.outlets ?? {}).filter(o => o.registered).map(o => ({
+        id: o.id, name: o.name, price: o.priceCents ?? 0, unchosen: unchosenPrices(o).includes('video price'), subs: !!o.audience,
+    }));
+    return { title: p.title, project: p.id, edited: !!sh.edit, outlets };
+}
+
+/** Post it: release the project on a platform. */
+export function postOps(s, { shoot, outlet, access = 'ppv', price = '', title = '' }) {
+    const m = postModel(s, shoot);
+    if (!m) return { error: 'This video cannot be posted.' };
+    const o = m.outlets.find(x => x.id === outlet) ?? m.outlets[0];
+    if (!o) return { error: 'No platform is registered yet: sign up for one first.' };
+    const op = { op: 'project.release', project: m.project, outlet: o.id, access: access === 'subscribers' ? 'subscribers' : 'ppv' };
+    if (op.access === 'ppv') {
+        const typed = String(price ?? '').trim();
+        if (typed) { const c = toCents(typed); if (!(c > 0) || c > 100000) return { error: 'A price is a dollar amount, like 12.99.' }; op.priceCents = c; }
+        else if (o.unchosen || !o.price) return { error: `You have not chosen a ${o.name} video price yet: type one in.` };
+    }
+    const t = String(title ?? '').trim();
+    if (t && t !== m.title) op.title = t.slice(0, 120);
+    const shown = op.title ?? m.title;
+    return { ops: [op], line: `*We post "${shown}" on ${o.name}${op.access === 'subscribers' ? ' for our subscribers' : ` at ${dollars(op.priceCents ?? o.price)}`}.*` };
 }

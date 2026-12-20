@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.63.0 (2026-12-19)
+- Shoots, step 3: edit, score and post. A filmed shoot has "Edit & score" on the Shoots screen: choose who edits (with their editing skill) and which marked moment is the thumbnail, and see the score out of 100 before committing, with a bar and a tip for each part: light, angle variety, beats covered, natural moments (marked moments and unplanned turns you kept), retakes, editing, thumbnail and length against the plan. It also shows how long the cut runs and about how long editing takes.
+- Editing sets the video's quality from the score (78 → 7.8), which is what views, follows, sales and fan reactions already go by, and makes the project ready to post. You can edit again until it is posted.
+- "Post" puts it on a registered platform, pay per view or for subscribers, at the price you agreed (a platform price you never chose must be typed in). Editing and posting each add a line to your message, so the story knows.
+- Takes now remember their light (lit, dim or dark), for the score.
+- The story notes say when a video is filmed but not edited, or edited but not posted, and how the edit came out. The tracker can record an edit it reads in the story.
+- The prompt section is "On set" while filming and "Shoots" otherwise.
+
 ## 0.62.0 (2026-12-19)
 - Shoots, step 2: the full planner, in the dashboard's new Shoots screen (a tab on wide screens; the Shoots tile, the quick planner's "Full planner" button, or 🎬 Shoot while the dashboard is open). A plan has a title, channel or private, the idea, where, wardrobe and props, a target length, and beats you can add, reorder and remove, each with its own minutes and framing. The planned length, what the beats add up to and the likely final cut update as you type.
 - Who is in it starts sensibly: you and whoever has a filming agreement with you (a video, the channel, recording) are in it, even from the next room; anyone else here is helping. Other agreements, like a night out, make no one cast. With no filming agreement yet, everyone here is in it.

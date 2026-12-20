@@ -11,7 +11,8 @@
 
 import { diffMinutes, formatClock } from '../clock.js';
 import { charId, fail, lookup, newId, playerId } from './model.js';
-import { cameraPlace } from './media.js';
+import { cameraPlace, frame } from './media.js';
+import { skillLevel } from './gear.js';
 import { projectOf } from './production.js';
 
 export const BEAT_MINUTES = 3;          // a beat with no length of its own
@@ -176,6 +177,29 @@ export const SHOOT_OPS = {
         sh.ooc = false;
         s.shootOn = null;
     },
+    /**
+     * { shoot?, by, thumb?: mark number (1-based) } The edit: who cuts it and which marked moment is
+     * the thumbnail. Scores the video and sets the project's quality; it is ready to post.
+     * Can be done again (a new cut) until the video is posted.
+     */
+    'shoot.edit'(s, op) {
+        const sh = op.shoot ? shootOf(s, op.shoot) : Object.values(s.shoots ?? {}).filter(x => x.status === 'wrapped' && !s.projects?.[x.project]?.release).sort((a, b) => String(b.wrapped).localeCompare(String(a.wrapped)))[0] ?? fail('No wrapped shoot to edit');
+        if (sh.status !== 'wrapped') fail('Wrap the shoot before editing it');
+        if (!sh.takes.some(t => !t.retake && t.minutes > 0)) fail('Nothing usable was filmed');
+        const p = sh.project ? s.projects?.[sh.project] : null;
+        if (p?.release) fail('Already posted: the cut is final');
+        const by = charId(s, op.by ?? playerId(s));
+        const thumb = op.thumb != null ? Math.round(Number(op.thumb)) : null;
+        if (thumb != null && !(thumb >= 1 && thumb <= sh.marks.length)) fail(`No marked moment ${thumb}`);
+        const sc = shootScore(s, sh, { by, thumb });
+        sh.edit = { by, at: s.clock.now, thumb, score: sc.score, parts: sc.parts.map(x => ({ key: x.key, points: x.points })), final: sc.final, minutes: sc.editMinutes };
+        if (p) {
+            p.quality = sc.quality;
+            if (!['ready', 'released', 'archived'].includes(p.stage)) p.stage = 'ready';
+            p.assets.push({ kind: 'edit', label: `Final cut (${sc.final} min)`, at: s.clock.now, detail: `edited by ${first(s, by)}; score ${sc.score}/100` });
+        }
+        return sh.id;
+    },
     /** By hand: take a plan away (nothing filmed is lost: footage lives in Media). */
     'shoot.drop'(s, op, ctx) {
         if (ctx?.src === 'model') fail('A plan is dropped by hand');
@@ -184,11 +208,11 @@ export const SHOOT_OPS = {
         delete s.shoots[sh.id];
     },
 };
-export const SHOOT_MODEL_OPS = ['shoot.plan', 'shoot.start', 'shoot.beat', 'shoot.retake', 'shoot.offscript', 'shoot.wrap'];
+export const SHOOT_MODEL_OPS = ['shoot.plan', 'shoot.start', 'shoot.beat', 'shoot.retake', 'shoot.offscript', 'shoot.wrap', 'shoot.edit'];
 
 function openTake(s, sh) {
     const cams = rollingFor(s, sh);
-    sh.takes.push({ n: sh.takes.length + 1, at: s.clock.now, beat: sh.beat, beats: [sh.beat], cams: cams.map(c => c.name), shots: [...new Set(cams.map(c => c.shot))], retake: false });
+    sh.takes.push({ n: sh.takes.length + 1, at: s.clock.now, beat: sh.beat, beats: [sh.beat], cams: cams.map(c => c.name), shots: [...new Set(cams.map(c => c.shot))], retake: false, light: worstLight(s, cams) });
 }
 function closeTake(s, sh, t) {
     t.end = s.clock.now;
@@ -219,6 +243,8 @@ export function shootPass(s, OPS) {
     if (now) {
         if (!now.beats.includes(sh.beat)) now.beats.push(sh.beat);
         for (const c of rolling) { if (!now.shots.includes(c.shot)) now.shots.push(c.shot); if (!now.cams.includes(c.name)) now.cams.push(c.name); }
+        const l = worstLight(s, rolling);
+        if (LIGHT_RANK[l] > LIGHT_RANK[now.light ?? 'lit']) now.light = l;
     }
 }
 
@@ -247,6 +273,75 @@ const dealLive = d => {
     return r.length > 0 && r.every(x => x.answer === 'yes');
 };
 
+const LIGHT_RANK = { lit: 0, dim: 1, dark: 2 };
+function worstLight(s, cams) {
+    let w = 'lit';
+    for (const c of cams) { let l = 'lit'; try { l = frame(s, c).light; } catch { /* no frame */ } if (LIGHT_RANK[l] > LIGHT_RANK[w]) w = l; }
+    return w;
+}
+
+// The score: 100 points over what makes a video good to watch, each with a tip when it falls short.
+export const SCORE_PARTS = [
+    { key: 'light', label: 'Light', max: 20 },
+    { key: 'angles', label: 'Angle variety', max: 15 },
+    { key: 'beats', label: 'Beats covered', max: 20 },
+    { key: 'moments', label: 'Natural moments', max: 10 },
+    { key: 'retakes', label: 'Retakes', max: 10 },
+    { key: 'editing', label: 'Editing', max: 15 },
+    { key: 'thumb', label: 'Thumbnail', max: 5 },
+    { key: 'length', label: 'Length to plan', max: 5 },
+];
+
+/**
+ * Score a wrapped shoot as it would be cut by `by` with thumbnail `thumb` (a mark, 1-based).
+ * Returns { score, quality (0–10), final, editMinutes, parts: [{ key, label, max, points, tip }] }.
+ */
+export function shootScore(s, sh, { by = null, thumb = null } = {}) {
+    const kept = sh.takes.filter(t => !t.retake && (t.minutes ?? 0) > 0);
+    const footage = kept.reduce((a, t) => a + t.minutes, 0);
+    const final = Math.round(footage * (1 - TRIM));
+    const pts = {}, tip = {};
+    // Light: each kept minute counts fully when lit, half when dim, not at all when dark.
+    const lightShare = footage ? kept.reduce((a, t) => a + t.minutes * ({ lit: 1, dim: 0.5, dark: 0 }[t.light ?? 'lit'] ?? 1), 0) / footage : 0;
+    pts.light = 20 * lightShare;
+    if (lightShare < 1) tip.light = kept.some(t => t.light === 'dark') ? 'Some of it was too dark to see: turn on a light or open the curtains.' : 'Dim light makes grainy footage: a lamp or the ring light helps.';
+    const shots = new Set(kept.flatMap(t => t.shots));
+    pts.angles = [0, 6, 11, 15][Math.min(3, shots.size)];
+    if (shots.size < 3) tip.angles = shots.size <= 1 ? 'One framing all the way through: mix in a wide shot and a close-up.' : 'Two framings: a third (POV, close-up or wide) keeps it lively.';
+    const covered = new Set(kept.flatMap(t => t.beats));
+    if (sh.beats.length) {
+        pts.beats = 20 * covered.size / sh.beats.length;
+        const missed = sh.beats.map((b, i) => (covered.has(i) ? null : i + 1)).filter(Boolean);
+        if (missed.length) tip.beats = `Beat${missed.length > 1 ? 's' : ''} ${missed.join(', ')} never made it on camera.`;
+    } else { pts.beats = 13; tip.beats = 'No beats planned: a few beats give the video a shape.'; }
+    const kept2 = sh.beats.filter(b => /^\(kept\)/.test(b.text)).length;
+    const moments = sh.marks.length + kept2;
+    const want = Math.max(1, Math.round(final / 5));
+    pts.moments = 10 * Math.min(1, moments / want);
+    if (moments < want) tip.moments = moments ? `Mark more of the best moments (about one every 5 minutes).` : 'Nothing was marked: press Mark when something real happens on camera.';
+    const retakes = sh.takes.filter(t => t.retake).length;
+    const per = retakes / Math.max(1, sh.beats.length);
+    pts.retakes = retakes === 0 ? 7 : per <= 1 ? 10 : Math.max(3, 10 - (per - 1) * 4);
+    if (retakes === 0) tip.retakes = 'No retakes: going again on a weak bit tightens the cut.';
+    else if (per > 1) tip.retakes = 'Lots of retakes: the energy drops when a bit is done over and over.';
+    const skill = by ? skillLevel(s, by, 'editing') : 0;
+    pts.editing = by ? 15 * Math.min(1, 0.25 + 0.75 * skill / 75) : 0;
+    if (!by) tip.editing = 'Nobody has edited it yet.';
+    else if (skill < 60) tip.editing = `${first(s, by)}'s editing is ${skill < 30 ? 'new' : 'still developing'}; practice, or someone more skilled, gives a cleaner cut.`;
+    const markThumb = thumb ?? (sh.marks.findIndex(m => m.thumb) + 1 || null);
+    pts.thumb = markThumb ? 5 : 2;
+    if (!markThumb) tip.thumb = 'No thumbnail moment: pick a marked moment for it.';
+    const planned = shootLength(s, sh).planned;
+    if (planned) {
+        const off = Math.abs(final - planned) / planned;
+        pts.length = off <= 0.25 ? 5 : Math.max(0, 5 - (off - 0.25) * 10);
+        if (off > 0.25) tip.length = final < planned ? `The cut runs ~${final} min, short of the ~${planned} planned.` : `The cut runs ~${final} min, long for the ~${planned} planned.`;
+    } else pts.length = 4;
+    const parts = SCORE_PARTS.map(p => ({ ...p, points: Math.round(pts[p.key] * 10) / 10, tip: tip[p.key] ?? null }));
+    const score = Math.round(parts.reduce((a, p) => a + p.points, 0));
+    return { score, quality: Math.round(score) / 10, final, editMinutes: Math.round(final * (20 - 12 * Math.min(100, skill) / 100)), parts };
+}
+
 const mins = m => (m == null ? '?' : `${m} min`);
 
 /** One line for the bar and the dashboard. */
@@ -262,6 +357,13 @@ export function shootLines(s) {
     if (!sh) {
         const planned = Object.values(s.shoots ?? {}).filter(x => x.status === 'planned');
         for (const p of planned.slice(0, 3)) out.push(`- Planned shoot (not started): "${p.title}"${p.private ? ' (private, just for them)' : ''}${p.idea ? `: ${p.idea}` : ''}${p.beats.length ? `; ${p.beats.length} beats` : ''}${p.length ? `; about ${p.length} min` : ''}.`);
+        // Filmed and not posted yet: waiting for an edit, or edited (with how it came out).
+        const waiting = Object.values(s.shoots ?? {}).filter(x => x.status === 'wrapped' && !x.private && !s.projects?.[x.project]?.release).slice(-2);
+        for (const w of waiting) {
+            if (!w.edit) { out.push(`- Filmed, not edited yet: "${w.title}" (${shootLength(s, w).footage} min of footage). NOT posted anywhere.`); continue; }
+            const weak = w.edit.parts.map(x => ({ ...x, max: SCORE_PARTS.find(p => p.key === x.key)?.max ?? 1 })).filter(x => x.points / x.max < 0.6).map(x => SCORE_PARTS.find(p => p.key === x.key).label.toLowerCase());
+            out.push(`- Edited, NOT posted yet: "${w.title}", a ${w.edit.final} min cut by ${first(s, w.edit.by)}; it came out ${w.edit.score >= 80 ? 'really well' : w.edit.score >= 60 ? 'well' : w.edit.score >= 40 ? 'okay' : 'rough'} (${w.edit.score}/100)${weak.length ? `; weak spots: ${weak.join(', ')}` : ''}.`);
+        }
         return out;
     }
     const nm = ids => ids.map(id => first(s, id)).join(', ');
