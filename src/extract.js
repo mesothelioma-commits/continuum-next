@@ -14,6 +14,7 @@ import { statusText } from './state/bonds.js';
 import { fanStateLine } from './state/fans.js';
 import { charId, playerId } from './state/model.js';
 import { offerText } from './state/economy.js';
+import { shootTrackerLine } from './state/shoot.js';
 
 const OP_GUIDE = `Allowed operations (use names or ids exactly as listed in STATE):
 {"op":"clock.advance","minutes":N}                       in-story minutes that passed during these messages
@@ -37,8 +38,10 @@ const OP_GUIDE = `Allowed operations (use names or ids exactly as listed in STAT
 {"op":"rel.keep","between":["A","B"],"status":"best friends","keep":false,"because":"..."}   a status that stays underneath (listed with "+" in Milestones) itself ends, e.g. the friendship breaks; keep:true if it comes back
 {"op":"milestone.add","between":["A","B"],"what":"first kiss on camera"}   a meaningful first between two people actually happened
 {"op":"drive.shift","who":"Name","drive":"id","delta":-40,"why":"..."}   a drive is fed (negative, e.g. a long cuddle feeds closeness) or stirred up (positive)
-{"op":"camera.set","camera":"Robin's phone","place":"Place"|"holder":"Name","target":"Name","shot":"wide|medium|close|selfie","project":"id","on":true}   a camera is set up, picked up, aimed, started recording video (on true) or stopped (on false)
+{"op":"camera.set","camera":"Robin's phone","place":"Place"|"holder":"Name","target":"Name","shot":"wide|medium|close|selfie|pov","project":"id","on":true}   a camera is set up, picked up, aimed, started recording video (on true) or stopped (on false)
 {"op":"camera.set","camera":"Sam's phone","holder":"Name","target":"Name","shot":"medium","photo":true}   a still photo is taken (no on: a photo does not start recording)
+{"op":"shoot.plan","title":"...","private":false,"idea":"...","beats":["...","..."],"cast":["Name"],"crew":["Name"],"length":15}   they actually settle the plan for a video they will film (update it by the same title)   {"op":"shoot.start"}   they actually begin the planned shoot   {"op":"shoot.wrap"}   they call it done
+{"op":"shoot.beat","to":"next"}   the scene being filmed clearly finished the current beat and moved on to the next   {"op":"shoot.offscript","note":"..."}   what is being filmed clearly departs from the plan   {"op":"shoot.retake"}   they stop and go again on the same bit
 {"op":"project.quality","project":"id","quality":2-8}   how well a recording turned out (5 is ordinary), before release
 {"op":"privacy.set","who":"Name","face":"yes|no|undecided","tattoos":"yes|no","voice":"yes|no","because":"..."}   someone states what of them may be shown on camera
 {"op":"thread.add","title":"...","detail":"..."}   {"op":"thread.set","thread":"id","status":"done|dropped"}
@@ -153,6 +156,7 @@ const RULES = `Rules:
 - Facts: fact.add records only what a message states plainly. Do not turn an example, a joke or a number into a fact it did not state ("a ten-dollar sale leaves eight" is not a signup fee).
 - Items: before item.add, check ITEMS: an existing thing that moves is item.move, never a new copy. Use the id in brackets when names repeat.
 - Media: photos and videos are things with copies (see Media). Record a copy only when the story shows it copied, moved, sent, uploaded or deleted, with the id from Media; never invent copies. Who took a channel video is everyone in it unless the story says otherwise.
+- Shoots: while a shoot is on set, the director's buttons record starts, cuts, angles and marked moments (see ALREADY RECORDED); record camera.set on/off only when the text plainly shows it and no button did. A pov shot is the holder's own view.
 - Cameras: photos use photo:true, never on:true; on:true is only for video. When someone presses record or starts filming, that camera.set carries on:true (handing a phone over or aiming it does not start it); on:false when they stop. Use camera.set when a phone or camera is actually set up, handed over, aimed or started/stopped; starting a camera linked to a project starts that project's recording. Audience numbers (views, followers, subscribers) and sales on a platform with an audience simulation are computed automatically: never record them from the story. privacy.set only from what that person says themselves.
 - Milestones and drives: milestone.add only for a real first between two people that just happened (check Milestones so nothing is recorded twice). rel.status only when the characters themselves clearly name or agree to the change; attraction, flirting or one kiss is not a status change. drive.shift when a listed drive is clearly fed or frustrated; never for the player character.
 - Beliefs: a guess, suspicion, assumption, rumor or something someone was told but could not check is belief.set, not fact.add. If it is false (including a lie the player character tells), set wrong:true and give the truth. Only what a character saw for themselves, or can be sure of, is a fact. When the truth comes out, belief.confirm or belief.drop. Never infer what the player character believes beyond what their message says.
@@ -167,12 +171,12 @@ Return ONLY a JSON object: {"ops":[ ... ]}. No commentary.`;
 // v0.49: the tracker gets the operations and rules for the systems a scene touches, not all of
 // them every call. Core ones always go; each group joins when the state or the messages call for it.
 const OP_GROUP = [
-    [/^(camera\.set|project\.|privacy\.set|media\.)/, 'media'],
+    [/^(camera\.set|project\.|privacy\.set|media\.|shoot\.)/, 'media'],
     [/^(promo\.run|fans?\.|comment\.|business\.|message\.reply|request\.|outlet\.|ads?\.|sale\.record)/, 'fans'],
     [/^(resident\.|venue\.offer|job\.|service\.use|calendar\.add|news\.add|city\.event)/, 'world'],
     [/^(travel|gear\.|skill\.practice|timer\.start|task\.do)/, 'gear'],
 ];
-const RULE_GROUP = { '- Productions:': 'media', '- Media:': 'media', '- Cameras:': 'media', '- Prices:': 'fans', '- Releases ': 'fans', '- Marketing:': 'fans', '- Fans:': 'fans', 'A reply goes only': 'fans' };
+const RULE_GROUP = { '- Shoots:': 'media', '- Productions:': 'media', '- Media:': 'media', '- Cameras:': 'media', '- Prices:': 'fans', '- Releases ': 'fans', '- Marketing:': 'fans', '- Fans:': 'fans', 'A reply goes only': 'fans' };
 const GROUP_WORDS = {
     media: /\b(camera|film|filming|record|recording|recorded|video|videos|photo|photos|pic|pics|picture|pictures|shot|shoot|shooting|tripod|footage|ring light|edit|editing|upload|uploaded|release|privacy|selfie|selfies|lens|rolling|clip|file|files|drive|disk|thumb drive|sd card|airdrop|transfer|copy|copied|export|exported|deleted?)\b/i,
     fans: /\b(fans?|comments?|inbox|dms?|tipped|tipper|requests?|subscribers?|subs|promo|promote|post|posts|posted|posting|ads?|sales?|sold|price|business|release|upload|uploaded|reply|replies|pin|block|channel|handle|register|registered|platform|followers?)\b/i,
@@ -194,7 +198,7 @@ export function trackerGroups(s, msgText = '') {
     if (GROUP_WORDS.fans.test(t) || named([...Object.values(s.businesses ?? {}), ...outs].map(b => b.name)) || outs.some(o => (o.inbox ?? []).some(m => m.req?.status === 'accepted'))) g.add('fans');
     // Projects are named, priced and released in money talk too, so fans brings media; and any
     // unreleased project keeps it (a title can be settled in a line with no camera words).
-    if (g.has('fans') || GROUP_WORDS.media.test(t) || projects.some(p => p.recording || !['released', 'archived'].includes(p.stage)) || Object.values(s.cameras ?? {}).some(c => c.on) || (Object.keys(s.media ?? {}).length && /\b(send|sends|sent|sending|show|showed|shows|forward|forwarded|share|shared|delete|deleted|back(?:ed)? up)\b/i.test(t))) g.add('media');
+    if (g.has('fans') || GROUP_WORDS.media.test(t) || projects.some(p => p.recording || !['released', 'archived'].includes(p.stage)) || Object.values(s.cameras ?? {}).some(c => c.on) || Object.values(s.shoots ?? {}).some(x => x.status !== 'wrapped') || (Object.keys(s.media ?? {}).length && /\b(send|sends|sent|sending|show|showed|shows|forward|forwarded|share|shared|delete|deleted|back(?:ed)? up)\b/i.test(t))) g.add('media');
     if (GROUP_WORDS.world.test(t) || named(Object.values(s.residents ?? {}).map(r => r.name.split(' ')[0])) || named(Object.values(s.places ?? {}).filter(p => !['room', 'apartment', 'house', 'home'].includes(p.kind)).map(p => p.name))) g.add('world');
     if (GROUP_WORDS.gear.test(t) || named(Object.values(s.items ?? {}).filter(i => i.gear).map(i => i.name)) || named(Object.values(s.taskDefs ?? {}).map(x => x.name)) || s.timers?.length) g.add('gear');
     return g;
@@ -252,6 +256,8 @@ function compactState(s, msgText = '', groups = null) {
     const orders = Object.values(s.orders ?? {}).filter(o => ['ordered', 'arrived'].includes(o.status));
     if (orders.length) lines.push('Deliveries: ' + orders.map(o => `${o.items.join(', ')} [${o.id}] ${o.status}${o.status === 'ordered' ? ` arrives ${o.arrives}` : ''}`).join('; '));
     const unread = (s.texts ?? []).filter(x => !x.read && x.at <= s.clock.now);
+    // A shoot planned or on set (v0.61).
+    { const line = shootTrackerLine(s); if (line) lines.push(line); }
     // Prices where the player is (v0.60.1), so a drink or a meal bought there is charged.
     for (let id = s.characters[playerId(s)]?.location, d = 0; id && d < 6; id = s.places[id]?.parent, d++) {
         const p = s.places[id];

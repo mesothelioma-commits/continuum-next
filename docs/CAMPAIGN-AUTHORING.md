@@ -719,6 +719,10 @@ The story dashboard (engine 0.51) shows tiles drawn from the state. A campaign c
 - The **Texts** tile and screen (engine 0.57) need no settings: the player's conversations, sending a text as the player, and the replies anyone is waiting on.
 - The **Needs you** tile (engine 0.56) needs no settings. It lists, most urgent first: debts due within 7 days, bills not on autopay due within 3 days, events starting within the hour or past their time and not marked, finished timers, the player's unread texts, new fan requests and unread fan messages and comments, another character's routine on its last call, and agreements to ask about again. It is hidden when nothing is waiting.
 
+## Shoots
+
+A shoot is a planned video, filmed beat by beat. `shoot.plan` takes a `title`, `private` (just for the people in it; no project), an `idea`, `room`, `wardrobe`, `props`, `cast` and `crew` (people helping, not in it), `beats` (text, or `{ text, minutes, angle }`) and a target `length` in minutes. A channel shoot creates or uses a project and writes the beats into its script. `shoot.start` puts it on set; `shoot.beat`, `shoot.mark`, `shoot.retake`, `shoot.ooc` and `shoot.offscript` direct it; `shoot.wrap` ends it. Takes open and close with the cameras linked to it, so a shoot works whether the player uses the director bar or types. Lengths: planned (the target, or the beats' minutes, 3 each by default), footage, and the likely final cut (kept takes less 12% for trimming).
+
 ## Chance encounters at venues
 
 `encounter.config` sets up someone the player can meet at a bar, club or any other kind of place: `kinds` (place kinds) or `places`, a `chance` per visit (0–1), `needs` (people who must be there with the player), `gender`, `ages` ([min, max], at least 21), `drawnTo` (stages: whom she is drawn to, from how many minutes into the visit), `note` (what the story should know), and `pool`: lists of `first`, `last`, `looks`, `styles`, `manners`, `reasons`, `jobs`, `interests` and `limits` to build her from (`interestsPick` and `limitsPick` say how many).

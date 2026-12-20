@@ -14,6 +14,8 @@ import { inboxLine, unread } from '../state/fans.js';
 import { marketingLine } from '../state/marketing.js';
 import { statsLine } from '../state/production.js';
 import { esc } from './panel.js';
+import { renderShootBar, togglePlanner } from './shootbar.js';
+import { activeShoot } from '../state/shoot.js';
 
 let bar = null;
 let open = false;
@@ -49,6 +51,7 @@ function setDraft(v) {
 export function renderActionBar() {
     const actions = meta()?.campaign?.actions || [];
     const show = isActive() && settings().showActionBar;
+    renderShootBar();
     if (!show) {
         bar?.remove();
         bar = null;
@@ -82,7 +85,9 @@ export function renderActionBar() {
         <input type="text" class="text_pole" data-k="stake" placeholder="Stake (optional): a shot, $20, an item of clothing" value="${esc(cardPrefs.stake)}">
         <button class="menu_button" data-a="deal">Deal</button>
     </div>` : '';
-    const extra = cards + cardForm;
+    // v0.61: plan a shoot (the director bar takes over while one is on set).
+    const shoot = st && !activeShoot(st) ? `<button class="menu_button cn-act-shoot" data-a="shoot" title="Plan a video, or start one you planned: a director bar then helps you film it">🎬 Shoot</button>` : '';
+    const extra = shoot + cards + cardForm;
     if (!actions.length) { bar.innerHTML = retry + stats + mkt + inbox + desk + extra; return; }
     const dash = `<button class="menu_button cn-act-dash" data-a="dash" title="Open the story dashboard: time, what's next, money, the main character and the studio">▦ Dashboard</button>`;
     bar.innerHTML = dash + retry + stats + mkt + inbox + desk + extra + `<button class="menu_button cn-act-toggle" data-a="toggle">${open ? '−' : '＋'} Actions</button>` +
@@ -111,6 +116,7 @@ function onClick(e) {
         return renderActionBar();
     }
     if (b.dataset.a === 'deal') return deal();
+    if (b.dataset.a === 'shoot') return togglePlanner();
     if (b.dataset.a === 'desk') return isDashOpen() ? openDash('fans') : openDesk();
     if (b.dataset.a === 'dash') return openDash();
     if (!ta) return;

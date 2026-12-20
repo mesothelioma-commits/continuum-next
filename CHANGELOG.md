@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.61.0 (2026-12-19)
+- Shoots, step 1 of the filming package. "🎬 Shoot" in the action bar plans a video: title, for the channel or just for them, a one-line idea, a target length, beats (one per line, with minutes if wanted), and who is in it and who is helping. A channel shoot is a project, with the beats as its script; a private one never is.
+- The director bar sits above the message box while a shoot is on set: recording or not and for how long, the camera and framing, the current and next beat, and the video's length (planned, and the likely final cut). Record, Cut, Angle (wide, medium, close, POV, selfie, hand the camera to someone, set it down), Retake and Out of character put a line in your message and record their change when it is sent; Next beat, Mark and the off-script choices (keep it, back to the plan) are recorded at once. Wrap ends the shoot. It shrinks to one line, and on a phone its buttons scroll in one row.
+- Takes follow the cameras, whether a button or the story turned them on: a camera the story starts in the room during a channel shoot joins it. Each take keeps its beats, framings and minutes; a retake is left out of the cut.
+- The story notes say what is being filmed, whether it is recording, the beat to play and how it ends, who is crew, and when everyone is out of character or off the plan. The tracker may plan, start, advance, mark off-script and wrap a shoot it reads in the story.
+- New framing: pov (the holder's own view).
+
 ## 0.60.2 (2026-12-19)
 - One video stays one project. When the tracker adds "X — take 1" while "X" is still unreleased, or starts or stops recording under a guessed id ("x-take-1", "x-3"), it is the same project. Before, one shoot became three projects, and the take landed on an empty one with no participants or agreement. A title's own number ("X 2") is still a different video.
 - A phone stopped without a recorded start leaves no extra private clip while a project is being filmed; the take is the footage.

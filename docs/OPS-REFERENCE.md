@@ -1,6 +1,6 @@
 # Operation reference
 
-Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.60.0). Do not edit by hand: change the code or its doc comments and regenerate.
+Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.61.0). Do not edit by hand: change the code or its doc comments and regenerate.
 
 Every change to the story state is an **op**: a JSON object with an `"op"` name and fields. Campaigns, packs, buttons, hand edits and the AI tracker all send ops, and `applyOp` in `src/state/ops.js` validates each one before it changes anything. See [ARCHITECTURE.md](ARCHITECTURE.md) for how ops flow, and [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) for worked examples of most of them.
 
@@ -9,7 +9,7 @@ Columns:
 - **AI may send**: whether the tracking model may propose it. Ops marked "no" are for campaigns, packs, buttons and hand edits only; the tracker's proposals of them are refused.
 - **Guide**: whether [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) has an example.
 
-163 ops in 23 modules; 119 may be sent by the AI tracker.
+172 ops in 24 modules; 125 may be sent by the AI tracker.
 
 ## `src/state/ops.js`
 
@@ -242,7 +242,7 @@ Columns:
 |---|---|---|---|---|
 | `audience.config` | `outlet`, `off` | no | yes | Campaign or hand: an outlet's audience model. |
 | `project.quality` | `project`, `quality` | yes | yes |  |
-| `camera.set` | `camera`, `name`, `remove`, `holder`, `place`, `target`, `shot`, `project`, `on`, `photo`, `title` | yes | yes |  |
+| `camera.set` | `camera`, `name`, `remove`, `on`, `photo`, `holder`, `target`, `place`, `shot`, `project`, `title` | yes | yes |  |
 | `privacy.set` | `who`, `because` | yes | yes | Who may be shown. Set by the campaign, by hand, or by the tracker when someone states it (needs because). |
 
 ## `src/state/encounters.js`
@@ -251,6 +251,20 @@ Columns:
 |---|---|---|---|---|
 | `encounter.config` | `id`, `off`, `pool`, `places`, `kinds`, `ages`, `chance`, `needs`, `gender`, `drawnTo`, `interestsPick`, `limitsPick`, `note` | no | yes | Campaign or by hand. { id, kinds?: ['bar','club'], places?: [...], chance (0–1 per visit), needs?: [names who must be there with the player], gender?: 'woman', ages?: [min,max], drawnTo?: [{ who, from: minutes }], interestsPick?, limitsPick?, note?, pool: { first, last, looks, styles, manners, reasons, jobs, interests, limits }, off? } |
 | `encounter.end` | `who` | no | yes | By hand: end an encounter (she leaves, or the night is over). |
+
+## `src/state/shoot.js`
+
+| Op | Fields | AI may send | Guide | What it does |
+|---|---|---|---|---|
+| `shoot.plan` | `title`, `beats`, `cast`, `crew`, `length`, `room`, `private`, `idea`, `wardrobe`, `props`, `project` | yes | yes | Cameras rolling for this shoot right now. */ export function rollingFor(s, sh) { return Object.values(s.cameras ?? {}).filter(c => c.on && (sh.project ? c.project === sh.project : c.shoot === sh.id \|\| (!c.project && cameraPlace(s, c) === s.scene.location))); } export const SHOOT_OPS = { /** { title, private?, idea?, room?, wardrobe?, props?, cast?, crew?, beats?: [text \| {text, minutes?, angle?}], length? (target minutes), project? } Plans a shoot, or updates the plan with that title. |
+| `shoot.start` | `shoot` | yes | yes | Start filming a planned shoot: it is the one on set until it wraps. |
+| `shoot.beat` | `to` | yes | yes | Start filming a planned shoot: it is the one on set until it wraps. */ 'shoot.start'(s, op) { if (activeShoot(s)) fail(`"${activeShoot(s).title}" is still on set: wrap it first`); const sh = shootOf(s, op.shoot); if (sh.status === 'wrapped') fail(`"${sh.title}" is already wrapped`); sh.status = 'active'; sh.started = s.clock.now; s.shootOn = sh.id; return sh.id; }, /** The next (or a given) beat of the plan. |
+| `shoot.mark` | `note`, `thumb` | no | yes | The next (or a given) beat of the plan. */ 'shoot.beat'(s, op) { const sh = activeShoot(s) ?? fail('No shoot is on set'); if (!sh.beats.length) fail('This shoot has no beats'); const to = op.to === 'back' ? sh.beat - 1 : op.to === undefined \|\| op.to === 'next' ? sh.beat + 1 : Math.round(Number(op.to)) - 1; if (!(to >= 0 && to < sh.beats.length)) fail(to >= sh.beats.length ? 'That was the last beat' : 'No such beat'); sh.beat = to; sh.offScript = null; }, /** A moment worth keeping: a highlight or a thumbnail. |
+| `shoot.retake` | — | yes | yes | A moment worth keeping: a highlight or a thumbnail. */ 'shoot.mark'(s, op, ctx) { if (ctx?.src === 'model') fail('Moments are marked by the director'); const sh = activeShoot(s) ?? fail('No shoot is on set'); const open = sh.takes.find(t => !t.end); sh.marks.push({ at: s.clock.now, beat: sh.beat, take: open?.n ?? null, note: str(op.note, 200), thumb: !!op.thumb }); if (sh.marks.length > 40) sh.marks.shift(); }, /** Go again: the take so far is a retake (left out of the cut), and a new one starts here. |
+| `shoot.ooc` | `on` | no | yes | Go again: the take so far is a retake (left out of the cut), and a new one starts here. */ 'shoot.retake'(s, op) { const sh = activeShoot(s) ?? fail('No shoot is on set'); const open = sh.takes.find(t => !t.end) ?? [...sh.takes].reverse().find(t => !t.retake) ?? fail('Nothing filmed yet to go again on'); open.retake = true; if (!open.end) { closeTake(s, sh, open); if (rollingFor(s, sh).length) openTake(s, sh); } }, /** Stepping out of the scene (the camera may keep rolling), and back in. |
+| `shoot.offscript` | `resolve`, `note` | yes | yes | Stepping out of the scene (the camera may keep rolling), and back in. */ 'shoot.ooc'(s, op) { const sh = activeShoot(s) ?? fail('No shoot is on set'); sh.ooc = op.on === undefined ? !sh.ooc : !!op.on; }, /** The story went off the plan ({ note }); the director keeps it (the plan adapts) or goes back. |
+| `shoot.wrap` | — | yes | yes | That's a wrap: cameras stop, the takes go to editing. |
+| `shoot.drop` | `shoot` | no | — | That's a wrap: cameras stop, the takes go to editing. */ 'shoot.wrap'(s, op, ctx, { OPS }) { const sh = activeShoot(s) ?? fail('No shoot is on set'); for (const c of rollingFor(s, sh)) OPS['camera.set'](s, { camera: c.id, on: false }, ctx, { OPS }); const open = sh.takes.find(t => !t.end); if (open) closeTake(s, sh, open); sh.status = 'wrapped'; sh.wrapped = s.clock.now; sh.ooc = false; s.shootOn = null; }, /** By hand: take a plan away (nothing filmed is lost: footage lives in Media). |
 
 ## `src/state/gallery.js`
 

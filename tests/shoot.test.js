@@ -1,0 +1,106 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildBase, CAMPAIGN_FORMAT } from '../src/campaign.js';
+import { applyOp, OPS } from '../src/state/ops.js';
+import { renderPrompt } from '../src/render.js';
+import { buildExtractionPrompt } from '../src/extract.js';
+import { activeShoot, shootBarModel, shootFocus, shootLength, shootPass } from '../src/state/shoot.js';
+
+function base() {
+    return buildBase({
+        format: CAMPAIGN_FORMAT, id: 'shoot', title: 'S', version: '1.0.0',
+        start: { time: '2026-10-06T10:00', ops: [
+            { op: 'place.add', name: 'Harbor View' },
+            { op: 'place.add', name: 'Bedroom', parent: 'Harbor View', kind: 'room' },
+            { op: 'char.add', name: 'Sam Carter', player: true, location: 'Bedroom' },
+            { op: 'char.add', name: 'Robin Hale', location: 'Bedroom' },
+            { op: 'char.add', name: 'Jordan Vale', location: 'Bedroom' },
+            { op: 'item.add', name: "Sam's phone", holder: 'Sam' },
+            { op: 'scene.set', location: 'Bedroom' },
+        ] },
+    });
+}
+const ok = (s, op, src = 'user') => { const r = applyOp(s, op, { src }); assert.equal(r.ok, true, `${JSON.stringify(op)}: ${r.reason}`); shootPass(s, OPS); return r; };
+const PLAN = { op: 'shoot.plan', title: 'Coming home late', idea: 'POV: he finds her asleep', cast: ['Sam', 'Robin'], crew: ['Jordan'],
+    beats: [{ text: 'He comes in and finds the trail', minutes: 2 }, { text: 'He wakes her slowly', minutes: 8 }, { text: 'She pulls him in', minutes: 5 }] };
+
+test('a channel shoot: plan, start, record, beats, cut, retake, marks and the three lengths', () => {
+    const s = base();
+    ok(s, PLAN);
+    const p = Object.values(s.projects)[0];
+    assert.equal(p.title, 'Coming home late');
+    assert.match(p.script, /^1\. He comes in and finds the trail\n2\. He wakes her slowly/);
+    assert.match(renderPrompt(s, { budget: 9000 }).text, /Planned shoot \(not started\): "Coming home late"/);
+    ok(s, { op: 'shoot.start' });
+    assert.match(renderPrompt(s, { budget: 9000 }).text, /On set:\n- Filming "Coming home late" \(for the channel\)\. Cast: Sam, Robin\. Helping \(crew, not cast\): Jordan/);
+    assert.match(shootFocus(s), /not rolling\. Play beat 1 of 3: He comes in/);
+    // Record (the button's op): the take opens, and the project records.
+    ok(s, { op: 'camera.set', camera: "Sam's phone", holder: 'Sam', target: 'Robin', shot: 'pov', on: true, project: p.id });
+    assert.equal(p.recording, true);
+    ok(s, { op: 'clock.advance', minutes: 3 });
+    ok(s, { op: 'shoot.beat', to: 'next' });
+    ok(s, { op: 'shoot.mark', note: 'her eyes opening', thumb: true });
+    ok(s, { op: 'clock.advance', minutes: 4 });
+    ok(s, { op: 'shoot.retake' });
+    ok(s, { op: 'clock.advance', minutes: 6 });
+    let bar = shootBarModel(s);
+    assert.equal(bar.take.n, 2);
+    assert.equal(bar.beat.n, 2);
+    assert.deepEqual(bar.length, { planned: 15, footage: 13, final: 5 });
+    // Cut: the take closes and the footage is on the phone.
+    ok(s, { op: 'camera.set', camera: "Sam's phone", on: false });
+    assert.equal(p.recording, false);
+    assert.equal(shootBarModel(s).take, null);
+    assert.equal(s.shoots[bar.id].takes[0].retake, true);
+    assert.deepEqual(s.shoots[bar.id].takes[0].beats, [0, 1]);
+    assert.equal(Object.values(s.media).filter(m => m.project === p.id).length, 1);
+    ok(s, { op: 'shoot.wrap' });
+    assert.equal(activeShoot(s), null);
+    assert.equal(s.shoots[bar.id].marks[0].note, 'her eyes opening');
+    assert.doesNotMatch(renderPrompt(s, { budget: 9000 }).text, /On set:/);
+});
+
+test('the story turning a camera on during a channel shoot joins it; wrap stops it', () => {
+    const s = base();
+    ok(s, PLAN);
+    ok(s, { op: 'shoot.start' });
+    ok(s, { op: 'camera.set', camera: "Robin's phone", holder: 'Jordan', target: 'Robin', shot: 'wide', on: true }, 'model');
+    const p = Object.values(s.projects)[0];
+    assert.equal(s.cameras['robin-s-phone'].project, p.id);
+    assert.equal(p.recording, true);
+    ok(s, { op: 'clock.advance', minutes: 10 });
+    ok(s, { op: 'shoot.wrap' });
+    assert.equal(p.recording, false);
+    assert.equal(shootLength(s, Object.values(s.shoots)[0]).footage, 10);
+});
+
+test('a private shoot has no project; its clip goes to Media as a private video', () => {
+    const s = base();
+    ok(s, { op: 'shoot.plan', title: 'Just us', private: true, idea: 'Slow morning', length: 10 });
+    assert.equal(Object.keys(s.projects ?? {}).length, 0);
+    ok(s, { op: 'shoot.start' });
+    ok(s, { op: 'camera.set', camera: "Sam's phone", holder: 'Sam', target: 'Robin', shot: 'close', on: true });
+    ok(s, { op: 'clock.advance', minutes: 7 });
+    ok(s, { op: 'camera.set', camera: "Sam's phone", on: false });
+    const clip = Object.values(s.media)[0];
+    assert.equal(clip.project, null);
+    assert.equal(clip.minutes, 7);
+    assert.match(renderPrompt(s, { budget: 9000 }).text, /Filming "Just us" \(private: just for them, not for any channel\)/);
+});
+
+test('out of character and off script show in the notes; the tracker knows the shoot; model limits', () => {
+    const s = base();
+    ok(s, PLAN);
+    ok(s, { op: 'shoot.start' }, 'model');
+    ok(s, { op: 'shoot.offscript', note: 'she wakes up early' }, 'model');
+    assert.match(shootFocus(s), /went off the plan: she wakes up early/);
+    ok(s, { op: 'shoot.offscript', resolve: 'keep' });
+    assert.equal(Object.values(s.shoots)[0].beats[1].text, '(kept) she wakes up early');
+    ok(s, { op: 'shoot.ooc', on: true });
+    assert.match(shootFocus(s), /out of character/);
+    assert.equal(applyOp(s, { op: 'shoot.mark' }, { src: 'model' }).ok, false);
+    assert.equal(applyOp(s, { op: 'shoot.start' }, { src: 'user' }).ok, false); // one on set at a time
+    const tp = JSON.stringify(buildExtractionPrompt(s, [{ name: 'Sam', mes: 'Action.', is_user: true }]));
+    assert.match(tp, /Shoot on set: \\"Coming home late\\"/);
+    assert.match(tp, /- Shoots: while a shoot is on set/);
+});

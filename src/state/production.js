@@ -345,7 +345,9 @@ export const PRODUCTION_MODEL_OPS = ['outlet.set', 'outlet.metric', 'project.add
  * so they keep to it (including how it ends) until the player steps out of it.
  */
 export function scriptNote(s) {
-    const on = Object.values(s.projects ?? {}).filter(p => p.recording && p.script);
+    // A project filmed as a shoot (v0.61) is directed beat by beat instead (shootLines).
+    const shot = s.shootOn && s.shoots?.[s.shootOn]?.status === 'active' ? s.shoots[s.shootOn].project : null;
+    const on = Object.values(s.projects ?? {}).filter(p => p.recording && p.script && p.id !== shot);
     return on.map(p => `On camera: "${p.title}" is being filmed, and everyone is acting the plan they agreed. Keep each character in their role and keep to it, including how it ends, until the player steps out of it or changes it. The plan:\n${p.script}`).join('\n');
 }
 

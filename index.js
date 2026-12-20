@@ -7,6 +7,7 @@ import * as store from './src/store.js';
 import { applyInjection, setContextSize } from './src/inject.js';
 import { library } from './src/library.js';
 import { onTrackerChange, recordActions, scheduleTrack, track } from './src/tracker.js';
+import { clearPending } from './src/ui/shootbar.js';
 import { messageKey } from './src/state/history.js';
 import { refresh, toast, toggle } from './src/ui/panel.js';
 import { scheduleHealthWarning } from './src/ui/health-tab.js';
@@ -82,6 +83,7 @@ function bind() {
     });
     on('MESSAGE_SENT', async id => {
         await recordActions(Number(id));
+        clearPending();
         redraw();
     });
     on('MESSAGE_RECEIVED', (id, type) => {

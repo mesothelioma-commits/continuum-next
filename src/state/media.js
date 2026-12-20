@@ -155,12 +155,14 @@ export function waveText(s, p) {
 }
 
 // ---------- camera ----------
-export const SHOTS = ['wide', 'medium', 'close', 'selfie'];
+export const SHOTS = ['wide', 'medium', 'close', 'selfie', 'pov'];
 const SHOT_ZONES = {
     wide: ['head', 'chest', 'waist', 'hips', 'back', 'arms', 'hands', 'legs', 'feet'],
     medium: ['head', 'chest', 'waist', 'hips', 'back', 'arms', 'hands'],
     close: ['head', 'chest'],
     selfie: ['head', 'chest'],
+    // v0.61: the holder's own view (out of frame) of the person in front of them.
+    pov: ['head', 'chest', 'waist', 'hips', 'legs'],
 };
 export const SHOW = ['yes', 'no', 'undecided'];
 

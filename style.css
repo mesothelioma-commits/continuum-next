@@ -102,3 +102,52 @@
 /* gear (v0.40) */
 .cn-bad { color: #e0864a; font-weight: 600; }
 .cn-nowrap { white-space: nowrap; }
+
+/* Director bar (v0.61): touch first. One scrolling row of big buttons; shrinks to one line. */
+.cn-shootbar { display: flex; flex-direction: column; gap: 5px; margin: 0 6px 4px; padding: 7px 9px; border-radius: 12px; font-size: 14px; line-height: 1.35;
+    background: var(--SmartThemeBlurTintColor, rgba(18, 16, 22, 0.94)); border: 1px solid var(--SmartThemeBorderColor, #444); color: var(--SmartThemeBodyColor, #eee); }
+.cn-shootbar.cn-sb-live { border-color: rgba(230, 70, 70, 0.55); }
+.cn-sb-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cn-sb-rec { color: #ff5252; font-weight: 700; white-space: nowrap; animation: cn-sb-blink 1.6s ease-in-out infinite; }
+.cn-sb-idle { opacity: 0.75; white-space: nowrap; }
+@keyframes cn-sb-blink { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .cn-sb-rec { animation: none; } }
+.cn-sb-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.cn-sb-len { white-space: nowrap; opacity: 0.85; font-variant-numeric: tabular-nums; }
+.cn-sb-cam-line { opacity: 0.75; font-size: 0.92em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cn-sb-beat { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cn-sb-next { opacity: 0.7; }
+.cn-sb-flag { align-self: flex-start; padding: 2px 8px; border-radius: 10px; background: rgba(240, 180, 60, 0.18); border: 1px solid rgba(240, 180, 60, 0.5); font-size: 0.92em; }
+.cn-sb-pending { font-size: 0.88em; opacity: 0.8; font-style: italic; }
+.cn-sb-btns, .cn-sb-angles { display: flex; gap: 6px; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 1px; }
+.cn-sb-btns::-webkit-scrollbar, .cn-sb-angles::-webkit-scrollbar { display: none; }
+.cn-shootbar .cn-sb-b { flex: 0 0 auto; width: auto; min-height: 40px; min-width: 44px; margin: 0; padding: 0 13px; border-radius: 20px; white-space: nowrap; font-size: 14px; touch-action: manipulation; }
+.cn-shootbar .cn-sb-b.on { outline: 2px solid var(--SmartThemeQuoteColor, #e8a); }
+.cn-shootbar .cn-sb-recb { background: rgba(220, 50, 50, 0.25); border-color: rgba(230, 70, 70, 0.7); }
+.cn-shootbar .cn-sb-cut { background: rgba(230, 70, 70, 0.85); color: #fff; }
+.cn-shootbar .cn-sb-wrap { margin-left: auto; }
+.cn-shootbar .cn-sb-min { padding: 0 10px; }
+.cn-sb-cam { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.cn-sb-cam select { width: auto; margin: 0; min-height: 40px; font-size: 16px; }
+.cn-sb-plan { display: flex; align-items: center; gap: 6px; }
+.cn-sb-plan > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cn-sb-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 10px; max-height: 55vh; overflow-y: auto; overflow-x: hidden; }
+.cn-shootbar, .cn-shootbar * { box-sizing: border-box; }
+.cn-sb-form label { display: flex; flex-direction: column; gap: 2px; font-size: 0.92em; }
+.cn-sb-form .text_pole { margin: 0; width: 100%; font-size: 16px; min-height: 40px; }
+.cn-sb-form textarea.text_pole { min-height: 4.5em; }
+.cn-sb-wide { grid-column: 1 / -1; }
+.cn-sb-form fieldset { border: 1px solid var(--SmartThemeBorderColor, #444); border-radius: 8px; padding: 4px 8px 8px; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 12px; }
+.cn-sb-who { flex-direction: row !important; align-items: center; gap: 6px !important; }
+.cn-sb-who select { width: auto; min-height: 36px; font-size: 16px; margin: 0; }
+.cn-sb-row { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; position: sticky; bottom: 0; padding: 6px 0 2px; background: inherit; background: var(--SmartThemeBlurTintColor, rgb(18, 16, 22)); }
+.cn-sb-top .cn-sb-b { min-height: 36px; }
+@media (max-width: 700px) {
+    /* A fade on the right says the row scrolls. */
+    .cn-sb-btns, .cn-sb-angles { -webkit-mask-image: linear-gradient(to right, #000 88%, transparent); mask-image: linear-gradient(to right, #000 88%, transparent); padding-right: 28px; }
+}
+@media (max-width: 600px) {
+    .cn-shootbar { margin: 0 2px 4px; padding: 6px 7px; }
+    .cn-sb-form { grid-template-columns: minmax(0, 1fr); }
+    .cn-sb-len { font-size: 0.9em; }
+}

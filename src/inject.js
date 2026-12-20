@@ -4,6 +4,7 @@
 import { neverPhrases, voiceLines, wantsAmerican } from './state/voice.js';
 import { offStory } from './state/history.js';
 import { scriptNote } from './state/production.js';
+import { shootFocus } from './state/shoot.js';
 import { pageNote } from './state/fans.js';
 import { handoffText } from './handoff.js';
 import { anticipate, gazeAt, physicalLines, sceneFocus } from './state/physical.js';
@@ -75,7 +76,7 @@ export function buildStyle(chatOverride = null) {
         const tail = chat.filter(x => !offStory(x)).slice(-2);
         const playerMsg = [...tail].reverse().find(x => x.is_user)?.mes ?? '';
         focus = sceneFocus(state, physicalLines(state, { extra: anticipate(state, playerMsg) }), { style, notes: activeNotes(state), gaze: gazeAt(state, playerMsg) });
-        const plan = scriptNote(state);
+        const plan = [scriptNote(state), shootFocus(state)].filter(Boolean).join('\n');
         scene = plan ? `[This scene]\n${plan}${focus ? `\n${focus.replace(/^\[This scene\]\n/, '')}` : ''}` : focus;
         // On the fan page: the comments that exist ride on the player's message, where the model follows them.
         const page = pageNote(state, tail.map(x => x.mes).join('\n'));

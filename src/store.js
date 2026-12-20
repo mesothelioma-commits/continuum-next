@@ -10,6 +10,8 @@ import { physicalPass } from './state/physical.js';
 import { knowledgePass } from './state/knowledge.js';
 import { cameraPass } from './state/media.js';
 import { encounterPass } from './state/encounters.js';
+import { shootPass } from './state/shoot.js';
+import { OPS } from './state/ops.js';
 import { normalizeStyle } from './style.js';
 import { buildBase, compareVersions, withPacks } from './campaign.js';
 import { applyFanText } from './state/fantext.js';
@@ -243,6 +245,7 @@ export async function commitOps(ops, src = 'user', anchorIndex = lastIndex()) {
         knowledgePass(next);
         cameraPass(next);
         encounterPass(next);
+        shootPass(next, OPS);
         m.base = next;
     } else {
         // Validate against the state at that point before storing.

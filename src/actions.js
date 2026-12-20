@@ -43,17 +43,18 @@ export function removeLastLine(text, draft) {
     return text;
 }
 
-// Hands dealt with the table button, waiting for the message that carries their line.
+// Hands dealt with the table button (and director-bar actions, v0.61), waiting for the message
+// that carries their line. One line can carry several ops.
 const dealt = new Map();
 export function registerDealt(line, op) {
-    dealt.set(norm(line), op);
+    dealt.set(norm(line), [].concat(op));
     if (dealt.size > 20) dealt.delete(dealt.keys().next().value);
 }
 /** Ops for dealt-hand lines present in a sent message (each line once). */
 export function dealtOpsFor(text) {
     const lines = new Set(norm(text).split('\n').map(norm));
     const out = [];
-    for (const [line, op] of dealt) if (lines.has(line)) { out.push(op); dealt.delete(line); }
+    for (const [line, ops] of dealt) if (lines.has(line)) { out.push(...ops); dealt.delete(line); }
     return out;
 }
 
