@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.82.0 (2026-12-21)
+- New pack: Lore: Sex, toys and adult work (`lore-adult`, 18+, off until switched on). 54 reference entries sent only when their terms come up: lube kinds and what each is safe with, vibrators, wands, suction toys, dildos, anal toys, strap-ons, cock rings, strokers, toy materials and cleaning, restraints, impact, clamps, wax, breath-play risks, safewords and aftercare, condoms, STI testing, birth control, vasectomy, squirting, lingerie, porn terms, and creator pricing, customs, camming, IDs and releases, leaks, privacy and taxes. Keys avoid everyday words, so "plug in my phone" or "coconut oil" in a recipe bring nothing.
+
 ## 0.81.2 (2026-12-21)
 - After a time skip across a night (or of most of a day), what everyone wore goes back to their bedroom: the story says what they have on now. Glasses and jewelry stay on. A three-day skip had left a librarian in her work cardigan at a Friday dinner where the story put her in a sweater and jeans.
 - A skip of a day or more counts meals as well as sleep, and a routine whose hours passed whole inside a skip of 12 hours or more counts as done (a skip from Tuesday to Friday had her "behind" at work).

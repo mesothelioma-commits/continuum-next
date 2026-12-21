@@ -1,0 +1,713 @@
+{
+  "format": "continuum-next/pack@1",
+  "id": "lore-adult",
+  "title": "Lore: Sex, toys and adult work",
+  "version": "1.0.0",
+  "kind": "narration",
+  "adult": true,
+  "describe": "Accurate adult reference for any story: lube and what goes with what, toys and their materials and care, kink gear and safety, sexual health (condoms, testing, birth control, vasectomy), bodies (squirting, the G-spot and prostate), lingerie, porn terms, and how creator work runs (pricing, customs, camming, promotion, IDs and releases, leaks, privacy, taxes). An entry is sent only when its terms come up, a few a reply. Facts only: what characters want and agree to stays with the story.",
+  "options": [],
+  "rules": [],
+  "loreLimit": 3,
+  "loreNote": "Facts about sex, toys and adult work: characters know as much as people like them would, and can be wrong or inexperienced in character.",
+  "lore": [
+    {
+      "id": "lube-types",
+      "title": "Lube: the kinds and what goes with what",
+      "keys": [
+        "lube",
+        "lubricant",
+        "water-based lube",
+        "hybrid lube",
+        "personal lubricant"
+      ],
+      "text": "Four kinds. Water-based: safe with every condom and every toy, washes off, easy on sheets; dries out, so it gets reapplied, and a splash of water or spit revives it. Silicone-based: very slick and long-lasting, stays on in water, safe with all condoms, but can damage silicone toys. Hybrid (water plus a little silicone): creamy, longer-lasting than water, usually fine with toys. Oil-based (coconut oil, massage oil, lotion): breaks down latex and polyisoprene condoms, can upset vaginal pH (more yeast and bacterial infections for some), stains sheets; fine for massage and hand jobs. Thicker lube suits anal, thinner suits toys and hands."
+    },
+    {
+      "id": "silicone-lube",
+      "title": "Silicone lube",
+      "keys": [
+        "silicone lube",
+        "silicone-based lube"
+      ],
+      "text": "The slickest lube and the longest-lasting: it does not soak in or dry out, and water does not wash it away, so it is the one for shower sex and a favorite for anal. Safe with latex and other condoms. It can make the surface of silicone toys tacky or pitted over time, so with a silicone toy people use water-based instead (or test a drop on the base first). It needs soap to wash off skin and sheets, and it makes a shower or tub floor dangerously slippery."
+    },
+    {
+      "id": "oil-lube",
+      "title": "Oil as lube",
+      "keys": [
+        "oil-based lube",
+        "coconut oil as lube",
+        "massage oil",
+        "baby oil"
+      ],
+      "text": "Coconut oil and other oils feel great for massage, hand jobs and long sessions on skin, and do not dry out. But oil weakens latex and polyisoprene condoms within minutes (they can break), can raise the chance of yeast or bacterial infections inside a vagina for some people, is hard to clean out of toys, and leaves permanent marks on sheets and clothes. Polyurethane and nitrile condoms are oil-safe."
+    },
+    {
+      "id": "anal-lube",
+      "title": "Lube and anal",
+      "keys": [
+        "anal lube",
+        "numbing cream",
+        "desensitizing",
+        "anal prep",
+        "butt stuff",
+        "anal sex"
+      ],
+      "text": "The anus makes no lubrication of its own, so anal always needs lube, plenty of it, reapplied often: thicker water-based or silicone. Warm-up matters more than anything: relaxing, fingers or a small toy first, going slow, the receiver controlling depth and pace. Numbing creams are discouraged because pain is the warning sign that something is too much. Mild cramping or the feeling of needing to go is normal at first; sharp pain or bleeding means stop."
+    },
+    {
+      "id": "special-lube",
+      "title": "Flavored, warming and tingling lube",
+      "keys": [
+        "flavored lube",
+        "warming lube",
+        "tingling lube",
+        "edible lube"
+      ],
+      "text": "Flavored lube is made for oral and often has sugar or glycerin, which can trigger yeast infections when it ends up inside a vagina. Warming lube heats up when breathed on or rubbed; tingling lube (menthol, peppermint) feels cool or buzzing. Both can sting or burn on sensitive skin, so people test a little first. Spit works in a pinch but dries in a minute or two."
+    },
+    {
+      "id": "vibrators",
+      "title": "Vibrators: the main kinds",
+      "keys": [
+        "vibrator",
+        "bullet vibe",
+        "bullet vibrator",
+        "rabbit vibrator",
+        "g-spot vibrator",
+        "couples vibrator"
+      ],
+      "text": "Bullet: small, quiet, cheap, external, easy to hold between bodies during sex. Wand: big rounded head, strong deep rumbly vibration, external, plug-in or rechargeable; the most reliable for many people. Rabbit: insertable shaft plus a clit arm, both at once. G-spot vibrator: curved tip for the front wall. Couples vibrators are worn inside during penetration or sit between bodies; vibrating cock rings buzz against the clit. Most are rechargeable by USB and waterproof (shower-proof means splashes only). Strong vibration can leave the clit numb for a few minutes afterwards."
+    },
+    {
+      "id": "wand",
+      "title": "Wand massagers",
+      "keys": [
+        "wand vibrator",
+        "wand massager",
+        "the wand"
+      ],
+      "text": "The classic wand: a long handle with a tennis-ball-sized head, very powerful, deep rumbly vibration, used through underwear or directly. It gets many people off fast and reliably, sometimes too intensely to use bare at full power. Plug-in wands are strongest; rechargeable ones last an hour or two. Loud enough to hear through a thin wall. Used on the clit, nipples, perineum, along a penis or against a partner during sex; attachments can make it insertable."
+    },
+    {
+      "id": "suction-toy",
+      "title": "Air-pulse (suction) clit toys",
+      "keys": [
+        "clit sucker",
+        "air pulse",
+        "suction toy",
+        "clitoral suction",
+        "air-pulse"
+      ],
+      "text": "A small mouth that fits over the clit and makes rapid pressure waves, so it feels like suction without rubbing. Many people come quickly and more than once with it, and it is gentler on sensitivity than a strong vibrator. The seal matters: a little water-based lube around the rim helps. It is noisy in a quiet room and sounds like a soft whir."
+    },
+    {
+      "id": "dildos",
+      "title": "Dildos",
+      "keys": [
+        "dildo",
+        "suction cup dildo",
+        "realistic dildo",
+        "glass dildo",
+        "double-ended dildo"
+      ],
+      "text": "Non-vibrating insertables. Realistic ones have veins, a head and sometimes balls; others are smooth or curved for the G-spot or prostate. A suction-cup base sticks to a shower wall, floor or headboard for hands-free riding. Materials: silicone (warm, soft, body-safe), glass and steel (hard, very smooth, can be warmed or chilled), and cheap jelly or TPE (porous). Anything that goes in the anus needs a flared base. A dildo used in a harness needs a base that fits the O-ring."
+    },
+    {
+      "id": "anal-toys",
+      "title": "Anal toys: plugs, beads, prostate massagers",
+      "keys": [
+        "butt plug",
+        "anal plug",
+        "anal beads",
+        "prostate massager",
+        "jeweled plug"
+      ],
+      "text": "A plug has a tapered tip, a wider bulb, a narrow neck the muscles close around so it stays in, and a flared base so it cannot slip inside. Rule: anything in the butt needs a flared base. Beginners start small, with plenty of lube; plugs can be worn for a while and walked around in. Jeweled plugs have a gem on the base. Beads are pulled out slowly or at the moment of orgasm. Prostate massagers are curved to reach the prostate, about two to three inches in toward the belly, and can make orgasms stronger or happen without touching the penis."
+    },
+    {
+      "id": "strap-on",
+      "title": "Strap-ons and pegging",
+      "keys": [
+        "strap-on",
+        "strapon",
+        "pegging",
+        "O-ring"
+      ],
+      "text": "A harness holds a dildo at the pelvis through an O-ring: jock-style, briefs-style or two-strap; some have a pocket for a bullet vibe against the wearer. Pegging is a woman penetrating a man anally with a strap-on; it stimulates his prostate. It takes the same prep as any anal: talk first, warm-up with fingers or a small toy, lots of lube, a smaller dildo to start, him controlling pace at first. Wearers say thrusting takes practice: the hips work differently and there is no feedback through the dildo, so they watch and listen."
+    },
+    {
+      "id": "cock-ring",
+      "title": "Cock rings",
+      "keys": [
+        "cock ring",
+        "penis ring",
+        "erection ring",
+        "vibrating cock ring"
+      ],
+      "text": "A ring around the base of the penis (sometimes behind the balls too) slows blood leaving, so the erection is firmer and can last longer; some say orgasm feels stronger. Silicone stretch rings are the easy kind; metal rings cannot be cut off in an emergency, so they are for the experienced. Limit: about 20 to 30 minutes; it comes off at once if the penis goes cold, numb or blue. Vibrating rings put a buzz against the partner’s clit during sex."
+    },
+    {
+      "id": "strokers",
+      "title": "Strokers and masturbation sleeves",
+      "keys": [
+        "stroker",
+        "masturbation sleeve",
+        "masturbator",
+        "pocket pussy",
+        "penis sleeve"
+      ],
+      "text": "A soft tube of TPE or silicone, often textured inside and sometimes shaped like a vulva, mouth or ass, used with water-based lube. Some have a hard case with a cap to adjust suction. They are porous, so they get rinsed with warm water after every use and dried completely (cornstarch or air) or they grow mold. Couples use them for hand jobs or to tease. Automatic strokers move or vibrate on their own."
+    },
+    {
+      "id": "toy-materials",
+      "title": "Toy materials and body safety",
+      "keys": [
+        "body-safe",
+        "body safe",
+        "jelly toy",
+        "TPE",
+        "phthalates",
+        "porous"
+      ],
+      "text": "Body-safe, non-porous materials: medical-grade silicone, glass, stainless steel, ABS plastic. They can be cleaned completely and shared. Porous materials (jelly, TPE, PVC, rubber, cheap sleeves) hold bacteria in tiny pores and cannot be fully sanitized; people keep them to one person or use a condom over them. Cheap jelly toys can contain phthalates, smell like chemicals, feel greasy and melt when two touch in a drawer."
+    },
+    {
+      "id": "toy-cleaning",
+      "title": "Cleaning and storing toys",
+      "keys": [
+        "clean the toy",
+        "toy cleaner",
+        "cleaning toys",
+        "toy cleaning"
+      ],
+      "text": "After every use: warm water and mild unscented soap or toy cleaner, then air dry. Silicone, glass and steel toys with no motor can be boiled for a few minutes or run on a dishwasher top rack. Motor toys are washed by hand (waterproof ones under the tap; charging ports kept dry). A toy that has been in an anus is washed, or gets a fresh condom, before it goes in a vagina: gut bacteria cause urinary and vaginal infections. Toys are stored separately (pouches) so silicone and jelly do not touch."
+    },
+    {
+      "id": "remote-toys",
+      "title": "Remote and app-controlled toys",
+      "keys": [
+        "remote vibrator",
+        "app-controlled",
+        "remote-controlled",
+        "panty vibe",
+        "panty vibrator",
+        "wearable vibrator",
+        "tip-activated"
+      ],
+      "text": "Small wearable vibrators (in underwear, inside, or a plug) controlled by a remote with short range or by a phone app over Bluetooth and the internet, from across the room or across the world. Used for teasing in public or at dinner, long-distance play, and by cam creators whose viewers make the toy buzz with tips (tip-activated). Quiet but not silent: a strong setting can be heard in a quiet room. Battery life is a few hours."
+    },
+    {
+      "id": "restraints",
+      "title": "Restraints and bondage safety",
+      "keys": [
+        "handcuffs",
+        "bondage",
+        "restraints",
+        "bondage tape",
+        "under-bed restraints",
+        "rope bondage",
+        "shibari"
+      ],
+      "text": "Padded leather or velcro cuffs are safest; metal novelty handcuffs can tighten and injure wrists, and their keys get lost. Bondage tape sticks only to itself, not skin or hair. Under-bed restraints strap around the mattress with cuffs at the corners. Rope bondage (shibari is the Japanese style) takes skill: rope over the inside wrist, upper arm or armpit can press nerves and cause numbness that lasts weeks. Rules: safety shears in reach, check hands for cold, tingling or color often, never leave a tied person alone, nothing around the neck."
+    },
+    {
+      "id": "impact",
+      "title": "Spanking and impact play",
+      "keys": [
+        "spanking",
+        "spank",
+        "flogger",
+        "riding crop",
+        "spanking paddle",
+        "impact play"
+      ],
+      "text": "Impact goes on fleshy places: the butt, the upper backs of the thighs, sometimes the upper back. Never the kidneys (lower back sides), spine, tailbone, joints, neck or face. A warm-up with lighter hits first lets the body take more. A hand gives thuddy feedback to the giver; a paddle is thuddy too; a flogger can be thuddy or stingy; a crop is sharp and precise. Red marks fade in hours; bruising shows a day later. Rubbing the spot between hits and checking in keeps it play."
+    },
+    {
+      "id": "nipple-play",
+      "title": "Nipple clamps",
+      "keys": [
+        "nipple clamps",
+        "clover clamps",
+        "nipple clamp",
+        "nipple suckers"
+      ],
+      "text": "Adjustable clamps (tweezer or screw style) pinch the nipple; clover clamps tighten when their chain is pulled. The sharpest part is when they come off: blood rushes back and it stings hard for a few seconds. Usual limit about 15 to 20 minutes. Suction cups (nipple suckers) pull the nipple out and make it extra sensitive afterwards. Chains between clamps can be weighted or tugged."
+    },
+    {
+      "id": "sensory",
+      "title": "Blindfolds, ice and wax",
+      "keys": [
+        "blindfold",
+        "sensory deprivation",
+        "ice play",
+        "wax play",
+        "massage candle",
+        "feather tickler"
+      ],
+      "text": "A blindfold makes every touch a surprise and sounds louder. Ice traced over skin, or held in the mouth before oral, gives a cold shock; not left on one spot. Wax play uses low-temperature candles (soy or paraffin massage candles); beeswax, scented and dyed candles burn hotter and can blister. The wax is tested on the giver’s wrist first, and dripping from higher up cools it more. Massage candles melt into warm oil meant to be poured on skin."
+    },
+    {
+      "id": "breath-play",
+      "title": "Choking and breath play",
+      "keys": [
+        "breath play",
+        "choke me",
+        "choke her",
+        "choking her",
+        "choke him",
+        "erotic asphyxiation",
+        "hand on her throat",
+        "hand around her throat"
+      ],
+      "text": "Common in porn and requested by many, but there is no fully safe way to cut off breath or blood to the brain: people can black out within seconds, and damage or cardiac arrest can come without warning. Those who still do it negotiate first, keep it brief and light, press on the sides of the neck rather than the windpipe at the front, never combine it with ropes, drugs or heavy drinking, and agree on a nonverbal signal because the person cannot speak. A hand resting on the throat without pressure gives the feeling with almost none of the risk."
+    },
+    {
+      "id": "safewords",
+      "title": "Safewords and check-ins",
+      "keys": [
+        "safeword",
+        "safe word",
+        "traffic light system"
+      ],
+      "text": "A safeword is an agreed word that stops everything at once, chosen so it would never be said in play (so \"no\" and \"stop\" can be part of a scene). The traffic-light system: red stops, yellow means slow down or check in, green means more. When someone cannot speak (gagged, mouth full), a nonverbal signal replaces it: dropping a held object, tapping out three times, a hum pattern. A safeword is honored instantly, with no sulking, and followed by aftercare."
+    },
+    {
+      "id": "aftercare",
+      "title": "Aftercare and drop",
+      "keys": [
+        "aftercare",
+        "sub drop",
+        "subdrop",
+        "dom drop"
+      ],
+      "text": "Aftercare is the time after an intense scene: water, a blanket, cuddling, soothing words, cleaning up, a snack, checking marks, talking about what felt good. Needs differ (some want holding, some want space). \"Drop\" is the low that can come hours or a day or two later when the adrenaline and endorphins fade: sad, shaky, tired or insecure. Both the submissive (sub drop) and the dominant (dom drop) can feel it; a check-in text the next day helps."
+    },
+    {
+      "id": "ds",
+      "title": "Dominant and submissive roles",
+      "keys": [
+        "submissive",
+        "Dom/sub",
+        "brat tamer",
+        "bratty sub",
+        "D/s",
+        "daddy kink",
+        "mommy kink",
+        "service sub"
+      ],
+      "text": "D/s means one partner takes control and the other gives it, by agreement and within limits set beforehand; it can last for one scene or be woven into a relationship. A switch enjoys both sides. A brat is a submissive who teases and disobeys on purpose to be \"made\" to behave. Daddy or mommy kink is a caring-and-authority dynamic between adults (not about age). A service sub enjoys pleasing through tasks. The submissive usually holds the most power in setting limits."
+    },
+    {
+      "id": "cnc",
+      "title": "CNC, roleplay and frameworks",
+      "keys": [
+        "CNC",
+        "consensual non-consent",
+        "RACK",
+        "SSC",
+        "free use",
+        "freeuse",
+        "somnophilia"
+      ],
+      "text": "Consensual non-consent (CNC) is negotiated roleplay of reluctance or being taken, agreed in detail in advance with limits and a safeword: real consent, performed resistance. Free use is a standing agreement that one partner may start sex whenever they want. Somnophilia is arousal at the idea of sex with a sleeping partner, usually acted out with prior agreement (pretending to be asleep, or advance permission). SSC (safe, sane, consensual) and RACK (risk-aware consensual kink) are the community’s two framings of the same idea."
+    },
+    {
+      "id": "edging",
+      "title": "Edging and orgasm control",
+      "keys": [
+        "edging",
+        "orgasm denial",
+        "ruined orgasm",
+        "chastity",
+        "chastity cage",
+        "orgasm control",
+        "tease and denial"
+      ],
+      "text": "Edging: getting close to orgasm, stopping, letting it fade a little, and starting again, several times; the eventual orgasm is usually much stronger. Orgasm denial stretches that over hours or days. A ruined orgasm stops all touch right at the point of no return, so it happens with little pleasure. Chastity uses a cage (for a penis) or a belt to prevent touching for a set time, with the partner as keyholder; cages are worn for hours to days and taken off to clean."
+    },
+    {
+      "id": "praise-degradation",
+      "title": "Praise and degradation",
+      "keys": [
+        "praise kink",
+        "good girl",
+        "good boy",
+        "degradation",
+        "humiliation kink"
+      ],
+      "text": "Praise kink: arousal at being told you are good, doing well, beautiful, obedient (\"good girl\"). Degradation and humiliation kinks: arousal at being called names or made to feel used, strictly within agreed words; a word that is hot in a scene can hurt outside it, so partners agree which words are in and which are off-limits, and that it stays in the bedroom."
+    },
+    {
+      "id": "exhibitionism",
+      "title": "Exhibitionism, voyeurism and the law",
+      "keys": [
+        "exhibitionism",
+        "exhibitionist",
+        "flashing someone",
+        "voyeurism",
+        "voyeur",
+        "public sex",
+        "indecent exposure"
+      ],
+      "text": "Exhibitionism: arousal at being seen naked or having sex. Voyeurism: arousal at watching. Between consenting adults (a partner, a club, a willing audience, a video) both are ordinary kinks. In US law, being seen naked or having sex where unwilling people, and especially children, could see is indecent exposure or lewd conduct: a misdemeanor, sometimes a sex-offender registration. That includes private places visible from the street, like a lit window or a balcony. Filming or watching anyone who has not agreed is a crime. Exhibitionists who stay out of trouble pick places where only the willing can see."
+    },
+    {
+      "id": "nonmonogamy",
+      "title": "Swinging, hotwifing and open relationships",
+      "keys": [
+        "hotwife",
+        "hotwifing",
+        "cuckold",
+        "unicorn hunting",
+        "cuck",
+        "swinging",
+        "swingers",
+        "ENM",
+        "polyamory",
+        "open relationship",
+        "stag and vixen"
+      ],
+      "text": "Swinging: couples having sex with other people, usually together or in the same space, often through clubs, parties or apps. Hotwife: a woman in a couple who sleeps with others with her partner’s blessing and often his excitement; in stag-and-vixen he enjoys it as a proud observer, in cuckolding he enjoys feeling humiliated or left out. A unicorn is a bisexual woman who joins a couple. ENM (ethical non-monogamy) is the umbrella term; polyamory means more than one loving relationship. All of it runs on rules agreed in advance (condoms, who, where, telling everything) and on jealousy being talked about, not hidden."
+    },
+    {
+      "id": "threesomes",
+      "title": "Threesomes",
+      "keys": [
+        "threesome",
+        "MFF",
+        "FFM",
+        "MMF",
+        "FMF",
+        "three-way",
+        "threeway"
+      ],
+      "text": "The letters say who is involved: MFF or FFM is one man and two women, MMF one woman and two men. What makes them go well: rules agreed beforehand (what is off-limits, condoms, whether the couple kisses the third, whether the third sleeps over), paying attention so nobody is left out, and checking in afterwards, especially for a couple. Common snags: one partner feeling sidelined, and jealousy showing up later. A third person often wants to know the couple is solid and that both truly want it."
+    },
+    {
+      "id": "squirting",
+      "title": "Squirting",
+      "keys": [
+        "squirting",
+        "female ejaculation",
+        "gushing",
+        "gusher"
+      ],
+      "text": "Some women release clear fluid, from a teaspoon to more than a cup, at or near orgasm, often from G-spot stimulation or after long build-up. Studies show most of it comes from the bladder (diluted, mostly odorless and colorless urine components) with a little from the Skene’s glands near the urethra. It can happen with or without orgasm, and whether it happens varies with arousal, hydration and relaxation; many feel an urge to pee just before and learn to let go. Practical: towels, waterproof mattress pads or blankets, and peeing beforehand does not always stop it."
+    },
+    {
+      "id": "g-spot",
+      "title": "G-spot and prostate",
+      "keys": [
+        "G-spot",
+        "g spot",
+        "prostate",
+        "P-spot",
+        "come hither"
+      ],
+      "text": "The G-spot is an area on the front (belly-side) wall of the vagina, about one to three inches in, that feels slightly ridged and swells with arousal; a \"come hither\" curl of one or two fingers presses it. Pressure there can feel like needing to pee before it feels good, and it is linked to squirting. The prostate (P-spot) is a walnut-sized gland about two to three inches inside the rectum, toward the belly; firm, rhythmic pressure there can bring intense orgasms, with or without touching the penis."
+    },
+    {
+      "id": "arousal-facts",
+      "title": "Arousal and recovery facts",
+      "keys": [
+        "refractory period",
+        "precum",
+        "pre-cum",
+        "blue balls",
+        "whiskey dick",
+        "multiple orgasms"
+      ],
+      "text": "Most men have a refractory period after coming: minutes in their teens, often 30 minutes to a few hours by their thirties and forties, when another erection is hard or impossible. Many women can have multiple orgasms in a row, though the clit is often too sensitive right after. Precum is clear fluid from the Cowper’s glands during arousal; it can carry sperm from an earlier ejaculation and STIs. \"Blue balls\" is real aching after long arousal without release; harmless and fades. Alcohol makes erections and orgasm harder for both."
+    },
+    {
+      "id": "ed-meds",
+      "title": "Erection pills and poppers",
+      "keys": [
+        "Viagra",
+        "Cialis",
+        "sildenafil",
+        "tadalafil",
+        "poppers",
+        "amyl nitrite"
+      ],
+      "text": "Sildenafil (Viagra) works in 30 to 60 minutes and lasts about four to five hours; tadalafil (Cialis) lasts up to 36 hours. Both need arousal to work (no automatic erection), can cause headache, flushing and a stuffy nose, and a heavy meal slows them. An erection lasting over four hours is a medical emergency. Poppers (alkyl nitrites, inhaled) give a rush, warmth and relaxed muscles, used for anal sex; they cause headaches and dizziness, burn if spilled or swallowed, and with erection pills can drop blood pressure dangerously."
+    },
+    {
+      "id": "condoms",
+      "title": "Condoms",
+      "keys": [
+        "condom",
+        "pull-out method",
+        "condoms",
+        "latex-free",
+        "internal condom",
+        "dental dam"
+      ],
+      "text": "Latex is most common; polyisoprene is latex-free and feels similar (still not oil-safe); polyurethane and nitrile are thin and oil-safe. Size matters: too tight breaks, too loose slips. Rules: check the date, pinch the tip, roll it on before any contact, water or silicone lube, hold the base when pulling out, a fresh one for each act and when switching from anal to vaginal, never two at once. An internal condom goes inside a vagina or anus. A dental dam is a latex sheet for oral on a vulva or anus. Condoms protect against pregnancy and most STIs; herpes and HPV can still spread by skin contact."
+    },
+    {
+      "id": "sti-testing",
+      "title": "STI testing",
+      "keys": [
+        "STI test",
+        "get tested",
+        "got tested",
+        "STD test",
+        "STI",
+        "STD",
+        "test results",
+        "PrEP",
+        "HPV",
+        "herpes",
+        "chlamydia"
+      ],
+      "text": "A standard panel checks chlamydia, gonorrhea, HIV and syphilis, often hepatitis; herpes is usually only tested if asked or if there are sores. Window periods: chlamydia and gonorrhea show in about one to two weeks, HIV and syphilis can take three weeks to three months. Many STIs have no symptoms, so new partners often test and show results first. Professional adult performers in the US test about every 14 days and share results through a database before shooting. PrEP is a daily pill that prevents HIV. Most sexually active adults get HPV at some point; vaccines prevent the risky types."
+    },
+    {
+      "id": "contraception",
+      "title": "Birth control and emergency contraception",
+      "keys": [
+        "birth control",
+        "the pill",
+        "Plan B pill",
+        "morning-after pill",
+        "emergency contraception",
+        "IUD"
+      ],
+      "text": "The pill works only if taken daily; vomiting, missed pills and some antibiotics or herbal remedies (St John’s wort) weaken it. IUDs (hormonal or copper) work for years with nothing to remember. Emergency contraception: levonorgestrel (\"Plan B\", over the counter) within 72 hours, best within 24, and may work less well at higher body weights; ulipristal (prescription) up to five days; a copper IUD inserted within five days is the most effective. Pulling out fails often in real use. None but condoms protect against STIs."
+    },
+    {
+      "id": "vasectomy",
+      "title": "Vasectomy",
+      "keys": [
+        "vasectomy",
+        "got snipped",
+        "vasectomized"
+      ],
+      "text": "A vasectomy cuts or seals the tubes that carry sperm; it does not change erections, orgasm, desire, or how much comes out (sperm are only a few percent of the volume, so cum looks and feels the same). It is not instant: a semen test about two to three months and around twenty ejaculations later confirms no sperm, and other birth control is used until then. It prevents pregnancy only, not STIs."
+    },
+    {
+      "id": "period-sex",
+      "title": "Sex during a period",
+      "keys": [
+        "period sex",
+        "on my period",
+        "her period",
+        "menstrual disc",
+        "menstrual cup"
+      ],
+      "text": "Perfectly safe and some people find it more pleasurable: the extra wetness, and orgasm can ease cramps. Practical: a dark towel, the shower, or a menstrual disc, which sits high up behind the cervix and can stay in during penetration (a cup cannot). Pregnancy is less likely but possible, and STIs pass more easily, so condoms still matter if they are used otherwise."
+    },
+    {
+      "id": "anal-prep",
+      "title": "Getting ready for anal",
+      "keys": [
+        "douching",
+        "enema",
+        "anal douche",
+        "bulb douche"
+      ],
+      "text": "A bowel movement beforehand and showering is enough for many people. Those who douche use a bulb douche with lukewarm plain water, a small amount at a time, an hour or two before, until it runs clear; soapy water and frequent douching irritate the lining. A diet with fiber makes it all easier. Accidents are a known part of anal and handled with a towel and humor."
+    },
+    {
+      "id": "oral",
+      "title": "Oral sex facts",
+      "keys": [
+        "deepthroat",
+        "deep throat",
+        "gag reflex",
+        "face fucking",
+        "sixty-nine",
+        "a 69",
+        "rimming",
+        "rim job"
+      ],
+      "text": "Deepthroating takes practice: a relaxed throat, breathing through the nose, the giver controlling depth; gagging, drool and watery eyes are normal and some enjoy them. The gag reflex can be trained down over time. Face fucking means the receiver moving, and is agreed beforehand with a tap-out signal. Sixty-nine is mutual oral at once. Rimming (licking the anus) is common and enjoyed by many; showering first, and a dental dam reduces the small infection risk."
+    },
+    {
+      "id": "grooming",
+      "title": "Pubic grooming",
+      "keys": [
+        "Brazilian wax",
+        "bikini wax",
+        "razor bumps",
+        "ingrown hair",
+        "landing strip",
+        "trimmed bush"
+      ],
+      "text": "Styles: natural, trimmed, a landing strip, bare. Brazilian waxing removes everything front to back and lasts three to six weeks; it stings the first times and leaves skin red for a day. Shaving lasts a day or two; stubble itches as it grows back and razor bumps and ingrown hairs are common, so people shave with the grain and exfoliate. Trimming with clippers avoids irritation."
+    },
+    {
+      "id": "lingerie",
+      "title": "Lingerie terms",
+      "keys": [
+        "lingerie",
+        "babydoll",
+        "garter belt",
+        "garters",
+        "crotchless",
+        "bodysuit",
+        "bralette",
+        "stockings",
+        "thigh-highs",
+        "fishnets"
+      ],
+      "text": "Babydoll: a short loose nightie, often sheer. Teddy: a one-piece like a lacy swimsuit. Bodysuit: fitted one-piece with snaps at the crotch. Bralette: a soft unpadded bra. Garter belt: a band at the waist with straps that hold up stockings; thigh-highs stay up on their own with silicone bands. Crotchless or open panties leave the vulva bare. Fishnets tear easily. Most lingerie is hand-washed; sheer pieces snag on jewelry and nails."
+    },
+    {
+      "id": "genre-acronyms",
+      "title": "Porn acronyms",
+      "keys": [
+        "JOI",
+        "CEI",
+        "GFE",
+        "POV porn",
+        "B/G",
+        "G/G",
+        "BBG",
+        "PAWG",
+        "ATM"
+      ],
+      "text": "JOI: jerk-off instruction, the performer talks the viewer through masturbating, often with a countdown. CEI: cum-eating instruction. GFE: girlfriend experience, intimate and affectionate as if dating the viewer. POV: filmed from one partner’s eyes so the viewer is \"in\" it. B/G, G/G, B/B: who is in the scene (boy/girl etc.); BBG is two men and a woman. PAWG is slang for a curvy woman with a big butt. ATM is ass-to-mouth. Titles use many acronyms loosely."
+    },
+    {
+      "id": "genre-tags",
+      "title": "Common porn genres and tags",
+      "keys": [
+        "amateur porn",
+        "homemade porn",
+        "step-fantasy",
+        "stepsister",
+        "MILF",
+        "creampie",
+        "gangbang",
+        "bukkake",
+        "roleplay porn",
+        "cosplay porn",
+        "librarian porn",
+        "teacher porn"
+      ],
+      "text": "Amateur and homemade: real couples or creators filming themselves, less polished and sold on being genuine; among the best-selling categories on creator sites. Roleplay porn plays a character or situation (librarian, teacher, nurse, boss, cosplay). Step-fantasy (stepsister, stepmom) is staged taboo roleplay between unrelated adults. MILF: an attractive older woman. Creampie: ejaculation inside, shown dripping out. Facial: ejaculation on the face. Gangbang: one person with several partners. Niches are how most viewers search and how creators find their audience."
+    },
+    {
+      "id": "porn-production",
+      "title": "How porn is made (terms)",
+      "keys": [
+        "money shot",
+        "cum shot",
+        "cum on her face",
+        "pop shot",
+        "scene partner",
+        "stunt cock",
+        "fluffer"
+      ],
+      "text": "A professional scene is shot in pieces over several hours with breaks, repositioning and lighting changes; the finished video is edited to look continuous. The money shot (cum shot, pop shot) is the visible ejaculation, usually filmed last and set up carefully. Many studios shoot stills before or between positions. Performers agree limits per scene in advance. Amateur couples film in one take on a phone or tripod, which is part of why they look real; sound, light and a steady frame matter more than a fancy camera."
+    },
+    {
+      "id": "creator-money",
+      "title": "Creator platform money",
+      "keys": [
+        "subscription price",
+        "pay-per-view",
+        "PPV",
+        "tip menu",
+        "chargeback",
+        "creator platform",
+        "fan site"
+      ],
+      "text": "Subscription sites usually keep about 20 percent of everything and pay creators out after a holding period of a week or more. Typical subscription prices run about $5 to $15 a month (free accounts make money from pay-per-view instead). PPV: a locked message or post fans pay to open, often $5 to $50. Most income for many creators comes from DMs: PPV, tips and customs, not subscriptions. A tip menu lists prices for extras. A chargeback (a fan disputing the charge with their bank) takes the money back weeks later. Most new creators earn little at first: a few hundred dollars a month is common."
+    },
+    {
+      "id": "customs",
+      "title": "Custom videos",
+      "keys": [
+        "custom video",
+        "custom clip",
+        "custom request",
+        "custom content"
+      ],
+      "text": "A custom is a video made for one buyer to their request: their name said, a scenario, an outfit, a length. Creators often charge per minute (about $5 to $20 a minute for newer creators, more for established ones), take payment upfront, list what they do and do not do, keep the right to refuse, and say when it will be delivered. Most will not show faces or say real names unless already in their content. Customs can earn more per hour than anything else, and some buyers try to haggle or ask for \"a quick free sample\"."
+    },
+    {
+      "id": "camming",
+      "title": "Cam shows",
+      "keys": [
+        "cam show",
+        "camming",
+        "cam girl",
+        "cam model",
+        "cam site",
+        "private show",
+        "tip goal",
+        "cam tokens"
+      ],
+      "text": "Camming is live streaming for an audience that tips in tokens (the performer usually receives around 5 cents a token, less than the viewer paid). Shows run on tip goals (\"top off at 500 tokens\"), tip-activated vibrators that buzz with each tip, and tip menus; private shows charge per minute for one-on-one time. Regulars matter more than crowds. It is tiring: hours on camera, always talking, reading chat. Couples cam too; viewers like real chemistry."
+    },
+    {
+      "id": "promotion",
+      "title": "Promoting adult content",
+      "keys": [
+        "link in bio",
+        "teaser clip",
+        "SFS",
+        "promo post",
+        "SFW teaser"
+      ],
+      "text": "Most mainstream social sites ban nudity, so creators post SFW (safe for work) or suggestive teasers there with a link in bio to the paid page; adult-friendly forums and boards allow explicit previews with rules about how often you may post. SFS (shoutout for shoutout) is two creators promoting each other. Short teaser clips of the best moment sell full videos. Posting at the same times, answering comments, and a clear niche build a following more than any single viral post."
+    },
+    {
+      "id": "paperwork",
+      "title": "Paperwork, IDs and co-stars",
+      "keys": [
+        "model release",
+        "2257",
+        "co-star",
+        "costar",
+        "age verification",
+        "ID verification",
+        "release form"
+      ],
+      "text": "US law (18 U.S.C. 2257) requires producers of explicit content to check and keep copies of a photo ID for every performer, proving they are 18 or older, with the date of production. Creator sites enforce this: every person who appears must verify their ID with the site and sign a release before the content is posted, and collaboration content posted without a verified co-star gets taken down and can get the account banned. A release says the person agrees to the content being sold and where."
+    },
+    {
+      "id": "leaks",
+      "title": "Leaks and takedowns",
+      "keys": [
+        "DMCA",
+        "DMCA takedown",
+        "leaked content",
+        "leaked videos",
+        "leak site",
+        "watermark",
+        "piracy"
+      ],
+      "text": "Paid content gets saved and reposted on free sites; almost every creator is leaked eventually. A DMCA takedown notice to the site (or a paid takedown service) gets copies removed, but they come back. A watermark with the creator’s handle on every video turns leaks into advertising. Some fans who buy customs share them; creators accept the risk or price for it."
+    },
+    {
+      "id": "privacy",
+      "title": "Privacy for creators",
+      "keys": [
+        "doxxing",
+        "doxxed",
+        "stage name",
+        "creator privacy",
+        "geotag",
+        "EXIF"
+      ],
+      "text": "Creators use a stage name, a separate email and phone, and blur or crop identifying details: mail with an address, a window view, distinctive tattoos, a car plate, a uniform. Photos carry GPS location in hidden data (EXIF), which most sites strip but not all. Doxxing is someone finding and publishing who and where the creator is. The biggest real-world risks are an employer or family finding out and someone local recognizing them; many creators decide in advance how they would handle being recognized."
+    },
+    {
+      "id": "creator-taxes",
+      "title": "Creator taxes",
+      "keys": [
+        "self-employment tax",
+        "creator taxes",
+        "taxes on tips"
+      ],
+      "text": "In the US, creator income is self-employment income: the site sends a 1099 and pays no tax for you. Creators owe income tax plus self-employment tax (about 15 percent), so many set aside 25 to 30 percent of every payout and pay quarterly estimated taxes. Costs used to make content can be deducted: cameras, lights, props, toys, lingerie and costumes used on camera, a share of the phone and internet."
+    }
+  ]
+}
