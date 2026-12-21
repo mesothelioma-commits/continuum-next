@@ -102,9 +102,7 @@ const lore = [
     e('grooming', 'Pubic grooming', ['Brazilian wax', 'bikini wax', 'razor bumps', 'ingrown hair', 'landing strip', 'trimmed bush'],
         'Styles: natural, trimmed, a landing strip, bare. Brazilian waxing removes everything front to back and lasts three to six weeks; it stings the first times and leaves skin red for a day. Shaving lasts a day or two; stubble itches as it grows back and razor bumps and ingrown hairs are common, so people shave with the grain and exfoliate. Trimming with clippers avoids irritation.'),
 
-    // ---------- Lingerie ----------
-    e('lingerie', 'Lingerie terms', ['lingerie', 'babydoll', 'garter belt', 'garters', 'crotchless', 'bodysuit', 'bralette', 'stockings', 'thigh-highs', 'fishnets'],
-        'Babydoll: a short loose nightie, often sheer. Teddy: a one-piece like a lacy swimsuit. Bodysuit: fitted one-piece with snaps at the crotch. Bralette: a soft unpadded bra. Garter belt: a band at the waist with straps that hold up stockings; thigh-highs stay up on their own with silicone bands. Crotchless or open panties leave the vulva bare. Fishnets tear easily. Most lingerie is hand-washed; sheer pieces snag on jewelry and nails.'),
+    // Lingerie lives in its own pack (lore-lingerie) since 1.1.0.
 
     // ---------- Porn and genre terms ----------
     e('genre-acronyms', 'Porn acronyms', ['JOI', 'CEI', 'GFE', 'POV porn', 'B/G', 'G/G', 'BBG', 'PAWG', 'ATM'],
@@ -135,8 +133,8 @@ const lore = [
 
 const pack = {
     format: 'continuum-next/pack@1',
-    id: 'lore-adult', title: 'Lore: Sex, toys and adult work', version: '1.0.0', kind: 'narration', adult: true,
-    describe: 'Accurate adult reference for any story: lube and what goes with what, toys and their materials and care, kink gear and safety, sexual health (condoms, testing, birth control, vasectomy), bodies (squirting, the G-spot and prostate), lingerie, porn terms, and how creator work runs (pricing, customs, camming, promotion, IDs and releases, leaks, privacy, taxes). An entry is sent only when its terms come up, a few a reply. Facts only: what characters want and agree to stays with the story.',
+    id: 'lore-adult', title: 'Lore: Sex, toys and adult work', version: '1.1.0', kind: 'narration', adult: true,
+    describe: 'Accurate adult reference for any story: lube and what goes with what, toys and their materials and care, kink gear and safety, sexual health (condoms, testing, birth control, vasectomy), bodies (squirting, the G-spot and prostate), porn terms, and how creator work runs (pricing, customs, camming, promotion, IDs and releases, leaks, privacy, taxes). An entry is sent only when its terms come up, a few a reply. Facts only: what characters want and agree to stays with the story.',
     options: [],
     rules: [],
     loreLimit: 3,

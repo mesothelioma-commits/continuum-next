@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.83.0 (2026-12-21)
+- New pack: Lore: Lingerie (`lore-lingerie`, 18+, off until switched on). 86 entries describing lingerie in detail: bra styles, fit and closures, panty cuts, one-pieces, sleepwear and robes, corsets and shapewear, stockings, garters and hosiery, fabrics and laces, trims and accessories, costumes, men's underwear, dressing and undressing, the marks it leaves, care, cost, and how it reads on camera. Keys avoid everyday words, so Christmas stockings, a bathrobe or a shoelace bring nothing.
+- Lore: Sex, toys and adult work 1.1.0: its lingerie entry moved to the new pack.
+
 ## 0.82.0 (2026-12-21)
 - New pack: Lore: Sex, toys and adult work (`lore-adult`, 18+, off until switched on). 54 reference entries sent only when their terms come up: lube kinds and what each is safe with, vibrators, wands, suction toys, dildos, anal toys, strap-ons, cock rings, strokers, toy materials and cleaning, restraints, impact, clamps, wax, breath-play risks, safewords and aftercare, condoms, STI testing, birth control, vasectomy, squirting, lingerie, porn terms, and creator pricing, customs, camming, IDs and releases, leaks, privacy and taxes. Keys avoid everyday words, so "plug in my phone" or "coconut oil" in a recipe bring nothing.
 

@@ -1,0 +1,1044 @@
+{
+  "format": "continuum-next/pack@1",
+  "id": "lore-lingerie",
+  "title": "Lore: Lingerie",
+  "version": "1.0.0",
+  "kind": "narration",
+  "adult": true,
+  "describe": "Detailed real-world descriptions of lingerie for any story: every kind of bra and panty, one-pieces (teddies, bodysuits, babydolls, chemises, slips, negligees), robes, corsets and bustiers, stockings, garters and fishnets, fabrics and laces, accessories, costumes, men’s underwear, how pieces go on and come off, the marks they leave, care and cost, and how each looks on camera. An entry is sent only when its terms come up, a few a reply.",
+  "options": [],
+  "rules": [],
+  "loreLimit": 3,
+  "loreNote": "Lingerie facts: use them to describe what is worn exactly; what anyone wears is still whatever the story says.",
+  "lore": [
+    {
+      "id": "lingerie-basics",
+      "title": "Lingerie: what it is and how it is worn",
+      "keys": [
+        "lingerie",
+        "lingerie set",
+        "sexy underwear",
+        "something sexy to wear"
+      ],
+      "text": "Lingerie is underwear and sleepwear made to be seen: lace, silk, satin, mesh and sheer fabrics, straps, bows and trims, chosen for how they look and feel rather than for support or warmth. A set usually means a matching bra and panties, sometimes with a garter belt. Some pieces are everyday-wearable (a pretty bra under a shirt), some are show pieces worn for a partner, a night out or a camera and taken off soon after. Good lingerie sits flat against the skin; straps leave faint pink lines when it comes off. Most of it is hand-washed and dried flat."
+    },
+    {
+      "id": "matching-set",
+      "title": "Matching sets and mismatched",
+      "keys": [
+        "matching set",
+        "bra and panty set",
+        "matching bra and panties",
+        "mismatched underwear",
+        "three-piece set"
+      ],
+      "text": "A matching set is a bra and panties cut from the same lace or fabric and color, often with a matching garter belt (a three-piece set) or a robe. Wearing a matching set usually signals that someone planned to be seen; mismatched everyday underwear is the honest, unplanned version, and plenty of people find that just as hot. A good set sells for two to three times what the pieces would separately because the lace is matched."
+    },
+    {
+      "id": "lingerie-colors",
+      "title": "Lingerie colors and what they say",
+      "keys": [
+        "black lingerie",
+        "red lingerie",
+        "white lingerie",
+        "nude lingerie",
+        "pink lingerie",
+        "emerald lingerie",
+        "burgundy lingerie",
+        "blush lingerie"
+      ],
+      "text": "Black: the classic, slimming, dramatic against pale skin, reads as confident and a little dangerous. Red: bold, Valentine’s, impossible to miss, warm on most skin tones. White and ivory: bridal, innocent-looking, glows under warm light, shows through thin fabric. Nude or skin-tone: invisible under clothes; sheer nude mesh makes a body look bare at a glance. Blush and baby pink: soft, sweet, playful. Jewel tones (emerald, sapphire, burgundy, plum): rich and grown-up, striking on redheads and darker skin. Navy and charcoal read as quiet luxury."
+    },
+    {
+      "id": "lingerie-cost",
+      "title": "What lingerie costs and where it comes from",
+      "keys": [
+        "lingerie boutique",
+        "lingerie store",
+        "lingerie shopping",
+        "expensive lingerie",
+        "cheap lingerie",
+        "buying lingerie"
+      ],
+      "text": "Prices vary hugely. A cheap online set or costume piece is $15 to $40 and often scratchy, with loose threads and itchy lace. Mid-range department-store and online-brand sets run $50 to $150. Boutique and designer pieces in French lace or real silk cost $150 to $400 for a bra alone, and a silk robe or corset can be $300 to $800. A lingerie boutique has fitting rooms and staff who measure and fit bras; department stores have a lingerie section; most people also buy online and return what does not fit."
+    },
+    {
+      "id": "lingerie-gift",
+      "title": "Buying lingerie for someone else",
+      "keys": [
+        "lingerie as a gift",
+        "bought her lingerie",
+        "bought him lingerie",
+        "gift box of lingerie",
+        "lingerie gift"
+      ],
+      "text": "The classic risk is the size: bras are hard to guess, so gift-givers check the tag on a bra she already owns (band number plus cup letter) or pick forgiving pieces, a babydoll, chemise, robe, bodysuit in S/M/L, stockings, or a bralette. Boutique gifts come wrapped in tissue in a box with a ribbon. A gift says what the giver wants to see, so it lands best when it matches the wearer’s own taste, not only the giver’s fantasy; many couples shop together instead."
+    },
+    {
+      "id": "bra-fit",
+      "title": "Bra sizes and fit",
+      "keys": [
+        "bra size",
+        "cup size",
+        "band size",
+        "sister size",
+        "bra fitting",
+        "fitted for a bra"
+      ],
+      "text": "A US bra size is a band number (around the ribcage under the bust: 30, 32, 34, 36, 38...) and a cup letter (A, B, C, D, DD, DDD/F, G...). Each cup letter is about an inch more bust than band. Cups are relative: a 32D and a 38B hold different volumes. Sister sizes hold the same cup volume on a different band (34C, 32D, 36B). Most of the support comes from the band, which should sit level and snug on the loosest hook when new. Signs of a bad fit: the band rides up at the back, the underwire sits on breast tissue, cups gap or the breast spills over the top (quad-boob)."
+    },
+    {
+      "id": "push-up",
+      "title": "Push-up bra",
+      "keys": [
+        "push-up bra",
+        "push up bra",
+        "padded push-up",
+        "plunge push-up"
+      ],
+      "text": "Molded cups with extra padding at the bottom and outer sides that lift the breasts up and push them together, making real cleavage and a fuller, rounder look, often a cup size bigger to the eye. Usually underwired, with angled straps set wide. It looks dramatic under a low top and in photos; taking it off is a visible change, softer and lower, which some wearers feel shy about and partners usually do not mind at all."
+    },
+    {
+      "id": "plunge",
+      "title": "Plunge bra",
+      "keys": [
+        "plunge bra",
+        "deep plunge",
+        "plunging bra"
+      ],
+      "text": "A bra whose cups are cut in a deep V, with the center gore (the piece between the cups) very low and narrow, so it disappears under a low neckline. It shows the inner curves of the breasts and the space between them. Lightly lined or padded versions push the breasts together slightly; unlined lace plunges are softer and more see-through. Flattering on small and medium busts; on full busts it needs a firm band."
+    },
+    {
+      "id": "balconette",
+      "title": "Balconette bra",
+      "keys": [
+        "balconette",
+        "balcony bra",
+        "balconet"
+      ],
+      "text": "Short, wide cups cut straight across the top, like a balcony, with straps set wide apart, toward the shoulders. It lifts the breasts from below and shows the upper curve as a round, full shelf, a vintage, pin-up look; it pairs with square and wide necklines. Often made of lace with a scalloped top edge. On a fuller bust the tops of the breasts swell over the cup; on a small bust it makes a neat round shape."
+    },
+    {
+      "id": "demi",
+      "title": "Demi-cup bra",
+      "keys": [
+        "demi-cup",
+        "demi cup",
+        "demi bra",
+        "half-cup bra",
+        "half cup bra"
+      ],
+      "text": "A bra whose cups cover only about half to three-quarters of the breast, cut low and often straight or gently curved across, usually stopping just above the nipple. It shows a lot of the upper breast and makes the bust look lifted. On sheer or lace versions the edge of the areola can peek at the top edge when the wearer leans or moves."
+    },
+    {
+      "id": "bralette",
+      "title": "Bralette",
+      "keys": [
+        "bralette",
+        "lace bralette",
+        "triangle bralette",
+        "longline bralette"
+      ],
+      "text": "A soft bra with no underwire, no padding or only removable pads, and no molded cups: usually lace, mesh or cotton, often a triangle shape, pulled on over the head or hooked at the back. Comfortable, relaxed and pretty, meant to peek out of a top or be seen. It gives little support, so on a full bust it is more about looks and lounging; nipples show through unlined lace. Many have a wide lace band or a longline band down the ribs."
+    },
+    {
+      "id": "triangle-bra",
+      "title": "Triangle bra",
+      "keys": [
+        "triangle bra",
+        "triangle top",
+        "string bra"
+      ],
+      "text": "Two triangles of fabric, usually soft and unlined, on a thin band, with straps from the points of the triangles; the same shape as a string bikini top. Minimal, sheer in lace or mesh versions, and best on small to medium busts. Sliding a triangle aside is easy, so the whole breast can be uncovered without taking it off."
+    },
+    {
+      "id": "longline",
+      "title": "Longline bra",
+      "keys": [
+        "longline bra",
+        "long-line bra",
+        "longline lace"
+      ],
+      "text": "A bra with a deep band that runs down the ribs, sometimes to the waist, like a short corset top. It smooths the torso, holds more firmly than a normal band and looks dramatic under a sheer blouse or on its own with high-waisted pants. Lace longlines show skin through the band; boned versions sit stiffly and close with a row of hooks down the back."
+    },
+    {
+      "id": "strapless",
+      "title": "Strapless bra",
+      "keys": [
+        "strapless bra",
+        "bandeau",
+        "bandeau bra",
+        "tube top bra"
+      ],
+      "text": "A strapless bra holds up by a firm underwire band and silicone grippers along the top and bottom edges; it often comes with removable straps. It needs a snug fit or it slides down, and wearers tug it up through the evening. A bandeau is a soft tube of fabric around the bust with no wires, easy to pull down; it flattens more than it lifts."
+    },
+    {
+      "id": "underwire",
+      "title": "Underwire and wireless bras",
+      "keys": [
+        "underwire",
+        "underwired",
+        "wireless bra",
+        "wire-free bra",
+        "soft-cup bra"
+      ],
+      "text": "An underwire is a U-shaped wire sewn into a channel under each cup that holds the breast and shapes it; it gives lift and a defined shape, and some find it digs in by evening. Wireless (soft-cup) bras use seams, firmer fabric and a wider band; they are comfortable and more natural-looking, with less lift. Taking off an underwire bra at the end of a long day brings real relief, often with a sigh and a rub of the marks it left under the breasts."
+    },
+    {
+      "id": "bra-closures",
+      "title": "Bra closures and getting it off",
+      "keys": [
+        "bra clasp",
+        "unhook her bra",
+        "unhooked her bra",
+        "unhooks her bra",
+        "front-closure bra",
+        "front-clasp",
+        "front closure",
+        "bra hooks"
+      ],
+      "text": "Most bras close at the back with two or three columns of small hooks and eyes, with two or three rows to tighten as the band stretches. Unhooking one-handed means pinching the two sides together so the hooks slide out; partners often fumble it, and the wearer often does it faster herself, arms behind her back. Front-closure bras have a single clasp between the cups that springs open when pressed and twisted, so the cups fall away at once. Off-the-shoulder removal: straps slid down the arms first, then the band."
+    },
+    {
+      "id": "cage-bra",
+      "title": "Cage and strappy bras",
+      "keys": [
+        "cage bra",
+        "strappy bra",
+        "harness bra",
+        "caged bralette"
+      ],
+      "text": "A bra with extra straps crossing the chest, neck or back in geometric patterns over or around the cups: elastic or faux-leather straps, sometimes with metal O-rings. It frames the breasts and the collarbones, peeks out of low tops, and looks edgy and deliberate. Some are open-cup with only the straps outlining the breasts."
+    },
+    {
+      "id": "open-cup",
+      "title": "Open-cup, shelf and cupless bras",
+      "keys": [
+        "open-cup bra",
+        "open cup bra",
+        "cupless bra",
+        "shelf bra",
+        "quarter-cup bra",
+        "peekaboo bra",
+        "peek-a-boo bra"
+      ],
+      "text": "Show pieces that frame the breasts instead of covering them. A shelf or quarter-cup bra supports only the underside, lifting the breasts with the nipples fully bare. A cupless bra is just the band, straps and an outline of the cups. A peekaboo bra has a slit or opening over each nipple, sometimes with a bow or ring. Worn to be seen and touched, for a partner or a camera, often with a matching open-crotch panty."
+    },
+    {
+      "id": "sheer-bra",
+      "title": "Sheer and unlined bras",
+      "keys": [
+        "sheer bra",
+        "unlined bra",
+        "see-through bra",
+        "mesh bra",
+        "unlined lace bra"
+      ],
+      "text": "An unlined bra is a single layer of lace, mesh or tulle with no padding or foam, so the breast’s real shape shows: the nipples and areolas are visible through the fabric, darker shapes under the pattern, and the nipples press through when cold or aroused. Seamed cups give the shape. Under a white or thin shirt it shows; on its own it is half-dressed and half-naked."
+    },
+    {
+      "id": "stick-on",
+      "title": "Stick-on bras and nipple covers",
+      "keys": [
+        "stick-on bra",
+        "adhesive bra",
+        "nipple covers",
+        "pasties",
+        "nipple pasties",
+        "tassel pasties"
+      ],
+      "text": "An adhesive bra is two silicone or fabric cups with sticky insides, pressed on and sometimes clasped together in front to push the breasts closer; used under backless dresses. Nipple covers are thin round silicone or fabric discs that hide the nipple under thin clothes. Pasties are decorative covers (sequined, heart-shaped, crosses, tassels for burlesque spinning) stuck on with skin adhesive and peeled off slowly; they leave the rest of the breast bare."
+    },
+    {
+      "id": "sports-bra",
+      "title": "Sports bras",
+      "keys": [
+        "sports bra",
+        "compression bra",
+        "encapsulation bra"
+      ],
+      "text": "Not lingerie, but often what is under the gym clothes. Compression sports bras flatten the breasts against the chest; encapsulation bras hold each breast separately in its own cup. High-impact styles are tight and hard to get off when sweaty: pulled over the head with arms crossed, often stuck halfway. They leave the chest damp and marked with red lines and give a uni-boob look under tees."
+    },
+    {
+      "id": "panty-styles",
+      "title": "Panty styles from most to least coverage",
+      "keys": [
+        "panty styles",
+        "kinds of panties",
+        "types of panties",
+        "types of underwear"
+      ],
+      "text": "From most to least coverage: high-waisted brief (to the navel or above), full brief, boyshort (like short shorts), hipster (sits on the hips, low and straight across), bikini (low rise, cut higher at the leg), cheeky (half the buttocks bare), Brazilian (a small triangle at the back), tanga (thin sides, small front and back), thong (a narrow strip between the buttocks), G-string (a string at the back and sides), C-string (no sides at all). Leg openings cut higher make legs look longer."
+    },
+    {
+      "id": "thong",
+      "title": "Thong",
+      "keys": [
+        "thong",
+        "lace thong",
+        "thong panties"
+      ],
+      "text": "A panty with a small triangle of fabric at the front and a narrow strip at the back that sits between the buttocks, joining the waistband in a little Y or T at the top. It leaves the buttocks bare and shows no line under tight pants. Some find it invisible after a minute, others never get used to it; it rides up and can chafe. From behind, the T of the waistband above the cheeks is the look. Taking it off, it rolls down the thighs into a thin twist."
+    },
+    {
+      "id": "g-string",
+      "title": "G-string and C-string",
+      "keys": [
+        "g-string",
+        "g string",
+        "c-string",
+        "c string"
+      ],
+      "text": "A G-string is the most minimal panty: a small front panel on a thin string waistband, with a string down the back between the buttocks, often with a tiny triangle where they meet. Nearly naked from behind, rarely for comfort, mostly for being seen, dancing and photos. A C-string has no waistband at all: a C-shaped frame with wire or stiff elastic inside holds a small panel over the vulva, and from the side and back the wearer looks bare."
+    },
+    {
+      "id": "cheeky",
+      "title": "Cheeky, Brazilian and tanga panties",
+      "keys": [
+        "cheeky panties",
+        "cheekies",
+        "cheeky cut",
+        "Brazilian panties",
+        "Brazilian cut",
+        "tanga"
+      ],
+      "text": "In between a full brief and a thong. Cheeky panties cover about half the buttocks and ride slightly into the crease, showing the lower curve of each cheek; flirty and comfortable. Brazilian cuts cover less, a narrow V at the back. A tanga has a narrow band of fabric at the hips (sometimes just a string) and moderate coverage front and back, a sporty, beach-like cut."
+    },
+    {
+      "id": "hipster-boyshort",
+      "title": "Hipsters and boyshorts",
+      "keys": [
+        "hipster panties",
+        "boyshorts",
+        "boy shorts",
+        "boyshort panties",
+        "lace boyshorts"
+      ],
+      "text": "Hipsters sit low on the hip bones with a straight band across and moderate coverage, comfortable and flattering on curvy hips. Boyshorts are cut like tiny shorts, straight across the upper thigh, covering the buttocks, often in lace that shows the cheeks through or cut cheeky at the back. Cute, sporty, comfortable to lounge in, and they pair with an oversized tee or a cami."
+    },
+    {
+      "id": "high-waist",
+      "title": "High-waisted and high-cut panties",
+      "keys": [
+        "high-waisted panties",
+        "high-waist briefs",
+        "high-waisted briefs",
+        "high-cut panties",
+        "French-cut panties",
+        "high-leg briefs"
+      ],
+      "text": "High-waisted briefs come up to or above the navel; in lace or mesh they look retro (1950s pin-up) and smooth the belly, and they pair with garter belts and longline bras. High-cut (French-cut, high-leg) panties have leg openings cut up toward the hip bones, which makes legs look longer: the 1980s and 1990s look, often in a thong back."
+    },
+    {
+      "id": "side-tie",
+      "title": "Side-tie panties",
+      "keys": [
+        "side-tie",
+        "side tie panties",
+        "tie-side",
+        "string bikini panties"
+      ],
+      "text": "Panties held up by a ribbon or string bow on each hip instead of a waistband, like a string bikini bottom. Pulling one bow loosens that side, and pulling both lets the panty fall away without going down the legs at all, which is the point. Often satin ribbon on lace or sheer mesh."
+    },
+    {
+      "id": "crotchless",
+      "title": "Crotchless and open panties",
+      "keys": [
+        "crotchless panties",
+        "crotchless",
+        "open-crotch",
+        "open crotch panties",
+        "ouvert",
+        "open-back panties",
+        "split panties"
+      ],
+      "text": "Panties with an opening at the crotch, usually a slit in the gusset edged with lace, ruffles, a ring of pearls or a bow, so the vulva is bare while the panty stays on; also called ouvert (French for open). Sex can happen without taking them off. Open-back versions frame the buttocks with straps or a keyhole. Pearl-string versions have a line of beads that sits between the labia and rolls against the skin as she moves."
+    },
+    {
+      "id": "french-knickers",
+      "title": "French knickers and tap pants",
+      "keys": [
+        "French knickers",
+        "tap pants",
+        "cami-knickers",
+        "camiknickers",
+        "silk shorts"
+      ],
+      "text": "Loose, flowing silk or satin shorts with wide legs, often edged with lace, worn as underwear or sleepwear: the 1920s and 1930s look. They move and swish, and a hand slides up inside the wide leg easily. Cami-knickers are a camisole and French knickers joined into one piece, fastening with snaps or buttons at the crotch."
+    },
+    {
+      "id": "seamless",
+      "title": "Seamless and laser-cut panties",
+      "keys": [
+        "seamless panties",
+        "laser-cut",
+        "no-show panties",
+        "invisible panties"
+      ],
+      "text": "Everyday panties of smooth microfiber with edges cut by laser or bonded rather than sewn, so they leave no line under leggings and tight dresses. Plain, flat, skin-tone or black, comfortable and not meant to be seen, the opposite of a show piece. Under thin leggings they look like nothing at all."
+    },
+    {
+      "id": "strappy-panties",
+      "title": "Strappy and cutout panties",
+      "keys": [
+        "strappy panties",
+        "cutout panties",
+        "cut-out panties",
+        "caged panties",
+        "harness panties"
+      ],
+      "text": "Panties with extra elastic straps across the hips and buttocks, cutouts at the sides or back, or a caged waistband of several thin straps, sometimes with O-rings. They frame the hips and draw lines on the skin, and they leave strap marks when worn for long. Often matched to a cage bra."
+    },
+    {
+      "id": "cotton-panties",
+      "title": "Cotton panties",
+      "keys": [
+        "cotton panties",
+        "cotton underwear",
+        "plain cotton panties",
+        "granny panties"
+      ],
+      "text": "Breathable everyday panties in soft cotton jersey: bikini, hipster or full brief, plain or printed, with a cotton gusset (doctors recommend a cotton crotch to avoid irritation). Some find their unplanned, girl-next-door look more arousing than lace. Granny panties are large, full-coverage briefs worn for comfort, on a period or for laundry day, often with embarrassment if seen."
+    },
+    {
+      "id": "panty-gusset",
+      "title": "The gusset and how panties get wet",
+      "keys": [
+        "gusset",
+        "wet panties",
+        "damp panties",
+        "soaked through her panties",
+        "panty liner"
+      ],
+      "text": "The gusset is the doubled strip of fabric at the crotch, usually cotton-lined. Arousal fluid wets it from the inside, darkening the fabric in a patch, sometimes soaking through thin lace or silk so the patch shows and feels slippery through the cloth; pale colors and satin show it most. A panty liner is a thin adhesive pad stuck to the gusset for everyday discharge or the end of a period."
+    },
+    {
+      "id": "teddy",
+      "title": "Teddy",
+      "keys": [
+        "lace teddy",
+        "lingerie teddy",
+        "teddy lingerie",
+        "silk teddy",
+        "sheer teddy"
+      ],
+      "text": "A one-piece like a lacy swimsuit: a bra-style top and panty joined into one, usually with thin straps, a plunging front or open back, and a snap or hook closure at the crotch (so it can open without coming off). High-cut legs, often a thong back. Looser and softer than a bodysuit, often sheer mesh with lace panels over the breasts and crotch."
+    },
+    {
+      "id": "bodysuit",
+      "title": "Lingerie bodysuit",
+      "keys": [
+        "bodysuit",
+        "lingerie bodysuit",
+        "lace bodysuit",
+        "mesh bodysuit",
+        "sheer bodysuit",
+        "body suit"
+      ],
+      "text": "A fitted one-piece from shoulders to crotch, stretch lace or mesh, closing with snaps at the crotch. Lingerie bodysuits are sheer, plunging, strappy or underwired, and can be worn alone, under an open blazer or with jeans as a top. The snaps open with a tug, so it can stay on during sex. It hugs every curve and shows the body’s shape exactly."
+    },
+    {
+      "id": "bodystocking",
+      "title": "Bodystocking",
+      "keys": [
+        "bodystocking",
+        "body stocking",
+        "fishnet bodystocking",
+        "crotchless bodystocking"
+      ],
+      "text": "A one-piece of sheer nylon or fishnet that covers from the chest or neck to the toes, like full-body pantyhose; often with an open crotch and sometimes open cups or long sleeves. It holds the body in a stretchy see-through skin; fishnet leaves a diamond pattern pressed into the skin after. Stepped into from the top, it snags on rings and nails."
+    },
+    {
+      "id": "catsuit",
+      "title": "Catsuit",
+      "keys": [
+        "catsuit",
+        "latex catsuit",
+        "lace catsuit",
+        "wet-look catsuit"
+      ],
+      "text": "A skintight one-piece from neck to ankles (or feet), with long sleeves, often zipped down the front or back, sometimes with a two-way crotch zip. In shiny latex or wet-look vinyl it looks poured on and squeaks; in lace or mesh it is a sheer full-body tease. It takes time and lube or powder to get into latex, and sweat collects inside."
+    },
+    {
+      "id": "babydoll",
+      "title": "Babydoll",
+      "keys": [
+        "babydoll",
+        "baby doll nightie",
+        "babydoll nightie",
+        "sheer babydoll"
+      ],
+      "text": "A short, loose nightie, usually sheer chiffon or mesh, fitted at the bust (often with lace or underwired cups) and flaring out from under the breasts to the upper thigh or hip, usually with a matching thong. It floats and swings as the wearer moves and hides the belly while showing the legs. Sweet, flirty, easy to wear for anyone; it lifts off over the head in one move."
+    },
+    {
+      "id": "chemise",
+      "title": "Chemise",
+      "keys": [
+        "chemise",
+        "silk chemise",
+        "satin chemise",
+        "lace chemise"
+      ],
+      "text": "A simple, straight or slightly fitted slip of silk or satin with thin straps, falling to the upper or mid thigh, often with lace at the neckline and hem. It follows the body’s curves loosely as it moves, shows nipples through the thin fabric, and rides up when she sits or lies down. Elegant, grown-up, comfortable to sleep in."
+    },
+    {
+      "id": "slip",
+      "title": "Silk slip and slip dress",
+      "keys": [
+        "silk slip",
+        "satin slip",
+        "slip dress",
+        "full slip",
+        "half slip"
+      ],
+      "text": "A full slip is a thin, bias-cut silk or satin under-dress with spaghetti straps, worn under a dress or alone as lingerie, from mid-thigh to the knee. Bias cut makes it cling and drape over the hips and breasts. A half slip is a skirt-only version. A slip dress is the same idea worn out as a dress. Straps slide off the shoulders easily, and the whole thing pools at the feet when let go."
+    },
+    {
+      "id": "negligee",
+      "title": "Negligee and peignoir set",
+      "keys": [
+        "negligee",
+        "négligée",
+        "peignoir",
+        "peignoir set",
+        "long nightgown"
+      ],
+      "text": "A negligee is a long, flowing nightgown of sheer chiffon, silk or lace, ankle or floor length, usually with a matching sheer robe: together that is a peignoir set, the old-Hollywood boudoir look. It drifts around the legs, shows the body’s silhouette against a light behind her, and feels like water over the skin. Very romantic, a little theatrical, often worn on wedding nights."
+    },
+    {
+      "id": "camisole",
+      "title": "Camisole and cami sets",
+      "keys": [
+        "camisole",
+        "cami set",
+        "lace cami",
+        "silk cami",
+        "cami and shorts"
+      ],
+      "text": "A camisole (cami) is a loose top with spaghetti straps, silk, satin or lace, cut to the hip or waist. As sleepwear it comes as a cami set with matching shorts. Under it she is usually braless, so the breasts move and the nipples show through. Easy to slide a hand under at the hem and easy to pull over the head."
+    },
+    {
+      "id": "nightie",
+      "title": "Nightgowns and sleepshirts",
+      "keys": [
+        "nightie",
+        "nightgown",
+        "sleepshirt",
+        "sleep shirt",
+        "oversized tee to sleep"
+      ],
+      "text": "A nightie is a short or knee-length nightgown in cotton, jersey, satin or lace, the everyday version of a chemise. A sleepshirt is a long, loose button-up or tee to mid-thigh. Many women sleep in an oversized T-shirt, often a partner’s, with only panties underneath, which many partners find sexier than lingerie."
+    },
+    {
+      "id": "silk-pajamas",
+      "title": "Silk and satin pajamas",
+      "keys": [
+        "silk pajamas",
+        "satin pajamas",
+        "silk pyjamas",
+        "satin pyjamas",
+        "pajama set"
+      ],
+      "text": "A button-up shirt with a notched collar and piping, with matching long pants or shorts, in silk or satin: cool and slippery on the skin, sliding against sheets. Worn loosely buttoned, with the top button or two open, they are elegant rather than overtly sexy; shared pajamas (he wears the pants, she wears the shirt) is a classic morning-after look."
+    },
+    {
+      "id": "robes",
+      "title": "Robes and kimonos",
+      "keys": [
+        "silk robe",
+        "satin robe",
+        "kimono robe",
+        "lace robe",
+        "sheer robe",
+        "mesh robe",
+        "lingerie robe"
+      ],
+      "text": "A short silk or satin robe (to the mid-thigh) with wide sleeves and a sash belt is the classic lingerie cover-up; a kimono robe has wide flat sleeves and a printed or plain pattern. A sheer mesh or lace robe hides nothing but frames the set under it. Robes slip off the shoulders, fall open when the belt loosens, and tie quickly when someone knocks. Long satin robes are for getting ready, hair and makeup."
+    },
+    {
+      "id": "marabou",
+      "title": "Marabou and feather trim",
+      "keys": [
+        "marabou",
+        "feather trim",
+        "feather boa",
+        "marabou robe",
+        "feathered robe",
+        "marabou slippers"
+      ],
+      "text": "Marabou is fluffy, soft feather trim, usually dyed to match, on the cuffs and hems of short sheer robes and on kitten-heel slippers: the 1950s Hollywood boudoir look. It sheds little feathers everywhere, tickles the skin, and photographs as a soft halo. A feather boa is a long loose scarf of feathers draped around the neck and shoulders."
+    },
+    {
+      "id": "corset",
+      "title": "Corset",
+      "keys": [
+        "corset",
+        "overbust corset",
+        "underbust corset",
+        "steel-boned corset",
+        "corset laces",
+        "lacing her corset",
+        "tightlacing"
+      ],
+      "text": "A rigid garment from below the bust (underbust) or over it (overbust) to the hips, stiffened with steel or plastic boning, closing with a front busk (a row of metal studs and loops) and tightened by laces criss-crossing down the back. It pulls the waist in by inches, pushes the bust up and the hips out into an hourglass, and makes her stand straight and breathe high. Tightening is done in stages, ideally by someone else pulling the laces. Sitting and bending are hard; taking it off leaves red lines and relief."
+    },
+    {
+      "id": "bustier",
+      "title": "Bustier",
+      "keys": [
+        "bustier",
+        "lace bustier",
+        "bustier top"
+      ],
+      "text": "A strapless or thin-strapped boned top with built-in cups, from the bust to the waist or just above the hips, closing with hooks down the back. Shorter and softer than a corset: it shapes and lifts the bust and smooths the waist without cinching hard. Worn as lingerie with a garter belt, or out as a top."
+    },
+    {
+      "id": "basque",
+      "title": "Basque and merry widow",
+      "keys": [
+        "merry widow",
+        "basque top",
+        "lingerie basque",
+        "corselet"
+      ],
+      "text": "A basque is a long, fitted top with cups and light boning to the hips, usually with garter straps hanging from the bottom edge to hold stockings. A merry widow is the 1950s strapless version: cups, boning to the hips, and garters, all in one, the classic pin-up and burlesque silhouette. A corselet is a softer, less boned one-piece with garters."
+    },
+    {
+      "id": "waist-cincher",
+      "title": "Waist cincher and waspie",
+      "keys": [
+        "waist cincher",
+        "waspie",
+        "waist trainer"
+      ],
+      "text": "A waist cincher is a wide boned band around the waist only, hooked or laced, that pinches it in and leaves bust and hips free. A waspie is a short corset-like belt worn over a dress or with lingerie. A waist trainer is a modern latex or fabric version with hooks, worn under clothes to shape the waist."
+    },
+    {
+      "id": "shapewear",
+      "title": "Shapewear",
+      "keys": [
+        "shapewear",
+        "body shaper",
+        "control briefs",
+        "shaping shorts"
+      ],
+      "text": "Stretchy, firm underwear that smooths and compresses: high-waisted control briefs, shaping shorts, slips and one-piece body shapers in nude or black. Worn under fitted dresses, not to be seen; many people feel shy about it being discovered, and getting out of it is a wrestle of rolling and tugging, with a gasp of relief at the end."
+    },
+    {
+      "id": "stockings",
+      "title": "Stockings",
+      "keys": [
+        "silk stockings",
+        "nylon stockings",
+        "sheer stockings",
+        "black stockings",
+        "stockings and garters",
+        "stockings and suspenders",
+        "her stockings"
+      ],
+      "text": "Separate leg coverings that end at the upper thigh, held up by garter straps or by silicone bands on the top (then called hold-ups or thigh-highs). Sheer nylon in black, nude or white, with a darker welt (a reinforced band) at the top. The gap of bare thigh between the welt and the panties is the classic erotic detail. They are smooth and slightly cool, whisper when the legs cross, and run easily on a nail. Rolling one down slowly off the leg is a classic tease."
+    },
+    {
+      "id": "thigh-highs",
+      "title": "Thigh-highs and hold-ups",
+      "keys": [
+        "thigh-highs",
+        "thigh highs",
+        "hold-ups",
+        "hold ups",
+        "stay-ups",
+        "lace-top stockings"
+      ],
+      "text": "Stockings that stay up on their own with silicone or rubber strips inside a lace or plain top band; no garter belt needed. The lace top sits around the upper thigh and presses slightly into the skin, making a soft line of flesh above it. They slide down on very slim or very oiled legs and can leave a red ring after a long night."
+    },
+    {
+      "id": "garter-belt",
+      "title": "Garter belt and garter straps",
+      "keys": [
+        "garter belt",
+        "suspender belt",
+        "garter straps",
+        "garter clips",
+        "garters"
+      ],
+      "text": "A garter belt (UK: suspender belt) is a band of lace or satin around the waist or hips with four or six straps hanging down, each ending in a small clip (a metal or plastic slide with a rubber button) that grips the top of a stocking front and back. The belt goes on first, then the stockings are clipped, and the panties go on last, over the straps, so they can come off while the stockings and belt stay on. The straps frame the thighs and buttocks."
+    },
+    {
+      "id": "seamed",
+      "title": "Seamed stockings and Cuban heels",
+      "keys": [
+        "seamed stockings",
+        "back seam",
+        "stocking seams",
+        "Cuban heel stockings",
+        "fully fashioned"
+      ],
+      "text": "Seamed stockings have a dark line running up the back of the leg from the heel to the thigh, the 1940s and 1950s look, often with a reinforced, shaped Cuban heel at the bottom. Fully fashioned stockings are knitted flat and sewn up the back, so the seam is real; they do not stretch, so they need garters. Keeping the seams straight is fiddly and a crooked seam is noticed; she checks them over her shoulder in a mirror."
+    },
+    {
+      "id": "fishnets",
+      "title": "Fishnets",
+      "keys": [
+        "fishnets",
+        "fishnet stockings",
+        "fishnet tights",
+        "fishnet thigh-highs",
+        "micro fishnets",
+        "whale net"
+      ],
+      "text": "Open diamond-mesh hosiery: micro-net (fine, small holes, elegant), classic fishnet (medium) and whale net (large holes, edgy, rock and burlesque). They come as tights, thigh-highs, stockings and bodystockings. They press a diamond pattern into the skin that shows for a while after taking them off, catch on heels and rings, and tear into big holes easily. Ripped fishnets are a deliberate punk look."
+    },
+    {
+      "id": "pantyhose",
+      "title": "Pantyhose and sheer tights",
+      "keys": [
+        "pantyhose",
+        "sheer tights",
+        "crotchless pantyhose",
+        "crotchless tights",
+        "control-top"
+      ],
+      "text": "Pantyhose (US) are sheer nylon tights from waist to toe; tights are often thicker. Denier counts the thickness: 10 to 15 is barely there, 20 is sheer, 40 is semi-opaque, 70 and up is opaque. A control-top has a firmer panty part. Pantyhose are hard to remove sexily: they are peeled down in a roll, so crotchless pantyhose and tearing a hole in them are both common. Nylon runs (ladders) start at a snag and race up the leg."
+    },
+    {
+      "id": "denier",
+      "title": "Denier and runs",
+      "keys": [
+        "denier",
+        "a run in her stockings",
+        "run in her tights",
+        "laddered",
+        "ladder in her tights",
+        "snagged her stockings"
+      ],
+      "text": "Denier is the weight of the yarn in hosiery: lower is thinner. 5 to 10 denier is ultra-sheer and glossy, 15 to 20 is classic sheer, 30 to 40 semi-opaque, 60 to 100 opaque. A snag starts a run (UK: ladder), a line of broken loops racing up or down the leg; clear nail polish dabbed on the end stops it spreading. Sheer black legs look darker at the edges than in the middle, which shapes the leg."
+    },
+    {
+      "id": "leg-garter",
+      "title": "Leg garter and bridal garter",
+      "keys": [
+        "leg garter",
+        "bridal garter",
+        "wedding garter",
+        "garter toss"
+      ],
+      "text": "A single band of elastic covered in lace or satin with a bow or charm, worn around one thigh as a decoration, not to hold anything up. A bridal garter is worn under the wedding dress and removed by the groom at the reception, traditionally with his teeth or hands, and tossed to the single men. Leg garters with a small hidden pouch or a sexy-play version with a strap are worn with dresses and lingerie."
+    },
+    {
+      "id": "knee-highs",
+      "title": "Knee-highs and over-the-knee socks",
+      "keys": [
+        "knee-highs",
+        "knee highs",
+        "over-the-knee socks",
+        "thigh-high socks"
+      ],
+      "text": "Knee-high and over-the-knee socks in cotton or knit, plain or striped, worn with a short skirt, shorts or just panties: a cute, playful, cozy look, the casual cousin of stockings. They leave a squeeze of thigh above the top band and slip down over time."
+    },
+    {
+      "id": "silk",
+      "title": "Silk and charmeuse",
+      "keys": [
+        "silk charmeuse",
+        "real silk",
+        "mulberry silk",
+        "silk lingerie",
+        "pure silk"
+      ],
+      "text": "Real silk lingerie is usually charmeuse: one side glossy and liquid, the other matte. It is cool when first put on, warms with the body, slides over the skin, and shows every curve and nipple when thin. It wrinkles, water-spots and snags on rough hands; it is hand-washed in cold water and dried flat or hung in shade. It costs far more than polyester satin and feels lighter and softer, with a slight dryness rather than plastic slickness."
+    },
+    {
+      "id": "satin",
+      "title": "Satin",
+      "keys": [
+        "satin lingerie",
+        "satin set",
+        "satin bra",
+        "satin panties",
+        "polyester satin"
+      ],
+      "text": "Satin is a weave, not a fiber: glossy on one side, made from polyester, silk or nylon. Cheap polyester satin has a hard shine and feels slippery and a little plasticky, holds heat and shows sweat and wet patches; good satin drapes and glows. It catches light in highlights over curves, reflects color onto the skin, and makes a soft swish when moving."
+    },
+    {
+      "id": "lace-types",
+      "title": "Kinds of lace",
+      "keys": [
+        "Chantilly lace",
+        "Leavers lace",
+        "Alençon lace",
+        "guipure",
+        "eyelash lace",
+        "stretch lace",
+        "French lace",
+        "corded lace"
+      ],
+      "text": "Chantilly: fine, delicate floral lace on a sheer net ground, with soft scalloped edges and an eyelash fringe; classic French lingerie lace. Leavers: the luxury lace, made on old Leavers machines, soft and detailed. Alençon: lace with raised cord outlining the flowers (corded lace), more structured. Guipure: heavy lace with no net, the motifs joined by bars, stiff and sculptural. Eyelash lace: edges with loose fine threads like lashes. Stretch lace: cheaper, elastic, used for comfort. Lace is scratchy if cheap, soft if good, and shows skin through the open parts in a pattern."
+    },
+    {
+      "id": "mesh",
+      "title": "Mesh, tulle and power mesh",
+      "keys": [
+        "sheer mesh",
+        "tulle",
+        "power mesh",
+        "mesh panels",
+        "mesh lingerie"
+      ],
+      "text": "Mesh is a fine sheer net fabric: tulle is soft and fine, used under lace; power mesh is stretchy and firm, used to hold shape in bodysuits and bands. Sheer black mesh looks like a smoky veil over skin, nude mesh almost invisible. Mesh panels between lace motifs make a garment look half-there. It is see-through under any light and completely see-through against light behind it."
+    },
+    {
+      "id": "chiffon",
+      "title": "Chiffon and georgette",
+      "keys": [
+        "chiffon",
+        "sheer chiffon",
+        "georgette"
+      ],
+      "text": "Light, floaty, sheer woven fabrics used for babydolls, robes and negligees. Chiffon is very fine and soft, floating on the slightest movement; georgette is slightly crinkled and heavier. Both look soft-focus and romantic, hide nothing against a light and drift on a breeze."
+    },
+    {
+      "id": "latex",
+      "title": "Latex lingerie",
+      "keys": [
+        "latex lingerie",
+        "latex dress",
+        "latex bra",
+        "latex stockings",
+        "rubber lingerie"
+      ],
+      "text": "Natural rubber sheet, glued not sewn, glossy when polished with silicone shine spray. It is tight, warm, squeaks against skin and itself, smells faintly of rubber, and grips the body exactly. Getting in takes dressing aid (talc, lube or a silicone spray); sweat builds up inside. It tears if snagged by a nail, is ruined by oil, and stains on contact with copper or some metals. Polished latex reflects light like liquid."
+    },
+    {
+      "id": "pvc",
+      "title": "PVC, vinyl and wet-look",
+      "keys": [
+        "PVC lingerie",
+        "vinyl lingerie",
+        "wet-look",
+        "wet look lingerie",
+        "faux leather lingerie"
+      ],
+      "text": "PVC and vinyl are plastic-coated fabrics with a high shine, cheaper and easier than latex, with some stretch on a fabric backing. Wet-look is a glossy coated stretch fabric that looks wet. They are hot to wear, creak a little, and show every fold. Faux leather is a matte or semi-matte version. Used for edgy and fetish sets, corsets and harnesses."
+    },
+    {
+      "id": "leather",
+      "title": "Leather lingerie and harnesses",
+      "keys": [
+        "leather lingerie",
+        "leather harness",
+        "leather corset",
+        "leather bra"
+      ],
+      "text": "Real leather lingerie is stiff, heavy and smells of leather; it warms and softens on the body. Most is straps rather than full pieces: harnesses, chokers, garters and corsets with buckles, D-rings and studs. It creaks, leaves marks on the skin, and is cleaned with a damp cloth and leather conditioner, never washed."
+    },
+    {
+      "id": "velour",
+      "title": "Velour and plush lingerie",
+      "keys": [
+        "velour",
+        "velour lingerie",
+        "velour robe",
+        "plush robe",
+        "crushed pile"
+      ],
+      "text": "Velour and other plush pile fabrics have a short dense nap that feels soft stroked one way and rougher the other, and looks darker or lighter depending on the light angle. Crushed versions have a random shimmer. Deep jewel tones (burgundy, emerald, navy) look rich and festive, suited to winter and the holidays. Warm to wear, they absorb light rather than shining, the opposite of satin."
+    },
+    {
+      "id": "trims",
+      "title": "Trims and details",
+      "keys": [
+        "scalloped edge",
+        "picot trim",
+        "satin bow",
+        "lingerie straps",
+        "O-ring",
+        "keyhole cutout",
+        "embroidered tulle"
+      ],
+      "text": "Details that make lingerie: scalloped edges (lace finished in curved waves), picot trim (tiny loops along an elastic edge), embroidered tulle (thread flowers on sheer mesh), small satin bows at the center of a bra or front of a panty, slider and ring adjusters on straps, metal O-rings joining straps, keyhole cutouts (a small opening at the chest or back), and tiny charms or pearls. Gold or rose-gold hardware reads as luxury; plastic reads as cheap."
+    },
+    {
+      "id": "choker",
+      "title": "Chokers and collars",
+      "keys": [
+        "lace choker",
+        "ribbon choker",
+        "leather choker",
+        "O-ring choker",
+        "day collar"
+      ],
+      "text": "A choker is a band snug around the neck: a ribbon, lace, satin or leather, plain or with a pendant, ring or small bell. It draws the eye to the throat and collarbones and pairs with lingerie and harnesses. In kink a collar or a discreet day collar can signal a D/s relationship; outside it, a choker is just a fashion piece."
+    },
+    {
+      "id": "body-harness",
+      "title": "Body harness",
+      "keys": [
+        "body harness",
+        "chest harness",
+        "leg harness",
+        "thigh harness",
+        "garter harness"
+      ],
+      "text": "Straps of elastic, faux leather or leather that crisscross the torso, around the breasts, waist or hips, joined with O-rings and buckles, worn over or instead of lingerie, or under a sheer top as fashion. A leg or thigh harness wraps the upper thigh with a strap up to a waist belt, like a garter. They frame skin, press slightly into it and leave strap marks after."
+    },
+    {
+      "id": "body-chain",
+      "title": "Body chains and belly chains",
+      "keys": [
+        "body chain",
+        "belly chain",
+        "waist chain",
+        "harness chain"
+      ],
+      "text": "Thin jewelry chains worn on the body: around the waist or hips (belly or waist chain), crossing the chest and back, or draped from a choker down to the waist. Gold or silver, sometimes with crystals. They catch light, sway with movement, are cool when first on and warm with the skin. Worn with lingerie, bikinis, or naked."
+    },
+    {
+      "id": "opera-gloves",
+      "title": "Opera gloves",
+      "keys": [
+        "opera gloves",
+        "satin gloves",
+        "long gloves",
+        "elbow gloves"
+      ],
+      "text": "Gloves to the elbow or above in satin, lace, sheer mesh or latex: old-Hollywood and burlesque glamour. Taking them off slowly, one finger at a time, then sliding them down the arm, is a classic striptease move."
+    },
+    {
+      "id": "costumes",
+      "title": "Lingerie costumes",
+      "keys": [
+        "French maid costume",
+        "maid costume",
+        "nurse costume",
+        "bunny costume",
+        "bunny ears",
+        "cat ears",
+        "lingerie costume",
+        "roleplay costume"
+      ],
+      "text": "Costume sets for adult roleplay, usually cheap and short-lived: a French maid (short black satin dress, white lace apron, headband, stockings, feather duster), a nurse (tight white mini-dress, red cross, little cap), a bunny (satin corset bodysuit, ears, collar with bow tie, cuffs, a cotton tail), a cat (ears, tail, collar). Thin polyester, one-size-fits-most, often a little ridiculous and fun, which is part of the point. Halloween stores and online shops sell them."
+    },
+    {
+      "id": "bridal",
+      "title": "Bridal lingerie",
+      "keys": [
+        "bridal lingerie",
+        "wedding night lingerie",
+        "bridal set",
+        "honeymoon lingerie"
+      ],
+      "text": "White, ivory or soft blue (the \"something blue\") lingerie for under a wedding dress or the wedding night: lace bra or bustier, garter belt and stockings, a leg garter, a sheer robe or peignoir set. Often bought as a gift at a bridal shower. Ivory lace on skin under warm light glows; bridal sets often have a little pearl or satin bow detail."
+    },
+    {
+      "id": "holiday",
+      "title": "Holiday and seasonal lingerie",
+      "keys": [
+        "Christmas lingerie",
+        "Santa lingerie",
+        "Valentine's lingerie",
+        "Halloween lingerie"
+      ],
+      "text": "Christmas: red velour or satin sets with white faux-fur trim, a Santa hat, sometimes a bow to \"unwrap\". Valentine’s: red and pink lace, hearts, and the busiest week of the year for lingerie shops. Halloween: black lace, costumes and devil horns. Playful more than serious; often given as a gift with a wink."
+    },
+    {
+      "id": "mens-lingerie",
+      "title": "Men’s underwear and lingerie",
+      "keys": [
+        "mens lingerie",
+        "men's lingerie",
+        "jockstrap",
+        "jock strap",
+        "mesh briefs",
+        "men's thong",
+        "silk boxers",
+        "pouch briefs"
+      ],
+      "text": "Men wear underwear to be seen too. Boxer briefs (snug, mid-thigh, the everyday standard), briefs, trunks (short boxer briefs). Sexier: mesh or sheer briefs, thongs with a contoured pouch, jockstraps (a pouch at the front with straps under the buttocks, leaving them bare: gym and gay culture, and liked by many women), silk boxers, and men’s lace or harness pieces. A pouch shapes and lifts; tight briefs show the outline of an erection."
+    },
+    {
+      "id": "dressing",
+      "title": "Putting lingerie on",
+      "keys": [
+        "putting on stockings",
+        "getting into the corset",
+        "putting on lingerie",
+        "getting dressed in lingerie",
+        "rolling up her stockings"
+      ],
+      "text": "The order: garter belt first, at the waist; stockings next, each rolled into a doughnut and rolled up the leg from the toes so they lie smooth, then clipped front and back; then panties over the straps; then the bra (some hook it in front at the waist and spin it around, then pull up the straps) and scoop each breast into its cup; then a robe. A corset goes on loosened, the busk closed in front, then laced tighter in rounds. Getting it all right takes ten to twenty minutes in front of a mirror."
+    },
+    {
+      "id": "undressing",
+      "title": "Taking lingerie off",
+      "keys": [
+        "taking off her lingerie",
+        "peeling off her stockings",
+        "slipping off her panties",
+        "stripping down to her lingerie",
+        "took off her bra"
+      ],
+      "text": "Lingerie comes off in stages and slowly when it is a show: robe off the shoulders and dropped, straps slid down, bra unhooked and held to the chest a moment, panties pushed down the hips and stepped out of, stockings unclipped and rolled down one leg, then the other. Clips and hooks fumble; side-ties and front clasps are quick; bodysuits unsnap at the crotch. Lingerie left on is often hotter than lingerie taken off: stockings and garters, a pushed-aside panty, a bra pulled down under the breasts."
+    },
+    {
+      "id": "pushed-aside",
+      "title": "Panties pushed aside, bra pulled down",
+      "keys": [
+        "pushed her panties aside",
+        "pulled her panties aside",
+        "pulled her bra down",
+        "tugged her bra down",
+        "panties to one side"
+      ],
+      "text": "Two common ways to have sex without undressing: the crotch of a thong or panty hooked to one side with a finger and held or left there (thongs and thin lace stay put, full briefs snap back), and the cups of a bra pulled down under the breasts, which pushes them up and together on the folded cups. Strapless bras and bandeaus are pulled down; bralettes and triangles pushed up or aside. The elastic presses into the skin and leaves a mark."
+    },
+    {
+      "id": "care",
+      "title": "Washing and storing lingerie",
+      "keys": [
+        "hand-wash lingerie",
+        "lingerie bag",
+        "washing lingerie",
+        "delicates",
+        "lingerie drawer"
+      ],
+      "text": "Lingerie lasts longest hand-washed in cool water with a gentle detergent, squeezed (not wrung) and dried flat or hung; machine washing in a mesh lingerie bag on a delicate cycle is the compromise. Dryers ruin elastic and underwires; hooks catch on lace in the wash. Bras are stored with cups nested, not folded in half; silk is hung. A lingerie drawer is often half everyday, half special pieces that only come out for occasions."
+    },
+    {
+      "id": "lingerie-marks",
+      "title": "Marks lingerie leaves on skin",
+      "keys": [
+        "strap marks",
+        "bra marks",
+        "elastic marks",
+        "red lines from her bra",
+        "lingerie marks"
+      ],
+      "text": "Tight lingerie leaves temporary pink or red lines on the skin: under the bust and around the back from a bra band, over the shoulders from straps, around the hips and waist from elastic, a ring around the upper thigh from hold-ups, a diamond pattern from fishnets, boning lines from a corset. They fade over 15 minutes to an hour. Partners sometimes trace them with a finger or rub them."
+    },
+    {
+      "id": "lingerie-camera",
+      "title": "How lingerie looks on camera",
+      "keys": [
+        "lingerie shoot",
+        "lingerie photos",
+        "lingerie on camera",
+        "lingerie video",
+        "lingerie haul",
+        "try-on haul"
+      ],
+      "text": "Black and red pop on camera and hide flaws; white blows out under bright light, and nude sheer mesh reads as bare skin. Satin and latex make bright highlights that move with the body; matte lace shows texture best in side or raking light. Sheer pieces in front of a window or ring light go see-through. Wrinkles, tags, loose threads and twisted straps show in close-ups, so they get checked. A try-on haul (trying on several sets one after another, talking about each) is a popular, easy creator video."
+    },
+    {
+      "id": "boudoir",
+      "title": "Boudoir photography",
+      "keys": [
+        "boudoir",
+        "boudoir shoot",
+        "boudoir photos",
+        "boudoir photographer",
+        "boudoir session"
+      ],
+      "text": "Boudoir is an intimate, sensual photo style in a bedroom setting, usually lingerie, sheets, robes or implied nudity, with soft window light and close crops. Often booked as a gift for a partner, before a wedding, or as a confidence boost; a session runs two to three hours with several outfits and hair and makeup. Poses arch the back, point the toes, show the curve of hips and the line of the neck, and hide the face partly with hair or hands."
+    }
+  ]
+}
