@@ -4,7 +4,7 @@
 import * as store from '../store.js';
 import { library } from '../library.js';
 import { buildStyle } from '../inject.js';
-import { packOptions } from '../packs.js';
+import { chatPackActions, isSwitchable, packOptions } from '../packs.js';
 import { catalogBlock } from './acts-ui.js';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -40,6 +40,7 @@ function card(id, e) {
         </div>
         ${p.describe ? `<div class="cn-small">${esc(p.describe)}</div>` : ''}
         ${e.on ? body : (p.options?.length ? '<div class="cn-small cn-muted">Switch it on to set its options.</div>' : '')}
+        ${e.on && isSwitchable(p) ? (() => { const a = chatPackActions({ [id]: e }); return a.length ? `<div class="cn-small">Buttons: ${a.map(x => esc(x.label)).join(', ')}</div>` : ''; })() : ''}
         ${catalogBlock(p)}
         ${e.from !== 'campaign' ? `<div class="cn-row"><button class="menu_button cn-btn" data-cn="pack-remove" data-id="${esc(id)}">Remove from this chat</button></div>` : ''}
       </div>`;
@@ -53,7 +54,7 @@ export function packsTab() {
     try { stage = anyOn ? buildStyle().stage : null; } catch { /* the tab still shows */ }
     const more = library.packs().filter(p => !packs[p.id] || packs[p.id].pack.version !== p.version);
     return `
-      <p class="cn-muted">Narration packs change how the story is told, not what is in it. Switch them on or off and change their options at any time; the next reply follows.</p>
+      <p class="cn-muted">Packs you switch per chat. Narration packs change how the story is told; others (like drinks and smokes) add what people can use, with their own buttons. Switch them on or off and change their options at any time; the next reply follows.</p>
       ${anyOn ? `<div class="cn-row cn-small">Scene now: <b>${esc(stage ? STAGE_TEXT[stage] : 'nothing intimate')}</b></div>` : ''}
       ${ids.length ? ids.map(id => card(id, packs[id])).join('') : '<p class="cn-small">This chat has no narration packs yet.</p>'}
       <h4>Add from the library</h4>
@@ -100,10 +101,12 @@ export async function packsChange(el, { confirmBox, toast, refresh }) {
             }
             await store.setChatPack(id, { on, adultOk });
             toast('success', `${e.pack.title} is ${on ? 'on' : 'off'} from the next reply`);
+            window.dispatchEvent(new Event('cn:changed'));
         } else {
             const o = (e.pack.options ?? []).find(x => x.id === el.dataset.packOpt);
             if (!o) return true;
             await store.setChatPack(id, { options: { [o.id]: o.kind === 'toggle' ? el.checked : el.value } });
+            window.dispatchEvent(new Event('cn:changed'));
         }
     } catch (err) { toast('error', err.message); }
     refresh();

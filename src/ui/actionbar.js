@@ -9,7 +9,7 @@ import { appendLine, registerDealt, removeLastLine } from '../actions.js';
 import { fanCount, openDesk } from './fandesk.js';
 import { isDashOpen, openDash, openShoots } from './dashboard.js';
 import { GAMES, handLine, playHand } from '../state/games.js';
-import { commitOps, ctx, current, isActive, meta, settings } from '../store.js';
+import { chatActions, commitOps, ctx, current, isActive, meta, settings } from '../store.js';
 import { inboxLine, unread } from '../state/fans.js';
 import { marketingLine } from '../state/marketing.js';
 import { statsLine } from '../state/production.js';
@@ -49,7 +49,7 @@ function setDraft(v) {
 }
 
 export function renderActionBar() {
-    const actions = meta()?.campaign?.actions || [];
+    const actions = chatActions();
     const show = isActive() && settings().showActionBar;
     renderShootBar();
     if (!show) {
@@ -156,7 +156,7 @@ function onClick(e) {
 /** Put a campaign action's line into the message box (the action bar and the dashboard). */
 export function addAction(id) {
     const ta = textarea();
-    const a = (meta()?.campaign?.actions || []).find(x => x.id === id);
+    const a = chatActions().find(x => x.id === id);
     if (!ta || !a?.draft) return false;
     setDraft(appendLine(ta.value, a.draft));
     added.push(a.draft);

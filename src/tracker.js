@@ -4,7 +4,7 @@ import { packText, resolveActs } from './packs.js';
 import { buildExtractionPrompt, morningSync, parseOps, partOfDaySync, screen, sendGuard, skipSync } from './extract.js';
 import { applyOp } from './state/ops.js';
 import { clone, messageKey, offStory } from './state/history.js';
-import { ctx, meta, settings, setTurn, stateBefore, save, invalidate, turnFor } from './store.js';
+import { chatActions, ctx, meta, settings, setTurn, stateBefore, save, invalidate, turnFor } from './store.js';
 import { actionOpsFor, dealtOpsFor, matchActions } from './actions.js';
 import { applyJob, buildJobPrompt, cleanSummary, nextJob } from './chapters.js';
 import { cutoff } from './inject.js';
@@ -243,7 +243,7 @@ export async function recordActions(index) {
     const msg = (ctx().chat || [])[index];
     if (!m?.enabled || !msg?.is_user) return;
     // Most messages carry no button line: then the state is not needed at all.
-    const actions = m.campaign?.actions || [];
+    const actions = chatActions();
     const dealtOps = dealtOpsFor(msg.mes);
     if (!dealtOps.length && !matchActions(msg.mes, actions).length) return;
     const ops = [...actionOpsFor(msg.mes, actions, stateBefore(index)), ...dealtOps];

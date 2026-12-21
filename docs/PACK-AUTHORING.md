@@ -168,6 +168,16 @@ Doing a job (`task.do`) records the result, practises the skill, and applies `co
 
 Every op and its fields: [OPS-REFERENCE.md](OPS-REFERENCE.md).
 
+## Switchable packs
+
+A pack with `"kind": "switchable"` is switched on or off per chat in the Packs tab, like a narration pack, with the same `options`, `rules`, `promptNotes` and `extractionNotes`. Unlike a narration pack it may also:
+
+- define things in `ops`: only `substance.define`, `substance.config`, `meter.define` and `price.set`. They are applied at the start of the chat's replay while the pack is on, so switching it on or changing an option takes effect at once, for the whole chat.
+- bring `actions` (buttons), in the same shape as a campaign's. A campaign button with the same id wins.
+- gate any op or button with `if`, naming option values: `{ "if": { "cannabis": true } }`, `{ "if": { "hangovers": ["harsh", "brutal"] } }`. Every key must match.
+
+A campaign carries a switchable pack in `packs` and may switch it on with `packSettings`, as for narration packs.
+
 ## Substances
 
 `substance.define` describes something people drink, smoke or take. The engine does the rest: a use comes on over its form's `onsetMin`, the body clears it (`clearPerHour` at a steady rate, like alcohol, or `halfLifeMin`), and the level is kept in a meter of the same id, so rules such as `{ "meter": "alcohol", "atLeast": 5 }` and buttons keep working.

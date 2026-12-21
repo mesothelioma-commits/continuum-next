@@ -15,7 +15,7 @@ import { OPS } from './state/ops.js';
 import { normalizeStyle } from './style.js';
 import { buildBase, castState, compareVersions, withPacks } from './campaign.js';
 import { castCampaign } from './cast.js';
-import { checkPack, packOptions, packText, seedPacks } from './packs.js';
+import { checkPack, chatPackActions, chatPacksSig, packOptions, packText, seedPacks, withChatPacks } from './packs.js';
 import { applyFanText } from './state/fantext.js';
 import { applyNews } from './state/newstext.js';
 
@@ -190,13 +190,16 @@ function derived(chat) {
     const m = meta();
     const wid = m.base?.campaign?.world?.id ?? null;
     const world = wid && worldHistory.id === wid ? worldEntriesFor(worldHistory.entries, { shared: sharesWorld(), campaign: m.campaign?.title ?? '' }) : null;
-    const sig = `${chatId()}|${version}|${world ? worldHistory.rev : '-'}|${sharesWorld() ? 's' : 'p'}|${newsArticles.rev}|${chat.map(messageKey).join(',')}`;
+    // v0.73: switchable packs' definitions (substances) sit in the base; switching one replays.
+    const psig = chatPacksSig(m.packs);
+    const sig = `${chatId()}|${version}|${psig}|${world ? worldHistory.rev : '-'}|${sharesWorld() ? 's' : 'p'}|${newsArticles.rev}|${chat.map(messageKey).join(',')}`;
     const hit = recent.find(r => r.sig === sig);
     if (hit) return hit.result;
     const t0 = Date.now();
     // Snapshots along the chat (one set, for the open chat): a new reply, a swipe or an edit replays from the nearest one.
-    if (snapshots.chat !== chatId()) snapshots = { chat: chatId(), cache: {} };
-    const result = derive(m.base, chat, m.turns, { maxAdvanceMinutes: settings().maxAdvanceMinutes }, { world, chatId: chatId(), cache: snapshots.cache });
+    if (snapshots.chat !== chatId() || snapshots.packs !== psig) snapshots = { chat: chatId(), packs: psig, cache: {} };
+    const base = withChatPacks(m.base, m.packs, (s, op) => applyOp(s, op, { src: 'campaign' }));
+    const result = derive(base, chat, m.turns, { maxAdvanceMinutes: settings().maxAdvanceMinutes }, { world, chatId: chatId(), cache: snapshots.cache });
     applyFanText(result.state, m.fanText);
     if (wid && newsArticles.id === wid) applyNews(result.state, newsArticles.articles);
     if (chat.length > 50) lastDeriveMs = Date.now() - t0;
@@ -543,6 +546,14 @@ export async function refreshCampaign(c) {
 }
 
 // ---- narration packs (v0.67) ----
+
+/** v0.73: the buttons this chat shows: the campaign's, then those of its switched-on packs (a campaign button wins on the same id). */
+export function chatActions() {
+    const m = meta();
+    const own = m?.campaign?.actions || [];
+    const ids = new Set(own.map(a => a.id));
+    return [...own, ...chatPackActions(m?.packs).filter(a => !ids.has(a.id))];
+}
 
 /** This chat's narration packs: { [id]: { on, options, pack, from } }. */
 export function chatPacks() {

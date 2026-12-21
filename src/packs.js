@@ -16,8 +16,20 @@ const TEXT_MAX = 1000;
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const str = (v, max) => typeof v === 'string' && v.length <= max;
 
-/** A pack that only shapes narration (no ops, no happenings). */
-export const isNarration = p => p?.format === PACK_FORMAT && p.kind === 'narration';
+/**
+ * A pack a chat switches on or off with options: a narration pack (notes only) or, from v0.73, a
+ * switchable pack that also defines things (substances, meters, prices) and brings buttons.
+ */
+export const isNarration = p => p?.format === PACK_FORMAT && (p.kind === 'narration' || p.kind === 'switchable');
+export const isSwitchable = p => p?.format === PACK_FORMAT && p.kind === 'switchable';
+// What a switchable pack's ops may do: define things, never put people or items in the story.
+const SWITCHABLE_OPS = ['substance.define', 'substance.config', 'meter.define', 'price.set'];
+
+/** Does an `if` on a pack's op or button hold for these options? Every key must match. */
+export function optionsHold(cond, opts) {
+    if (cond == null) return true;
+    return Object.entries(cond).every(([k, v]) => (Array.isArray(v) ? v.includes(opts[k]) : opts[k] === v));
+}
 
 /**
  * Check a narration pack. Options:
@@ -31,12 +43,13 @@ export function checkPack(p) {
     if (!ID_RE.test(p.id ?? '')) errs.push('id must be 2–64 lowercase letters, digits or dashes');
     if (!str(p.title, 120) || !p.title.trim()) errs.push('title is required (max 120 chars)');
     if (!VERSION_RE.test(p.version ?? '')) errs.push('version must look like 1.0.0');
-    if (p.kind !== 'narration') return [...errs, 'only narration packs (kind "narration") can be switched per chat'];
+    if (p.kind !== 'narration' && p.kind !== 'switchable') return [...errs, 'only narration packs (kind "narration") and switchable packs (kind "switchable") can be switched per chat'];
     if (p.adult != null && typeof p.adult !== 'boolean') errs.push('adult must be true or false');
     // v0.70: the pack reads the player's message as attempts (src/attempts.js); its options say, maybe, pushing, general steer it.
     if (p.attempts != null && typeof p.attempts !== 'boolean') errs.push('attempts must be true or false');
     for (const k of ['describe', 'promptNotes', 'extractionNotes']) if (p[k] != null && !str(p[k], 20000)) errs.push(`${k} must be text`);
-    for (const k of ['ops', 'macros', 'actions']) if (p[k]?.length) errs.push(`a narration pack has no ${k}: it only shapes what the story model is told`);
+    if (p.kind === 'narration') for (const k of ['ops', 'macros', 'actions']) if (p[k]?.length) errs.push(`a narration pack has no ${k}: it only shapes what the story model is told`);
+    if (p.kind === 'switchable' && p.macros?.length) errs.push('a switchable pack has no macros');
     const opts = p.options ?? [];
     if (!Array.isArray(opts)) errs.push('options must be an array');
     const ids = new Set();
@@ -81,7 +94,74 @@ export function checkPack(p) {
         }
     }
     errs.push(...checkCatalog(p, ids));
+    if (p.kind === 'switchable') errs.push(...checkSwitchable(p, ids, opts));
     return errs;
+}
+
+/** v0.73: a switchable pack's ops (definitions only) and buttons, each optionally gated by `if`. */
+function checkSwitchable(p, ids, opts) {
+    const errs = [];
+    const checkIf = (c, at) => {
+        if (c == null) return;
+        if (!isObj(c)) { errs.push(`${at}.if must be an object of option values`); return; }
+        for (const [k, v] of Object.entries(c)) {
+            const o = opts.find(x => x.id === k);
+            if (!o) { errs.push(`${at}.if tests an option "${k}" the pack does not have`); continue; }
+            for (const x of [].concat(v)) {
+                if (o.kind === 'toggle' && typeof x !== 'boolean') errs.push(`${at}.if.${k} must be true or false`);
+                if (o.kind === 'choice' && !o.choices.some(ch => ch.id === x)) errs.push(`${at}.if.${k}: "${x}" is not one of its choices`);
+            }
+        }
+    };
+    if (p.ops != null && !Array.isArray(p.ops)) errs.push('ops must be an array');
+    for (const [i, o] of (Array.isArray(p.ops) ? p.ops : []).entries()) {
+        if (!isObj(o) || !SWITCHABLE_OPS.includes(o.op)) { errs.push(`ops[${i}]: a switchable pack only defines things (${SWITCHABLE_OPS.join(', ')})`); continue; }
+        checkIf(o.if, `ops[${i}]`);
+    }
+    if (p.actions != null && !Array.isArray(p.actions)) errs.push('actions must be an array');
+    const aids = new Set();
+    for (const [i, a] of (Array.isArray(p.actions) ? p.actions : []).entries()) {
+        const at = `actions[${i}]`;
+        if (!isObj(a)) { errs.push(`${at} must be an object`); continue; }
+        if (!ID_RE.test(a.id ?? '')) errs.push(`${at}.id invalid`);
+        if (aids.has(a.id)) errs.push(`${at}.id "${a.id}" is used twice`);
+        aids.add(a.id);
+        if (!str(a.label, 40) || !a.label) errs.push(`${at}.label required (max 40)`);
+        if (a.draft != null && !str(a.draft, 1000)) errs.push(`${at}.draft must be text`);
+        if (a.ops != null && !Array.isArray(a.ops)) errs.push(`${at}.ops must be an array`);
+        if (a.group != null && !str(a.group, 40)) errs.push(`${at}.group must be text (max 40)`);
+        checkIf(a.if, at);
+    }
+    return errs;
+}
+
+/**
+ * v0.73: the base state with the switched-on switchable packs' definitions applied (gated by their
+ * options). Definitions only, so they can sit at the start of the replay: what people actually
+ * drank or took comes from the chat's own turns.
+ */
+export function withChatPacks(base, chatPacks, apply) {
+    const on = Object.values(chatPacks ?? {}).filter(e => e?.on && isSwitchable(e.pack));
+    if (!on.length) return base;
+    const s = structuredClone(base);
+    for (const e of on) {
+        const opts = packOptions(e.pack, e.options);
+        for (const { if: cond, ...op } of e.pack.ops ?? []) if (optionsHold(cond, opts)) apply(s, op);
+    }
+    return s;
+}
+
+/** A short signature of what the switchable packs put in the base (for caches). */
+export function chatPacksSig(chatPacks) {
+    return Object.entries(chatPacks ?? {}).filter(([, e]) => e?.on && isSwitchable(e.pack)).map(([id, e]) => `${id}@${e.pack.version}:${JSON.stringify(packOptions(e.pack, e.options))}`).join('|');
+}
+
+/** The buttons of the switched-on switchable packs whose options allow them. */
+export function chatPackActions(chatPacks) {
+    return Object.values(chatPacks ?? {}).filter(e => e?.on && isSwitchable(e.pack)).flatMap(e => {
+        const opts = packOptions(e.pack, e.options);
+        return (e.pack.actions ?? []).filter(a => optionsHold(a.if, opts)).map(({ if: cond, ...a }) => ({ ...a, pack: e.pack.id }));
+    });
 }
 
 const CATALOG = { acts: 'acts', positions: 'positions', mods: 'mods' };

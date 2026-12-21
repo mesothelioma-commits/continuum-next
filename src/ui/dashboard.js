@@ -531,7 +531,7 @@ function models(s) {
     return {
         scene: sceneModel(s, c), next: nextModel(s), objective: objectiveModel(s, c), portrait: portraitModel(s, c),
         money: moneyModel(s), needs: needsModel(s), texts: textsModel(s), media: mediaModel(s), shoots: shootsModel(s), today: todayModel(s), meters: metersModel(s, c), bond: bondModel(s, c),
-        latest: latestModel(store.ctx().chat), recent: layout === 'front' ? [] : recentModel(store.ctx().chat), studio: studioModel(s, c), actions: store.meta()?.campaign?.actions ?? [],
+        latest: latestModel(store.ctx().chat), recent: layout === 'front' ? [] : recentModel(store.ctx().chat), studio: studioModel(s, c), actions: store.chatActions(),
     };
 }
 

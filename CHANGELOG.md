@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.73.0 (2026-12-20)
+- Switchable packs (`"kind": "switchable"`): switched on or off per chat in the Packs tab with options, like narration packs, but they may also define substances, meters and prices, and bring their own buttons. Each op and button can be gated by the pack's options (`if`). Switching one or changing an option applies to the whole chat at once.
+- `substance.config`: how hard after-effects hit (`afterScale`: 0 none, 1 as defined, 2 double), and switches for supply and cravings.
+
 ## 0.72.0 (2026-12-20)
 - Substances: a pack or campaign defines what people drink, smoke or take (`substance.define`): forms with how much each counts and how long it takes to come on, how fast the body clears it, levels, after-effects such as a hangover or comedown, tolerance that builds with use and fades with breaks, and lines for mixing two. The tracker reports uses with `substance.use`; the engine works out each person's level over time and keeps it in a meter of the same id, so rules and buttons still work. The story prompt gets an *Under the influence* block: where each person present is, what is still coming on, after-effects, mixes, and how that person is on it (`substance.profile`). `substance.set` corrects a level by hand. A use a button already recorded is not counted twice.
 

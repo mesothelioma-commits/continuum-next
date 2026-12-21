@@ -132,6 +132,17 @@ export const SUBSTANCE_OPS = {
         if (level != null) { (s.meters[who] ??= {})[sid] = level; r.peak = level; }
         if (tol != null) r.tol = tol;
     },
+    /** { afterScale?, supply?, cravings? } how hard after-effects hit (0 none, 1 as defined, 2 double), and the optional parts. */
+    'substance.config'(s, op, ctx) {
+        if (ctx.src === 'model') fail('Substance settings come from a pack, the campaign or by hand');
+        const c = { ...(s.substanceConfig ?? {}) };
+        if (op.afterScale != null) c.afterScale = num(op.afterScale, 'afterScale', 0, 3);
+        for (const k of ['supply', 'cravings']) if (op[k] != null) {
+            if (typeof op[k] !== 'boolean') fail(`${k} must be true or false`);
+            c[k] = op[k];
+        }
+        s.substanceConfig = c;
+    },
     /** { who, substance, text } how this person is on it (campaign or by hand). */
     'substance.profile'(s, op, ctx) {
         if (ctx.src === 'model') fail('How someone is on a substance is set by the campaign or by hand');
@@ -177,7 +188,8 @@ export function runSubstances(s, from, to) {
                 m[sid] = Math.max(0, cleared < 0.005 ? 0 : cleared);
                 if (m[sid] <= 0 && !r.pending.length && r.peak > 0) {
                     const a = [...sub.after].reverse().find(x => r.peak >= x.peakAtLeast);
-                    if (a) r.after = { text: a.text, until: addMinutes(next, Math.round(a.hours * 60)), from: next };
+                    const scale = s.substanceConfig?.afterScale ?? 1;
+                    if (a && scale > 0) r.after = { text: a.text, until: addMinutes(next, Math.round(a.hours * 60 * scale)), from: next };
                     r.peak = 0;
                 }
                 t = next; left -= step;
