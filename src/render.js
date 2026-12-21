@@ -8,6 +8,7 @@ import { placePath } from './state/model.js';
 import { activeNotes } from './rules.js';
 import { dealStatus, factLive } from './state/ops.js';
 import { outletMoney, outletFigures } from './state/production.js';
+import { releaseNumber } from './state/fans.js';
 import { KIND_TEXT } from './state/platforms.js';
 import { tubeLines } from './state/tube.js';
 import { liveLines } from './state/live.js';
@@ -380,7 +381,9 @@ export function sections(s, opts = {}) {
     add(2, 'Projects', projects.filter(p => !['archived'].includes(p.stage) && !p.recording).slice(-8).map(p => {
         const d = p.deal && s.deals?.[p.deal];
         // Said plainly: a finished video that is not up anywhere is easy for the story to assume posted.
-        const rel = p.release ? `released on ${s.outlets[p.release.outlet]?.name ?? '?'} ${formatLong(p.release.at)}, ${p.sales} sold` : `${p.stage}; NOT posted anywhere yet`;
+        // v0.78.1: the listing title and which release it was, so a comment on it is not read as about another video.
+        const n = p.release ? releaseNumber(s, p) : 0;
+        const rel = p.release ? `released on ${s.outlets[p.release.outlet]?.name ?? '?'}${p.release.title && p.release.title !== p.title ? ` as "${p.release.title}"` : ''} ${formatLong(p.release.at)}${n === 1 ? ' (their first release there)' : n ? ` (release #${n} there)` : ''}, ${p.sales} sold` : `${p.stage}; NOT posted anywhere yet`;
         return `- ${p.title} (${p.kind}): ${rel}${p.assets.length ? `; ${p.assets.length} file(s)` : ''}${!p.release && d ? `; release agreement ${dealStatus(d)}` : ''}${!p.release && !d ? '; no release agreement yet' : ''}`;
     }).concat(projects.length ? emptyChannels() : []));
     // Kept with the projects (Platforms is trimmed early): a live channel with nothing on it has nothing to watch.

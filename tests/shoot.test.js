@@ -30,7 +30,7 @@ test('a channel shoot: plan, start, record, beats, cut, retake, marks and the th
     const p = Object.values(s.projects)[0];
     assert.equal(p.title, 'Coming home late');
     assert.match(p.script, /^1\. He comes in and finds the trail\n2\. He wakes her slowly/);
-    assert.match(renderPrompt(s, { budget: 9000 }).text, /Planned shoot \(not started\): "Coming home late"/);
+    assert.match(renderPrompt(s, { budget: 9000 }).text, /Planned shoot \(not filmed yet; nobody has seen it, and no comment is about it\): "Coming home late"/);
     ok(s, { op: 'shoot.start' });
     assert.match(renderPrompt(s, { budget: 9000 }).text, /On set:\n- Filming "Coming home late" \(for the channel\)\. Cast: Sam, Robin\. Helping \(crew, not cast\): Jordan/);
     assert.match(shootFocus(s), /not rolling\. Play beat 1 of 3: He comes in/);

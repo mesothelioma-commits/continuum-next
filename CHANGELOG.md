@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.78.1 (2026-12-21)
+- The story's notes name a released video by its listing title, the video it is and which release it was ("Real first timers" (the video "First night", their first release)), in the projects list, the platform's comments and the comments they have read. A planned shoot says it is not filmed yet, nobody has seen it and no comment is about it. A fan comment saying it "felt like I shouldn't have been watching" was taken to be about a planned voyeur video. The player's own narration keeps the plain listing title.
+
 ## 0.78.0 (2026-12-21)
 - Lore packs: a pack can carry `lore`, real-world reference entries keyed on names, sent under [Reference] only when those names come up in the last four messages: at most three a reply (the pack's `loreLimit`) and about 2,600 characters, the best match first. Names match in any case; an everyday word written with a capital ("Force") matches only as written. See PACK-AUTHORING.
 

@@ -424,7 +424,7 @@ export function shootLines(s, recentText = null) {
     const out = [];
     if (!sh) {
         const planned = Object.values(s.shoots ?? {}).filter(x => x.status === 'planned');
-        for (const p of planned.slice(0, 3)) out.push(`- Planned shoot (not started): "${p.title}"${p.private ? ' (private, just for them)' : ''}${p.idea ? `: ${p.idea}` : ''}${p.beats.length ? `; ${p.beats.length} beats` : ''}${p.length ? `; about ${p.length} min` : ''}.`);
+        for (const p of planned.slice(0, 3)) out.push(`- Planned shoot (not filmed yet; nobody has seen it, and no comment is about it): "${p.title}"${p.private ? ' (private, just for them)' : ''}${p.idea ? `: ${p.idea}` : ''}${p.beats.length ? `; ${p.beats.length} beats` : ''}${p.length ? `; about ${p.length} min` : ''}.`);
         // Filmed and not posted yet: waiting for an edit, or edited (with how it came out).
         // Talk of making a video with nothing planned: the kinds of video they know, so a pitch draws on them
         // (the campaign's own, defined last, first).

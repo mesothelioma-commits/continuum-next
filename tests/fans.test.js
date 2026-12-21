@@ -252,3 +252,16 @@ test('a fan can be messaged privately and answers; a creepy one answers in kind;
     assert.doesNotMatch(fanLines(s).join('\n').replace(/Blocked on [^\n]*/, ''), new RegExp(creep.user.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
     no(s, { op: 'fan.dm', to: creep.id, text: 'hello again' });
 });
+
+test('v0.78.1: the story\'s notes name a released video by listing, video and release number; a plan says it is not filmed', async () => {
+    const { videoName, releaseNumber } = await import('../src/state/fans.js');
+    const s = { projects: {
+        a: { id: 'a', title: 'First night', release: { outlet: 'v', title: 'Real first timers', at: '2026-10-05T17:00:00' } },
+        b: { id: 'b', title: 'Second', release: { outlet: 'v', at: '2026-10-07T17:00:00' } },
+        c: { id: 'c', title: 'Planned one' },
+    } };
+    assert.equal(releaseNumber(s, s.projects.a), 1);
+    assert.equal(videoName(s, s.projects.a), '"Real first timers" (the video "First night", their first release)');
+    assert.equal(videoName(s, s.projects.b), '"Second" (their second release)');
+    assert.equal(videoName(s, s.projects.c), '"Planned one"');
+});

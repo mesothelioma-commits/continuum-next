@@ -646,9 +646,30 @@ function itemLine(s, o, m) {
     if (m.req) return `${REQUEST_KINDS[m.req.kind]} request from ${user} (${CALL_KINDS.includes(m.req.kind) ? `${m.req.minutes} min at ${usd(m.req.perMinCents)}/min, ${formatLong(m.req.callAt)}` : `${usd(m.req.priceCents)}, by ${formatLong(m.req.due)}`}): "${m.text}"`;
     return `${user}: "${m.text}"`;
 }
-function commentLine(s, c) {
+function commentLine(s, c, { plain = false } = {}) {
     const p = s.projects?.[c.project];
-    return `${c.user}${c.badge ? ` (${c.badge})` : ''} on "${p ? (p.release?.title ?? p.title) : '?'}": "${c.text}"`;
+    // The player's own narration keeps the plain listing title; the story's notes say which video it is.
+    return `${c.user}${c.badge ? ` (${c.badge})` : ''} on ${p ? (plain ? `"${p.release?.title ?? p.title}"` : videoName(s, p)) : '"?"'}: "${c.text}"`;
+}
+
+const ORD = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
+/** Which number release this is on its outlet (1 for the first), or 0. */
+export function releaseNumber(s, p) {
+    if (!p?.release) return 0;
+    const same = Object.values(s.projects ?? {}).filter(x => x.release?.outlet === p.release.outlet).sort((a, b) => String(a.release.at).localeCompare(String(b.release.at)) || a.id.localeCompare(b.id));
+    return same.indexOf(p) + 1;
+}
+/**
+ * v0.78.1: a released video named so the story cannot mix it up with another: its listing title,
+ * the video it is, and which release it was ("Real first time amateurs" (the video "Our first
+ * time on camera", their first release)). A comment on it was read as being about a planned video.
+ */
+export function videoName(s, p) {
+    const listing = p.release?.title ?? p.title;
+    if (!p.release) return `"${listing}"`;
+    const n = releaseNumber(s, p);
+    const bits = [listing !== p.title ? `the video "${p.title}"` : '', n ? `their ${ORD[n - 1] ?? `#${n}`} release` : ''].filter(Boolean);
+    return `"${listing}"${bits.length ? ` (${bits.join(', ')})` : ''}`;
 }
 
 /** Narration for the message box: what opening the inbox shows. */
@@ -671,7 +692,7 @@ export function showLine(s, id) {
     const others = Object.values(s.characters).filter(c => !c.player && c.location && c.location === (player?.location ?? s.scene?.location)).map(c => c.name.split(' ')[0]);
     const to = others.length ? `show ${others.join(' and ')}` : 'read';
     const what = x.req ? `the ${REQUEST_KINDS[x.req.kind]} request from ${x.user} (${requestText(x).replace(/^[^:]*: [^,]*, /, '').replace(/; .*$/, '')}): "${x.text}"`
-        : x.project ? `the comment from ${commentLine(s, x).replace(/^[^ ]+ (\([^)]*\) )?on /, `${x.user} on `)}`
+        : x.project ? `the comment from ${commentLine(s, x, { plain: true }).replace(/^[^ ]+ (\([^)]*\) )?on /, `${x.user} on `)}`
         : x.kind === 'tip' ? `the ${usd(x.tipCents)} tip from ${x.user}: "${x.text}"` : `the message from ${x.user}: "${x.text}"`;
     return { line: `*I ${to} ${what}*`, op: { op: 'fans.focus', item: x.id, outlet: o.id } };
 }
@@ -681,7 +702,7 @@ export function commentSummary(s, o) {
     if (!o.fans) return '';
     const u = unread(o).comments;
     if (!u.length) return 'no new comments';
-    return `${u.length} new comment${u.length === 1 ? '' : 's'}, newest: ${u.slice(-3).reverse().map(c => commentLine(s, c)).join('; ')}`;
+    return `${u.length} new comment${u.length === 1 ? '' : 's'}, newest: ${u.slice(-3).reverse().map(c => commentLine(s, c, { plain: true })).join('; ')}`;
 }
 
 const FOCUS_HOURS = 3;
@@ -731,7 +752,7 @@ export function fanLines(s, recentText = '') {
                 .sort((a, b) => b.at.localeCompare(a.at)).slice(0, 10);
             if (waiting.length) {
                 lines.push(`- On ${o.name} now, still unanswered (these are the only comments and messages there are; read and answer from these, never make others up):`);
-                for (const x of waiting) lines.push(`  · ${x.project ? `comment on "${s.projects?.[x.project]?.release?.title ?? s.projects?.[x.project]?.title ?? ''}"` : 'message'} from ${x.user}${x.who ? ` (${x.who})` : ''}: "${x.text}"`);
+                for (const x of waiting) lines.push(`  · ${x.project ? `comment on ${s.projects?.[x.project] ? videoName(s, s.projects[x.project]) : '""'}` : 'message'} from ${x.user}${x.who ? ` (${x.who})` : ''}: "${x.text}"`);
             } else lines.push(`- On ${o.name} now: nothing left unanswered. Do not make up comments or messages.`);
         }
         const f = focused(s, o);
