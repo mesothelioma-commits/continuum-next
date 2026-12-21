@@ -15,6 +15,7 @@ import { fanStateLine } from './state/fans.js';
 import { charId, playerId } from './state/model.js';
 import { offerText } from './state/economy.js';
 import { shootTrackerLine } from './state/shoot.js';
+import { substanceGuide } from './state/substances.js';
 
 const OP_GUIDE = `Allowed operations (use names or ids exactly as listed in STATE):
 {"op":"clock.advance","minutes":N}                       in-story minutes that passed during these messages
@@ -28,6 +29,7 @@ const OP_GUIDE = `Allowed operations (use names or ids exactly as listed in STAT
 {"op":"item.move","item":"Item","wornBy":"Name"|"carriedBy":"Name"|"at":"Place"|"nowhere":true}
 {"op":"item.set","item":"Item","condition":"..."}  {"op":"item.remove","item":"Item"}   (consumed/destroyed)
 {"op":"meter.add","owner":"Name","meter":"meter","delta":N}
+{"op":"substance.use","who":"Name","form":"form","count":N}   someone drinks, smokes or takes one of the Substances in STATE (count defaults to 1)
 {"op":"money.tx","account":"Account","cents":-1250,"memo":"..."}   negative = spent
 {"op":"debt.set","debt":"Name","cents":N,"due":"YYYY-MM-DDTHH:MM"}
 {"op":"rel.add","from":"Name","to":"Name","key":"trust","delta":N}   {"op":"rel.set","from":"Name","to":"Name","summary":"..."}
@@ -146,7 +148,7 @@ const RULES = `Rules:
 - Productions: start/stop recording with project.record when a camera actually starts or stops. Release only with project.release when it is actually posted; it needs an agreed release agreement. When the story sets a price or a title, record it with project.set right away. When they plan what will happen on camera (roles, beats, the ending), keep it in the project's script, not as facts. Every new recording is a new project: if the project in STATE is already released, first project.add a new one (with its release agreement as deal) and use that id for cameras, recording, price, title and release; never change a released project to describe a new video. Turning on "the camera" means the camera already set up there (see Cameras). Never invent audience numbers or sales; record only figures the story states.
 - Scheduled events marked due that happen now get event.set "done"; if the characters let it pass, leave it.
 - Daily life: record a text only when one is actually sent or arrives in the messages (text.add), with the words the story gives (for a lock-screen preview, the preview), and text.read when someone reads theirs. When someone sends a message, text or email, or leaves a voicemail, and now waits for the answer, add await.add (who waits, from whom, about what; kind business for an office, shop or agency). The answer arriving as a text is just text.add: that closes the wait by itself. A purchase for delivery is order.add; it arrives by itself, so never add the delivered items yourself. habit.done only when the habit actually happens, not when it is planned.
-- Uses: count every drink, hit or puff that happens in the messages, including ones the player character narrates in their own message, unless it is already listed under ALREADY RECORDED (action buttons record their own).
+- Uses: count every drink, hit or puff that happens in the messages, including ones the player character narrates in their own message, unless it is already listed under ALREADY RECORDED (action buttons record their own). Anything listed under Substances is substance.use with its form (never meter.add on that meter): it comes on and wears off by itself.
 - Prefer existing names/ids from STATE. Only add characters, items and places that are new and named or clearly significant.
 - Marketing: name sites as the story names them (the known sites are listed in the prompt). Paid ads cost real money from their account: record ads.set/ad.run only when they actually decide and pay, never for ideas or plans.
 - Fans: messages, tips, requests and comments come from the simulation; never invent them or their amounts. Use the ids from the Fans line. When a character suggests the words of a reply, that is fans.draft (by: who suggested them); only when the story shows it sent ("send it" and it is sent, she types it and hits send) is it comment.set reply or message.reply, with the words actually sent (the draft's, unless they changed it) and by: who typed it. A reply that goes with accepting, declining or countering a request is the text and by of request.answer. Record request.answer only when they actually reply to the fan (not while discussing it), and request.deliver only when it is sent or the call has happened. When someone promises to make an accepted request at a particular time ("I'll record it tonight"), add an event.add for it at that time ("Record minty's good-luck message"), so it is not forgotten. Reading a notification preview is not opening the inbox.
@@ -293,7 +295,9 @@ function compactState(s, msgText = '', groups = null) {
     if (beliefs.length) lines.push('Beliefs: ' + beliefs.slice(-20).map(b => `${s.characters[b.who]?.name} ${b.outdated ? 'still thinks' : b.certainty}: ${b.text}${b.wrong ? ' (wrong)' : ''} [${b.id}]`).join(' | '));
     const habits = Object.values(s.habits ?? {});
     if (habits.length) lines.push('Habits: ' + habits.map(h => `${s.characters[h.who]?.name}: ${h.what} [${h.id}]`).join('; '));
-    const meters = Object.values(s.meterDefs);
+    const subGuide = substanceGuide(s);
+    if (subGuide) lines.push('Substances (forms, and how much each counts): ' + subGuide);
+    const meters = Object.values(s.meterDefs).filter(m => !m.substance);
     // v0.49: meters that share a range and description (a pack's skill meters) are listed once.
     if (meters.length) {
         const groups = new Map();
@@ -525,9 +529,11 @@ export function screen(ops, { timeAlreadySet = false, already = [], state = null
         for (const sub of def?.ops ?? []) if (/^meter\.(set|add)$/.test(sub.op) && sub.owner === '{{who}}' && who) covered.add(`${who}|${sub.meter}`);
     }
     const who = ref => { try { return state ? charId(state, ref) : String(ref).toLowerCase(); } catch { return String(ref).toLowerCase(); } };
-    const left = already.filter(a => a.op === 'meter.add').map(a => `${who(a.owner)}|${a.meter}|${Number(a.delta)}`);
+    // v0.72: a use a button already recorded is not counted twice either.
+    const useKey = a => `${who(a.who)}|use:${String(a.form ?? a.substance ?? '').toLowerCase()}|${Number(a.count ?? 1)}`;
+    const left = already.filter(a => a.op === 'meter.add' || a.op === 'substance.use').map(a => a.op === 'substance.use' ? useKey(a) : `${who(a.owner)}|${a.meter}|${Number(a.delta)}`);
     for (const o of ops) {
-        const k = o.op === 'meter.add' ? `${who(o.owner)}|${o.meter}|${Number(o.delta)}` : null;
+        const k = o.op === 'meter.add' ? `${who(o.owner)}|${o.meter}|${Number(o.delta)}` : o.op === 'substance.use' ? useKey(o) : null;
         if (!MODEL_OPS.has(o.op)) dropped.push({ op: o, reason: `"${o.op}" is not allowed from automatic tracking` });
         else if (timeAlreadySet && (o.op === 'clock.advance' || o.op === 'clock.set')) dropped.push({ op: o, reason: 'Time for this turn was already set by an action' });
         else if (k && left.includes(k)) { left.splice(left.indexOf(k), 1); }

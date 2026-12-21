@@ -32,6 +32,7 @@ import { playerId } from './state/model.js';
 import { galleryLines } from './state/gallery.js';
 import { encounterLines } from './state/encounters.js';
 import { activeShoot, shootLines } from './state/shoot.js';
+import { substanceLines, substanceReadings } from './state/substances.js';
 
 const money = c => `${c < 0 ? '-' : ''}$${(Math.abs(c) / 100).toLocaleString('en-US', { minimumFractionDigits: Math.abs(c) % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
 
@@ -54,12 +55,14 @@ function meterLine(s, owner) {
     const isPlayer = !!s.characters[owner]?.player;
     for (const def of Object.values(s.meterDefs)) {
         if (def.hidden || (def.private && isPlayer)) continue;
+        if (def.substance) continue; // read with tolerance below (v0.72)
         const v = vals[def.id];
         if (typeof v !== 'number') continue;
         const band = [...def.bands].reverse().find(b => v >= b.atLeast);
         if (band) out.push(band.text);
         else if (def.bands.length === 0) out.push(`${def.name} ${Math.round(v * 10) / 10}${def.unit ? ' ' + def.unit : ''}`);
     }
+    if (s.substances) out.push(...substanceReadings(s, owner));
     return out;
 }
 
@@ -267,6 +270,7 @@ export function sections(s, opts = {}) {
             `- ${o.name}${o.handle ? ` (${o.handle})` : ''} is EMPTY: nothing has been posted there. Until a video is actually posted on it, it has 0 views, 0 followers, 0 subscribers and 0 sales, and nobody can watch or buy anything; time passing or promotion elsewhere does not change that. Do not describe any activity on it.`), ...waitingDm]);
     }
     add(1, 'Someone here tonight', encounterLines(s));
+    add(1, 'Under the influence (where each one is; let it show in how they talk and move)', substanceLines(s, here.map(c => c.id), formatClock), { trim: 'end' });
     add(0, activeShoot(s) ? 'On set' : 'Shoots', shootLines(s, opts.recentText ?? null));
     add(0, 'Due now', events.filter(e => e.status === 'due').map(e => {
         const late = diffMinutes(e.at, now);

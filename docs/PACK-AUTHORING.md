@@ -168,6 +168,27 @@ Doing a job (`task.do`) records the result, practises the skill, and applies `co
 
 Every op and its fields: [OPS-REFERENCE.md](OPS-REFERENCE.md).
 
+## Substances
+
+`substance.define` describes something people drink, smoke or take. The engine does the rest: a use comes on over its form's `onsetMin`, the body clears it (`clearPerHour` at a steady rate, like alcohol, or `halfLifeMin`), and the level is kept in a meter of the same id, so rules such as `{ "meter": "alcohol", "atLeast": 5 }` and buttons keep working.
+
+```json
+{ "op": "substance.define", "id": "alcohol", "name": "Alcohol", "unit": "drinks", "max": 20, "clearPerHour": 1,
+  "bands": [{ "atLeast": 0.5, "text": "tipsy" }, { "atLeast": 5, "text": "drunk" }],
+  "forms": [{ "id": "beer", "name": "Beer", "amount": 1, "onsetMin": 20, "effects": { "bladder": 20 } }],
+  "after": [{ "peakAtLeast": 5, "hours": 8, "text": "hungover: headache, dry mouth" }],
+  "tolerance": { "perUse": 0.03, "max": 0.8, "fadeDays": 21, "text": "a seasoned drinker: it takes more to show" },
+  "mixes": [{ "with": "cannabis", "text": "crossfaded: dizzy, the room tilts" }] }
+```
+
+- **forms**: each way to take it, with how much it counts (`amount`, in the substance's unit), how long until it is fully on (`onsetMin`, 0 for at once) and side effects on other meters (`effects`, applied only where the meter exists).
+- **bands**: what a level feels like. Tolerance divides the level before the band is chosen: with tolerance 0.5, five drinks feel like 3.3.
+- **after**: once the level reaches zero, the strongest after-effect whose `peakAtLeast` the night's peak reached lasts `hours`.
+- **tolerance**: each use adds `perUse` × amount, up to `max`; it halves every `fadeDays` without use.
+- **mixes**: a line shown while both are on.
+- The tracker sends `substance.use` with `who` and `form` (and `count`). By hand, `substance.set` corrects a level or tolerance and `substance.profile` says how one person is on it ("gets giggly and affectionate"); campaigns set profiles too.
+
+
 ## Guidance for the AI
 
 - `extractionNotes` go to the **tracking** model. Say exactly which op to send for which event in the story, and what *not* to send. For example: "One of the listed workouts actually done is task.do with who (it already changes energy and soreness, wears the gear and counts the habit; send no meter.add, skill.practice or habit.done for it)." The tracker follows these literally.

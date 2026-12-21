@@ -1,0 +1,260 @@
+// Substances (v0.72): what people drink, smoke or take, and how it plays out over time.
+//
+// A pack or campaign defines each substance (substance.define): its forms (a beer, a joint, an
+// edible) with how much each counts and how long it takes to come on, how fast the body clears it,
+// its levels, its after-effects (a hangover, a comedown), how tolerance builds, and what it does
+// mixed with another. The tracker reports each use (substance.use). The engine works out each
+// person's level from there: a dose rises over its onset time, the body clears it as it goes, and
+// the level is kept in a meter of the same id so rules, buttons and the meter display all work.
+// Tolerance shifts which level a reading feels like; it builds with use and fades with breaks.
+
+import { addMinutes, diffMinutes } from '../clock.js';
+import { charId, fail, lookup } from './model.js';
+
+const STEP = 5; // minutes per simulation step
+const str = (v, what, max, optional = false) => {
+    if (v == null || v === '') { if (optional) return undefined; fail(`Missing ${what}`); }
+    if (typeof v !== 'string') fail(`${what} must be text`);
+    return v.trim().slice(0, max);
+};
+const num = (v, what, min = 0, max = 1e6) => {
+    const n = Number(v);
+    if (!Number.isFinite(n) || n < min || n > max) fail(`${what} must be a number from ${min} to ${max}`);
+    return n;
+};
+const ID = /^[a-z0-9][a-z0-9-]{0,47}$/;
+const r2 = v => Math.round(v * 100) / 100;
+
+function bands(list, what) {
+    if (list == null) return [];
+    if (!Array.isArray(list)) fail(`${what} must be a list`);
+    return list.slice(0, 12).map(b => ({ atLeast: num(b.atLeast, `${what} atLeast`, 0, 1e4), text: str(b.text, `${what} text`, 300) })).sort((a, b) => a.atLeast - b.atLeast);
+}
+
+
+/** Find a substance and form from { substance?, form? }: a form's id or name alone is enough. */
+export function resolveUse(s, op) {
+    const subs = s.substances ?? {};
+    if (op.substance != null) {
+        const sid = lookup(subs, op.substance) ?? fail(`Unknown substance "${op.substance}" (one of: ${Object.keys(subs).join(', ') || 'none'})`);
+        const sub = subs[sid];
+        if (op.form == null) return { sub, form: Object.values(sub.forms)[0] };
+        const fid = lookup(sub.forms, op.form) ?? fail(`${sub.name} has no form "${op.form}" (one of: ${Object.keys(sub.forms).join(', ')})`);
+        return { sub, form: sub.forms[fid] };
+    }
+    if (op.form == null) fail('Give substance or form');
+    for (const sub of Object.values(subs)) {
+        const fid = lookup(sub.forms, op.form);
+        if (fid) return { sub, form: sub.forms[fid] };
+    }
+    fail(`Unknown form "${op.form}" (forms: ${Object.values(subs).flatMap(x => Object.keys(x.forms)).join(', ') || 'none'})`);
+}
+
+const rec = (s, who, sid) => (((s.intake ??= {})[who] ??= {})[sid] ??= { pending: [], tol: 0, peak: 0 });
+
+
+function raise(s, who, sub, r, amount) {
+    const m = (s.meters[who] ??= {});
+    const v = Math.min(sub.max, (m[sub.id] ?? 0) + amount);
+    m[sub.id] = r2(v);
+    if (v > r.peak) r.peak = r2(v);
+    if (v > 0) delete r.after;
+}
+
+
+
+export const SUBSTANCE_OPS = {
+    /**
+     * { id, name, unit?, max?, describe?, clearPerHour? | halfLifeMin?, bands, forms: [{ id, name,
+     *   amount, onsetMin?, effects?: { meter: delta } }], after?: [{ peakAtLeast, hours, text }],
+     *   tolerance?: { perUse, max, fadeDays, text? }, mixes?: [{ with, text }] }
+     */
+    'substance.define'(s, op, ctx, { OPS }) {
+        if (ctx.src === 'model') fail('Substances are defined by a pack, the campaign or by hand');
+        const id = str(op.id, 'id', 48);
+        if (!ID.test(id)) fail('id: lowercase letters, digits and dashes');
+        const name = str(op.name, 'name', 60);
+        const max = op.max != null ? num(op.max, 'max', 1, 1e4) : 20;
+        if ((op.clearPerHour == null) === (op.halfLifeMin == null)) fail('Give either clearPerHour (cleared at a steady rate, like alcohol) or halfLifeMin (half gone every so often)');
+        const clearPerHour = op.clearPerHour != null ? num(op.clearPerHour, 'clearPerHour', 0.001, 1e4) : undefined;
+        const halfLifeMin = op.halfLifeMin != null ? num(op.halfLifeMin, 'halfLifeMin', 1, 1e5) : undefined;
+        if (!Array.isArray(op.forms) || !op.forms.length) fail('forms: at least one way to take it ({ id, name, amount })');
+        const forms = {};
+        for (const f of op.forms.slice(0, 20)) {
+            const fid = str(f.id, 'form id', 48);
+            if (!ID.test(fid)) fail(`form id "${fid}": lowercase letters, digits and dashes`);
+            const effects = {};
+            for (const [m, d] of Object.entries(f.effects ?? {})) effects[String(m).slice(0, 48)] = num(d, `${fid} effect on ${m}`, -1e4, 1e4);
+            forms[fid] = {
+                id: fid, name: str(f.name, 'form name', 60), amount: num(f.amount, `${fid} amount`, 0.01, 1e4),
+                onsetMin: f.onsetMin != null ? num(f.onsetMin, `${fid} onsetMin`, 0, 24 * 60) : 0,
+                ...(Object.keys(effects).length ? { effects } : {}),
+            };
+        }
+        const after = (op.after ?? []).slice(0, 6).map(a => ({ peakAtLeast: num(a.peakAtLeast, 'after-effect peakAtLeast', 0, 1e4), hours: num(a.hours, 'after-effect length in hours', 0.1, 24 * 7), text: str(a.text, 'after-effect text', 300) })).sort((a, b) => a.peakAtLeast - b.peakAtLeast);
+        const t = op.tolerance;
+        const tolerance = t ? { perUse: num(t.perUse, 'tolerance perUse', 0, 10), max: num(t.max ?? 1, 'tolerance max', 0, 10), fadeDays: num(t.fadeDays ?? 14, 'tolerance fadeDays', 0.5, 365), text: str(t.text, 'tolerance text', 200, true) ?? '' } : null;
+        const mixes = (op.mixes ?? []).slice(0, 10).map(m => ({ with: str(m.with, 'mix with', 48), text: str(m.text, 'mix text', 300) }));
+        const def = {
+            id, name, unit: str(op.unit, 'unit', 20, true) ?? '', max, describe: str(op.describe, 'describe', 300, true) ?? '',
+            ...(clearPerHour ? { clearPerHour } : { halfLifeMin }), bands: bands(op.bands, 'bands'), forms, after, tolerance, mixes,
+        };
+        // Validate all, then write: the level lives in a meter of the same id (no decay: clearing is ours).
+        OPS['meter.define'](s, { id, name, min: 0, max, unit: def.unit, describe: def.describe || `${name}; changed only through substance.use` }, { src: 'campaign' });
+        s.meterDefs[id].substance = true;
+        (s.substances ??= {})[id] = def;
+        return id;
+    },
+    /** { who, substance?, form?, count? } the story shows someone drink, smoke or take something. */
+    'substance.use'(s, op, ctx, { OPS }) {
+        const who = charId(s, op.who);
+        const { sub, form } = resolveUse(s, op);
+        const count = op.count != null ? num(op.count, 'count', 0.1, 50) : 1;
+        const effects = Object.entries(form.effects ?? {}).filter(([m]) => s.meterDefs[m]);
+        const r = rec(s, who, sub.id);
+        const amount = form.amount * count;
+        if (form.onsetMin > 0) r.pending.push({ amount, at: s.clock.now, onsetMin: form.onsetMin, done: 0, form: form.id });
+        else raise(s, who, sub, r, amount);
+        r.lastUse = s.clock.now;
+        if (sub.tolerance) r.tol = r2(Math.min(sub.tolerance.max, r.tol + sub.tolerance.perUse * amount));
+        for (const [m, d] of effects) OPS['meter.add'](s, { meter: m, owner: who, delta: d * count }, { src: 'campaign' });
+    },
+    /** { who, substance, level?, tolerance?, clear? } a correction by hand. */
+    'substance.set'(s, op, ctx) {
+        if (ctx.src === 'model') fail('Substance levels are corrected by hand');
+        const who = charId(s, op.who);
+        const sid = lookup(s.substances ?? {}, op.substance) ?? fail(`Unknown substance "${op.substance}"`);
+        const sub = s.substances[sid];
+        const level = op.level != null ? num(op.level, 'level', 0, sub.max) : null;
+        const tol = op.tolerance != null ? num(op.tolerance, 'tolerance', 0, sub.tolerance?.max ?? 10) : null;
+        const r = rec(s, who, sid);
+        if (op.clear) { r.pending = []; delete r.after; r.peak = 0; (s.meters[who] ??= {})[sid] = 0; }
+        if (level != null) { (s.meters[who] ??= {})[sid] = level; r.peak = level; }
+        if (tol != null) r.tol = tol;
+    },
+    /** { who, substance, text } how this person is on it (campaign or by hand). */
+    'substance.profile'(s, op, ctx) {
+        if (ctx.src === 'model') fail('How someone is on a substance is set by the campaign or by hand');
+        const who = charId(s, op.who);
+        const sid = lookup(s.substances ?? {}, op.substance) ?? fail(`Unknown substance "${op.substance}"`);
+        const t = str(op.text, 'text', 500, true);
+        const p = ((s.substanceProfiles ??= {})[who] ??= {});
+        if (t) p[sid] = t; else delete p[sid];
+    },
+};
+export const SUBSTANCE_MODEL_OPS = ['substance.use'];
+
+/** Time passes: doses come on, the body clears them, after-effects start and end, tolerance fades. */
+export function runSubstances(s, from, to) {
+    const subs = s.substances;
+    if (!subs) return;
+    const mins = diffMinutes(from, to);
+    if (mins <= 0) return;
+    // Everyone with a level (a meter.add by hand or from an older button counts too) or a record.
+    for (const sub of Object.values(subs)) for (const [who, m] of Object.entries(s.meters)) if ((m?.[sub.id] ?? 0) > 0 && s.characters[who]) rec(s, who, sub.id);
+    for (const [who, all] of Object.entries(s.intake ?? {})) {
+        for (const [sid, r] of Object.entries(all)) {
+            const sub = subs[sid];
+            if (!sub) continue;
+            const m = (s.meters[who] ??= {});
+            if ((m[sid] ?? 0) > r.peak) r.peak = r2(m[sid]);
+            let t = from;
+            for (let left = mins; left > 0;) {
+                const level = m[sid] ?? 0;
+                // Nothing in the body and nothing coming on: the rest of the span is quiet.
+                if (level <= 0 && !r.pending.length) break;
+                const step = Math.min(STEP, left);
+                const next = addMinutes(t, step);
+                for (const p of r.pending) {
+                    const frac = Math.min(1, Math.max(0, diffMinutes(p.at, next) / p.onsetMin));
+                    const add = p.amount * frac - p.done;
+                    if (add > 0) { raise(s, who, sub, r, add); p.done += add; }
+                }
+                r.pending = r.pending.filter(p => p.done < p.amount - 1e-9);
+                const cur = m[sid] ?? 0;
+                const cleared = sub.clearPerHour ? cur - sub.clearPerHour * step / 60 : cur * 0.5 ** (step / sub.halfLifeMin);
+                // Unrounded while stepping (rounding every 5 minutes would drift); rounded once below.
+                m[sid] = Math.max(0, cleared < 0.005 ? 0 : cleared);
+                if (m[sid] <= 0 && !r.pending.length && r.peak > 0) {
+                    const a = [...sub.after].reverse().find(x => r.peak >= x.peakAtLeast);
+                    if (a) r.after = { text: a.text, until: addMinutes(next, Math.round(a.hours * 60)), from: next };
+                    r.peak = 0;
+                }
+                t = next; left -= step;
+            }
+            if (typeof m[sid] === 'number') m[sid] = r2(m[sid]);
+            if (r.after && diffMinutes(r.after.until, to) >= 0) delete r.after;
+            if (r.tol && sub.tolerance) r.tol = r2(r.tol * 0.5 ** (mins / (sub.tolerance.fadeDays * 24 * 60)));
+        }
+    }
+}
+
+/** The level as it feels, after tolerance. */
+export function feltLevel(s, who, sid) {
+    const v = s.meters[who]?.[sid] ?? 0;
+    const tol = s.intake?.[who]?.[sid]?.tol ?? 0;
+    return v / (1 + tol);
+}
+
+export function bandOf(sub, felt) {
+    return [...sub.bands].reverse().find(b => felt >= b.atLeast) ?? null;
+}
+
+/** Short reading for the character line: "drunk" (or nothing when sober). */
+export function substanceReadings(s, who) {
+    const out = [];
+    for (const sub of Object.values(s.substances ?? {})) {
+        const b = bandOf(sub, feltLevel(s, who, sub.id));
+        if (b) out.push(b.text);
+        const after = s.intake?.[who]?.[sub.id]?.after;
+        if (after && !b) out.push(after.text);
+    }
+    return out;
+}
+
+/** The "Under the influence" block: what is coming on, mixes, after-effects, and how each person is on it. */
+export function substanceLines(s, people, fmtTime = t => t) {
+    const out = [];
+    const subs = s.substances ?? {};
+    for (const who of people) {
+        const c = s.characters[who];
+        const all = s.intake?.[who];
+        if (!c || !all) continue;
+        const name = c.name.split(' ')[0];
+        const active = [];
+        for (const [sid, r] of Object.entries(all)) {
+            const sub = subs[sid];
+            if (!sub) continue;
+            const v = s.meters[who]?.[sid] ?? 0;
+            const b = bandOf(sub, feltLevel(s, who, sid));
+            const coming = r.pending.reduce((a, p) => a + p.amount - p.done, 0);
+            const parts = [];
+            if (b) {
+                parts.push(`${b.text} (about ${Math.round(v * 10) / 10}${sub.unit ? ' ' + sub.unit : ''} of ${sub.name.toLowerCase()} in them)`);
+                active.push(sid);
+            }
+            if (coming > 0.05) {
+                const p = r.pending[0];
+                const ready = addMinutes(p.at, p.onsetMin);
+                parts.push(`more is still coming on (${sub.forms[p.form]?.name ?? sub.name} taken at ${fmtTime(p.at)}; fully on by about ${fmtTime(ready)}): ${b ? 'it will get stronger' : 'nothing yet, or barely'}`);
+            }
+            if (!b && r.after) parts.push(`${r.after.text} (until about ${fmtTime(r.after.until)})`);
+            if (b && sub.tolerance?.text && r.tol >= sub.tolerance.max / 2) parts.push(sub.tolerance.text);
+            const how = s.substanceProfiles?.[who]?.[sid];
+            if (how && (b || coming > 0.05)) parts.push(`how ${name} is on it: ${how}`);
+            if (parts.length) out.push(`- ${name}, ${sub.name.toLowerCase()}: ${parts.join('; ')}`);
+        }
+        const seen = new Set();
+        for (const sid of active) for (const mx of subs[sid].mixes) {
+            const other = lookup(subs, mx.with);
+            const key = [sid, other].sort().join('+');
+            if (other && active.includes(other) && !seen.has(key)) { seen.add(key); out.push(`- ${name}, ${subs[sid].name.toLowerCase()} with ${subs[other].name.toLowerCase()}: ${mx.text}`); }
+        }
+    }
+    return out;
+}
+
+/** For the tracker: the forms it can report, by substance. */
+export function substanceGuide(s) {
+    return Object.values(s.substances ?? {}).map(x => `${x.id} (${Object.values(x.forms).map(f => `${f.id}${f.amount !== 1 ? ` = ${f.amount}` : ''}`).join(', ')})`).join('; ');
+}
