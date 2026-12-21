@@ -131,3 +131,24 @@ test('the tracker is told the forms, and a use a button recorded is not counted 
     const { keep } = screen([{ op: 'substance.use', who: 'Sam Carter', form: 'pint' }, { op: 'substance.use', who: 'Robin Hale', form: 'pint' }], { already, state: s });
     assert.deepEqual(keep.filter(o => o.op === 'substance.use').map(o => o.who), ['Robin Hale']);
 });
+
+test('a campaign sets tolerance, last use and how someone is on it before a pack defines the substance (0.75.1)', () => {
+    const s = buildBase({
+        format: 'continuum-next/campaign@1', id: 'early', title: 'Early', version: '1.0.0',
+        start: { time: '2026-10-05T20:00:00', ops: [
+            { op: 'place.add', name: 'Harbor View', kind: 'room' },
+            { op: 'char.add', name: 'Robin Hale', location: 'Harbor View' },
+            { op: 'scene.set', location: 'Harbor View' },
+            { op: 'substance.set', who: 'Robin Hale', substance: 'herb', tolerance: 1, lastUse: 'now' },
+            { op: 'substance.profile', who: 'Robin Hale', substance: 'herb', text: 'goes quiet and smiley' },
+        ] },
+    });
+    assert.equal(s.intake['robin-hale'].herb.tol, 1);
+    assert.equal(s.intake['robin-hale'].herb.lastUse, '2026-10-05T20:00:00');
+    assert.match(applyOp(s, { op: 'substance.set', who: 'Robin Hale', substance: 'herb', level: 2 }, U).reason, /Unknown substance "herb"/);
+    applyOp(s, HERB, U);
+    applyOp(s, { op: 'substance.use', who: 'Robin Hale', form: 'puff', count: 4 }, M);
+    const p = renderPrompt(s, { budget: 20000, recentText: '' }).text;
+    assert.match(p, /Robin, herb: a little high/, 'tolerance 1 halves 2 hits');
+    assert.match(p, /how Robin is on it: goes quiet and smiley/);
+});

@@ -8,7 +8,7 @@
 // the level is kept in a meter of the same id so rules, buttons and the meter display all work.
 // Tolerance shifts which level a reading feels like; it builds with use and fades with breaks.
 
-import { addMinutes, diffMinutes } from '../clock.js';
+import { addMinutes, diffMinutes, isTime } from '../clock.js';
 import { charId, fail, lookup } from './model.js';
 
 const STEP = 5; // minutes per simulation step
@@ -49,6 +49,15 @@ export function resolveUse(s, op) {
         if (fid) return { sub, form: sub.forms[fid] };
     }
     fail(`Unknown form "${op.form}" (forms: ${Object.values(subs).flatMap(x => Object.keys(x.forms)).join(', ') || 'none'})`);
+}
+
+/** A substance by name or id; one not defined yet is accepted by id when `defined` is not required. */
+function substanceRef(s, ref, defined) {
+    const sid = lookup(s.substances ?? {}, ref);
+    if (sid) return sid;
+    const id = String(ref ?? '').trim().toLowerCase();
+    if (defined || !ID.test(id)) fail(`Unknown substance "${ref}" (one of: ${Object.keys(s.substances ?? {}).join(', ') || 'none yet'})`);
+    return id;
 }
 
 const rec = (s, who, sid) => (((s.intake ??= {})[who] ??= {})[sid] ??= { pending: [], tol: 0, peak: 0 });
@@ -190,15 +199,18 @@ export const SUBSTANCE_OPS = {
     'substance.set'(s, op, ctx) {
         if (ctx.src === 'model') fail('Substance levels are corrected by hand');
         const who = charId(s, op.who);
-        const sid = lookup(s.substances ?? {}, op.substance) ?? fail(`Unknown substance "${op.substance}"`);
-        const sub = s.substances[sid];
+        // v0.75.1: tolerance and last use may be set before a pack defines the substance (a campaign's
+        // start runs before the chat's switchable packs); they wait, unused, until it is defined.
+        const sid = substanceRef(s, op.substance, op.level != null || op.clear);
+        const sub = s.substances?.[sid];
         const level = op.level != null ? num(op.level, 'level', 0, sub.max) : null;
-        const tol = op.tolerance != null ? num(op.tolerance, 'tolerance', 0, sub.tolerance?.max ?? 10) : null;
+        const tol = op.tolerance != null ? num(op.tolerance, 'tolerance', 0, sub?.tolerance?.max ?? 10) : null;
+        const last = op.lastUse == null ? null : op.lastUse === 'now' ? s.clock.now : (isTime(op.lastUse) ? String(op.lastUse) : fail('lastUse is "now" or a time like 2026-10-05T20:00'));
         const r = rec(s, who, sid);
         if (op.clear) { r.pending = []; delete r.after; r.peak = 0; (s.meters[who] ??= {})[sid] = 0; }
         if (level != null) { (s.meters[who] ??= {})[sid] = level; r.peak = level; }
         if (tol != null) r.tol = tol;
-        if (op.lastUse != null) r.lastUse = String(op.lastUse);
+        if (last) r.lastUse = last;
     },
     /** { afterScale?, supply?, cravings? } how hard after-effects hit (0 none, 1 as defined, 2 double), and the optional parts. */
     'substance.config'(s, op, ctx) {
@@ -215,7 +227,7 @@ export const SUBSTANCE_OPS = {
     'substance.profile'(s, op, ctx) {
         if (ctx.src === 'model') fail('How someone is on a substance is set by the campaign or by hand');
         const who = charId(s, op.who);
-        const sid = lookup(s.substances ?? {}, op.substance) ?? fail(`Unknown substance "${op.substance}"`);
+        const sid = substanceRef(s, op.substance, false);
         const t = str(op.text, 'text', 500, true);
         const p = ((s.substanceProfiles ??= {})[who] ??= {});
         if (t) p[sid] = t; else delete p[sid];

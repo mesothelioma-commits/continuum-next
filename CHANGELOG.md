@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.75.1 (2026-12-20)
+- A campaign can set someone's tolerance, last use (`lastUse`: "now" or a time) and how they are on a substance before a switchable pack defines it: a campaign's start runs before the chat's packs. They wait, unused, until the substance is defined. A level still needs the substance.
+
 ## 0.75.0 (2026-12-20)
 - Supply: a substance can list what it comes in (a bottle holds 5 drinks, an eighth about 14 hits). `substance.stock` (tracker) adds one when someone buys or brings one home; each use draws from one the person carries or one where they are, and the item says how much is left, then "empty". A drink at a bar takes nothing from home. Only when `substance.config` has `supply: true`.
 - Cravings: a regular (tolerance at the substance's `dependentAt`) who goes without wants it, more the longer it goes, shown in *Under the influence* as a want, never an order. Only with `cravings: true`. `substance.set` can set when someone last had some.
