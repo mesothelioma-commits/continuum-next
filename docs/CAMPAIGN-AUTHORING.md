@@ -72,6 +72,7 @@ Chats set in the same world share what noticeably changes in it. Each chat write
 - **Ahead of you:** changes another story has already reached, later than this chat's clock, are shown to the tracker as settled. A tracked change to the same place or business before then goes to Review instead of being applied.
 - **Undo:** each chat is the only source of its own changes. Swipe, edit or delete the message and its change leaves the file at the next write (a few seconds later).
 - A branch or a chat continued from another does not apply its own changes twice.
+- *Share this chat with the world* (City tab, on by default): switched off, a chat writes nothing to the history, its earlier entries are taken out, and changes from other chats of its own campaign are left out (they are another timeline of the same story). Changes from other campaigns still arrive. Use it for old saves, test runs and alternate timelines.
 - The *City* tab shows the history, what is still ahead, and when the file was last read and written.
 
 | Op | Fields |

@@ -165,6 +165,16 @@ export function swipeHandOps(turns, msg) {
     return out;
 }
 
+/**
+ * v0.71.0: the shared-world entries a chat takes in. A chat that is not shared (an old save, a test
+ * run, another timeline) leaves out its own campaign's entries: those belong to that campaign's main
+ * story, not to this one. Other campaigns' entries still arrive.
+ */
+export function worldEntriesFor(entries, { shared = true, campaign = '' } = {}) {
+    if (!entries || shared || !campaign) return entries;
+    return entries.filter(e => e.campaign !== campaign);
+}
+
 /** Drop turns for messages that no longer exist anywhere (keeps metadata small). */
 export function prune(turns, keepKeys, maxOrphans = 400) {
     const orphans = Object.keys(turns).filter(k => !keepKeys.has(k));

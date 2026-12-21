@@ -97,7 +97,8 @@ export async function publishWorld() {
     if (publishing) return publishing;
     publishing = (async () => {
         try {
-            const mine = ownEntries(w);
+            // v0.71.0: a chat that is not shared writes nothing, and its earlier entries are taken out.
+            const mine = store.sharesWorld() ? ownEntries(w) : [];
             const { data } = await readFile(w.id);
             const theirs = data.entries.filter(e => e.chat !== chat);
             const before = data.entries.filter(e => e.chat === chat);

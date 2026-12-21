@@ -4,7 +4,7 @@
 
 import { emptyState } from './state/model.js';
 import { applyOp } from './state/ops.js';
-import { derive, messageKey, prune, clone, offStory, swipeHandOps } from './state/history.js';
+import { derive, messageKey, prune, clone, offStory, swipeHandOps, worldEntriesFor } from './state/history.js';
 import { runRules } from './rules.js';
 import { physicalPass } from './state/physical.js';
 import { knowledgePass } from './state/knowledge.js';
@@ -189,8 +189,8 @@ export function worldHistoryFor(id) {
 function derived(chat) {
     const m = meta();
     const wid = m.base?.campaign?.world?.id ?? null;
-    const world = wid && worldHistory.id === wid ? worldHistory.entries : null;
-    const sig = `${chatId()}|${version}|${world ? worldHistory.rev : '-'}|${newsArticles.rev}|${chat.map(messageKey).join(',')}`;
+    const world = wid && worldHistory.id === wid ? worldEntriesFor(worldHistory.entries, { shared: sharesWorld(), campaign: m.campaign?.title ?? '' }) : null;
+    const sig = `${chatId()}|${version}|${world ? worldHistory.rev : '-'}|${sharesWorld() ? 's' : 'p'}|${newsArticles.rev}|${chat.map(messageKey).join(',')}`;
     const hit = recent.find(r => r.sig === sig);
     if (hit) return hit.result;
     const t0 = Date.now();
@@ -600,6 +600,19 @@ export function chatStyle() {
     // The campaign's banned phrases apply unless this chat has its own list.
     if (!st.avoid.length && m?.campaign?.style?.avoid?.length) st.avoid = normalizeStyle(m.campaign.style).avoid;
     return st;
+}
+
+/** v0.71.0: whether this chat writes to its world's shared history (on unless switched off). */
+export function sharesWorld() {
+    return meta()?.shareWorld !== false;
+}
+
+export async function setShareWorld(on) {
+    const m = meta();
+    if (!m) return;
+    if (on) delete m.shareWorld; else m.shareWorld = false;
+    invalidate();
+    await save();
 }
 
 export async function setChatStyle(style) {

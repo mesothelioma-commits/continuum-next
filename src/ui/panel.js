@@ -685,6 +685,9 @@ function city(s) {
     return `
       ${newsBlock}
       ${lifeBlock}
+      <h4>This chat and ${esc(w.title)}</h4>
+      <label class="checkbox_label"><input type="checkbox" data-cn-share-world ${store.sharesWorld() ? 'checked' : ''}> Share this chat with the world</label>
+      <div class="cn-small">${store.sharesWorld() ? 'On: this chat writes its public changes to the shared history, and other stories see them.' : `Off: this chat writes nothing to the shared history, and changes from other chats of ${esc(s.campaign?.title ?? 'this campaign')} are left out. Changes from other campaigns still arrive.`} Turn it off for old saves, test runs and other timelines, so only your main chats shape the world.</div>
       <p class="cn-muted"><b>${esc(w.title)}</b> ${esc(w.version)} is shared by every chat set in it. Noticeable changes (a business opens or closes, a venue's hours change, a public happening) are written to one history file on the server, with the story time they happened. Other chats take them in when their own clock reaches that time. Swiping, editing or deleting the message takes the change back out.</p>
       <div class="cn-small">History file: user/files/continuum-world-${esc(w.id)}.json · ${st.count ?? 0} entries, ${st.mine ?? 0} from this chat · read ${esc(when(st.lastLoad))} · written ${esc(when(st.lastPublish))}</div>
       ${st.error ? `<div class="cn-warn">${esc(st.error)}</div>` : ''}
@@ -1128,6 +1131,13 @@ async function onChange(e) {
     if (so) return commit(so);
     if (authorChange(el)) return;
     if (await packsChange(el, { confirmBox, toast, refresh })) return;
+    if (el.matches('[data-cn-share-world]')) {
+        await store.setShareWorld(el.checked);
+        await publishWorld();
+        toast('success', el.checked ? 'This chat now shares its changes with the world' : 'This chat no longer shares with the world; its changes were taken out');
+        window.dispatchEvent(new Event('cn:changed'));
+        return refresh();
+    }
     if (el.matches('[data-cn-import]')) return importCampaign(el);
     if (el.matches('[data-cn-import-save]')) return importSave(el);
     if (el.matches('[data-cn-outlet]')) {
