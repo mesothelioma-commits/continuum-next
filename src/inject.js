@@ -15,7 +15,7 @@ import { answerMessage } from './attempts.js';
 import { renderPrompt } from './render.js';
 import { measureInjection } from './model.js';
 import { ctx, current, isActive, meta, settings, chatStyle, chatId } from './store.js';
-import { americanize, measure, renderStyle } from './style.js';
+import { americanize, measure, renderStyle, repeatedOpener } from './style.js';
 import { chaptersOutOfView, validChapters } from './chapters.js';
 
 export const PROMPT_KEY = 'continuum-next';
@@ -129,13 +129,14 @@ export function buildStyle(chatOverride = null) {
     const ownLength = /This reply: at least/.test(focus);
     if (ownLength) base = base.split('\n').filter(l => !/^(Length|Dialogue):/.test(l)).join('\n');
     const lastPlayer = [...chat].reverse().find(x => x.is_user && !offStory(x))?.mes ?? '';
-    const closing = closingNote({ style, playerName, playerMsg: lastPlayer, focus: ownLength, lengthCue: cues.find(c => c.kind === 'length'), now: state?.clock?.now ?? null });
+    const opener = repeatedOpener(chat.filter(x => !x.is_user && !x.is_system && !offStory(x)).map(x => x.mes));
+    const closing = closingNote({ style, playerName, playerMsg: lastPlayer, focus: ownLength, lengthCue: cues.find(c => c.kind === 'length'), now: state?.clock?.now ?? null, opener });
     const text = [scene, closing].filter(Boolean).join('\n\n');
     return { text, base, upper: base, scene, closing, style, rows, cues, stage: pk?.stage ?? null, packs: pk?.on ?? [] };
 }
 
 /** The last lines the model reads: answer the player's newest turn, at the length the style asks for. */
-export function closingNote({ style, playerName, playerMsg, focus = false, lengthCue = null, now = null }) {
+export function closingNote({ style, playerName, playerMsg, focus = false, lengthCue = null, now = null, opener = '' }) {
     const lines = [];
     const said = String(playerMsg ?? '').replace(/\s+/g, ' ').trim();
     if (said) {
@@ -146,6 +147,7 @@ export function closingNote({ style, playerName, playerMsg, focus = false, lengt
         lines.push(`Length: about ${style.min}–${style.max} words${style.pmin && style.pmax ? ` in ${style.pmin}–${style.pmax} paragraphs` : ''}. Develop the moment with action, setting, sensation and dialogue; do not match the length of earlier short replies.`);
     }
     if (lengthCue && !focus) lines.push(`Correction: ${lengthCue.text}`);
+    if (opener) lines.push(`The last replies all opened their speech with "${opener}": do not use "${opener}" this reply; start the talking another way.`);
     // v0.77.3: the time at the very end, where the model weighs it most (a reply guessed "half eight" at 7:30 PM).
     if (now) lines.push(`If anyone mentions the time, it is ${formatClock(now)} (say it the American way: "${spokenClock(now)}"). Never guess another.`);
     return lines.length ? `[Your turn]\n${lines.join('\n')}` : '';

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.79.1 (2026-12-21)
+- When a character's last three replies all open their speech with the same filler word ("Right."), the closing note tells the story model not to use it this reply. A reply copies the habits of the ones above it, so one tic had grown to 20 of 30 replies.
+- American English: "trainers" becomes "sneakers" and "car park" becomes "parking lot", in the history sent to the model and in the style check.
+
 ## 0.79.0 (2026-12-21)
 - Picture prompts for photos and videos taken in the story. In the dashboard's Media tab each photo and video has **Picture prompts**: a photo gets one moment, a video one for when the camera started rolling, each beat, each marked moment and its last moment. Each is rebuilt from the story as it stood at that message, with what that camera saw: who held it (or that it was set down), the framing (wide, medium, close, selfie, POV), a vertical phone or a horizontal set-down frame, visible clothing and skin, marks, the act and position, light and the room. The photo's title or the beat leads the prompt.
 - **Generate** renders it with SillyTavern's Image Generation without posting it in the chat; the pictures show as thumbnails on the photo or video (kept in the chat's settings, up to six per moment). **Copy prompt**, and for videos **Copy video prompt**: plain sentences about what moves over about five seconds and how the camera moves, for outside video tools.

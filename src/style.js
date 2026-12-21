@@ -112,6 +112,25 @@ export function measureOne(text) {
  * lines of its own to copy.
  */
 const HOURW = 'one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve';
+/**
+ * v0.79.1: the word a character opens every recent line of speech with ("Right." in 20 of 30
+ * replies). The model copies its own last replies, so a tic grows; naming it breaks the loop.
+ * `replies`: the newest character replies, oldest first. Returns the word, or ''.
+ */
+export function repeatedOpener(replies, n = 3) {
+    const last = replies.slice(-n);
+    if (last.length < n) return '';
+    const firsts = last.map(t => {
+        const q = String(t ?? '').match(/["“]\s*([A-Za-z']+)/);
+        return q ? q[1].toLowerCase() : '';
+    });
+    const w = firsts[0];
+    if (!w || firsts.some(x => x !== w)) return '';
+    // Names and pronouns start sentences naturally; only a filler word is a tic.
+    if (/^(i|you|we|he|she|they|it|the|a|an|this|that|what|is|are|do|did|can)$/.test(w)) return '';
+    return w[0].toUpperCase() + w.slice(1);
+}
+
 const AMERICAN = [
     [/\bblokes\b/gi, 'guys'], [/\bbloke\b/gi, 'guy'],
     [/\bcan(?:'|’)?t be arsed\b/gi, "can't be bothered"], [/\barsed\b/gi, 'bothered'], [/\barses\b/gi, 'asses'], [/\barse\b/gi, 'ass'],
@@ -122,6 +141,7 @@ const AMERICAN = [
     [/\binnit\b/gi, 'right'], [/\bwhilst\b/gi, 'while'], [/\bcuppa\b/gi, 'cup of coffee'], [/\bgutted\b/gi, 'crushed'],
     [/\bchuffed\b/gi, 'thrilled'], [/\bbollocks\b/gi, 'bullshit'], [/\bfortnight\b/gi, 'two weeks'], [/\bknickers\b/gi, 'panties'],
     [/\brubbish\b/gi, 'trash'], [/\bthe loo\b/gi, 'the bathroom'],
+    [/\btrainers\b/gi, 'sneakers'], [/\bcar parks\b/gi, 'parking lots'], [/\bcar park\b/gi, 'parking lot'],
     [/\b(the|our|my|your|her|his|a|their) flat\b(?! (?:on|against|out|of|to|tummy|stomach|belly|chest|back))/gi, (m, d) => `${d} apartment`],
     [/\bproper (one|scene|video|job|bed|shower|meal)\b/gi, (m, w) => `real ${w}`],
     [/\ball sorted\b/gi, 'all set'], [/\bget (it|this|that|them) sorted\b(?! out)/gi, (m, w) => `get ${w} sorted out`],
@@ -142,7 +162,7 @@ export function americanize(text) {
     return out;
 }
 
-const BRITISH = /\b((?:the|our|my|your|her|his|a|their) flat(?! (?:on|against|out|of|to|tummy|stomach|belly|chest|back))|mum|mate|bloody|reckon|cheers|proper (?:one|scene|video|job|bed|shower|meal)|fortnight|whilst|sorted|telly|quid|innit|knackered|loo|different to|losing the plot|mind you|queue|trousers|cuppa|rubbish|holiday|post office|uni|maths|pavement|fancy (?:a|it|that|some)|do you fancy|cheeky|arse|arsed|go on then|half (?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)|gutted|chuffed|skint|bollocks|you lot|ta|blokes?|knickers|(?:be|was|were|been|am|is|are) (?:sat|stood)|(?:i'd|we'd|i would) quite like)\b/gi;
+const BRITISH = /\b(trainers|car parks?|(?:the|our|my|your|her|his|a|their) flat(?! (?:on|against|out|of|to|tummy|stomach|belly|chest|back))|mum|mate|bloody|reckon|cheers|proper (?:one|scene|video|job|bed|shower|meal)|fortnight|whilst|sorted|telly|quid|innit|knackered|loo|different to|losing the plot|mind you|queue|trousers|cuppa|rubbish|holiday|post office|uni|maths|pavement|fancy (?:a|it|that|some)|do you fancy|cheeky|arse|arsed|go on then|half (?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)|gutted|chuffed|skint|bollocks|you lot|ta|blokes?|knickers|(?:be|was|were|been|am|is|are) (?:sat|stood)|(?:i'd|we'd|i would) quite like)\b/gi;
 
 const COMMON = new Set(['she looks at him', 'he looks at her', 'she looks at you', 'for a moment', 'one of them']);
 

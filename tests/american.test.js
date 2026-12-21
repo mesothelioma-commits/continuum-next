@@ -31,3 +31,18 @@ test('v0.77.4: americanHistory changes the copy for the model, never the saved m
     assert.equal(saved[1].mes, 'Shift your arse, bloke.');
     assert.equal(americanHistory([...saved], { voices: { a: { dialect: 'British' } } }), 0);
 });
+
+test('v0.79.1: trainers and car parks become sneakers and parking lots', async () => {
+    const { americanize } = await import('../src/style.js');
+    assert.equal(americanize('Her trainers are in the car park.'), 'Her sneakers are in the parking lot.');
+});
+
+test('v0.79.1: a word that opens the last three replies is named, a pronoun is not', async () => {
+    const { repeatedOpener } = await import('../src/style.js');
+    const { closingNote } = await import('../src/inject.js');
+    assert.equal(repeatedOpener(['*She grins.* "Right. Go."', '"Right, then."', 'She nods. "Right. Ten."']), 'Right');
+    assert.equal(repeatedOpener(['"Right. Go."', '"Okay."', '"Right."']), '');
+    assert.equal(repeatedOpener(['"I know."', '"I do."', '"I will."']), '');
+    assert.equal(repeatedOpener(['"Right."', '"Right."']), '');
+    assert.match(closingNote({ opener: 'Right' }), /do not use "Right" this reply/);
+});
