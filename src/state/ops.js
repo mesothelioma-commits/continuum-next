@@ -216,11 +216,20 @@ function placed(s, it, op) {
  * Someone whose last worn item comes off is known to be bare (not "unknown"); putting
  * anything on again ends that. People who never had clothing tracked stay unknown.
  */
+/** Is place `id` the place `outer` or inside it (a chair in the bedroom)? */
+function placeWithin(s, id, outer) {
+    const seen = new Set();
+    for (let p = id; p && s.places[p] && !seen.has(p); p = s.places[p].parent) { if (p === outer) return true; seen.add(p); }
+    return false;
+}
 function noteDress(s, before, after) {
     if (after?.type === 'worn' && s.bodies?.[after.ref]?.nude) delete s.bodies[after.ref].nude;
     if (before?.type !== 'worn' || (after?.type === 'worn' && after.ref === before.ref)) return;
     const who = before.ref;
     if (!s.characters[who]) return;
+    // v0.84.2: a worn thing put away in another room (yesterday's towel to the laundry) says
+    // nothing about what they have on now: unknown, not naked.
+    if (after?.type === 'place' && s.characters[who].location && after.ref !== s.characters[who].location && !placeWithin(s, after.ref, s.characters[who].location)) return;
     if (!Object.values(s.items).some(i => i.holder?.type === 'worn' && i.holder.ref === who && coverage(i).zones.length)) Object.assign(((s.bodies ??= {})[who] ??= {}), { nude: true, nudeAt: s.clock.now });
 }
 

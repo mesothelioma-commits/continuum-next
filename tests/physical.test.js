@@ -253,3 +253,30 @@ test('sex is starting: the explicit note comes with the foreplay, not a reply la
     ok(s, { op: 'contact.set', a: 'Sam', b: 'Robin', kind: 'oral' });
     assert.match(note(), /Sex is happening\. Direct anatomical words/);
 });
+
+test('v0.84.2: nothing on is said plainly; a worn thing put away in another room means unknown, not naked', () => {
+    const s = base();
+    const line = () => renderPrompt(s, { budget: 24000 }).text.split('\n').find(l => l.startsWith('- Robin Hale'));
+    assert.match(line(), /wearing: Navy chiffon robe/);
+    // Undressing in the room: known naked.
+    for (const n of ['Navy chiffon robe', 'Midnight-blue lace bra', 'Midnight-blue lace briefs']) ok(s, { op: 'item.move', item: n, at: 'Living room' });
+    assert.equal(s.bodies['robin-hale'].nude, true);
+    assert.match(line(), /wearing: nothing \(naked\)/);
+    // Dressing again ends it.
+    ok(s, { op: 'item.move', item: 'Midnight-blue lace briefs', wornBy: 'Robin' });
+    assert.ok(!s.bodies['robin-hale'].nude);
+    assert.doesNotMatch(line(), /naked/);
+    // Her briefs taken off to another room later (the laundry) say nothing about what she has on.
+    ok(s, { op: 'item.move', item: 'Midnight-blue lace briefs', at: 'Kitchen' });
+    assert.ok(!s.bodies['robin-hale'].nude);
+    assert.match(line(), /wearing: \(nothing recorded\)/);
+});
+
+test('v0.84.2: a look that says naked counts as nothing on', () => {
+    const s = base();
+    for (const n of ['Navy chiffon robe', 'Midnight-blue lace bra', 'Midnight-blue lace briefs']) ok(s, { op: 'item.move', item: n, at: 'Kitchen' });
+    const line = () => renderPrompt(s, { budget: 24000 }).text.split('\n').find(l => l.startsWith('- Robin Hale'));
+    assert.match(line(), /wearing: \(nothing recorded\)/);
+    ok(s, { op: 'char.set', char: 'Robin', appearance: 'naked, hair down' }, 'user');
+    assert.match(line(), /wearing: nothing \(naked\)/);
+});

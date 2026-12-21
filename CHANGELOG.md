@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.84.2 (2026-12-21)
+- Someone known to have nothing on is shown as "wearing: nothing (naked)" instead of "(nothing recorded)", which the model could read as unknown: a reply had invented knickers under a dropped robe and the tracker kept them as a fact. A look that says naked counts too.
+- A worn thing put away in another room (yesterday's towel taken to the laundry) no longer marks its wearer naked: what they have on is unknown until the story says. Taking it off where they are still does.
+
 ## 0.84.1 (2026-12-21)
 - A time skip of an hour or more now counts the routine of someone away from the player's character when its hours pass inside the skip (she left for work at 9:30 and the story skipped to 6:15 PM: her workday counts). Someone who stays with the player is the scene, and the story says what they did. Before, only skips of 12 hours or more counted, so a librarian who went to work all Saturday was told she had "skipped work".
 

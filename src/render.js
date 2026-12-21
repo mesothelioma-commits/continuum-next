@@ -13,7 +13,7 @@ import { KIND_TEXT } from './state/platforms.js';
 import { tubeLines } from './state/tube.js';
 import { liveLines } from './state/live.js';
 import { cyclePhase, marksOn } from './state/body.js';
-import { physicalLines } from './state/physical.js';
+import { exposure, physicalLines } from './state/physical.js';
 import { arrivedTexts, habitCount, habitNow, habitWhen, openAwaits, openStatus, partyName } from './state/life.js';
 import { beliefLines } from './state/knowledge.js';
 import { bondLines } from './state/bonds.js';
@@ -216,7 +216,8 @@ export function sections(s, opts = {}) {
             })(),
             c.mood && `mood: ${c.mood}`,
             c.appearance && (!c.appearanceAt || diffMinutes(c.appearanceAt, now) <= 120) && `looks: ${c.appearance}`,
-            worn.length ? `wearing: ${worn.join(', ')}` : 'wearing: (nothing recorded)',
+            // v0.84.2: known to have nothing on is said plainly, so a stray fact about underwear can't win.
+            worn.length ? `wearing: ${worn.join(', ')}` : exposure(s, c.id) ? 'wearing: nothing (naked)' : 'wearing: (nothing recorded)',
             carried.length && `holding/carrying: ${carried.join(', ')}`,
             ...meterLine(s, c.id),
             ...Object.values(s.cycles ?? {}).filter(cy => cy.owner === c.id && !(cy.private && c.player)).map(cy => cyclePhase(s, cy)?.phase?.text).filter(Boolean),
