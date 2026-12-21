@@ -18,3 +18,9 @@ test('v0.77.1: the tracker is told a shared shower is one for each person', asyn
     const src = (await import('node:fs')).readFileSync(new URL('../src/extract.js', import.meta.url), 'utf8');
     assert.match(src, /Shared happenings: when several people do it together \(showering or bathing together/);
 });
+
+test('v0.77.2: video-plan details go in the plan, and moods are feelings', async () => {
+    const src = (await import('node:fs')).readFileSync(new URL('../src/extract.js', import.meta.url), 'utf8');
+    assert.match(src, /- Video plans: how a planned video will go[^\n]*Never fact\.add, memory\.add or thread\.add for those details\./);
+    assert.match(src, /- Moods are feelings \(giggly, cozy/);
+});

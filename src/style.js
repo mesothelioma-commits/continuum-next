@@ -105,7 +105,8 @@ export function measureOne(text) {
 }
 
 // Common British words and phrasing, for stories set in the US (style text says American).
-const BRITISH = /\b(flat|mum|mate|brilliant|bloody|reckon|cheers|proper|fortnight|whilst|sorted|telly|quid|innit|knackered|loo|different to|losing the plot|mind you|queue|trousers|cuppa|rubbish|bin|garden|holiday|post office|uni|maths|pavement|lift|fancy|cheeky|lovely|ta)\b/gi;
+// v0.77.2: fewer false alarms ("palms flat", "Miss Fancy"), and the ones that slipped into a US story.
+const BRITISH = /\b((?:the|our|my|your|her|his|a|their) flat(?! (?:on|against|out|of|to|tummy|stomach|belly|chest|back))|mum|mate|bloody|reckon|cheers|proper (?:one|scene|video|job|bed|shower|meal)|fortnight|whilst|sorted|telly|quid|innit|knackered|loo|different to|losing the plot|mind you|queue|trousers|cuppa|rubbish|holiday|post office|uni|maths|pavement|fancy (?:a|it|that|some)|do you fancy|cheeky|arse|arsed|go on then|half (?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)|gutted|chuffed|skint|bollocks|you lot|ta)\b/gi;
 
 const COMMON = new Set(['she looks at him', 'he looks at her', 'she looks at you', 'for a moment', 'one of them']);
 

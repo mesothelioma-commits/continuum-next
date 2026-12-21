@@ -62,7 +62,7 @@ test('spoken tics, returning gestures and British drift in an American story are
     const cues = measure([1, 2, 3, 4, 5].map(reply), st).cues.map(c => c.text).join('\n');
     assert.match(cues, /stop opening lines with "Right\."/);
     assert.match(cues, /"she tips her head…"/);
-    assert.match(cues, /Keep American English: .*"flat"/);
+    assert.match(cues, /Keep American English: .*"the flat"/);
     const fine = measure([1, 2, 3, 4, 5].map(i => `"Okay, number ${i} is done!" *She laughs.*`), st).cues.map(c => c.kind);
     assert.ok(!fine.includes('dialect'));
 });
@@ -83,4 +83,15 @@ test('the reply style rules out "not X, it\'s Y" contrasts and "not nothing" (0.
     const t = renderStyle({ ...defaultStyle('Balanced'), enabled: true }, { playerName: 'Sam' });
     assert.match(t, /Say what something is, plainly/);
     assert.match(t, /never "not nothing"/);
+});
+
+test('v0.77.2: British drift is caught without false alarms, and American voices are told how to say it', async () => {
+    const { measure } = await import('../src/style.js');
+    const style = { enabled: true, window: 6, watchRepetition: false };
+    const say = t => measure(Array.from({ length: 4 }, (_, i) => `${t} ${i}`), style, { american: true }).cues.map(c => c.text).join('\n');
+    assert.doesNotMatch(say('*Palms flat on the bed.* "Miss Fancy, it is brilliant."'), /Keep American English/);
+    assert.match(say('"It\'s only half seven. Go on then, watch the telly, you lazy arse."'), /Keep American English: .*"half seven".*"go on then"|Keep American English: .*"go on then"/);
+    const { voiceLines } = await import('../src/state/voice.js');
+    const s = { scene: {}, characters: { sam: { id: 'sam', name: 'Sam Carter' } }, voices: { sam: { dialect: 'ordinary American English', manner: 'Warm.' } } };
+    assert.match(voiceLines(s)[0], /American speech only: TV, ass, mom/);
 });

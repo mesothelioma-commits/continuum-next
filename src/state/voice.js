@@ -45,6 +45,8 @@ export function voiceLines(s, { max = 3 } = {}) {
             v.never?.length && `Never: ${v.never.join('; ')}`,
             v.examples?.length && `Example lines (the voice, not events): ${v.examples.map(x => `"${x}"`).join(' ')}`,
         ].filter(Boolean);
+        // v0.77.2: American characters drifted into British words ("telly", "arse", "half seven").
+        if (/american|\bu\.?s\.?\b/i.test(v.dialect ?? '')) parts.push('American speech only: TV, ass, mom, apartment, "seven-thirty"; never telly, arse, mum, flat, "half seven", "go on then", "sorted", "a proper one", reckon, knackered, cheeky or "fancy" for want.');
         return `- ${first}${v.dialect ? ` (${v.dialect})` : ''}: ${parts.join(' ')}`;
     });
 }
