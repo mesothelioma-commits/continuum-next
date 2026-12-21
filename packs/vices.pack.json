@@ -2,7 +2,7 @@
   "format": "continuum-next/pack@1",
   "id": "vices",
   "title": "Vices",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "kind": "switchable",
   "adult": false,
   "describe": "Drinking, smoking and party drugs, tracked over time: each takes its real time to come on and wear off, a big night brings a hangover or comedown, regular use builds tolerance, and mixing two has its own effect. Pick which ones are in play; each brings its own buttons.",
@@ -54,6 +54,22 @@
       "default": false,
       "group": "In play",
       "describe": "Mushrooms and LSD: long, deep trips and a tender afterglow."
+    },
+    {
+      "id": "supply",
+      "label": "Supply and cost",
+      "kind": "toggle",
+      "default": false,
+      "group": "Extras",
+      "describe": "Bottles, eighths and packs run out as they are used, and buying more costs money at typical prices. A drink at a bar takes nothing from home."
+    },
+    {
+      "id": "cravings",
+      "label": "Cravings and dependence",
+      "kind": "toggle",
+      "default": false,
+      "group": "Extras",
+      "describe": "A regular (tolerance built up) who goes without wants it, more the longer it goes: a want, never an order."
     },
     {
       "id": "hangovers",
@@ -183,6 +199,47 @@
         "fadeDays": 21,
         "text": "a practiced drinker: it shows less than the count says"
       },
+      "stashes": [
+        {
+          "id": "wine-bottle",
+          "name": "Bottle of wine",
+          "holds": 5,
+          "forms": [
+            "wine"
+          ],
+          "cents": 1800
+        },
+        {
+          "id": "six-pack",
+          "name": "Six-pack of beer",
+          "holds": 6,
+          "forms": [
+            "beer"
+          ],
+          "cents": 1400
+        },
+        {
+          "id": "liquor-bottle",
+          "name": "Bottle of liquor",
+          "holds": 17,
+          "forms": [
+            "shot",
+            "cocktail"
+          ],
+          "cents": 3200
+        }
+      ],
+      "dependentAt": 0.5,
+      "cravings": [
+        {
+          "afterHours": 20,
+          "text": "wants a drink"
+        },
+        {
+          "afterHours": 48,
+          "text": "shaky and short-tempered without a drink"
+        }
+      ],
       "mixes": [
         {
           "with": "cannabis",
@@ -269,6 +326,47 @@
         "fadeDays": 14,
         "text": "a daily smoker: it takes a lot more to get them really high"
       },
+      "stashes": [
+        {
+          "id": "eighth",
+          "name": "Eighth of weed",
+          "holds": 14,
+          "forms": [
+            "bong",
+            "joint"
+          ],
+          "cents": 3500
+        },
+        {
+          "id": "vape-cart",
+          "name": "Weed vape cartridge",
+          "holds": 20,
+          "forms": [
+            "vape"
+          ],
+          "cents": 4000
+        },
+        {
+          "id": "gummies",
+          "name": "Pack of edibles",
+          "holds": 30,
+          "forms": [
+            "edible"
+          ],
+          "cents": 2500
+        }
+      ],
+      "dependentAt": 0.8,
+      "cravings": [
+        {
+          "afterHours": 12,
+          "text": "wants to smoke"
+        },
+        {
+          "afterHours": 36,
+          "text": "irritable, restless and sleeping badly without weed"
+        }
+      ],
       "mixes": [
         {
           "with": "mushrooms",
@@ -358,7 +456,39 @@
         "max": 1,
         "fadeDays": 7,
         "text": "a heavy coffee drinker: it barely touches them"
-      }
+      },
+      "stashes": [
+        {
+          "id": "coffee-bag",
+          "name": "Bag of coffee",
+          "holds": 40,
+          "forms": [
+            "coffee",
+            "espresso"
+          ],
+          "cents": 1600
+        },
+        {
+          "id": "energy-pack",
+          "name": "Four-pack of energy drinks",
+          "holds": 6,
+          "forms": [
+            "energy-drink"
+          ],
+          "cents": 1000
+        }
+      ],
+      "dependentAt": 0.5,
+      "cravings": [
+        {
+          "afterHours": 14,
+          "text": "needs coffee: headachy and slow"
+        },
+        {
+          "afterHours": 30,
+          "text": "caffeine withdrawal: pounding head, foggy"
+        }
+      ]
     },
     {
       "op": "substance.define",
@@ -406,7 +536,47 @@
         "max": 2,
         "fadeDays": 10,
         "text": "a regular smoker: no buzz anymore, just relief"
-      }
+      },
+      "stashes": [
+        {
+          "id": "cigarettes",
+          "name": "Pack of cigarettes",
+          "holds": 20,
+          "forms": [
+            "cigarette"
+          ],
+          "cents": 1200
+        },
+        {
+          "id": "nic-vape-pen",
+          "name": "Nicotine vape",
+          "holds": 40,
+          "forms": [
+            "nic-vape"
+          ],
+          "cents": 2000
+        },
+        {
+          "id": "cigar-box",
+          "name": "Box of cigars",
+          "holds": 10,
+          "forms": [
+            "cigar"
+          ],
+          "cents": 4000
+        }
+      ],
+      "dependentAt": 0.6,
+      "cravings": [
+        {
+          "afterHours": 2,
+          "text": "wants a cigarette"
+        },
+        {
+          "afterHours": 8,
+          "text": "craving one hard: irritable, fidgety, distracted"
+        }
+      ]
     },
     {
       "op": "substance.define",
@@ -471,6 +641,18 @@
         "fadeDays": 30,
         "text": "used too often lately: the magic is fading"
       },
+      "stashes": [
+        {
+          "id": "pills",
+          "name": "Baggie of pills",
+          "holds": 2,
+          "forms": [
+            "pill",
+            "half-pill"
+          ],
+          "cents": 4000
+        }
+      ],
       "mixes": [
         {
           "with": "cocaine",
@@ -534,7 +716,26 @@
         "max": 1,
         "fadeDays": 7,
         "text": "used to it: it takes more lines to get there"
-      }
+      },
+      "stashes": [
+        {
+          "id": "coke-gram",
+          "name": "Gram of coke",
+          "holds": 10,
+          "forms": [
+            "line",
+            "bump"
+          ],
+          "cents": 8000
+        }
+      ],
+      "dependentAt": 0.6,
+      "cravings": [
+        {
+          "afterHours": 24,
+          "text": "keeps thinking about another line"
+        }
+      ]
     },
     {
       "op": "substance.define",
@@ -592,6 +793,18 @@
         "fadeDays": 5,
         "text": "tripped recently: it hits softer"
       },
+      "stashes": [
+        {
+          "id": "mushroom-eighth",
+          "name": "Eighth of mushrooms",
+          "holds": 3.5,
+          "forms": [
+            "mushrooms",
+            "mushroom-tea"
+          ],
+          "cents": 3000
+        }
+      ],
       "mixes": [
         {
           "with": "lsd",
@@ -650,7 +863,19 @@
         "max": 3,
         "fadeDays": 5,
         "text": "tripped recently: it hits softer"
-      }
+      },
+      "stashes": [
+        {
+          "id": "tabs",
+          "name": "Strip of tabs",
+          "holds": 5,
+          "forms": [
+            "tab",
+            "half-tab"
+          ],
+          "cents": 5000
+        }
+      ]
     },
     {
       "op": "substance.config",
@@ -679,6 +904,170 @@
         "hangovers": "brutal"
       },
       "afterScale": 2
+    },
+    {
+      "op": "substance.config",
+      "if": {
+        "supply": true
+      },
+      "supply": true
+    },
+    {
+      "op": "substance.config",
+      "if": {
+        "cravings": true
+      },
+      "cravings": true
+    },
+    {
+      "op": "price.set",
+      "if": {
+        "supply": true,
+        "alcohol": true
+      },
+      "item": "Bottle of wine",
+      "cents": 1800,
+      "per": "each"
+    },
+    {
+      "op": "price.set",
+      "if": {
+        "supply": true,
+        "alcohol": true
+      },
+      "item": "Six-pack of beer",
+      "cents": 1400,
+      "per": "each"
+    },
+    {
+      "op": "price.set",
+      "if": {
+        "supply": true,
+        "alcohol": true
+      },
+      "item": "Bottle of liquor",
+      "cents": 3200,
+      "per": "each"
+    },
+    {
+      "op": "price.set",
+      "if": {
+        "supply": true,
+        "cannabis": true
+      },
+      "item": "Eighth of weed",
+      "cents": 3500,
+      "per": "each"
+    },
+    {
+      "op": "price.set",
+      "if": {
+        "supply": true,
+        "cannabis": true
+      },
+      "item": "Weed vape cartridge",
+      "cents": 4000,
+      "per": "each"
+    },
+    {
+      "op": "price.set",
+      "if": {
+        "supply": true,
+        "cannabis": true
+      },
+      "item": "Pack of edibles",
+      "cents": 2500,
+      "per": "each"
+    },
+    {
+      "op": "price.set",
+      "if": {
+        "supply": true,
+        "caffeine": true
+      },
+      "item": "Bag of coffee",
+      "cents": 1600,
+      "per": "each"
+    },
+    {
+      "op": "price.set",
+      "if": {
+        "supply": true,
+        "caffeine": true
+      },
+      "item": "Four-pack of energy drinks",
+      "cents": 1000,
+      "per": "each"
+    },
+    {
+      "op": "price.set",
+      "if": {
+        "supply": true,
+        "nicotine": true
+      },
+      "item": "Pack of cigarettes",
+      "cents": 1200,
+      "per": "each"
+    },
+    {
+      "op": "price.set",
+      "if": {
+        "supply": true,
+        "nicotine": true
+      },
+      "item": "Nicotine vape",
+      "cents": 2000,
+      "per": "each"
+    },
+    {
+      "op": "price.set",
+      "if": {
+        "supply": true,
+        "nicotine": true
+      },
+      "item": "Box of cigars",
+      "cents": 4000,
+      "per": "each"
+    },
+    {
+      "op": "price.set",
+      "if": {
+        "supply": true,
+        "party": true
+      },
+      "item": "Baggie of pills",
+      "cents": 4000,
+      "per": "each"
+    },
+    {
+      "op": "price.set",
+      "if": {
+        "supply": true,
+        "party": true
+      },
+      "item": "Gram of coke",
+      "cents": 8000,
+      "per": "each"
+    },
+    {
+      "op": "price.set",
+      "if": {
+        "supply": true,
+        "psychedelics": true
+      },
+      "item": "Eighth of mushrooms",
+      "cents": 3000,
+      "per": "each"
+    },
+    {
+      "op": "price.set",
+      "if": {
+        "supply": true,
+        "psychedelics": true
+      },
+      "item": "Strip of tabs",
+      "cents": 5000,
+      "per": "each"
     }
   ],
   "actions": [

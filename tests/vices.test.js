@@ -115,3 +115,42 @@ test('a pill comes on in under an hour and leaves a comedown the next day', () =
     wait(s, 16 * 60);
     assert.match(prompt(s), /the comedown: low, drained/);
 });
+
+test('supply: a bottle at home runs out glass by glass; a bar drink takes nothing; stocking needs the option (1.1.0)', () => {
+    const off = story().s;
+    assert.match(applyOp(off, { op: 'substance.stock', stash: 'wine-bottle', at: 'Harbor View' }, M).reason, /Supply is not tracked/);
+    const { s } = story({ supply: true });
+    assert.equal(s.prices['bottle of wine'].cents, 1800);
+    assert.ok(applyOp(s, { op: 'substance.stock', stash: 'wine-bottle', at: 'Harbor View' }, M).ok);
+    use(s, 'Robin Hale', 'wine', 2);
+    use(s, 'Sam Carter', 'wine');
+    assert.match(prompt(s), /Bottle of wine \(about 2 drinks left\)/);
+    use(s, 'Sam Carter', 'wine', 3);
+    const bottle = Object.values(s.items).find(i => i.stash);
+    assert.equal(bottle.stash.left, 0);
+    assert.equal(bottle.condition, 'empty');
+    use(s, 'Sam Carter', 'shot'); // no liquor here: it came from somewhere else
+    assert.ok(applyOp(s, { op: 'substance.stock', stash: 'Eighth of weed', who: 'Sam Carter' }, M).ok);
+    use(s, 'Robin Hale', 'bong', 2); // Sam is here with it
+    assert.equal(Object.values(s.items).find(i => i.stash?.id === 'eighth').stash.left, 12);
+});
+
+test('cravings: a regular who goes without wants it, more the longer it goes; never a newcomer, never with the option off (1.1.0)', () => {
+    const run = opts => {
+        const { s } = story({ nicotine: true, ...opts });
+        for (let d = 0; d < 3; d++) for (let h = 0; h < 8; h++) { use(s, 'Robin Hale', 'cigarette'); wait(s, 60); }
+        use(s, 'Sam Carter', 'cigarette');
+        wait(s, 3 * 60);
+        return s;
+    };
+    const s = run({ cravings: true });
+    let p = prompt(s);
+    assert.match(p, /Robin, nicotine: wants a cigarette \(last had some 4 hours ago; a want, not an order/);
+    assert.doesNotMatch(p, /Sam, nicotine/);
+    wait(s, 6 * 60);
+    assert.match(prompt(s), /craving one hard: irritable/);
+    use(s, 'Robin Hale', 'cigarette');
+    wait(s, 30);
+    assert.doesNotMatch(prompt(s), /craving|wants a cigarette/);
+    assert.doesNotMatch(prompt(run({ cravings: false })), /wants a cigarette/);
+});

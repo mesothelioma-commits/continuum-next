@@ -1,6 +1,6 @@
 # Operation reference
 
-Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.74.0). Do not edit by hand: change the code or its doc comments and regenerate.
+Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.75.0). Do not edit by hand: change the code or its doc comments and regenerate.
 
 Every change to the story state is an **op**: a JSON object with an `"op"` name and fields. Campaigns, packs, buttons, hand edits and the AI tracker all send ops, and `applyOp` in `src/state/ops.js` validates each one before it changes anything. See [ARCHITECTURE.md](ARCHITECTURE.md) for how ops flow, and [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) for worked examples of most of them.
 
@@ -9,7 +9,7 @@ Columns:
 - **AI may send**: whether the tracking model may propose it. Ops marked "no" are for campaigns, packs, buttons and hand edits only; the tracker's proposals of them are refused.
 - **Guide**: whether [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) has an example.
 
-189 ops in 28 modules; 134 may be sent by the AI tracker.
+190 ops in 28 modules; 135 may be sent by the AI tracker.
 
 ## `src/state/ops.js`
 
@@ -280,9 +280,10 @@ Columns:
 
 | Op | Fields | AI may send | Guide | What it does |
 |---|---|---|---|---|
-| `substance.define` | `id`, `name`, `max`, `clearPerHour`, `halfLifeMin`, `forms`, `after`, `tolerance`, `mixes`, `unit`, `describe`, `bands` | no | — | { id, name, unit?, max?, describe?, clearPerHour? \| halfLifeMin?, bands, forms: [{ id, name, amount, onsetMin?, effects?: { meter: delta } }], after?: [{ peakAtLeast, hours, text }], tolerance?: { perUse, max, fadeDays, text? }, mixes?: [{ with, text }] } |
+| `substance.define` | `id`, `name`, `max`, `clearPerHour`, `halfLifeMin`, `forms`, `after`, `tolerance`, `mixes`, `stashes`, `cravings`, `dependentAt`, `unit`, `describe`, `bands` | no | — | { id, name, unit?, max?, describe?, clearPerHour? \| halfLifeMin?, bands, forms: [{ id, name, amount, onsetMin?, effects?: { meter: delta } }], after?: [{ peakAtLeast, hours, text }], tolerance?: { perUse, max, fadeDays, text? }, mixes?: [{ with, text }] } |
 | `substance.use` | `who`, `count` | yes | — | { who, substance?, form?, count? } the story shows someone drink, smoke or take something. |
-| `substance.set` | `who`, `substance`, `level`, `tolerance`, `clear` | no | — | { who, substance, level?, tolerance?, clear? } a correction by hand. |
+| `substance.stock` | `stash`, `who`, `at`, `count` | yes | — | { stash, who?, count?, at? } someone gets a bottle, an eighth, a pack: carried by who, or left at a place. |
+| `substance.set` | `who`, `substance`, `level`, `tolerance`, `clear`, `lastUse` | no | — | { who, substance, level?, tolerance?, clear? } a correction by hand. |
 | `substance.config` | `afterScale` | no | — | { afterScale?, supply?, cravings? } how hard after-effects hit (0 none, 1 as defined, 2 double), and the optional parts. |
 | `substance.profile` | `who`, `substance`, `text` | no | — | { who, substance, text } how this person is on it (campaign or by hand). |
 

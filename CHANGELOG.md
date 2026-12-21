@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.75.0 (2026-12-20)
+- Supply: a substance can list what it comes in (a bottle holds 5 drinks, an eighth about 14 hits). `substance.stock` (tracker) adds one when someone buys or brings one home; each use draws from one the person carries or one where they are, and the item says how much is left, then "empty". A drink at a bar takes nothing from home. Only when `substance.config` has `supply: true`.
+- Cravings: a regular (tolerance at the substance's `dependentAt`) who goes without wants it, more the longer it goes, shown in *Under the influence* as a want, never an order. Only with `cravings: true`. `substance.set` can set when someone last had some.
+- Vices pack 1.1.0: options *Supply and cost* and *Cravings and dependence* (both off by default), 15 stashes with typical prices, and cravings for alcohol, cannabis, caffeine, nicotine and cocaine.
+
 ## 0.74.0 (2026-12-20)
 - New switchable pack **Vices** (`vices` 1.0.0): alcohol, cannabis, caffeine, nicotine, MDMA, cocaine, mushrooms and LSD, each with forms, levels, after-effects, tolerance and mixes, and 14 buttons. Options pick which are in play and how hard hangovers and comedowns hit. A note tells the story model to let levels show, only while someone has something in them.
 - Tolerance now comes from earlier use: a use adds to it about six hours later, so a heavy night does not soften itself. Gains fade from when they arrive.

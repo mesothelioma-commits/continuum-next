@@ -196,6 +196,8 @@ A campaign carries a switchable pack in `packs` and may switch it on with `packS
 - **after**: once the level reaches zero, the strongest after-effect whose `peakAtLeast` the night's peak reached lasts `hours`.
 - **tolerance**: each use adds `perUse` × amount, up to `max`; it halves every `fadeDays` without use.
 - **mixes**: a line shown while both are on.
+- **stashes** (with `substance.config` `supply: true`): what it comes in, `{ id, name, holds, forms, cents }`. `holds` is in the substance's unit. The tracker sends `substance.stock` when someone buys or brings one home; each use then draws from a stash the person carries, one where they are, or one someone with them carries (open ones first). A drink at a bar finds none and takes nothing. The item shows what is left, then "empty".
+- **cravings** and **dependentAt** (with `cravings: true`): once someone's tolerance reaches `dependentAt`, going `afterHours` without brings the strongest craving reached, shown as a want, never an order. Needs `tolerance`. `substance.set` with `lastUse` sets when a regular last had some.
 - The tracker sends `substance.use` with `who` and `form` (and `count`). By hand, `substance.set` corrects a level or tolerance and `substance.profile` says how one person is on it ("gets giggly and affectionate"); campaigns set profiles too.
 
 

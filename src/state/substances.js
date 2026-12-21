@@ -64,6 +64,41 @@ function raise(s, who, sub, r, amount) {
 
 
 
+/** Where a person can reach a stash: on them, at their place, or on someone there with them. */
+function reachable(s, who) {
+    const loc = s.characters[who]?.location;
+    const near = new Set(Object.values(s.characters).filter(c => loc && c.location === loc).map(c => c.id));
+    return Object.values(s.items).filter(i => i.stash && i.stash.left > 0).map(i => {
+        const h = i.holder;
+        const rank = h?.type === 'carried' && h.ref === who ? 0 : h?.type === 'place' && h.ref === loc ? 1 : h?.type === 'carried' && near.has(h.ref) ? 2 : -1;
+        return { i, rank };
+    }).filter(x => x.rank >= 0);
+}
+
+/** Take a use from the nearest open stash it can come from; nothing near (a bar, a friend's): nothing taken. */
+function draw(s, who, sub, form, amount) {
+    const fits = reachable(s, who).filter(({ i }) => i.stash.substance === sub.id && sub.stashes?.[i.stash.id]?.forms.includes(form.id))
+        .sort((a, b) => a.rank - b.rank || a.i.stash.left - b.i.stash.left);
+    let left = amount;
+    for (const { i } of fits) {
+        if (left <= 0) break;
+        const take = Math.min(left, i.stash.left);
+        i.stash.left = r2(i.stash.left - take);
+        left = r2(left - take);
+        if (i.stash.left <= 0.01) { i.stash.left = 0; i.condition = 'empty'; }
+    }
+}
+
+/** "2 of 5 glasses left" for an item's label (render.js). */
+export function stashLabel(s, it) {
+    const st = it.stash && s.substances?.[it.stash.substance]?.stashes?.[it.stash.id];
+    if (!st || !s.substanceConfig?.supply) return '';
+    if (it.stash.left <= 0) return 'empty';
+    const sub = s.substances[it.stash.substance];
+    const n = it.stash.left;
+    return `about ${n >= 10 ? Math.round(n) : Math.round(n * 2) / 2} ${sub.unit || 'uses'} left`;
+}
+
 export const SUBSTANCE_OPS = {
     /**
      * { id, name, unit?, max?, describe?, clearPerHour? | halfLifeMin?, bands, forms: [{ id, name,
@@ -96,9 +131,21 @@ export const SUBSTANCE_OPS = {
         const t = op.tolerance;
         const tolerance = t ? { perUse: num(t.perUse, 'tolerance perUse', 0, 10), max: num(t.max ?? 1, 'tolerance max', 0, 10), fadeDays: num(t.fadeDays ?? 14, 'tolerance fadeDays', 0.5, 365), text: str(t.text, 'tolerance text', 200, true) ?? '' } : null;
         const mixes = (op.mixes ?? []).slice(0, 10).map(m => ({ with: str(m.with, 'mix with', 48), text: str(m.text, 'mix text', 300) }));
+        // v0.75: what it comes in (a bottle, an eighth), and cravings for a regular who goes without.
+        const stashes = {};
+        for (const x of (op.stashes ?? []).slice(0, 10)) {
+            const sid = str(x.id, 'stash id', 48);
+            if (!ID.test(sid)) fail(`stash id "${sid}": lowercase letters, digits and dashes`);
+            const fs = (x.forms ?? Object.keys(forms)).map(f => (forms[f] ? f : fail(`stash ${sid}: no form "${f}"`)));
+            stashes[sid] = { id: sid, name: str(x.name, 'stash name', 60), holds: num(x.holds, `${sid} holds`, 0.1, 1e4), forms: fs, ...(x.cents != null ? { cents: Math.round(num(x.cents, `${sid} cents`, 0, 1e7)) } : {}) };
+        }
+        const cravings = (op.cravings ?? []).slice(0, 4).map(c => ({ afterHours: num(c.afterHours, 'craving afterHours', 0.25, 24 * 30), text: str(c.text, 'craving text', 300) })).sort((a, b) => a.afterHours - b.afterHours);
+        const dependentAt = op.dependentAt != null ? num(op.dependentAt, 'dependentAt', 0, 10) : null;
+        if (cravings.length && (dependentAt == null || !t)) fail('cravings need dependentAt and tolerance: they come to regulars, whose tolerance shows it');
         const def = {
             id, name, unit: str(op.unit, 'unit', 20, true) ?? '', max, describe: str(op.describe, 'describe', 300, true) ?? '',
             ...(clearPerHour ? { clearPerHour } : { halfLifeMin }), bands: bands(op.bands, 'bands'), forms, after, tolerance, mixes,
+            stashes, cravings, ...(dependentAt != null ? { dependentAt } : {}),
         };
         // Validate all, then write: the level lives in a meter of the same id (no decay: clearing is ours).
         OPS['meter.define'](s, { id, name, min: 0, max, unit: def.unit, describe: def.describe || `${name}; changed only through substance.use` }, { src: 'campaign' });
@@ -120,6 +167,24 @@ export const SUBSTANCE_OPS = {
         // Tolerance is what earlier use did: tonight's drinks count from about six hours on, not tonight.
         if (sub.tolerance) (r.tolNext ??= []).push({ gain: sub.tolerance.perUse * amount, at: s.clock.now });
         for (const [m, d] of effects) OPS['meter.add'](s, { meter: m, owner: who, delta: d * count }, { src: 'campaign' });
+        if (s.substanceConfig?.supply) draw(s, who, sub, form, amount);
+    },
+    /** { stash, who?, count?, at? } someone gets a bottle, an eighth, a pack: carried by who, or left at a place. */
+    'substance.stock'(s, op, ctx, { OPS }) {
+        if (!s.substanceConfig?.supply) fail('Supply is not tracked in this chat (switch it on in the pack\u2019s options)');
+        const all = Object.values(s.substances ?? {}).flatMap(x => Object.values(x.stashes ?? {}).map(st => ({ sub: x, st })));
+        const hit = all.find(x => x.st.id === String(op.stash ?? '').toLowerCase()) ?? all.find(x => x.st.name.toLowerCase() === String(op.stash ?? '').toLowerCase())
+            ?? fail(`Unknown stash "${op.stash}" (one of: ${all.map(x => x.st.id).join(', ') || 'none'})`);
+        const who = op.who != null ? charId(s, op.who) : null;
+        if (!who && op.at == null) fail('Give who (it is with them) or at (a place)');
+        const count = op.count != null ? Math.round(num(op.count, 'count', 1, 20)) : 1;
+        const ids = [];
+        for (let i = 0; i < count; i++) {
+            const id = OPS['item.add'](s, { name: hit.st.name, kind: 'supply', ...(who ? { owner: who } : {}), ...(op.at != null ? { at: op.at } : { carriedBy: who }) }, { src: 'campaign' });
+            s.items[id].stash = { substance: hit.sub.id, id: hit.st.id, left: hit.st.holds };
+            ids.push(id);
+        }
+        return ids[0];
     },
     /** { who, substance, level?, tolerance?, clear? } a correction by hand. */
     'substance.set'(s, op, ctx) {
@@ -133,6 +198,7 @@ export const SUBSTANCE_OPS = {
         if (op.clear) { r.pending = []; delete r.after; r.peak = 0; (s.meters[who] ??= {})[sid] = 0; }
         if (level != null) { (s.meters[who] ??= {})[sid] = level; r.peak = level; }
         if (tol != null) r.tol = tol;
+        if (op.lastUse != null) r.lastUse = String(op.lastUse);
     },
     /** { afterScale?, supply?, cravings? } how hard after-effects hit (0 none, 1 as defined, 2 double), and the optional parts. */
     'substance.config'(s, op, ctx) {
@@ -155,7 +221,7 @@ export const SUBSTANCE_OPS = {
         if (t) p[sid] = t; else delete p[sid];
     },
 };
-export const SUBSTANCE_MODEL_OPS = ['substance.use'];
+export const SUBSTANCE_MODEL_OPS = ['substance.use', 'substance.stock'];
 
 /** Time passes: doses come on, the body clears them, after-effects start and end, tolerance fades. */
 export function runSubstances(s, from, to) {
@@ -264,6 +330,12 @@ export function substanceLines(s, people, fmtTime = t => t) {
             }
             if (!b && r.after) parts.push(`${r.after.text} (until about ${fmtTime(r.after.until)})`);
             if (b && sub.tolerance?.text && r.tol >= sub.tolerance.max / 2) parts.push(sub.tolerance.text);
+            // v0.75: a regular who has gone without long enough wants it, more the longer it goes.
+            if (!b && coming <= 0.05 && s.substanceConfig?.cravings && sub.cravings?.length && sub.dependentAt != null && r.tol >= sub.dependentAt && r.lastUse) {
+                const h = diffMinutes(r.lastUse, s.clock.now) / 60;
+                const c = [...sub.cravings].reverse().find(x => h >= x.afterHours);
+                if (c) parts.push(`${c.text} (last had some ${h < 1.5 ? 'about an hour' : `${Math.round(h)} hours`} ago; a want, not an order: they can wait, cut back or give in)`);
+            }
             const how = s.substanceProfiles?.[who]?.[sid];
             if (how && (b || coming > 0.05)) parts.push(`how ${name} is on it: ${how}`);
             if (parts.length) out.push(`- ${name}, ${sub.name.toLowerCase()}: ${parts.join('; ')}`);
@@ -281,4 +353,10 @@ export function substanceLines(s, people, fmtTime = t => t) {
 /** For the tracker: the forms it can report, by substance. */
 export function substanceGuide(s) {
     return Object.values(s.substances ?? {}).map(x => `${x.id} (${Object.values(x.forms).map(f => `${f.id}${f.amount !== 1 ? ` = ${f.amount}` : ''}`).join(', ')})`).join('; ');
+}
+
+/** For the tracker (v0.75): what a stash can be, when supply is tracked. */
+export function stashGuide(s) {
+    if (!s.substanceConfig?.supply) return '';
+    return Object.values(s.substances ?? {}).flatMap(x => Object.values(x.stashes ?? {}).map(st => `${st.id} (${st.name})`)).join('; ');
 }

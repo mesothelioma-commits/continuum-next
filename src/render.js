@@ -32,7 +32,7 @@ import { playerId } from './state/model.js';
 import { galleryLines } from './state/gallery.js';
 import { encounterLines } from './state/encounters.js';
 import { activeShoot, shootLines } from './state/shoot.js';
-import { substanceLines, substanceReadings } from './state/substances.js';
+import { stashLabel, substanceLines, substanceReadings } from './state/substances.js';
 
 const money = c => `${c < 0 ? '-' : ''}$${(Math.abs(c) / 100).toLocaleString('en-US', { minimumFractionDigits: Math.abs(c) % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
 
@@ -42,10 +42,12 @@ function itemsHeldBy(s, type, ref) {
     return Object.values(s.items).filter(i => i.holder?.type === type && i.holder.ref === ref);
 }
 
-function itemLabel(i) {
+function itemLabel(i, s = null) {
     let t = i.name;
     if (i.qty != null && i.qty !== 1) t += ` ×${i.qty}`;
-    const extra = [i.condition].filter(Boolean).join(', ');
+    // v0.75: a bottle or an eighth says how much is left (its condition says "empty" once it is).
+    const left = s && i.stash ? stashLabel(s, i) : '';
+    const extra = [left && left !== 'empty' ? left : '', i.condition].filter(Boolean).join(', ');
     return extra ? `${t} (${extra})` : t;
 }
 
@@ -187,8 +189,8 @@ export function sections(s, opts = {}) {
     const here = chars.filter(c => loc && c.location === loc);
     const away = chars.filter(c => !(loc && c.location === loc));
     const charBlock = c => {
-        const worn = itemsHeldBy(s, 'worn', c.id).map(itemLabel);
-        const carried = itemsHeldBy(s, 'carried', c.id).map(itemLabel);
+        const worn = itemsHeldBy(s, 'worn', c.id).map(i => itemLabel(i));
+        const carried = itemsHeldBy(s, 'carried', c.id).map(i => itemLabel(i, s));
         const bits = [
             // Posture and activity not updated for a while may be out of date; say when they were true.
             ...(() => {
@@ -230,7 +232,7 @@ export function sections(s, opts = {}) {
         for (const i of lying) {
             const name = s.places[i.holder.ref]?.name ?? '?';
             if (!byPlace.has(name)) byPlace.set(name, []);
-            byPlace.get(name).push(itemLabel(i));
+            byPlace.get(name).push(itemLabel(i, s));
         }
         const max = opts.maxRoomItems ?? 25;
         add(2, 'Objects here', [...byPlace].map(([p, list]) => `- ${p}: ${list.slice(0, max).join(', ')}${list.length > max ? `, +${list.length - max} more` : ''}`)
