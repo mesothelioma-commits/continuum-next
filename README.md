@@ -63,6 +63,15 @@ Requirements:
 - any chat model, the same one you write with or a separate one for tracking
 - for pictures only: SillyTavern's Image Generation extension (the Picture tab, and **Picture prompts** on each photo and video in the dashboard's Media tab: a prompt for each moment as the story's camera saw it, a Generate button that keeps the picture out of the chat, and a plain-language prompt for outside video tools; a Still button on the shoot bar and a Storyboard for planned shoots)
 
+### Match faces (optional)
+
+In Continuum Next's settings, **Faces in pictures → Match faces** keeps one person's face in picture prompts' Generate, Still and Storyboard, from the photo portrait you uploaded for them in the dashboard. It needs:
+- Image Generation set to ComfyUI, with an SDXL model
+- [ComfyUI_IPAdapter_plus](https://github.com/cubiq/ComfyUI_IPAdapter_plus), with `ip-adapter-plus-face_sdxl_vit-h.safetensors` in `models/ipadapter` and `CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors` in `models/clip_vision`
+- the small node in `extras/comfyui/cn_load_image_base64.py` copied into ComfyUI's `custom_nodes` (it reads the portrait sent with the picture; restart ComfyUI after copying)
+
+Shots of two or more people use the prompt alone: one face picture would land on everyone.
+
 ## Quick start
 
 1. Open a chat. Open **Continuum Next** from the wand menu, or type `/cn`.

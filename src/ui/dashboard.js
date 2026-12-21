@@ -8,7 +8,7 @@ import { formatClock, toMs } from '../clock.js';
 import { library } from '../library.js';
 import { TILES, bondModel, columns, dollars, latestModel, metersModel, moneyModel, moveOps, needsModel, payOps, sendTextOps, textsModel, mediaModel, portraitPeople, priceOps, undecidedPriceOps, recordMediaOps, sendMediaOps, copyMediaOps, uploadMediaOps, deleteMediaOps, shootsModel, shootDraft, draftLength, conceptChoices, applyConcept, shootPlanOps, pitchLine, editModel, editOps, postModel, postOps, recentModel, toCents, todayModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, sceneModel, studioModel, tileOrder, toggleTile } from '../dashboard.js';
 import { addAction } from './actionbar.js';
-import { framePrompts, generateFrame, generatePrompt, liveStills, mediaArt, mediaFrames, promptsFor, storyboardFrames } from '../shots.js';
+import { faceFor, framePrompts, generateFrame, generatePrompt, liveStills, mediaArt, mediaFrames, promptsFor, storyboardFrames } from '../shots.js';
 import { appendLine } from '../actions.js';
 import { tubeModel } from '../state/tube.js';
 import { marketingModel } from '../state/marketing.js';
@@ -1555,7 +1555,7 @@ async function boardAction(d, b) {
     if (form.busy) return;
     form.busy = true; form.boardBusy = `${id}:${n}`;
     render();
-    try { await generatePrompt(`shoot:${id}`, f.key, p); } catch (err) { globalThis.toastr?.error(String(err?.message ?? err)); } finally { form.busy = false; form.boardBusy = null; }
+    try { await generatePrompt(`shoot:${id}`, f.key, p, 6, faceFor(s, f)); } catch (err) { globalThis.toastr?.error(String(err?.message ?? err)); } finally { form.busy = false; form.boardBusy = null; }
     return render();
 }
 

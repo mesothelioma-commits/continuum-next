@@ -46,6 +46,8 @@ export const DEFAULT_SETTINGS = {
     prices: {},            // { [profileId | 'main']: { inPerM, outPerM } } USD per million tokens
     fanWriter: true,       // the model writes new fan comments and messages from their gists
     newsWriter: true,      // the model writes up the town's news (shared by every story in the world)
+    faceMode: 'off', // v0.81: 'face' keeps one person's face from their uploaded portrait (ComfyUI + IP-Adapter)
+    faceWeight: 0.6,
     promptStyle: 'tags', // v0.79: picture prompts for photos and videos: 'tags' (SDXL) or 'sentences'
     americanHistory: true, // v0.77.4: when every voice is American, earlier replies reach the model with British words put the American way
     sceneInUserTurn: true, // during sex or a close look, the scene note rides on the player's latest message

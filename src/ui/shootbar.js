@@ -11,7 +11,7 @@ import { cameraPlace } from '../state/media.js';
 import { itemLabel } from '../state/gallery.js';
 import { esc } from './panel.js';
 import { openShoots } from './dashboard.js';
-import { generatePrompt, liveFrame, mediaArt, promptsFor } from '../shots.js';
+import { faceFor, generatePrompt, liveFrame, mediaArt, promptsFor } from '../shots.js';
 
 let el = null;
 let collapsed = false;
@@ -127,7 +127,7 @@ async function takeStill(st) {
     stillBusy = true;
     renderShootBar();
     try {
-        await generatePrompt(`shoot:${f.shootId}`, 'live', promptsFor(st, f, settings().promptStyle), 12);
+        await generatePrompt(`shoot:${f.shootId}`, 'live', promptsFor(st, f, settings().promptStyle), 12, faceFor(st, f));
     } catch (err) {
         toastr.error(String(err?.message ?? err), 'Continuum Next');
     } finally { stillBusy = false; renderShootBar(); }

@@ -7,6 +7,7 @@ import * as store from './store.js';
 import { messageKey } from './state/history.js';
 import { frame } from './state/media.js';
 import { directShot, imagineCommand, videoPrompt } from './director.js';
+import { faceWorkflow } from './comfy.js';
 
 const MAX_FRAMES = 12;
 const same = (a, b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
@@ -146,12 +147,58 @@ export function liveFrame(s) {
         shot: { people: fr.people.map(x => x.id), holder: cam.holder ?? null, shot: cam.shot ?? 'medium', kind: 'video', moment: beat } };
 }
 
-/** v0.80: generate and keep a picture under owner/key (owner: a media id or "shoot:<id>"). */
-export async function generatePrompt(owner, key, p, keep = 6) {
-    const cmd = imagineCommand({ prompt: p.prompt, negative: p.negative, width: p.width, height: p.height, quiet: true });
-    const r = await store.ctx().executeSlashCommandsWithOptions(cmd, { handleParserErrors: true, handleExecutionErrors: true, source: 'continuum-next' });
-    if (r?.isError) throw new Error(`Image Generation failed: ${r.errorMessage ?? 'unknown error'}`);
-    const url = String(r?.pipe ?? '').trim();
+/**
+ * v0.81: whose face to keep in a frame: with "Match faces" on, a shot of exactly one person who has
+ * a photo portrait uploaded in the dashboard. Two or more people use the prompt alone (one face
+ * picture would land on everyone). Returns { name, url } or null.
+ */
+export function faceFor(s, f) {
+    if (store.settings().faceMode !== 'face') return null;
+    const shown = (f?.shot?.people ?? []).filter(id => s?.characters?.[id]);
+    if (shown.length !== 1) return null;
+    const c = s.characters[shown[0]];
+    const key = store.meta()?.campaign?.id ?? s.campaign?.id ?? 'default';
+    const own = store.settings().portraits?.[key]?.[c.name] ?? store.settings().portraits?.[key]?.[c.id];
+    return own?.url ? { name: c.name, url: own.url } : null;
+}
+
+const headers = () => { const c = store.ctx(); return typeof c.getRequestHeaders === 'function' ? c.getRequestHeaders() : { 'Content-Type': 'application/json' }; };
+
+async function toBase64(url) {
+    const r = await fetch(url, { cache: 'no-cache' });
+    if (!r.ok) throw new Error(`Could not read the portrait (${r.status})`);
+    const blob = await r.blob();
+    const data = await new Promise((ok, bad) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = bad; fr.readAsDataURL(blob); });
+    return String(data).split(',')[1];
+}
+
+/** Render with the face workflow through SillyTavern's ComfyUI connection; returns the saved picture's path. */
+async function faceGenerate(p, face) {
+    const sd = store.ctx().extensionSettings?.sd ?? {};
+    if (sd.source !== 'comfy') throw new Error('Match faces needs Image Generation set to ComfyUI');
+    const wf = faceWorkflow({ prompt: p.prompt, negative: p.negative, width: p.width, height: p.height, face: await toBase64(face.url),
+        model: sd.model, steps: sd.steps, cfg: sd.scale, sampler: sd.sampler, scheduler: sd.scheduler, seed: Math.floor(Math.random() * 2 ** 31), weight: store.settings().faceWeight });
+    const r = await fetch('/api/sd/comfy/generate', { method: 'POST', headers: headers(), body: JSON.stringify({ url: sd.comfy_url, prompt: JSON.stringify({ prompt: wf }) }) });
+    if (!r.ok) {
+        const t = await r.text();
+        throw new Error(/CN_LoadImageBase64|does not exist|invalid prompt/i.test(t) ? 'ComfyUI is missing the face node (see the README: Match faces). Turn Match faces off to use the prompt alone.' : `ComfyUI: ${t.slice(0, 200)}`);
+    }
+    const { format, data } = await r.json();
+    const up = await fetch('/api/images/upload', { method: 'POST', headers: headers(), body: JSON.stringify({ image: data, format, ch_name: 'continuum-next', filename: `face-${Date.now()}` }) });
+    if (!up.ok) throw new Error('Could not save the picture');
+    return (await up.json()).path;
+}
+
+/** v0.80: generate and keep a picture under owner/key (owner: a media id or "shoot:<id>"). v0.81: face keeps one person's face. */
+export async function generatePrompt(owner, key, p, keep = 6, face = null) {
+    let url;
+    if (face) url = await faceGenerate(p, face);
+    else {
+        const cmd = imagineCommand({ prompt: p.prompt, negative: p.negative, width: p.width, height: p.height, quiet: true });
+        const r = await store.ctx().executeSlashCommandsWithOptions(cmd, { handleParserErrors: true, handleExecutionErrors: true, source: 'continuum-next' });
+        if (r?.isError) throw new Error(`Image Generation failed: ${r.errorMessage ?? 'unknown error'}`);
+        url = String(r?.pipe ?? '').trim();
+    }
     if (!url) throw new Error('Image Generation returned no picture. Check its settings and the ComfyUI server.');
     const m = store.meta();
     const art = ((m.mediaArt ??= {})[owner] ??= {});
@@ -176,7 +223,8 @@ export function mediaArt(mediaId) {
 
 /** Generate a picture for one frame with SillyTavern's Image Generation, kept out of the chat. */
 export async function generateFrame(mediaId, f) {
-    const p = framePrompts(f);
-    if (!p) throw new Error('That moment is no longer in this chat');
-    return generatePrompt(mediaId, f.key, p);
+    const env = chatEnv();
+    const s = env.stateAt(f.index);
+    if (!s) throw new Error('That moment is no longer in this chat');
+    return generatePrompt(mediaId, f.key, promptsFor(s, f, store.settings().promptStyle), 6, faceFor(s, f));
 }

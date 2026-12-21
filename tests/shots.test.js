@@ -105,3 +105,17 @@ test('v0.80: the live still follows the rolling camera and the current beat', as
     assert.equal(f.shot.holder, 'sam-carter');
     assert.equal(f.shot.moment, 'She laughs at the camera');
 });
+
+test('v0.81: the face workflow keeps one face through IP-Adapter and uses the chosen model', async () => {
+    const { faceWorkflow, FACE_NODE } = await import('../src/comfy.js');
+    const FACE_NODE_SOURCE = (await import('node:fs')).readFileSync(new URL('../extras/comfyui/cn_load_image_base64.py', import.meta.url), 'utf8');
+    const wf = faceWorkflow({ prompt: 'a', negative: 'b', width: 832, height: 1216, face: 'QUJD', model: 'm.safetensors', steps: '30', cfg: 5, seed: 7 });
+    assert.equal(wf[2].class_type, FACE_NODE);
+    assert.equal(wf[3].inputs.preset, 'PLUS FACE (portraits)');
+    assert.deepEqual(wf[8].inputs.model, ['4', 0]);
+    assert.equal(wf[8].inputs.steps, 30);
+    assert.equal(wf[4].inputs.weight, 0.6);
+    assert.equal(wf[1].inputs.ckpt_name, 'm.safetensors');
+    assert.throws(() => faceWorkflow({ prompt: 'a', model: 'm' }), /No face/);
+    assert.match(FACE_NODE_SOURCE, new RegExp(`"${FACE_NODE}": CNLoadImageBase64`));
+});
