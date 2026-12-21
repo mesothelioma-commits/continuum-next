@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.77.1 (2026-12-21)
+- Time talk: the story is told that whenever anyone says or checks the time, it is the clock's time. A reply that still says another time of day more than 30 minutes off ("it's only about half seven" at 5:56 PM) goes to the Review tab with the time it said: Apply moves the clock there, Dismiss keeps the clock.
+- The tracker is told that a shower or bath taken together (or both cleaning up) is a happening for each person in it. Before, only one of them was washed and the other kept every mark from before.
+
 ## 0.77.0 (2026-12-21)
 - Accounts on promotion sites: `social.join` (when the story shows the sign-up), `social.set`, `social.leave`. Posts from a site where they have an account also reach its followers, and its followers grow from each post's views; a quiet week starts a slow fade, and breaking a site's posting limit costs followers. The story is told the exact follower counts; the tracker never records them.
 - Ads on every platform: a cam site's live ads bring viewers into a running show; on a tube site, views from ads earn ad money. A creator platform's ad prices follow the chat's fees setting.

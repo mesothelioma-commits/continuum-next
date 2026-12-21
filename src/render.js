@@ -162,6 +162,8 @@ export function sections(s, opts = {}) {
     const loc = s.scene.location;
     add(0, 'Now', [
         `Time: ${formatLong(now)} (${partOfDay(now)})${s.clock.weather ? ` · Weather: ${s.clock.weather}` : ''}`,
+        // v0.77.1: a reply once said "only about half seven" with the clock at 5:56 PM.
+        `When anyone says, thinks or checks what time it is, it is ${formatClock(now)}: never another time.`,
         // v0.49.1: the next thing on the clock, at the top. A model once said "forty minutes" with
         // fourteen left, counting down from a number in the opening message instead of the clock.
         (() => {

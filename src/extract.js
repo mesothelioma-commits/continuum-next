@@ -175,6 +175,7 @@ const RULES = `Rules:
 - Milestones and drives: milestone.add only for a real first between two people that just happened (check Milestones so nothing is recorded twice). rel.status only when the characters themselves clearly name or agree to the change; attraction, flirting or one kiss is not a status change. drive.shift when a listed drive is clearly fed or frustrated; never for the player character. permit.add when someone clearly says another may do something whenever they like, without asking (check Standing go-aheads first: widen one with "permit" rather than adding a second); permit.use each time the one who has it actually does it. push.record only when someone clearly said no and the other pressed again in the same stretch, not for a first ask; stance.shift rarely, only for a real change of heart shown in the story.
 - Beliefs: a guess, suspicion, assumption, rumor or something someone was told but could not check is belief.set, not fact.add. If it is false (including a lie the player character tells), set wrong:true and give the truth. Only what a character saw for themselves, or can be sure of, is a fact. When the truth comes out, belief.confirm or belief.drop. Never infer what the player character believes beyond what their message says.
 - A fact the player character keeps to themselves is knownBy only them. Something said aloud is known by everyone present.
+- Shared happenings: when several people do it together (showering or bathing together, both cleaning up), record the happening once for each of them.
 - Happenings: a macro only for what happens in these messages to that person (orgasm only for whoever climaxes now, never for the partner who watches). Do not repeat one already done: drying off after a shower is not another shower. A climax is recorded once, in the messages where it actually happens: "come for me", "tell me when" or being close is not a climax, and one already recorded for the previous message is not recorded again. Do not add meter changes a happening already makes (arousal, recovery, sensitivity after an orgasm or ejaculation).
 - Sleep and waking: when they sleep until morning or the next day, use clock.set to the time they wake (morning is about 7–9 AM the next day unless the story says otherwise), not a guessed number of minutes.
 - Fans: never record what a fan wrote, offered or asked as a fact. Fans' comments, messages, offers and requests exist only on the platform page in STATE; if a reply describes one the page does not have, record nothing about it.
@@ -471,6 +472,45 @@ export function morningSync(state, ops, replyText) {
     const out = [...ops];
     out[i] = { op: 'clock.set', time: wake };
     return { ops: out, note: `They woke in the morning, but the clock would have read ${String(to).slice(11, 16)}; set to ${wake.slice(0, 16)} instead.` };
+}
+
+/**
+ * v0.77.1: a reply that says what time it is ("it's only about half seven") when the clock says
+ * otherwise, by more than 30 minutes. Returns { said, at, now } or null. The hour is read as
+ * the 12-hour reading nearest the clock unless AM or PM is given.
+ */
+const HOUR_WORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
+const HW = Object.keys(HOUR_WORDS).join('|');
+const SPOKEN = new RegExp(`\\bit(?:'s|’s| is| was)\\s+(?:(?:only|already|just|nearly|almost|about|around|barely|gone|past|like|not even|still|now)\\s+)*`
+    + `((?:half|quarter)\\s+(?:past|to)\\s+(?:${HW}|\\d{1,2})|half\\s+(?:${HW}|\\d{1,2})|(?:${HW})[- ]thirty|(?:${HW}|\\d{1,2})(?::\\d{2})?\\s*(?:[ap]\\.?m\\.?|o'clock|o’clock)|\\d{1,2}:\\d{2}|midnight|noon)`
+    + `(?!\\s+(?:tomorrow|tonight|on|next|in the morning\\s+tomorrow))`, 'i');
+// A bare hour ("it's only about seven") counts only after a word like "only" or "about", and when the sentence stops there.
+const SPOKEN_BARE = new RegExp(`\\bit(?:'s|’s| is| was)\\s+(?:(?:only|already|just|nearly|almost|about|around|barely|gone|past|not even|still)\\s+)+((?:${HW}|\\d{1,2}))(?=\\s*(?:[.,!?;—]|$|\\s+(?:already|now|and|so|but)\\b))`, 'i');
+export function spokenTimeOff(now, replyText, slack = 30) {
+    const m = String(replyText ?? '').match(SPOKEN) ?? String(replyText ?? '').match(SPOKEN_BARE);
+    if (!m) return null;
+    const t = m[1].toLowerCase().replace(/’/g, "'");
+    const num = x => HOUR_WORDS[x] ?? Number(x);
+    let h = null, min = 0, ampm = null;
+    let r;
+    if (t === 'midnight') { h = 0; ampm = 'abs'; }
+    else if (t === 'noon') { h = 12; ampm = 'abs'; }
+    else if ((r = t.match(/^(half|quarter)\s+(past|to)\s+(\S+)/))) { h = num(r[3]); min = r[1] === 'half' ? 30 : 15; if (r[2] === 'to') { h -= 1; min = 60 - min; } }
+    else if ((r = t.match(/^half\s+(\S+)/))) { h = num(r[1]); min = 30; }
+    else if ((r = t.match(/^(\S+)[- ]thirty/))) { h = num(r[1]); min = 30; }
+    else if ((r = t.match(/^(\w+)(?::(\d{2}))?\s*(?:([ap])\.?m\.?|o'clock)?/))) { h = num(r[1]); min = Number(r[2] ?? 0); ampm = r[3] ?? null; }
+    if (!Number.isFinite(h) || h < 0 || h > 23 || min > 59) return null;
+    if (ampm === 'p' && h < 12) h += 12;
+    if (ampm === 'a' && h === 12) h = 0;
+    const day = String(now).slice(0, 10);
+    const at = hh => `${day}T${String(((hh % 24) + 24) % 24).padStart(2, '0')}:${String(min).padStart(2, '0')}:00`;
+    // The reading nearest the clock: this day, or across midnight either way.
+    const options = [];
+    for (const base of ampm || h > 12 ? [h] : [h % 12, (h % 12) + 12]) for (const shift of [-1440, 0, 1440]) options.push(addMinutes(at(base), shift));
+    const best = options.sort((a, b) => Math.abs(diffMinutes(now, a)) - Math.abs(diffMinutes(now, b)))[0];
+    const off = diffMinutes(now, best);
+    if (Math.abs(off) <= slack) return null;
+    return { said: m[0].trim(), at: best, now, off };
 }
 
 // Something in the messages shows a reply actually going out to the fan.

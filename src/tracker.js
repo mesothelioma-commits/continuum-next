@@ -1,7 +1,7 @@
 // Automatic tracking: after an AI reply, ask the same model for state changes.
 
 import { packText, resolveActs } from './packs.js';
-import { buildExtractionPrompt, morningSync, parseOps, partOfDaySync, screen, sendGuard, skipSync } from './extract.js';
+import { buildExtractionPrompt, morningSync, parseOps, partOfDaySync, screen, sendGuard, skipSync, spokenTimeOff } from './extract.js';
 import { applyOp } from './state/ops.js';
 import { clone, messageKey, offStory } from './state/history.js';
 import { chatActions, ctx, meta, settings, setTurn, stateBefore, save, invalidate, turnFor } from './store.js';
@@ -12,7 +12,7 @@ import { callModel } from './model.js';
 import { writeFans } from './fanwriter.js';
 import { writeNews } from './newswriter.js';
 import { publicPart } from './state/world.js';
-import { formatLong } from './clock.js';
+import { formatClock, formatLong } from './clock.js';
 
 const inFlight = new Set();
 let listeners = [];
@@ -138,6 +138,11 @@ export async function track(index, { force = false } = {}) {
             if (r.ok) accepted.push({ ...op, src: 'model' });
             else review.push({ op, reason: r.reason });
         }
+
+        // v0.77.1: the reply says a time of day the clock does not show.
+        const spoke = msg.is_user ? null : spokenTimeOff(scratch.clock.now, msg.mes);
+        if (spoke) review.push({ op: { op: 'clock.set', to: spoke.at.slice(0, 16) },
+            reason: `The reply says "${spoke.said}", but the clock says ${formatClock(spoke.now)}. Apply moves the clock to ${formatClock(spoke.at)}; dismiss keeps the clock (then edit the reply).` });
 
         const idxNow = (ctx().chat || []).findIndex(x => messageKey(x) === key);
         const record = { tracked: true, ops: accepted, rejectedCount: review.length };
