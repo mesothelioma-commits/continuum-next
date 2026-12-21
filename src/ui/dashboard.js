@@ -8,6 +8,7 @@ import { formatClock, toMs } from '../clock.js';
 import { library } from '../library.js';
 import { TILES, bondModel, columns, dollars, latestModel, metersModel, moneyModel, moveOps, needsModel, payOps, sendTextOps, textsModel, mediaModel, portraitPeople, priceOps, undecidedPriceOps, recordMediaOps, sendMediaOps, copyMediaOps, uploadMediaOps, deleteMediaOps, shootsModel, shootDraft, draftLength, conceptChoices, applyConcept, shootPlanOps, pitchLine, editModel, editOps, postModel, postOps, recentModel, toCents, todayModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, sceneModel, studioModel, tileOrder, toggleTile } from '../dashboard.js';
 import { addAction } from './actionbar.js';
+import { framePrompts, generateFrame, mediaArt, mediaFrames } from '../shots.js';
 import { appendLine } from '../actions.js';
 import { tubeModel } from '../state/tube.js';
 import { marketingModel } from '../state/marketing.js';
@@ -20,7 +21,7 @@ let view = 'home'; // home, chat (phone screens), money, fans, texts, media, sho
 let draft = null;  // the shoot being planned in the full planner (v0.62)
 let shootOpen = null; // a wrapped shoot opened: { id, tab: 'takes' | 'edit' | 'post' }
 const ef = { by: null, thumb: null, outlet: '', access: 'ppv', price: '', title: '' }; // edit and post choices
-const form = { pay: null, payAccount: '', payAmount: '', from: '', to: '', moveAmount: '', thread: null, textTo: '', textBody: '', waitWho: '', waitFrom: '', waitAbout: '', mOpen: null, mAct: null, mKind: 'photo', mTitle: '', mShows: '', mOn: '', mPurpose: 'private', mTo: '', mVia: 'text', mCaption: '', mDest: '', mFrom: '', mMove: '', mSite: '', mPublic: '', pVideo: '', pSub: '', tubeSite: '', tubeQ: '', tubeShown: '', tubePage: 0, liveSite: '', liveTitle: '', mktSite: '', mktRelease: '', mktPick: {}, mktHandle: {}, error: {}, busy: false };
+const form = { pay: null, payAccount: '', payAmount: '', from: '', to: '', moveAmount: '', thread: null, textTo: '', textBody: '', waitWho: '', waitFrom: '', waitAbout: '', mOpen: null, mAct: null, mKind: 'photo', mTitle: '', mShows: '', mOn: '', mPurpose: 'private', mTo: '', mVia: 'text', mCaption: '', mDest: '', mFrom: '', mMove: '', mSite: '', mPublic: '', pVideo: '', pSub: '', tubeSite: '', tubeQ: '', tubeShown: '', tubePage: 0, liveSite: '', liveTitle: '', mktSite: '', mktRelease: '', mktPick: {}, mktHandle: {}, mShots: null, error: {}, busy: false };
 let layout = 'front';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -227,6 +228,11 @@ button.cn-tile { text-align: left; width: 100%; display: block; }
 .cn-mrow { display: flex; gap: 8px; flex-wrap: wrap; }
 .cn-mrow > * { flex: 1 1 140px; }
 .cn-mlog { font-size: 13px; color: #CDBFAE; margin: 0; padding-left: 18px; }
+.cn-shots { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.cn-shot { border-top: 1px solid #3A3134; padding-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.cn-shot-pics { display: flex; gap: 8px; overflow-x: auto; }
+.cn-shot-img { height: 140px; width: auto; border-radius: 12px; display: block; }
+.cn-shot-text { font-size: 13px; color: #CDBFAE; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 .cn-portrait { position: relative; }
 .cn-portrait-tools { position: absolute; top: 10px; right: 10px; display: flex; gap: 6px; }
 .cn-dash .cn-ptool { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid #ffffff33; background: #120c0eb3; color: #FFF4E4; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; backdrop-filter: blur(6px); }
@@ -829,6 +835,7 @@ function onClick(e) {
     if (d === 'media-open') { view = 'media'; form.mOpen = form.mOpen === b.dataset.id && view === 'media' && b.closest('.cn-media') ? null : b.dataset.id; form.mAct = null; form.error = {}; return render(); }
     if (d === 'media-act') { form.mAct = form.mAct === b.dataset.act ? null : b.dataset.act; form.error = {}; return render(); }
     if (d.startsWith('media-do-')) return mediaAction(d.slice(9), b);
+    if (d.startsWith('shot-')) return shotAction(d.slice(5), b);
     if (d === 'portrait-next') { savePortraits(null, b.dataset.id); return render(); }
     if (d === 'portraits') { view = 'edit'; render(); return root.querySelector('#cn-d-portraits')?.scrollIntoView({ block: 'start' }); }
     if (d === 'portrait-reset') return resetPortrait(b.dataset.id);
@@ -1191,13 +1198,69 @@ function mediaView(s) {
             <div class="cn-dmuted">Selling it on the channel is a release in the fan desk; this is a plain upload.</div></div>`;
         else if (form.mAct === 'edit') panel = `<div class="cn-mform"><div class="cn-mactions">${['private', 'channel', 'other'].map(k => `<button class="cn-ghost ${i.purpose === k ? 'on' : ''}" data-d="media-do-purpose" data-p="${k}">${PURPOSE_LABEL[k]}</button>`).join('')}</div>
             <button class="cn-ghost" data-d="media-do-delete" data-all="1" style="align-self:flex-start">Delete every copy</button></div>`;
+        const pics = shotsPanel(i);
         const logs = i.log.length ? `<details><summary class="cn-dmuted">History</summary><ul class="cn-mlog">${i.log.map(l => `<li>${esc(l.when)} · ${esc(l.text)}</li>`).join('')}</ul></details>` : '';
         return `<div class="cn-mcard open">${head}<div class="cn-mbody">${facts}
             <div class="cn-kicker">Copies</div>${copies ? `<ul class="cn-copies">${copies}</ul>` : '<div class="cn-dmuted">No copies left.</div>'}
-            <div class="cn-mactions">${acts}</div>${panel}${err('item')}${logs}</div></div>`;
+            <div class="cn-mactions">${acts}</div>${panel}${err('item')}${pics}${logs}</div></div>`;
     }).join('');
     return `${people}${places}${record}<section class="cn-tile cn-media"><div class="cn-kicker">Photos and videos</div>
         ${cards || '<div class="cn-dmuted">Nothing recorded yet. When someone takes a photo or video in the story, it shows here.</div>'}</section>`;
+}
+
+// ---------- v0.79: picture prompts for a photo or video ----------
+function shotsPanel(i) {
+    const sh = form.mShots;
+    if (!sh || sh.id !== i.id) {
+        return `<div class="cn-mactions"><button class="cn-ghost" data-d="shot-open" data-id="${esc(i.id)}" ${form.busy ? 'disabled' : ''}>${icon('camera', 16)}Picture prompts</button></div>`;
+    }
+    if (sh.error) return `<div class="cn-err" role="alert">${esc(sh.error)}</div>`;
+    if (!sh.frames.length) return '<div class="cn-dmuted">No moment in this chat matches it (it may come from a deleted reply).</div>';
+    const art = mediaArt(i.id);
+    const rows = sh.frames.map((f, n) => {
+        const pics = (art[f.key] ?? []).slice().reverse().map(u => `<a href="${esc(u)}" target="_blank" rel="noopener"><img class="cn-shot-img" src="${esc(u)}" alt="${esc(f.label)}" loading="lazy"></a>`).join('');
+        const p = f.p;
+        return `<li class="cn-shot"><div class="cn-mtitle">${esc(f.label)}</div>
+            ${pics ? `<div class="cn-shot-pics">${pics}</div>` : ''}
+            ${p ? `<details><summary class="cn-dmuted">Prompt (${p.width}×${p.height})</summary><div class="cn-shot-text">${esc(p.prompt)}</div>${p.video ? `<div class="cn-kicker">For a video tool</div><div class="cn-shot-text">${esc(p.video)}</div>` : ''}</details>` : ''}
+            ${p?.warnings?.length ? `<div class="cn-dmuted">${p.warnings.map(esc).join(' ')}</div>` : ''}
+            <div class="cn-mactions"><button class="cn-gold" data-d="shot-gen" data-n="${n}" ${form.busy ? 'disabled' : ''}>${sh.busy === n ? 'Generating…' : 'Generate'}</button>
+            <button class="cn-ghost" data-d="shot-copy" data-n="${n}">Copy prompt</button>
+            ${p?.video ? `<button class="cn-ghost" data-d="shot-copyv" data-n="${n}">Copy video prompt</button>` : ''}</div></li>`;
+    }).join('');
+    return `<div class="cn-kicker">Pictures of it</div><ul class="cn-shots">${rows}</ul>
+        <div class="cn-dmuted">Each moment is rebuilt from the story as it stood then, with what the camera saw. The prompt style is in Continuum Next's settings.</div>
+        <div class="cn-mactions"><button class="cn-ghost" data-d="shot-close">Hide picture prompts</button></div>`;
+}
+
+async function shotAction(kind, b) {
+    if (kind === 'close') { form.mShots = null; return render(); }
+    if (kind === 'open') {
+        form.busy = true;
+        render();
+        try {
+            const frames = mediaFrames(b.dataset.id).map(f => ({ ...f, p: framePrompts(f) }));
+            form.mShots = { id: b.dataset.id, frames, busy: null };
+        } catch (err) {
+            form.mShots = { id: b.dataset.id, frames: [], error: `Could not rebuild it: ${err?.message ?? err}` };
+        } finally { form.busy = false; }
+        return render();
+    }
+    const sh = form.mShots;
+    const f = sh?.frames?.[Number(b.dataset.n)];
+    if (!f) return;
+    if (kind === 'copy' || kind === 'copyv') {
+        const text = kind === 'copy' ? f.p?.prompt : f.p?.video;
+        try { await navigator.clipboard.writeText(text ?? ''); globalThis.toastr?.success('Prompt copied', '', { timeOut: 1500 }); } catch { globalThis.toastr?.warning('Copy is blocked here; open Prompt and copy it by hand'); }
+        return;
+    }
+    if (kind === 'gen') {
+        if (form.busy) return;
+        form.busy = true; sh.busy = Number(b.dataset.n);
+        render();
+        try { await generateFrame(sh.id, f); } catch (err) { globalThis.toastr?.error(String(err?.message ?? err)); } finally { form.busy = false; sh.busy = null; }
+        return render();
+    }
 }
 
 async function mediaAction(kind, b) {

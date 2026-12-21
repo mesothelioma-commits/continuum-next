@@ -187,7 +187,7 @@ export function waveText(s, p) {
 
 // ---------- camera ----------
 export const SHOTS = ['wide', 'medium', 'close', 'selfie', 'pov'];
-const SHOT_ZONES = {
+export const SHOT_ZONES = {
     wide: ['head', 'chest', 'waist', 'hips', 'back', 'arms', 'hands', 'legs', 'feet'],
     medium: ['head', 'chest', 'waist', 'hips', 'back', 'arms', 'hands'],
     close: ['head', 'chest'],

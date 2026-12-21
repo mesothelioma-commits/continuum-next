@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.79.0 (2026-12-21)
+- Picture prompts for photos and videos taken in the story. In the dashboard's Media tab each photo and video has **Picture prompts**: a photo gets one moment, a video one for when the camera started rolling, each beat, each marked moment and its last moment. Each is rebuilt from the story as it stood at that message, with what that camera saw: who held it (or that it was set down), the framing (wide, medium, close, selfie, POV), a vertical phone or a horizontal set-down frame, visible clothing and skin, marks, the act and position, light and the room. The photo's title or the beat leads the prompt.
+- **Generate** renders it with SillyTavern's Image Generation without posting it in the chat; the pictures show as thumbnails on the photo or video (kept in the chat's settings, up to six per moment). **Copy prompt**, and for videos **Copy video prompt**: plain sentences about what moves over about five seconds and how the camera moves, for outside video tools.
+- New setting: picture prompts as tags (SDXL models) or plain sentences (Flux and newer).
+
 ## 0.78.2 (2026-12-21)
 - The time notes say when the story began and which day it is ("This story began Monday, October 5, 2026, 9:15 AM: today is its day 2 (22 hours in)"). A reply on the second morning said "we're six days in". Not for a chat continued from another.
 - A "for this scene" fact also ends six story hours after it was noted, not only when the scene moves: at home all day, Monday's scene notes were still sent on Tuesday. A fact whose text says "It's for this scene." (the tracker sometimes writes that instead of until:"scene") is now a scene fact, without those words or a trailing [id].
