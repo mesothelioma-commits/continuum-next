@@ -61,7 +61,7 @@ Or copy this folder to `data/<user>/extensions/continuum-next` and hard-refresh 
 Requirements:
 - a recent SillyTavern (1.12 or later)
 - any chat model, the same one you write with or a separate one for tracking
-- for pictures only: SillyTavern's Image Generation extension (the Picture tab, and **Picture prompts** on each photo and video in the dashboard's Media tab: a prompt for each moment as the story's camera saw it, a Generate button that keeps the picture out of the chat, and a plain-language prompt for outside video tools)
+- for pictures only: SillyTavern's Image Generation extension (the Picture tab, and **Picture prompts** on each photo and video in the dashboard's Media tab: a prompt for each moment as the story's camera saw it, a Generate button that keeps the picture out of the chat, and a plain-language prompt for outside video tools; a Still button on the shoot bar and a Storyboard for planned shoots)
 
 ## Quick start
 

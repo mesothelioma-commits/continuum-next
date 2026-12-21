@@ -5,12 +5,13 @@
 // are recorded at once. Built for touch first: big targets, one scrolling row of buttons.
 
 import { appendLine, registerDealt } from '../actions.js';
-import { commitOps, current, isActive } from '../store.js';
+import { commitOps, current, isActive, settings } from '../store.js';
 import { activeShoot, conceptsFor, defaultRoles, shootBarModel } from '../state/shoot.js';
 import { cameraPlace } from '../state/media.js';
 import { itemLabel } from '../state/gallery.js';
 import { esc } from './panel.js';
 import { openShoots } from './dashboard.js';
+import { generatePrompt, liveFrame, mediaArt, promptsFor } from '../shots.js';
 
 let el = null;
 let collapsed = false;
@@ -18,6 +19,7 @@ let angleOpen = false;
 let planOpen = false;
 let camPick = '';
 const pending = [];
+let stillBusy = false;
 
 const first = (st, id) => st.characters[id]?.name.split(' ')[0] ?? id;
 const textarea = () => document.getElementById('send_textarea');
@@ -93,6 +95,7 @@ function barHtml(st) {
         btn('angle', '🎥 Angle', 'Reframe, hand the camera over, or set it down', angleOpen ? 'on' : ''),
         b.rolling.length || b.takes ? btn('retake', '⟲ Retake', 'Go again on this bit; the take so far is left out of the cut') : '',
         btn('mark', `★ Mark${b.marks ? ` (${b.marks})` : ''}`, 'Mark this moment as a highlight or thumbnail'),
+        b.rolling.length ? btn('still', stillBusy ? '📷 …' : '📷 Still', 'Make a picture of what the camera sees right now (kept out of the chat; the video\'s Picture prompts in the Media tab show it)', stillBusy ? 'on' : '') : '',
         btn('ooc', b.ooc ? '↩ Back in' : '⏸ Out of character', b.ooc ? 'Step back into the scene' : 'Step out of the scene (the camera keeps rolling)'),
         b.offScript ? btn('keep', '✓ Keep it', 'Keep what happened: the plan adapts') + btn('back', '↶ Back to plan', 'Go back to the planned beat') : '',
         btn('wrap', '🎬 Wrap', 'End the shoot', 'cn-sb-wrap'),
@@ -108,7 +111,26 @@ function barHtml(st) {
     </div>` : '';
     const mini = collapsed ? buttons.split('</button>').filter(x => /data-sb="(record|cut|collapse)"/.test(x)).map(x => x + '</button>').join('') : '';
     return `<div class="cn-sb-top">${rec}<span class="cn-sb-title" title="${esc(b.title)}">${esc(b.title)}${b.private ? ' · private' : ''}</span><span class="cn-sb-len" title="${esc(`Planned ${len.planned ?? '?'} min · footage ${len.footage} min · likely final cut ${len.final} min`)}">${lenText}</span>${mini}</div>
-        ${collapsed ? '' : `<div class="cn-sb-cam-line">${cam}</div><div class="cn-sb-beat">${beat}</div>${flag}${wait}<div class="cn-sb-btns">${buttons}</div>${angles}`}`;
+        ${collapsed ? '' : `${stillsHtml(activeShoot(st))}<div class="cn-sb-cam-line">${cam}</div><div class="cn-sb-beat">${beat}</div>${flag}${wait}<div class="cn-sb-btns">${buttons}</div>${angles}`}`;
+}
+
+/** v0.80: the last stills made on this shoot, newest first. */
+function stillsHtml(sh) {
+    const list = (mediaArt(`shoot:${sh?.id}`).live ?? []).slice(-4).reverse();
+    return list.length ? `<div class="cn-sb-stills">${list.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="Still from this shoot" loading="lazy"></a>`).join('')}</div>` : '';
+}
+
+async function takeStill(st) {
+    if (stillBusy) return;
+    const f = liveFrame(st);
+    if (!f) return toastr.info('Nothing is rolling', 'Continuum Next');
+    stillBusy = true;
+    renderShootBar();
+    try {
+        await generatePrompt(`shoot:${f.shootId}`, 'live', promptsFor(st, f, settings().promptStyle), 12);
+    } catch (err) {
+        toastr.error(String(err?.message ?? err), 'Continuum Next');
+    } finally { stillBusy = false; renderShootBar(); }
 }
 
 function plannerHtml(st) {
@@ -183,6 +205,7 @@ function onClick(e) {
     if (a === 'cut') return draftAction('*I stop recording.*', b.rolling.map(c => ({ op: 'camera.set', camera: c.name, on: false })), 'Cut');
     if (a === 'next') return now([{ op: 'shoot.beat', to: 'next' }]);
     if (a === 'retake') return draftAction('*"Let\'s go again from the top of this bit."*', [{ op: 'shoot.retake' }], 'Retake');
+    if (a === 'still') return takeStill(st);
     if (a === 'mark') return now([{ op: 'shoot.mark', note: b.beat ? `beat ${b.beat.n}` : '' }], 'Moment marked');
     if (a === 'ooc') return sh.ooc
         ? draftAction('*I step back into the scene.*', [{ op: 'shoot.ooc', on: false }], 'Back in character')

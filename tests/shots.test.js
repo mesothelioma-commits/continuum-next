@@ -74,3 +74,34 @@ test('v0.79: findFrames finds a photo at its message and a video at its start, b
     assert.deepEqual(video.map(f => [f.index, f.label]), [[2, 'Rolling'], [3, 'Marked: the laugh'], [3, 'Last moment']]);
     assert.equal(video[0].shot.shot, 'wide');
 });
+
+test('v0.80: a storyboard frames each beat from the plan, not from what they wear now', async () => {
+    const { storyboardFrames, promptsFor } = await import('../src/shots.js');
+    const s = base();
+    ok(s, { op: 'place.add', name: 'Bathroom', parent: 'Harbor View', kind: 'room' });
+    ok(s, { op: 'shoot.plan', title: 'Bath night', room: 'Bathroom', wardrobe: 'a white towel', cast: ['Sam Carter', 'Robin Hale'],
+        beats: [{ text: 'Robin runs the bath', angle: 'wide' }, { text: 'Sam films her from the doorway', angle: 'pov' }] });
+    const id = Object.keys(s.shoots)[0];
+    const frames = storyboardFrames(s, id);
+    assert.deepEqual(frames.map(f => [f.key, f.shot.shot, f.shot.holder]), [['beat-1', 'wide', null], ['beat-2', 'pov', 'sam-carter']]);
+    assert.deepEqual(frames[1].shot.people, ['robin-hale']);
+    const p = promptsFor(s, frames[0], 'tags');
+    assert.match(p.prompt, /robin runs the bath/);
+    assert.match(p.prompt, /wearing a white towel/);
+    assert.match(p.prompt, /bathroom/);
+    assert.doesNotMatch(p.prompt, /giggly expression/);
+    assert.match(p.video, /Wearing: a white towel\./);
+});
+
+test('v0.80: the live still follows the rolling camera and the current beat', async () => {
+    const { liveFrame } = await import('../src/shots.js');
+    const s = base();
+    assert.equal(liveFrame(s), null);
+    ok(s, { op: 'shoot.plan', title: 'Our tape', cast: ['Sam Carter', 'Robin Hale'], beats: ['She laughs at the camera', 'He kisses her'] });
+    ok(s, { op: 'shoot.start', shoot: 'Our tape' });
+    ok(s, { op: 'camera.set', camera: "Sam's phone", target: 'Robin Hale', shot: 'close', holder: 'Sam', on: true });
+    const f = liveFrame(s);
+    assert.equal(f.shot.shot, 'close');
+    assert.equal(f.shot.holder, 'sam-carter');
+    assert.equal(f.shot.moment, 'She laughs at the camera');
+});

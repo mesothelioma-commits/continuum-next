@@ -8,7 +8,7 @@ import { formatClock, toMs } from '../clock.js';
 import { library } from '../library.js';
 import { TILES, bondModel, columns, dollars, latestModel, metersModel, moneyModel, moveOps, needsModel, payOps, sendTextOps, textsModel, mediaModel, portraitPeople, priceOps, undecidedPriceOps, recordMediaOps, sendMediaOps, copyMediaOps, uploadMediaOps, deleteMediaOps, shootsModel, shootDraft, draftLength, conceptChoices, applyConcept, shootPlanOps, pitchLine, editModel, editOps, postModel, postOps, recentModel, toCents, todayModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, sceneModel, studioModel, tileOrder, toggleTile } from '../dashboard.js';
 import { addAction } from './actionbar.js';
-import { framePrompts, generateFrame, mediaArt, mediaFrames } from '../shots.js';
+import { framePrompts, generateFrame, generatePrompt, liveStills, mediaArt, mediaFrames, promptsFor, storyboardFrames } from '../shots.js';
 import { appendLine } from '../actions.js';
 import { tubeModel } from '../state/tube.js';
 import { marketingModel } from '../state/marketing.js';
@@ -1217,6 +1217,8 @@ function shotsPanel(i) {
     if (sh.error) return `<div class="cn-err" role="alert">${esc(sh.error)}</div>`;
     if (!sh.frames.length) return '<div class="cn-dmuted">No moment in this chat matches it (it may come from a deleted reply).</div>';
     const art = mediaArt(i.id);
+    const live = liveStills(i.id).slice().reverse();
+    const liveRow = live.length ? `<div class="cn-kicker">Stills taken while filming</div><div class="cn-shot-pics">${live.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener"><img class="cn-shot-img" src="${esc(u)}" alt="Still" loading="lazy"></a>`).join('')}</div>` : '';
     const rows = sh.frames.map((f, n) => {
         const pics = (art[f.key] ?? []).slice().reverse().map(u => `<a href="${esc(u)}" target="_blank" rel="noopener"><img class="cn-shot-img" src="${esc(u)}" alt="${esc(f.label)}" loading="lazy"></a>`).join('');
         const p = f.p;
@@ -1228,7 +1230,7 @@ function shotsPanel(i) {
             <button class="cn-ghost" data-d="shot-copy" data-n="${n}">Copy prompt</button>
             ${p?.video ? `<button class="cn-ghost" data-d="shot-copyv" data-n="${n}">Copy video prompt</button>` : ''}</div></li>`;
     }).join('');
-    return `<div class="cn-kicker">Pictures of it</div><ul class="cn-shots">${rows}</ul>
+    return `${liveRow}<div class="cn-kicker">Pictures of it</div><ul class="cn-shots">${rows}</ul>
         <div class="cn-dmuted">Each moment is rebuilt from the story as it stood then, with what the camera saw. The prompt style is in Continuum Next's settings.</div>
         <div class="cn-mactions"><button class="cn-ghost" data-d="shot-close">Hide picture prompts</button></div>`;
 }
@@ -1494,12 +1496,13 @@ function shootsView(s) {
     const err = form.error.shoot ? `<div class="cn-err" role="alert">${esc(form.error.shoot)}</div>` : '';
     if (draft) return plannerView(s, x, err);
     const card = (sh, kind) => {
-        const tab = kind === 'wrapped' && shootOpen?.id === sh.id ? shootOpen.tab : null;
+        const tab = shootOpen?.id === sh.id ? shootOpen.tab : null;
+        const board = `<button class="cn-ghost ${tab === 'board' ? 'on' : ''}" data-d="sd-tab" data-tab="board" data-id="${esc(sh.id)}" aria-expanded="${tab === 'board'}">Storyboard</button>`;
         const em = kind === 'wrapped' ? editModel(s, sh.id) : null;
         const btns = kind === 'active'
-            ? `<button class="cn-gold" data-d="chat">${icon('chat', 18)}Back on set</button><button class="cn-ghost" data-d="sd-edit" data-id="${esc(sh.id)}">Edit the plan</button>`
+            ? `<button class="cn-gold" data-d="chat">${icon('chat', 18)}Back on set</button><button class="cn-ghost" data-d="sd-edit" data-id="${esc(sh.id)}">Edit the plan</button>${board}`
             : kind === 'planned'
-                ? `<button class="cn-gold" data-d="sd-startplan" data-id="${esc(sh.id)}" ${x.onSet || form.busy ? 'disabled' : ''}>▶ Start</button><button class="cn-ghost" data-d="sd-edit" data-id="${esc(sh.id)}">Edit</button><button class="cn-ghost" data-d="sd-pitchplan" data-id="${esc(sh.id)}">Pitch it</button><button class="cn-ghost" data-d="sd-drop" data-id="${esc(sh.id)}">Drop</button>`
+                ? `<button class="cn-gold" data-d="sd-startplan" data-id="${esc(sh.id)}" ${x.onSet || form.busy ? 'disabled' : ''}>▶ Start</button><button class="cn-ghost" data-d="sd-edit" data-id="${esc(sh.id)}">Edit</button><button class="cn-ghost" data-d="sd-pitchplan" data-id="${esc(sh.id)}">Pitch it</button>${board}<button class="cn-ghost" data-d="sd-drop" data-id="${esc(sh.id)}">Drop</button>`
                 : [em?.posted ? '' : `<button class="${em?.done ? 'cn-ghost' : 'cn-gold'} ${tab === 'edit' ? 'on' : ''}" data-d="sd-tab" data-tab="edit" data-id="${esc(sh.id)}" aria-expanded="${tab === 'edit'}">${em?.done ? 'Re-edit' : 'Edit &amp; score'}</button>`,
                     em?.canPost && em.done ? `<button class="cn-gold ${tab === 'post' ? 'on' : ''}" data-d="sd-tab" data-tab="post" data-id="${esc(sh.id)}" aria-expanded="${tab === 'post'}">Post</button>` : '',
                     `<button class="cn-ghost ${tab === 'takes' ? 'on' : ''}" data-d="sd-tab" data-tab="takes" data-id="${esc(sh.id)}" aria-expanded="${tab === 'takes'}">Takes</button>`,
@@ -1509,13 +1512,51 @@ function shootsView(s) {
             ${sh.idea ? `<div>${esc(sh.idea)}</div>` : ''}
             ${kind === 'active' && sh.beats.length ? `<div class="cn-dmuted">Beat ${sh.beats.findIndex(b => b.now) + 1} of ${sh.beats.length}</div>` : ''}
             ${em?.done ? scoreBadge(em) : ''}
-            <div class="cn-sd-btns">${btns}</div>${tab === 'takes' ? takesHtml(sh) : tab === 'edit' ? editHtml(s, sh.id) : tab === 'post' ? postHtml(s, sh.id) : ''}</div>`;
+            <div class="cn-sd-btns">${btns}</div>${tab === 'board' ? boardHtml(s, sh.id) : tab === 'takes' ? takesHtml(sh) : tab === 'edit' ? editHtml(s, sh.id) : tab === 'post' ? postHtml(s, sh.id) : ''}</div>`;
     };
     const lead = `<section class="cn-tile"><div class="cn-kicker">Plan a video</div>
         <div class="cn-dmuted">Plan it yourself beat by beat, or let ${esc(x.partner ?? 'them')} pitch: the tracker saves a plan anyone describes in the story.</div>
         <div class="cn-sd-btns"><button class="cn-gold" data-d="sd-new">${icon('clap', 18)}New plan</button><button class="cn-ghost" data-d="sd-ask">Ask ${esc(x.partner ?? 'them')} for an idea</button></div>${err}</section>`;
     const sect = (label, list, kind) => list.length ? `<section class="cn-tile cn-media"><div class="cn-kicker">${label}</div>${list.map(sh => card(sh, kind)).join('')}</section>` : '';
     return `${lead}${x.onSet ? sect('On set', [x.onSet], 'active') : ''}${sect('Planned', x.planned, 'planned')}${sect('Filmed', x.wrapped, 'wrapped')}`;
+}
+
+// v0.80: one picture prompt per beat, from the plan (room, wardrobe, framing).
+function boardHtml(s, id) {
+    const frames = storyboardFrames(s, id);
+    if (!frames.length) return '<div class="cn-dmuted">Add beats to the plan to storyboard it.</div>';
+    const art = mediaArt(`shoot:${id}`);
+    const style = store.settings().promptStyle;
+    const rows = frames.map((f, n) => {
+        const p = promptsFor(s, f, style);
+        const pics = (art[f.key] ?? []).slice().reverse().map(u => `<a href="${esc(u)}" target="_blank" rel="noopener"><img class="cn-shot-img" src="${esc(u)}" alt="${esc(f.label)}" loading="lazy"></a>`).join('');
+        const busy = form.boardBusy === `${id}:${n}`;
+        return `<li class="cn-shot"><div class="cn-mtitle">${esc(f.label)}</div>
+            ${pics ? `<div class="cn-shot-pics">${pics}</div>` : ''}
+            <details><summary class="cn-dmuted">Prompt (${p.width}×${p.height})</summary><div class="cn-shot-text">${esc(p.prompt)}</div><div class="cn-kicker">For a video tool</div><div class="cn-shot-text">${esc(p.video)}</div></details>
+            ${p.warnings.length ? `<div class="cn-dmuted">${p.warnings.map(esc).join(' ')}</div>` : ''}
+            <div class="cn-mactions"><button class="cn-gold" data-d="sd-bgen" data-id="${esc(id)}" data-n="${n}" ${form.busy ? 'disabled' : ''}>${busy ? 'Generating…' : 'Generate'}</button>
+            <button class="cn-ghost" data-d="sd-bcopy" data-id="${esc(id)}" data-n="${n}">Copy prompt</button>
+            <button class="cn-ghost" data-d="sd-bcopyv" data-id="${esc(id)}" data-n="${n}">Copy video prompt</button></div></li>`;
+    }).join('');
+    return `<div class="cn-mform"><div class="cn-dmuted">A picture for each beat as planned: the room, the wardrobe and the framing. Who holds the camera follows the framing (POV and selfie are yours; otherwise whoever helps, or it is set down).</div><ul class="cn-shots">${rows}</ul></div>`;
+}
+
+async function boardAction(d, b) {
+    const s = store.current()?.state;
+    const id = b.dataset.id, n = Number(b.dataset.n);
+    const f = s && storyboardFrames(s, id)[n];
+    if (!f) return;
+    const p = promptsFor(s, f, store.settings().promptStyle);
+    if (d === 'sd-bcopy' || d === 'sd-bcopyv') {
+        try { await navigator.clipboard.writeText(d === 'sd-bcopy' ? p.prompt : p.video); globalThis.toastr?.success('Prompt copied', '', { timeOut: 1500 }); } catch { globalThis.toastr?.warning('Copy is blocked here; open Prompt and copy it by hand'); }
+        return;
+    }
+    if (form.busy) return;
+    form.busy = true; form.boardBusy = `${id}:${n}`;
+    render();
+    try { await generatePrompt(`shoot:${id}`, f.key, p); } catch (err) { globalThis.toastr?.error(String(err?.message ?? err)); } finally { form.busy = false; form.boardBusy = null; }
+    return render();
 }
 
 function takesHtml(sh) {
@@ -1571,6 +1612,7 @@ async function shootClick(d, b) {
     if (!s) return;
     form.error = {};
     if (d === 'shoots') { view = 'shoots'; return render(); }
+    if (d === 'sd-bgen' || d === 'sd-bcopy' || d === 'sd-bcopyv') return boardAction(d, b);
     if (d === 'sd-new') { draft = shootDraft(s); view = 'shoots'; render(); return root.querySelector('[data-sd=title]')?.focus(); }
     if (d === 'sd-edit') { draft = shootDraft(s, b.dataset.id); view = 'shoots'; return render(); }
     if (d === 'sd-cancel') { draft = null; return render(); }

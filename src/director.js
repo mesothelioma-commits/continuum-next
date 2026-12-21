@@ -221,7 +221,7 @@ function marksShown(s, id, zones) {
 const plainTitle = t => /^(photo|picture|video|clip|selfie)( of [^,]+)?(, \d{1,2}:\d{2}\s*[ap]m)?$/i.test(clean(t));
 
 /** One person as the camera sees them: { name, bits }. */
-function personInShot(s, id, zones, people, { close = false } = {}) {
+function personInShot(s, id, zones, people, { close = false, planned = false } = {}) {
     const c = s.characters[id];
     const look = lookOf(s, id);
     const bits = [];
@@ -233,14 +233,17 @@ function personInShot(s, id, zones, people, { close = false } = {}) {
     if (look.build && zones.length > 2) bits.push(look.build);
     const tat = tattooText(s, id, zones);
     if (tat) bits.push(tat);
-    const nude = nudity(s, id, zones);
-    if (nude.text) bits.push(nude.text);
-    const clothes = clothing(s, id, zones);
-    if (clothes.length) bits.push(`wearing ${clothes.join(', ')}`);
-    bits.push(...marksShown(s, id, zones));
-    const pose = close ? '' : poseText(s, c, people);
-    if (pose) bits.push(pose);
-    if (c.mood) bits.push(`${low(c.mood)} expression`);
+    // v0.80: a storyboard is a plan: what they wear and do now says nothing about the shoot.
+    if (!planned) {
+        const nude = nudity(s, id, zones);
+        if (nude.text) bits.push(nude.text);
+        const clothes = clothing(s, id, zones);
+        if (clothes.length) bits.push(`wearing ${clothes.join(', ')}`);
+        bits.push(...marksShown(s, id, zones));
+        const pose = close ? '' : poseText(s, c, people);
+        if (pose) bits.push(pose);
+        if (c.mood) bits.push(`${low(c.mood)} expression`);
+    }
     return { id, name: nm(s, id), bits: bits.map(clean).filter(Boolean), looked: !!look.visual };
 }
 
@@ -252,10 +255,11 @@ function personInShot(s, id, zones, people, { close = false } = {}) {
  *   style       tags (SDXL) | sentences;  moment  what is happening (a beat, a mark's note)
  * Returns { prompt, negative, width, height, warnings }.
  */
-export function directShot(s, { people = [], holder = null, shot = 'medium', kind = 'photo', orientation = null, style = 'tags', moment = '', direction = '' } = {}) {
+export function directShot(s, { people = [], holder = null, shot = 'medium', kind = 'photo', orientation = null, style = 'tags', moment = '', direction = '', plan = null } = {}) {
     const zones = SHOT_ZONES[shot] ?? SHOT_ZONES.medium;
     const warnings = [];
-    const place = s.scene?.location ?? null;
+    // v0.80: plan { room, wardrobe }: a storyboard frame of a shoot not filmed yet.
+    const place = (plan ? plan.room : null) ?? s.scene?.location ?? null;
     const light = place ? lightAt(s, place) : 'lit';
     const placed = !holder;
     const vertical = (orientation ?? (placed ? 'horizontal' : 'vertical')) === 'vertical';
@@ -266,11 +270,12 @@ export function directShot(s, { people = [], holder = null, shot = 'medium', kin
         : placed ? `${SHOT_WORDS[shot] ?? 'medium shot'}, camera set down and left running, static angle`
         : `${SHOT_WORDS[shot] ?? 'medium shot'}${by ? `, shot by ${by}` : ''}, handheld`;
     const list = people.filter(id => s.characters[id]);
-    const who = list.map(id => personInShot(s, id, zones, list, { close: shot === 'close' }));
+    const who = list.map(id => personInShot(s, id, zones, list, { close: shot === 'close', planned: !!plan }));
+    const wardrobe = plan?.wardrobe ? clean(plan.wardrobe) : '';
     for (const p of who) if (!p.looked) warnings.push(`${p.name} has no picture look (age, build) set; add one in the People tab for consistent pictures.`);
     if (light === 'dark') warnings.push('The room is dark: the picture will be dim.');
-    const acts = Object.values(s.acts ?? {}).filter(x => (list.includes(x.a) || x.a === holder) && (list.includes(x.b) || x.b === holder)).map(x => actLine(s, x));
-    const contact = Object.values(s.contacts ?? {}).filter(k => list.includes(k.a) && list.includes(k.b) && CONTACT_TEXT[k.kind]).map(k => `${nm(s, k.a)} ${CONTACT_TEXT[k.kind]} ${nm(s, k.b)}`);
+    const acts = plan ? [] : Object.values(s.acts ?? {}).filter(x => (list.includes(x.a) || x.a === holder) && (list.includes(x.b) || x.b === holder)).map(x => actLine(s, x));
+    const contact = plan ? [] : Object.values(s.contacts ?? {}).filter(k => list.includes(k.a) && list.includes(k.b) && CONTACT_TEXT[k.kind]).map(k => `${nm(s, k.a)} ${CONTACT_TEXT[k.kind]} ${nm(s, k.b)}`);
     const pl = place ? s.places[place] : null;
     const setting = pl ? low(pl.name ?? place) : '';
     const lightText = { dark: 'very dark, barely lit', dim: 'dim low light', lit: '' }[light] ?? '';
@@ -281,6 +286,7 @@ export function directShot(s, { people = [], holder = null, shot = 'medium', kin
         const lines = [`${cap(medium)}, ${camera}, ${vertical ? 'vertical' : 'horizontal'} frame, showing ${count}.`];
         if (moment && !plainTitle(moment)) lines.push(`The moment: ${clean(moment)}.`);
         for (const p of who) lines.push(`${p.name}: ${p.bits.join(', ')}.`);
+        if (wardrobe) lines.push(`Wearing: ${wardrobe}.`);
         if (acts.length) lines.push(`${acts.join('. ')}.`);
         if (contact.length) lines.push(`${cap(contact.join(', '))}.`);
         if (setting) lines.push(`In ${setting}${tod ? `, ${tod}` : ''}${lightText ? `, ${lightText}` : ''}.`);
@@ -292,6 +298,7 @@ export function directShot(s, { people = [], holder = null, shot = 'medium', kin
         const tags = [medium, camera, count];
         if (moment && !plainTitle(moment)) tags.push(clean(moment));
         for (const p of who) tags.push(...p.bits);
+        if (wardrobe) tags.push(`wearing ${wardrobe}`);
         if (acts.length) tags.push(...acts.map(a => a.replace(/^[^:]*:\s*/, '')));
         if (contact.length) tags.push(...contact);
         if (setting) tags.push(setting);
@@ -307,7 +314,7 @@ export function directShot(s, { people = [], holder = null, shot = 'medium', kin
  * v0.79: a prompt for an outside video tool, always plain sentences: who, what moves over about
  * five seconds, and how the camera moves.
  */
-export function videoPrompt(s, { people = [], holder = null, shot = 'medium', orientation = null, moment = '' } = {}) {
+export function videoPrompt(s, { people = [], holder = null, shot = 'medium', orientation = null, moment = '', plan = null } = {}) {
     const placed = !holder;
     const vertical = (orientation ?? (placed ? 'horizontal' : 'vertical')) === 'vertical';
     const by = holder ? nm(s, holder) : '';
@@ -319,14 +326,15 @@ export function videoPrompt(s, { people = [], holder = null, shot = 'medium', or
         : placed ? 'The camera is set down and does not move; people move in and out of the frame.'
         : `${by} films handheld${shot === 'close' ? ', close in' : shot === 'wide' ? ', from across the room' : ''}, with small natural shakes${shot === 'close' ? '' : ' and a slow push in'}.`);
     for (const id of list) {
-        const p = personInShot(s, id, zones, list);
+        const p = personInShot(s, id, zones, list, { planned: !!plan });
         lines.push(`${p.name}: ${p.bits.slice(0, 8).join(', ')}.`);
     }
-    const acts = Object.values(s.acts ?? {}).filter(x => (list.includes(x.a) || x.a === holder) && (list.includes(x.b) || x.b === holder)).map(x => actLine(s, x));
-    const doing = [...acts, ...list.map(id => s.characters[id]?.activity ? `${nm(s, id)} is ${low(s.characters[id].activity)}` : '').filter(Boolean)];
+    if (plan?.wardrobe) lines.push(`Wearing: ${clean(plan.wardrobe)}.`);
+    const acts = plan ? [] : Object.values(s.acts ?? {}).filter(x => (list.includes(x.a) || x.a === holder) && (list.includes(x.b) || x.b === holder)).map(x => actLine(s, x));
+    const doing = plan ? [] : [...acts, ...list.map(id => s.characters[id]?.activity ? `${nm(s, id)} is ${low(s.characters[id].activity)}` : '').filter(Boolean)];
     if (moment && !plainTitle(moment)) lines.push(`What happens: ${clean(moment)}.`);
     if (doing.length) lines.push(`${cap(doing.join('; '))}; the motion is continuous and natural.`);
-    const place = s.scene?.location;
+    const place = (plan ? plan.room : null) ?? s.scene?.location;
     if (place) {
         const light = lightAt(s, place);
         lines.push(`Setting: ${low(s.places[place]?.name ?? place)}, ${partOfDay(s.clock.now)}${light === 'dim' ? ', dim light' : light === 'dark' ? ', nearly dark' : ''}.`);

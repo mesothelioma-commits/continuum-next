@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.80.0 (2026-12-21)
+- Director bar: **Still** (while the camera rolls) makes a picture of what that camera sees right now, kept out of the chat. The last few show in the bar, and the video's Picture prompts in the Media tab list them under "Stills taken while filming" once the take is recorded.
+- Shoots: **Storyboard** on a planned or running shoot gives one picture prompt per beat from the plan (room, wardrobe, the beat's framing), with Generate, Copy prompt and Copy video prompt. What anyone wears or does right now is left out. POV and selfie beats are filmed by the player; other beats by whoever helps, or with the camera set down.
+
 ## 0.79.1 (2026-12-21)
 - When a character's last three replies all open their speech with the same filler word ("Right."), the closing note tells the story model not to use it this reply. A reply copies the habits of the ones above it, so one tic had grown to 20 of 30 replies.
 - American English: "trainers" becomes "sneakers" and "car park" becomes "parking lot", in the history sent to the model and in the style check.

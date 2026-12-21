@@ -121,6 +121,8 @@
 .cn-sb-pending { font-size: 0.88em; opacity: 0.8; font-style: italic; }
 .cn-sb-btns, .cn-sb-angles { display: flex; gap: 6px; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 1px; }
 .cn-sb-btns::-webkit-scrollbar, .cn-sb-angles::-webkit-scrollbar { display: none; }
+.cn-sb-stills { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.cn-sb-stills img { height: 56px; width: auto; border-radius: 8px; display: block; }
 .cn-shootbar .cn-sb-b { flex: 0 0 auto; width: auto; min-height: 40px; min-width: 44px; margin: 0; padding: 0 13px; border-radius: 20px; white-space: nowrap; font-size: 14px; touch-action: manipulation; }
 .cn-shootbar .cn-sb-b.on { outline: 2px solid var(--SmartThemeQuoteColor, #e8a); }
 .cn-shootbar .cn-sb-recb { background: rgba(220, 50, 50, 0.25); border-color: rgba(230, 70, 70, 0.7); }

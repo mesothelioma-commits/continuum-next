@@ -103,11 +103,70 @@ export function findFrames(env, mediaId) {
 /** The still prompt, video prompt and size for one frame, in the chosen prompt style. */
 export function framePrompts(f, env = chatEnv(), style = store.settings().promptStyle) {
     const s = env.stateAt(f.index);
-    if (!s) return null;
+    return s ? promptsFor(s, f, style) : null;
+}
+
+/** The prompts for a frame against one state (a storyboard and a live still use the story as it is now). */
+export function promptsFor(s, f, style = 'tags') {
     style = style === 'sentences' ? 'sentences' : 'tags';
     const still = directShot(s, { ...f.shot, style });
     const video = f.shot.kind === 'video' ? videoPrompt(s, f.shot) : '';
     return { ...still, video };
+}
+
+/**
+ * v0.80: a storyboard for a shoot: one frame per beat, from the plan (room, wardrobe, the beat's
+ * framing), not from what anyone wears or does now. Who holds the camera follows the framing: POV
+ * and selfie are the player's, otherwise the first crew member, or it is set down.
+ */
+export function storyboardFrames(s, shootId) {
+    const sh = s?.shoots?.[shootId];
+    if (!sh) return [];
+    const me = Object.values(s.characters).find(c => c.player)?.id ?? null;
+    const cast = (sh.cast ?? []).filter(id => s.characters[id]);
+    const crew = (sh.crew ?? []).filter(id => s.characters[id]);
+    const beats = sh.beats.length ? sh.beats : [{ text: sh.idea || sh.title }];
+    return beats.slice(0, MAX_FRAMES).map((b, n) => {
+        const angle = String(b.angle ?? '').toLowerCase();
+        const shot = ['wide', 'medium', 'close', 'selfie', 'pov'].includes(angle) ? angle : shotFromTitle(`${angle} ${b.text}`);
+        const holder = shot === 'pov' || shot === 'selfie' ? (cast.includes(me) ? me : cast[0] ?? null) : crew[0] ?? null;
+        const people = shot === 'pov' ? cast.filter(id => id !== holder) : cast;
+        return { key: `beat-${n + 1}`, label: `Beat ${n + 1}: ${b.text}`, shot: { people, holder, shot, kind: 'video', moment: b.text, plan: { room: sh.room ?? null, wardrobe: sh.wardrobe ?? '' } } };
+    });
+}
+
+/** v0.80: the frame the rolling camera sees right now, for the director bar's Still button. */
+export function liveFrame(s) {
+    const sh = Object.values(s?.shoots ?? {}).find(x => x.status === 'active');
+    const cam = Object.values(s?.cameras ?? {}).find(c => c.on) ?? null;
+    if (!sh || !cam) return null;
+    const fr = frame(s, cam);
+    const beat = sh.beats?.[sh.beat]?.text ?? '';
+    return { shootId: sh.id, key: 'live', label: beat ? `Beat ${sh.beat + 1}: ${beat}` : sh.title,
+        shot: { people: fr.people.map(x => x.id), holder: cam.holder ?? null, shot: cam.shot ?? 'medium', kind: 'video', moment: beat } };
+}
+
+/** v0.80: generate and keep a picture under owner/key (owner: a media id or "shoot:<id>"). */
+export async function generatePrompt(owner, key, p, keep = 6) {
+    const cmd = imagineCommand({ prompt: p.prompt, negative: p.negative, width: p.width, height: p.height, quiet: true });
+    const r = await store.ctx().executeSlashCommandsWithOptions(cmd, { handleParserErrors: true, handleExecutionErrors: true, source: 'continuum-next' });
+    if (r?.isError) throw new Error(`Image Generation failed: ${r.errorMessage ?? 'unknown error'}`);
+    const url = String(r?.pipe ?? '').trim();
+    if (!url) throw new Error('Image Generation returned no picture. Check its settings and the ComfyUI server.');
+    const m = store.meta();
+    const art = ((m.mediaArt ??= {})[owner] ??= {});
+    (art[key] ??= []).push(url);
+    art[key] = art[key].slice(-keep);
+    await store.save();
+    return url;
+}
+
+/** v0.80: stills taken with the director bar while a video's shoot was rolling. */
+export function liveStills(mediaId) {
+    const now = store.current()?.state;
+    const m = now?.media?.[mediaId];
+    const sh = m?.project && Object.values(now.shoots ?? {}).find(x => x.project === m.project);
+    return sh ? mediaArt(`shoot:${sh.id}`).live ?? [] : [];
 }
 
 /** Pictures generated for a media item: { [frameKey]: [url, ...] } (newest last). */
@@ -119,15 +178,5 @@ export function mediaArt(mediaId) {
 export async function generateFrame(mediaId, f) {
     const p = framePrompts(f);
     if (!p) throw new Error('That moment is no longer in this chat');
-    const cmd = imagineCommand({ prompt: p.prompt, negative: p.negative, width: p.width, height: p.height, quiet: true });
-    const r = await store.ctx().executeSlashCommandsWithOptions(cmd, { handleParserErrors: true, handleExecutionErrors: true, source: 'continuum-next' });
-    if (r?.isError) throw new Error(`Image Generation failed: ${r.errorMessage ?? 'unknown error'}`);
-    const url = String(r?.pipe ?? '').trim();
-    if (!url) throw new Error('Image Generation returned no picture. Check its settings and the ComfyUI server.');
-    const m = store.meta();
-    const art = ((m.mediaArt ??= {})[mediaId] ??= {});
-    (art[f.key] ??= []).push(url);
-    art[f.key] = art[f.key].slice(-6);
-    await store.save();
-    return url;
+    return generatePrompt(mediaId, f.key, p);
 }
