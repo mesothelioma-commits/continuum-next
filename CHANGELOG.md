@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.70.5 (2026-12-20)
+- No pop-up after a reply just because some tracked changes were left for review: they wait in the Review tab, whose count shows them. Pop-ups stay for tracking that failed. Before, "N change(s) tracked, N need review" appeared after nearly every reply, mostly for harmless leftovers.
+
 ## 0.70.4 (2026-12-20)
 - Gear packs (car and workshop, computers and electronics, kitchen and herbs, photo and video gear) 1.0.1: a device or vehicle with no reading shown works and has room, and replies never make up a reading, a shortage or a fault. Before, the notes told replies to act on readings that were not in the prompt, and a character made up the free space on a laptop and turned a file copy into a storage problem.
 

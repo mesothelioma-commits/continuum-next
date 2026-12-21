@@ -40,3 +40,10 @@ test('the camera examples name no example person, and a running camera needs on 
     assert.match(p, /a camera already in STATE, else the device by its owner's real name/);
     assert.match(p, /Recording that has started \(or is still running\) in the reply needs on true/);
 });
+
+test('no pop-up for changes left for review, only for tracking that failed (0.70.5)', async () => {
+    const fs = await import('node:fs');
+    const src = fs.readFileSync(new URL('../src/tracker.js', import.meta.url), 'utf8');
+    assert.doesNotMatch(src, /need review`/);
+    assert.match(src, /Tracking failed to read the model's answer/);
+});

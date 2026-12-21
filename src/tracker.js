@@ -141,8 +141,9 @@ export async function track(index, { force = false } = {}) {
         invalidate();
         await save();
         if (settings().toasts) {
+            // v0.70.5: changes left for review wait quietly in the Review tab (its count shows there):
+            // most are harmless leftovers, and a pop-up after nearly every reply was noise.
             if (parseError) toastr.warning(`Tracking failed to read the model's answer: ${parseError}`, 'Continuum Next');
-            else if (review.length) toastr.info(`${accepted.length} change(s) tracked, ${review.length} need review`, 'Continuum Next');
         }
         return { applied: accepted.length, review: review.length };
     } catch (e) {
