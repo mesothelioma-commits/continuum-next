@@ -46,6 +46,18 @@ export function formatLong(t) {
     return `${DAYS[d.getUTCDay()]}, ${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}, ${formatClock(t)}`;
 }
 
+/** v0.77.3: the time as people say it in American English ("seven-thirty", "a quarter to eight", "eight o'clock"). */
+export function spokenClock(t) {
+    const h24 = Number(String(t).slice(11, 13)), m = Number(String(t).slice(14, 16));
+    const W = ['twelve', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven'];
+    const h = W[h24 % 12], next = W[(h24 + 1) % 12];
+    if (m === 0) return h24 === 0 ? 'midnight' : h24 === 12 ? 'noon' : `${h} o'clock`;
+    if (m === 30) return `${h}-thirty`;
+    if (m === 15) return `a quarter after ${h}`;
+    if (m === 45) return `a quarter to ${next}`;
+    return `${h24 % 12 || 12}:${String(m).padStart(2, '0')}`;
+}
+
 export function partOfDay(t) {
     const h = new Date(toMs(t)).getUTCHours();
     if (h < 5) return 'late night';

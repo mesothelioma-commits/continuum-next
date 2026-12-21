@@ -24,3 +24,18 @@ test('v0.77.2: video-plan details go in the plan, and moods are feelings', async
     assert.match(src, /- Video plans: how a planned video will go[^\n]*Never fact\.add, memory\.add or thread\.add for those details\./);
     assert.match(src, /- Moods are feelings \(giggly, cozy/);
 });
+
+test('v0.77.3: "It\'s what, eight? Half eight." is caught; the closing note gives the time the American way', async () => {
+    const { spokenTimeOff: f } = await import('../src/extract.js');
+    const r = f('2026-10-05T19:30:00', '"Rest of the evening." *She tips her head.* "It\'s what, eight? Half eight. We could watch something."');
+    assert.equal(r.at, '2026-10-05T20:30:00');
+    assert.equal(r.said, 'Half eight');
+    assert.equal(f('2026-10-05T19:30:00', '"Seven-thirty. Plenty of night left."'), null);
+    assert.equal(f('2026-10-05T19:30:00', 'We film at half eight tomorrow.'), null);
+    const { spokenClock } = await import('../src/clock.js');
+    assert.deepEqual(['2026-10-05T19:30:00', '2026-10-05T19:45:00', '2026-10-05T20:00:00', '2026-10-05T00:00:00', '2026-10-05T09:05:00'].map(spokenClock),
+        ['seven-thirty', 'a quarter to eight', "eight o'clock", 'midnight', '9:05']);
+    globalThis.SillyTavern ??= { getContext: () => ({ chat: [], chatMetadata: {}, extensionSettings: {} }) };
+    const { closingNote } = await import('../src/inject.js');
+    assert.match(closingNote({ style: {}, playerName: 'Sam', playerMsg: 'Hi', now: '2026-10-05T19:30:00' }), /If anyone mentions the time, it is 7:30 PM \(say it the American way: "seven-thirty"\)\. Never guess another\./);
+});

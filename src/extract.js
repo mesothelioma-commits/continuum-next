@@ -483,14 +483,24 @@ export function morningSync(state, ops, replyText) {
  */
 const HOUR_WORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
 const HW = Object.keys(HOUR_WORDS).join('|');
-const SPOKEN = new RegExp(`\\bit(?:'s|’s| is| was)\\s+(?:(?:only|already|just|nearly|almost|about|around|barely|gone|past|like|not even|still|now)\\s+)*`
+const SPOKEN = new RegExp(`\\bit(?:'s|’s| is| was)\\s+(?:(?:what,?|only|already|just|nearly|almost|about|around|barely|gone|past|like|not even|still|now)\\s+)*`
     + `((?:half|quarter)\\s+(?:past|to)\\s+(?:${HW}|\\d{1,2})|half\\s+(?:${HW}|\\d{1,2})|(?:${HW})[- ]thirty|(?:${HW}|\\d{1,2})(?::\\d{2})?\\s*(?:[ap]\\.?m\\.?|o'clock|o’clock)|\\d{1,2}:\\d{2}|midnight|noon)`
     + `(?!\\s+(?:tomorrow|tonight|on|next|in the morning\\s+tomorrow))`, 'i');
 // A bare hour ("it's only about seven") counts only after a word like "only" or "about", and when the sentence stops there.
-const SPOKEN_BARE = new RegExp(`\\bit(?:'s|’s| is| was)\\s+(?:(?:only|already|just|nearly|almost|about|around|barely|gone|past|not even|still)\\s+)+((?:${HW}|\\d{1,2}))(?=\\s*(?:[.,!?;—]|$|\\s+(?:already|now|and|so|but)\\b))`, 'i');
+const SPOKEN_BARE = new RegExp(`\\bit(?:'s|’s| is| was)\\s+(?:(?:what,?|only|already|just|nearly|almost|about|around|barely|gone|past|not even|still)\\s+)+((?:${HW}|\\d{1,2}))(?=\\s*(?:[.,!?;—]|$|\\s+(?:already|now|and|so|but)\\b))`, 'i');
+// v0.77.3: a time said on its own as a sentence ("Half eight." "Quarter past nine?"), as people answer "what time is it".
+const SPOKEN_ALONE = new RegExp(`(?:^|[.!?"“]\\s*)((?:(?:half|quarter)\\s+(?:past|to)\\s+|half\\s+)(?:${HW}|\\d{1,2})|(?:${HW})[- ]thirty|\\d{1,2}:\\d{2}\\s*(?:[ap]\\.?m\\.?)?)(?=\\s*(?:[.!?,]|$|\\s+(?:already|now|maybe|probably)\\b))`, 'gi');
 export function spokenTimeOff(now, replyText, slack = 30) {
-    const m = String(replyText ?? '').match(SPOKEN) ?? String(replyText ?? '').match(SPOKEN_BARE);
-    if (!m) return null;
+    // Every time said in the reply; the first one that is off by more than the slack counts.
+    const text = String(replyText ?? '');
+    const found = [text.match(SPOKEN), text.match(SPOKEN_BARE), ...[...text.matchAll(SPOKEN_ALONE)].map(x => Object.assign([x[0], x[1]], { index: x.index }))].filter(Boolean);
+    for (const m of found) {
+        const r = readSpoken(now, m, slack);
+        if (r) return r;
+    }
+    return null;
+}
+function readSpoken(now, m, slack) {
     const t = m[1].toLowerCase().replace(/’/g, "'");
     const num = x => HOUR_WORDS[x] ?? Number(x);
     let h = null, min = 0, ampm = null;
@@ -512,7 +522,7 @@ export function spokenTimeOff(now, replyText, slack = 30) {
     const best = options.sort((a, b) => Math.abs(diffMinutes(now, a)) - Math.abs(diffMinutes(now, b)))[0];
     const off = diffMinutes(now, best);
     if (Math.abs(off) <= slack) return null;
-    return { said: m[0].trim(), at: best, now, off };
+    return { said: m[0].replace(/^[\s.!?"“]+/, '').trim(), at: best, now, off };
 }
 
 // Something in the messages shows a reply actually going out to the fan.

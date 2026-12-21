@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.77.3 (2026-12-21)
+- The current time is now also in the last lines the model reads before it writes, said the American way ("seven-thirty"). With it only at the top, a reply still answered "It's what, eight? Half eight." at 7:30 PM.
+- The time check reads every time a reply says, including a time said on its own ("Half eight.") and "it's what, eight?", and flags the first one more than 30 minutes off.
+
 ## 0.77.2 (2026-12-21)
 - The tracker keeps a planned video's details (who does what on camera, order, props, light, dry runs) in that video's plan instead of filing each one as a fact or thread, where the story kept going back over them every reply.
 - Updating a chat's campaign gives each drive the campaign's current wording (what it moves someone to do); how strong it is stays the chat's own.
