@@ -4,7 +4,7 @@
 
 import { emptyState } from './state/model.js';
 import { applyOp } from './state/ops.js';
-import { derive, messageKey, prune, clone, offStory } from './state/history.js';
+import { derive, messageKey, prune, clone, offStory, swipeHandOps } from './state/history.js';
 import { runRules } from './rules.js';
 import { physicalPass } from './state/physical.js';
 import { knowledgePass } from './state/knowledge.js';
@@ -615,8 +615,9 @@ export function setTurn(index, data) {
     if (!m || !msg) return;
     const key = messageKey(msg);
     const prev = m.turns[key];
-    // Keep hand edits and button actions; replace only automatic ops.
-    const kept = (prev?.ops || []).filter(o => o.src !== 'model');
+    // Keep hand edits and button actions; replace only automatic ops. A new swipe takes those of the
+    // version it replaced (v0.70.3).
+    const kept = prev ? prev.ops.filter(o => o.src !== 'model') : swipeHandOps(m.turns, msg);
     m.turns[key] = { ...data, ops: [...(data.ops || []), ...kept], at: Date.now() };
     const live = new Set((ctx().chat || []).map(messageKey));
     prune(m.turns, live);

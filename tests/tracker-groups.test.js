@@ -30,3 +30,13 @@ test('the tracker keeps threads for committed goals and does not turn suggestion
     assert.match(p, /Never open one to buy or get something they already own/);
     assert.match(p, /Suggestions are not rules/);
 });
+
+test('the camera examples name no example person, and a running camera needs on true (0.70.3)', async () => {
+    const { buildExtractionPrompt } = await import('../src/extract.js');
+    const { emptyState } = await import('../src/state/model.js');
+    const p = JSON.stringify(buildExtractionPrompt(emptyState(), [{ name: 'Sam', mes: 'I start the camera recording.', is_user: true }]));
+    assert.doesNotMatch(p, /Robin's phone|Sam's phone/);
+    assert.match(p, /camera already in STATE/); // the camera lines are in this prompt
+    assert.match(p, /a camera already in STATE, else the device by its owner's real name/);
+    assert.match(p, /Recording that has started \(or is still running\) in the reply needs on true/);
+});

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.70.3 (2026-12-20)
+- Swipes keep what the player did by hand: a new version of a reply takes the hand ops (director bar, planner, pasted fixes) of the versions it replaced. Before, a shoot planned and started on a reply that was then swiped vanished, so the recording never reached the Media tab.
+- Tracker: the camera examples no longer carry an example person's name (the tracker had created a camera called "Robin's phone"); a camera is one already in STATE or the device by its owner's real name, and recording that has started or is still running in the reply needs `on: true`.
+
 ## 0.70.2 (2026-12-20)
 - A fact changed by hand (`fact.change` from the player or the panel) now reaches everyone, so nobody is left with the old version as an out-of-date belief. Before, a correction pasted while a character was in another room made the prompt say they "still think" the old version.
 - The afterglow note ends 20 minutes after the last orgasm unless someone is known to be still bare (then an hour), so a scene that has showered, dressed or moved on is no longer pulled back to the mess.

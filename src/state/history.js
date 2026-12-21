@@ -144,6 +144,27 @@ function rec(state) {
     return on.length ? { recording: on, now: state.clock.now } : { now: state.clock.now };
 }
 
+/**
+ * v0.70.3: what the player did by hand on the other versions (swipes) of a reply: a swipe tells the
+ * same moment again, so a shoot started from the director bar or a fix pasted there carries over.
+ * Each op once, in the order first done.
+ */
+export function swipeHandOps(turns, msg) {
+    if (!msg || !Array.isArray(msg.swipes) || msg.swipes.length < 2) return [];
+    const own = messageKey(msg);
+    const seen = new Set(), out = [];
+    for (const text of msg.swipes) {
+        const k = messageKey({ ...msg, mes: text });
+        if (k === own) continue;
+        for (const o of turns[k]?.ops ?? []) {
+            if (o.src === 'model') continue;
+            const id = JSON.stringify(o);
+            if (!seen.has(id)) { seen.add(id); out.push(o); }
+        }
+    }
+    return out;
+}
+
 /** Drop turns for messages that no longer exist anywhere (keeps metadata small). */
 export function prune(turns, keepKeys, maxOrphans = 400) {
     const orphans = Object.keys(turns).filter(k => !keepKeys.has(k));
