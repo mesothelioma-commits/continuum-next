@@ -272,7 +272,9 @@ export const PRODUCTION_OPS = {
         const o = outletOf(s, op.outlet);
         if (p.release) fail('Already released');
         if (p.recording) fail('Stop recording before releasing');
-        if (!o.registered) fail(`${o.name} is not registered yet`);
+        // v0.75.3: posting on a channel means the account exists. The tracker once wrote a finished
+        // sign-up as a fact, and the post was then refused for the missing registration; now the
+        // release registers it (after every other check passes).
         if (ctx.src === 'model') {
             const d = p.deal && s.deals?.[p.deal];
             const st = d && deps.dealStatus(d);
@@ -290,6 +292,8 @@ export const PRODUCTION_OPS = {
         // price already set on the project, then the outlet's (v0.31.1).
         const given = op.priceCents != null ? Math.round(num(op.priceCents, 'priceCents', 0, 1e8)) : null;
         const price = access === 'subscribers' ? 0 : given || (p.priceCents || o.priceCents || given || 0);
+        const handle = str(op.handle, 'handle', 80);
+        if (!o.registered) { o.registered = true; o.registeredAt = s.clock.now; if (handle && !o.handle) o.handle = handle; }
         p.release = { outlet: o.id, at: s.clock.now, access, priceCents: price, title: str(op.title, 'title', 120) ?? p.title };
         p.stage = 'released';
         // v0.58: the posted video now also lives on the platform (one copy, however many takes went into it).

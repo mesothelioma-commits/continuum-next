@@ -1,6 +1,6 @@
 # Operation reference
 
-Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.75.1). Do not edit by hand: change the code or its doc comments and regenerate.
+Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.75.3). Do not edit by hand: change the code or its doc comments and regenerate.
 
 Every change to the story state is an **op**: a JSON object with an `"op"` name and fields. Campaigns, packs, buttons, hand edits and the AI tracker all send ops, and `applyOp` in `src/state/ops.js` validates each one before it changes anything. See [ARCHITECTURE.md](ARCHITECTURE.md) for how ops flow, and [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) for worked examples of most of them.
 
@@ -74,7 +74,7 @@ Columns:
 | `project.set` | `project`, `title`, `priceCents`, `notes`, `script`, `access`, `kind`, `deal`, `participants`, `stage` | yes | yes |  |
 | `project.record` | `on`, `project`, `title`, `kind` | yes | yes |  |
 | `project.asset` | `project`, `kind`, `label`, `detail` | yes | yes |  |
-| `project.release` | `project`, `outlet`, `access`, `priceCents`, `title` | yes | yes |  |
+| `project.release` | `project`, `outlet`, `access`, `priceCents`, `handle`, `title` | yes | yes |  |
 | `promo.run` | `outlet`, `project`, `sites`, `by` | yes | yes | Posts on other sites point people to a release (default: the newest one). |
 | `sale.record` | `project`, `outlet`, `count`, `priceCents`, `memo` | yes | yes |  |
 | `outlet.payout` | `outlet` | no | yes |  |

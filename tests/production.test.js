@@ -36,18 +36,19 @@ test('recording is shown to the AI; stopping makes a take', () => {
     assert.match(renderPrompt(s).text, /First video \(video\): recorded; NOT posted anywhere yet; 1 file\(s\); no release agreement yet/);
 });
 
-test('tracking cannot release without an agreed release agreement or registration', () => {
+test('tracking cannot release without an agreed release agreement; posting registers the channel (0.75.3)', () => {
     const s = base();
     ok(s, { op: 'project.add', title: 'Clip' });
-    no(s, { op: 'project.release', project: 'Clip', outlet: 'Starlight' }, /not registered/);
-    ok(s, { op: 'outlet.set', outlet: 'Starlight', registered: true, handle: '@afterhours' });
     no(s, { op: 'project.release', project: 'Clip', outlet: 'Starlight' }, /release agreement/);
+    assert.equal(s.outlets.starlight.registered, false, 'a refused release registers nothing');
     ok(s, { op: 'deal.propose', title: 'Release Clip', by: 'Robin', with: ['Sam'] });
     ok(s, { op: 'project.set', project: 'Clip', deal: 'Release Clip' });
     no(s, { op: 'project.release', project: 'Clip', outlet: 'Starlight' }, /is pending, not agreed/);
     ok(s, { op: 'deal.respond', deal: 'Release Clip', who: 'Sam', answer: 'yes' });
-    ok(s, { op: 'project.release', project: 'Clip', outlet: 'Starlight' });
+    ok(s, { op: 'project.release', project: 'Clip', outlet: 'Starlight', handle: '@afterhours' });
     assert.equal(s.projects.clip.stage, 'released');
+    assert.equal(s.outlets.starlight.handle, '@afterhours');
+    assert.equal(s.outlets.starlight.registeredAt, s.clock.now);
     assert.equal(cond(s, { project: 'Clip', stage: 'released' }), true);
     assert.equal(cond(s, { outlet: 'Starlight', registered: true }), true);
     no(s, { op: 'outlet.set', outlet: 'Starlight', feePct: 0 }, /only be changed by hand/);
@@ -112,4 +113,19 @@ test('a pay-per-view release given price 0 keeps the price set on the project', 
         if (!r.ok) throw new Error(r.reason);
     }
     if (s.projects.v.release.priceCents !== 1000) throw new Error(`price ${s.projects.v.release.priceCents}`);
+});
+
+test('a channel the state never registered still gets the "nothing posted, 0 sales" line when the talk turns to sales (0.75.3)', () => {
+    const s = base();
+    s.outlets.starlight.audience = { discovery: 100 };
+    const p = renderPrompt(s, { budget: 20000, recentText: 'She checks Starlight. Three people bought it?' }).text;
+    assert.match(p, /Platform facts:[\s\S]*Starlight[\s\S]*EMPTY/);
+});
+
+test('turns about a finished account or profile bring the platform rules to the tracker (0.75.3)', async () => {
+    const { trackerGroups, trackerGuide } = await import('../src/extract.js');
+    const s = base();
+    assert.ok(trackerGroups(s, '"That\u2019s the profile done. Salt and Ember, your arm, the line."').has('fans'));
+    assert.match(trackerGuide(new Set(['fans'])).extra, /- Accounts: a finished sign-up or profile/);
+    assert.doesNotMatch(trackerGuide(new Set()).core, /- Accounts:/);
 });

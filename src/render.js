@@ -249,7 +249,8 @@ export function sections(s, opts = {}) {
     // the story still invented views and buyers for a channel nothing had been posted to (v0.59.2).
     {
         const talk = `${opts.recentText ?? ''} ${opts.latestText ?? ''}`.toLowerCase();
-        const empty = Object.values(s.outlets ?? {}).filter(o => o.registered && !Object.values(s.projects ?? {}).some(p => p.release?.outlet === o.id));
+        // v0.75.3: also a channel not registered in the state: the story posted to one the tracker missed and invented its buyers.
+        const empty = Object.values(s.outlets ?? {}).filter(o => (o.registered || o.fans || o.audience) && !Object.values(s.projects ?? {}).some(p => p.release?.outlet === o.id));
         const named = o => [o.name, o.handle].filter(Boolean).some(n => talk.includes(String(n).toLowerCase()));
         const numbers = /\b(views?|viewers?|followers?|subscribers?|subs|sales?|sold|buyers?|bought|traffic|clicks?|channel|profile|page|platform)\b/.test(talk);
         // v0.66: private messages to fans still waiting for an answer. The story invented a fan's

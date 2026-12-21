@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.75.3 (2026-12-20)
+- Posting a video on a channel registers the channel (and keeps a handle the tracker gives). A chat where the account was made in the story but only written down as a fact had its post refused, so the channel stayed unregistered, the Stats button never appeared and nothing counted views or sales.
+- The tracker is told that a finished sign-up or profile is `outlet.set registered`, never a fact, and turns about accounts, profiles and publishing now bring it the platform rules.
+- The "nothing posted there yet: 0 views, 0 sales" line now also covers a channel the state never registered, so the story can't make up buyers for it.
+
 ## 0.75.2 (2026-12-20)
 - Updating a chat's campaign brings in where each person starts with substances and how each is on them (tolerance, last use, profiles), when the chat has none of its own yet. A chat that already has them keeps its own.
 
