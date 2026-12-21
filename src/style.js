@@ -106,7 +106,41 @@ export function measureOne(text) {
 
 // Common British words and phrasing, for stories set in the US (style text says American).
 // v0.77.2: fewer false alarms ("palms flat", "Miss Fancy"), and the ones that slipped into a US story.
-const BRITISH = /\b((?:the|our|my|your|her|his|a|their) flat(?! (?:on|against|out|of|to|tummy|stomach|belly|chest|back))|mum|mate|bloody|reckon|cheers|proper (?:one|scene|video|job|bed|shower|meal)|fortnight|whilst|sorted|telly|quid|innit|knackered|loo|different to|losing the plot|mind you|queue|trousers|cuppa|rubbish|holiday|post office|uni|maths|pavement|fancy (?:a|it|that|some)|do you fancy|cheeky|arse|arsed|go on then|half (?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)|gutted|chuffed|skint|bollocks|you lot|ta)\b/gi;
+/**
+ * v0.77.4: British words in a story reply, put the American way. Used on the copy of the earlier
+ * replies the model reads (never the saved chat), so a model that slipped once has no British
+ * lines of its own to copy.
+ */
+const HOURW = 'one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve';
+const AMERICAN = [
+    [/\bblokes\b/gi, 'guys'], [/\bbloke\b/gi, 'guy'],
+    [/\bcan(?:'|’)?t be arsed\b/gi, "can't be bothered"], [/\barsed\b/gi, 'bothered'], [/\barses\b/gi, 'asses'], [/\barse\b/gi, 'ass'],
+    [/\btelly\b/gi, 'TV'], [/\bmums\b/gi, 'moms'], [/\bmum\b/gi, 'mom'],
+    [/\bgo on,? then\b/gi, 'go on'],
+    [new RegExp(`\\bhalf (${HOURW})\\b`, 'gi'), (m, h) => `${h}-thirty`],
+    [/\bknackered\b/gi, 'wiped out'], [/\bskint\b/gi, 'broke'], [/\ba quid\b/gi, 'a buck'], [/\bquid\b/gi, 'bucks'],
+    [/\binnit\b/gi, 'right'], [/\bwhilst\b/gi, 'while'], [/\bcuppa\b/gi, 'cup of coffee'], [/\bgutted\b/gi, 'crushed'],
+    [/\bchuffed\b/gi, 'thrilled'], [/\bbollocks\b/gi, 'bullshit'], [/\bfortnight\b/gi, 'two weeks'], [/\bknickers\b/gi, 'panties'],
+    [/\brubbish\b/gi, 'trash'], [/\bthe loo\b/gi, 'the bathroom'],
+    [/\b(the|our|my|your|her|his|a|their) flat\b(?! (?:on|against|out|of|to|tummy|stomach|belly|chest|back))/gi, (m, d) => `${d} apartment`],
+    [/\bproper (one|scene|video|job|bed|shower|meal)\b/gi, (m, w) => `real ${w}`],
+    [/\ball sorted\b/gi, 'all set'], [/\bget (it|this|that|them) sorted\b(?! out)/gi, (m, w) => `get ${w} sorted out`],
+    [/\b(do you|you) fancy (a|some|it|that)\b/gi, (m, y, w) => `${y} want ${w}`], [/\bfancy (a|some) /gi, (m, w) => `want ${w} `],
+    [/\b(i|you|we|they) reckon\b/gi, (m, w) => `${w} think`], [/\breckon so\b/gi, 'think so'],
+];
+export function americanize(text) {
+    let out = String(text ?? '');
+    for (const [re, to] of AMERICAN) {
+        out = out.replace(re, (...a) => {
+            const m = a[0];
+            const r = typeof to === 'function' ? to(...a) : to;
+            return /^[A-Z]/.test(m) && r !== 'TV' ? r[0].toUpperCase() + r.slice(1) : r;
+        });
+    }
+    return out;
+}
+
+const BRITISH = /\b((?:the|our|my|your|her|his|a|their) flat(?! (?:on|against|out|of|to|tummy|stomach|belly|chest|back))|mum|mate|bloody|reckon|cheers|proper (?:one|scene|video|job|bed|shower|meal)|fortnight|whilst|sorted|telly|quid|innit|knackered|loo|different to|losing the plot|mind you|queue|trousers|cuppa|rubbish|holiday|post office|uni|maths|pavement|fancy (?:a|it|that|some)|do you fancy|cheeky|arse|arsed|go on then|half (?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)|gutted|chuffed|skint|bollocks|you lot|ta|blokes?|knickers)\b/gi;
 
 const COMMON = new Set(['she looks at him', 'he looks at her', 'she looks at you', 'for a moment', 'one of them']);
 

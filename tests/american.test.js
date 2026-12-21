@@ -1,0 +1,33 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { americanize } from '../src/style.js';
+import { allAmerican } from '../src/state/voice.js';
+
+test('v0.77.4: americanize puts British words the American way, keeping case', () => {
+    assert.equal(americanize("Because if this is a bloke with a big sword I'm going to need more."), "Because if this is a guy with a big sword I'm going to need more.");
+    assert.equal(americanize('Go on then. Get your arse on the telly, Mum says.'), 'Go on. Get your ass on the TV, Mom says.');
+    assert.equal(americanize("It's half eight and I'm knackered and skint. Five quid, a quid."), "It's eight-thirty and I'm wiped out and broke. Five bucks, a buck.");
+    assert.equal(americanize('Back at the flat, a proper one. I reckon. Do you fancy a drink? Can\'t be arsed.'), "Back at the apartment, a real one. I think. Do you want a drink? Can't be bothered.");
+    // American words and other uses stay as they are.
+    const keep = 'She lies flat on her back, palms flat, half an hour later, half past nine, a brilliant guy, the sorted laundry.';
+    assert.equal(americanize(keep), keep);
+});
+
+test('v0.77.4: allAmerican only when no voice is British', () => {
+    assert.equal(allAmerican({ voices: { a: { dialect: 'ordinary American English' } } }), true);
+    assert.equal(allAmerican({ voices: { a: { dialect: 'ordinary American English' }, b: { dialect: 'London, working class' } } }), false);
+    assert.equal(allAmerican({ voices: {} }), false);
+});
+
+test('v0.77.4: americanHistory changes the copy for the model, never the saved messages or the player', async () => {
+    globalThis.SillyTavern ??= { getContext: () => ({ chat: [], chatMetadata: {}, extensionSettings: {} }) };
+    const { americanHistory } = await import('../src/inject.js');
+    const saved = [{ is_user: true, mes: 'You bloke.' }, { is_user: false, mes: 'Shift your arse, bloke.' }];
+    const copy = [...saved];
+    const n = americanHistory(copy, { voices: { a: { dialect: 'American' } } });
+    assert.equal(n, 1);
+    assert.equal(copy[1].mes, 'Shift your ass, guy.');
+    assert.equal(copy[0].mes, 'You bloke.');
+    assert.equal(saved[1].mes, 'Shift your arse, bloke.');
+    assert.equal(americanHistory([...saved], { voices: { a: { dialect: 'British' } } }), 0);
+});

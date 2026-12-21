@@ -2,7 +2,7 @@
 // SillyTavern's extension prompt slots. Also tracks how full the context is.
 
 import { formatClock, spokenClock } from './clock.js';
-import { neverPhrases, voiceLines, wantsAmerican } from './state/voice.js';
+import { allAmerican, neverPhrases, voiceLines, wantsAmerican } from './state/voice.js';
 import { offStory } from './state/history.js';
 import { scriptNote } from './state/production.js';
 import { shootFocus } from './state/shoot.js';
@@ -15,7 +15,7 @@ import { answerMessage } from './attempts.js';
 import { renderPrompt } from './render.js';
 import { measureInjection } from './model.js';
 import { ctx, current, isActive, meta, settings, chatStyle, chatId } from './store.js';
-import { measure, renderStyle } from './style.js';
+import { americanize, measure, renderStyle } from './style.js';
 import { chaptersOutOfView, validChapters } from './chapters.js';
 
 export const PROMPT_KEY = 'continuum-next';
@@ -178,6 +178,23 @@ function attachToPlayer(chat, note) {
     }
 }
 
+/**
+ * v0.77.4: in the copy of the chat the model reads (never the saved chat), the story's earlier
+ * replies say British words the American way when every voice is American. A model copies its
+ * own earlier replies: one "bloke" became the character's voice. The player's messages are untouched.
+ */
+export function americanHistory(chat, state) {
+    if (!state || !allAmerican(state)) return 0;
+    let n = 0;
+    for (let i = 0; i < chat.length; i++) {
+        const x = chat[i];
+        if (!x || x.is_user || x.is_system || typeof x.mes !== 'string') continue;
+        const mes = americanize(x.mes);
+        if (mes !== x.mes) { chat[i] = { ...x, mes }; n++; }
+    }
+    return n;
+}
+
 /** Set or clear our prompt slots. Called before every generation and on chat change. */
 let lastMeasured = '';
 export function applyInjection(chatOverride = null) {
@@ -201,6 +218,7 @@ export function applyInjection(chatOverride = null) {
     const tokens = (inj.length + upper.length + sty.length) / CHARS_PER_TOKEN;
     const id = chatId();
     if (inUser) attachToPlayer(chatOverride, built.scene);
+    if (active && chatOverride && set.americanHistory !== false) americanHistory(chatOverride, current(chatOverride)?.state);
     if (active && contextTokens && tokens > contextTokens * 0.35 && !warned.has(id) && set.toasts) {
         warned.add(id);
         globalThis.toastr?.warning(`Continuum Next notes use about ${Math.round(100 * tokens / contextTokens)}% of the ${contextTokens.toLocaleString()}-token context, leaving less room for the conversation. Lower the budget in settings or use a longer context.`, 'Continuum Next', { timeOut: 12000 });

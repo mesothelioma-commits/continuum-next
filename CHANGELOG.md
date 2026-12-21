@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.77.4 (2026-12-21)
+- When every character's voice is American, the earlier story replies reach the model with British words put the American way (bloke → guy, arse → ass, telly → TV, mum → mom, "go on then" → "go on", "half eight" → "eight-thirty", and more). The saved chat and the player's messages are not changed. A model copies its own earlier replies, so one slip became the character's voice. On by default; a checkbox in the settings turns it off.
+- The British-word check and the American voice line also know "bloke", "can't be arsed" and "knickers".
+
 ## 0.77.3 (2026-12-21)
 - The current time is now also in the last lines the model reads before it writes, said the American way ("seven-thirty"). With it only at the top, a reply still answered "It's what, eight? Half eight." at 7:30 PM.
 - The time check reads every time a reply says, including a time said on its own ("Half eight.") and "it's what, eight?", and flags the first one more than 30 minutes off.
