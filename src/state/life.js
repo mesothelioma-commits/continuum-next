@@ -159,6 +159,29 @@ export function habitWhen(h) {
     return [d, t].filter(Boolean).join(' ') || h.when || '';
 }
 /**
+ * v0.81.2: a time skip is ordinary life: a routine whose hours passed whole inside the skip, on one
+ * of its days, happened (up to its times a week). Without this, a skip from Tuesday to Friday left
+ * a librarian "behind" at work and the story said she had skipped it.
+ */
+export function skipHabits(s, from, to) {
+    for (const h of Object.values(s.habits ?? {})) {
+        if (!h.days?.length || !h.hours || h.hours.from >= h.hours.to || h.who && !s.characters[h.who]) continue;
+        const log = ((s.habitLog ??= {})[h.id] ??= []);
+        for (let d = new Date(toMs(String(from).slice(0, 10) + 'T00:00')); toMs(fromMs(d.getTime())) <= toMs(to); d = new Date(d.getTime() + 86400000)) {
+            const day = fromMs(d.getTime()).slice(0, 10);
+            const start = `${day}T${String(Math.floor(h.hours.from)).padStart(2, '0')}:${String(Math.round((h.hours.from % 1) * 60)).padStart(2, '0')}`;
+            const endMs = toMs(`${day}T00:00`) + h.hours.to * 3600000;
+            if (toMs(start) < toMs(from) || endMs > toMs(to) || !h.days.includes(isoDay(start))) continue;
+            if (log.some(at => String(at).slice(0, 10) === day)) continue;
+            if (h.perWeek != null && habitCount(s, h, start) >= h.perWeek) continue;
+            log.push(start);
+        }
+        log.sort();
+        if (log.length > 60) log.splice(0, log.length - 60);
+    }
+}
+
+/**
  * Where a habit stands right now: done today, its usual time is now, or it has fallen behind
  * (more sessions left this week than usual days to fit them in). For a daytime window (not one that
  * runs past midnight): `startBy`, the latest start that fits an hour's session before the window

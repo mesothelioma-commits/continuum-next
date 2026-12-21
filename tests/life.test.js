@@ -141,7 +141,8 @@ test('habits with usual days and hours: a cue when it is time, none once done, a
     ok(s, { op: 'habit.done', habit: 'robin-yoga' });
     assert.doesNotMatch(text(s), /usual time for Robin's yoga/);
     // Wednesday night, only 1 of 5 done and two weekdays left: behind.
-    ok(s, { op: 'clock.set', time: '2026-10-07T21:00' }, 'user');
+    // In steps under 12 hours: a longer skip counts routines whose hours it passed (v0.81.2).
+    for (const t of ['2026-10-06T05:00', '2026-10-06T15:00', '2026-10-07T01:00', '2026-10-07T11:00', '2026-10-07T21:00']) ok(s, { op: 'clock.set', time: t }, 'user');
     assert.match(text(s), /Robin skipped yoga today; 1 of 5 this week\. That puts Robin behind this week \(2 usual days left\)\./);
     // Thursday morning, nothing done yet today: the plain behind note.
     ok(s, { op: 'clock.set', time: '2026-10-08T09:00' }, 'user');

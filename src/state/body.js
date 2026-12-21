@@ -225,10 +225,10 @@ export function offscreenUpkeep(s, from, to, mins) {
     if (sl0 && mins >= (sl0.after ?? 300)) for (let m = 0; m <= mins; m += 30) { const h = hourOf(addMinutes(from, m)); if (h >= 1 && h <= 5) { asleep = true; break; } }
     for (const r of cfg.rules ?? []) {
         // awake: only for a skip spent awake (nobody eats in their sleep).
-        if (mins < r.after || !s.meterDefs[r.meter] || (r.awake && asleep)) continue;
+        if (mins < r.after || !s.meterDefs[r.meter] || (r.awake && asleep && mins < 1440)) continue; // v0.81.2: a skip of days has waking hours (meals) in it too
         for (const id of who) {
             const v = s.meters[id][r.meter];
-            if (typeof v !== 'number' || v < r.above) continue;
+            if (typeof v !== 'number' || (r.below != null ? v > r.below : v < r.above)) continue;
             s.meters[id][r.meter] = r.set;
             did.add(r.text ?? `${r.meter} taken care of`);
         }
@@ -249,16 +249,38 @@ export function offscreenUpkeep(s, from, to, mins) {
             did.add(sl.text ?? 'slept');
         }
     }
+    // v0.81.2: after a night (or most of a day) nobody is still in yesterday's clothes: what they
+    // wore goes back to their bedroom, and the story says what they have on now. Glasses, jewelry
+    // and the like stay on.
+    if (mins >= 1080 || (asleep && mins >= (sl0?.after ?? 300))) {
+        let changed = false;
+        for (const id of Object.keys(s.characters)) {
+            const c = s.characters[id];
+            const first = c.name.split(' ')[0].toLowerCase();
+            const bed = Object.values(s.places).find(p => /bedroom/i.test(p.name) && p.name.toLowerCase().replace(/[’']/g, "'").startsWith(`${first}'s`));
+            const where = bed?.id ?? c.location ?? null;
+            for (const it of Object.values(s.items)) {
+                if (it.holder?.type !== 'worn' || it.holder.ref !== id || STAYS_ON.test(`${it.name} ${it.kind ?? ''}`)) continue;
+                it.holder = where ? { type: 'place', ref: where } : { type: 'nowhere', ref: null };
+                it.movedAt = to;
+                changed = true;
+            }
+        }
+        if (changed) did.add('changed clothes (what they wear now is whatever the story says)');
+    }
     if (did.size) s.offscreen = { at: to, from, text: [...did].join(', ') };
 }
+const STAYS_ON = /\b(glasses|spectacles|earrings?|studs?|piercings?|ring|necklace|watch|bracelet|anklet|chain|pendant)\b/i;
 
 export const UPKEEP_OPS = {
     'upkeep.config'(s, op, ctx) {
         if (ctx.src === 'model') fail('Upkeep is set by the campaign or by hand');
         const rules = (Array.isArray(op.rules) ? op.rules : []).slice(0, 12).map((r, i) => {
-            const after = Number(r.after), above = Number(r.above), set = Number(r.set);
-            if (!r.meter || !(after > 0) || !Number.isFinite(above) || !Number.isFinite(set)) fail(`rules[${i}] needs meter, after (minutes), above and set`);
-            return { meter: String(r.meter), after, above, set, ...(r.awake ? { awake: true } : {}), ...(r.text ? { text: str(r.text, 'text', 80) } : {}) };
+            // v0.81.2: below, for a meter that runs down (hygiene): the rule applies at or under it.
+            const after = Number(r.after), above = Number(r.above), below = Number(r.below), set = Number(r.set);
+            const hasBelow = r.below != null && Number.isFinite(below);
+            if (!r.meter || !(after > 0) || (!Number.isFinite(above) && !hasBelow) || !Number.isFinite(set)) fail(`rules[${i}] needs meter, after (minutes), above or below, and set`);
+            return { meter: String(r.meter), after, ...(hasBelow ? { below } : { above }), set, ...(r.awake ? { awake: true } : {}), ...(r.text ? { text: str(r.text, 'text', 80) } : {}) };
         });
         const sleep = op.sleep ? {
             after: Number(op.sleep.after) || 300,

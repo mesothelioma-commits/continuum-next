@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.81.2 (2026-12-21)
+- After a time skip across a night (or of most of a day), what everyone wore goes back to their bedroom: the story says what they have on now. Glasses and jewelry stay on. A three-day skip had left a librarian in her work cardigan at a Friday dinner where the story put her in a sweater and jeans.
+- A skip of a day or more counts meals as well as sleep, and a routine whose hours passed whole inside a skip of 12 hours or more counts as done (a skip from Tuesday to Friday had her "behind" at work).
+- Upkeep rules can apply at or under a reading (`below`), for meters that run down, such as hygiene.
+
 ## 0.81.1 (2026-12-21)
 - A regenerated reply keeps the fixes pasted on the reply it replaced, as a new swipe already did. A fix pasted on a reply and then regenerated had been lost.
 - Rules can have a `closing` line: one short reminder sent at the very end of what the story model reads, after the player's message, while the rule is active.

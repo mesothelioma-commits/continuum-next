@@ -11,7 +11,7 @@ import { BODY_MODEL_OPS, BODY_OPS, UPKEEP_OPS, expireMarks, offscreenUpkeep } fr
 import { GAME_OPS } from './games.js';
 import { fill } from '../rules.js';
 import { PHYSICAL_MODEL_OPS, PHYSICAL_OPS, ZONES, coverage, dressOver, expireContacts, poseOf, undressIfNaked } from './physical.js';
-import { LIFE_MODEL_OPS, LIFE_OPS, checkHours, runBills, runDeliveries } from './life.js';
+import { LIFE_MODEL_OPS, LIFE_OPS, checkHours, runBills, runDeliveries, skipHabits } from './life.js';
 import { KNOWLEDGE_MODEL_OPS, KNOWLEDGE_OPS } from './knowledge.js';
 import { BOND_MODEL_OPS, BOND_OPS, growDrives } from './bonds.js';
 import { MEDIA_MODEL_OPS, MEDIA_OPS, simulateAudience } from './media.js';
@@ -177,6 +177,7 @@ export function tick(s, from, to) {
     if (mins > 0) settlePayroll(s, from, to);
     if (mins > 0) runCityLife(s, from, to);
     if (mins > 0) offscreenUpkeep(s, from, to, mins);
+    if (mins >= 720) skipHabits(s, from, to); // a long skip is ordinary life; a short one is the scene
     if (mins > 0) ageGear(s, from, to);
     if (mins > 0) setDownHeld(s, to);
     if (mins > 0) runSubstances(s, from, to);
