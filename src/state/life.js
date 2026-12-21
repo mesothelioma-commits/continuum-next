@@ -163,9 +163,12 @@ export function habitWhen(h) {
  * of its days, happened (up to its times a week). Without this, a skip from Tuesday to Friday left
  * a librarian "behind" at work and the story said she had skipped it.
  */
-export function skipHabits(s, from, to) {
+export function skipHabits(s, from, to, { away = false } = {}) {
+    const players = Object.values(s.characters).filter(c => c.player);
     for (const h of Object.values(s.habits ?? {})) {
         if (!h.days?.length || !h.hours || h.hours.from >= h.hours.to || h.who && !s.characters[h.who]) continue;
+        // Only someone not playing and not where any player's character is.
+        if (away && (!h.who || s.characters[h.who].player || players.some(p => p.location && p.location === s.characters[h.who].location))) continue;
         const log = ((s.habitLog ??= {})[h.id] ??= []);
         for (let d = new Date(toMs(String(from).slice(0, 10) + 'T00:00')); toMs(fromMs(d.getTime())) <= toMs(to); d = new Date(d.getTime() + 86400000)) {
             const day = fromMs(d.getTime()).slice(0, 10);

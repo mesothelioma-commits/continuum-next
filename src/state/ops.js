@@ -177,7 +177,11 @@ export function tick(s, from, to) {
     if (mins > 0) settlePayroll(s, from, to);
     if (mins > 0) runCityLife(s, from, to);
     if (mins > 0) offscreenUpkeep(s, from, to, mins);
-    if (mins >= 720) skipHabits(s, from, to); // a long skip is ordinary life; a short one is the scene
+    // A long skip is ordinary life for everyone. v0.84.1: a shorter one is too for someone away from
+    // the player's character (she left for work at 9:30; the skip to 6:15 PM is her workday), while
+    // whoever is with the player is the scene, and what they do is what the story says.
+    if (mins >= 720) skipHabits(s, from, to);
+    else if (mins >= 60) skipHabits(s, from, to, { away: true });
     if (mins > 0) ageGear(s, from, to);
     if (mins > 0) setDownHeld(s, to);
     if (mins > 0) runSubstances(s, from, to);

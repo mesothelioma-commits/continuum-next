@@ -54,3 +54,17 @@ test('v0.81.2: a routine whose hours pass inside a skip counts as done; a low-re
     assert.deepEqual(s.habitLog[h.id], ['2026-10-07T10:00', '2026-10-08T10:00', '2026-10-09T10:00']);
     assert.equal(s.meters['robin-hale'].hygiene, 95);
 });
+
+test('v0.84.1: a workday skip counts the routine of someone away from the player, not of someone with them', () => {
+    const away = base();
+    ok(away, { op: 'habit.set', who: 'Robin Hale', what: 'work', perWeek: 5, days: [2, 3, 4, 5, 6], hours: { from: 10, to: 18 } });
+    ok(away, { op: 'clock.set', time: '2026-10-07T09:30' });
+    ok(away, { op: 'char.move', char: 'Robin Hale', to: 'Harbor View' }); // she leaves for work
+    ok(away, { op: 'clock.set', time: '2026-10-07T18:15' });
+    assert.ok(away.habitLog[Object.values(away.habits)[0].id].includes('2026-10-07T10:00'));
+    const together = base();
+    ok(together, { op: 'habit.set', who: 'Robin Hale', what: 'work', perWeek: 5, days: [2, 3, 4, 5, 6], hours: { from: 10, to: 18 } });
+    ok(together, { op: 'clock.set', time: '2026-10-07T09:30' });
+    ok(together, { op: 'clock.set', time: '2026-10-07T18:15' }); // she stayed with him all day
+    assert.ok(!(together.habitLog?.[Object.values(together.habits)[0].id] ?? []).includes('2026-10-07T10:00'));
+});

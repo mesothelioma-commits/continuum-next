@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.84.1 (2026-12-21)
+- A time skip of an hour or more now counts the routine of someone away from the player's character when its hours pass inside the skip (she left for work at 9:30 and the story skipped to 6:15 PM: her workday counts). Someone who stays with the player is the scene, and the story says what they did. Before, only skips of 12 hours or more counted, so a librarian who went to work all Saturday was told she had "skipped work".
+
 ## 0.84.0 (2026-12-21)
 - Lore packs no longer share one limit of three entries: each pack sends at most its own few (its `loreLimit`), so a lingerie-heavy scene can't crowd out a Star Wars or toy entry. All packs together send at most 6 entries and 5,000 characters, both new settings in the Settings tab (Lore entries a reply, Lore characters a reply).
 - Entries named in the newest message go first, so the slots go to what was just brought up rather than what has been talked about for a while. A pack's note is sent only when one of its entries is.
