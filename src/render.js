@@ -7,7 +7,7 @@ import { diffMinutes, formatClock, formatLong, partOfDay, relative, toMs } from 
 import { placePath } from './state/model.js';
 import { activeNotes } from './rules.js';
 import { dealStatus, factLive } from './state/ops.js';
-import { outletMoney } from './state/production.js';
+import { outletMoney, outletFigures } from './state/production.js';
 import { cyclePhase, marksOn } from './state/body.js';
 import { physicalLines } from './state/physical.js';
 import { arrivedTexts, habitCount, habitNow, habitWhen, openAwaits, openStatus, partyName } from './state/life.js';
@@ -269,7 +269,12 @@ export function sections(s, opts = {}) {
                     : `${m.user} has NOT written back. Nobody reads, quotes or reacts to a reply from ${m.user}, and no offer or price from them exists, until the page shows one.`;
                 return `- ${sent} ${answer}`;
             }));
-        add(0, 'Platform facts', [...empty.filter(o => named(o) || numbers).map(o =>
+        // v0.75.4: a channel with videos on it gets its real numbers here too, whenever the talk turns
+        // to it: with "0 sold" only in the project list, the story found three, then four, sales.
+        const live = Object.values(s.outlets ?? {}).filter(o => o.registered && !empty.includes(o) && (named(o) || numbers));
+        add(0, 'Platform facts', [...live.map(o =>
+            `- ${o.name}${o.handle ? ` (${o.handle})` : ''} shows exactly this right now: ${outletFigures(s, o).join('; ')}. These are the only numbers on the page. No other sale, buyer, view, follower or subscriber exists; anyone who checks sees these.`),
+        ...empty.filter(o => named(o) || numbers).map(o =>
             `- ${o.name}${o.handle ? ` (${o.handle})` : ''} is EMPTY: nothing has been posted there. Until a video is actually posted on it, it has 0 views, 0 followers, 0 subscribers and 0 sales, and nobody can watch or buy anything; time passing or promotion elsewhere does not change that. Do not describe any activity on it.`), ...waitingDm]);
     }
     add(1, 'Someone here tonight', encounterLines(s));

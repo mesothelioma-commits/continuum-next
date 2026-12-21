@@ -371,11 +371,15 @@ export function outletMoney(o, now) {
  * dashboard shows: no comments, which are the story's to invent.
  */
 export function statsLine(s) {
+    const parts = Object.values(s.outlets ?? {}).filter(o => o.registered).map(o => `${o.name}${o.handle ? ` (${o.handle})` : ''}: ${outletFigures(s, o).join('; ')}`);
+    return parts.length ? `*I check the dashboard. ${parts.join('. ')}.*` : '';
+}
+
+/** What a channel's dashboard shows right now, as short parts (also the prompt's "Platform facts", v0.75.4). */
+export function outletFigures(s, o) {
     const usd = c => `$${(c / 100).toFixed(2)}`;
     const count = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-    const parts = [];
-    for (const o of Object.values(s.outlets ?? {})) {
-        if (!o.registered) continue;
+    {
         const m = o.metrics ?? {};
         const released = Object.values(s.projects ?? {}).filter(p => p.release?.outlet === o.id).sort((a, b) => a.release.at.localeCompare(b.release.at));
         const cash = outletMoney(o, s.clock.now);
@@ -389,7 +393,6 @@ export function statsLine(s) {
         const cm = commentSummary(s, o);
         if (cm) bits.push(cm);
         bits.push(`earned ${usd(earned)} after fees${cash.holding ? ` (${usd(cash.holding)} still on hold)` : ''}${cash.cleared ? `, ${usd(cash.cleared)} ready to pay out` : ''}`);
-        parts.push(`${o.name}${o.handle ? ` (${o.handle})` : ''}: ${bits.join('; ')}`);
+        return bits;
     }
-    return parts.length ? `*I check the dashboard. ${parts.join('. ')}.*` : '';
 }

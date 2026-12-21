@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.75.4 (2026-12-20)
+- Once a channel has videos, talk about it or its numbers puts its real dashboard figures at the top of the prompt as the only numbers on the page. Before, "0 sold" sat only in the project list and the story found three, then four, sales on a first video.
+- The tracker no longer records views, sales or buyers as facts, threads or scene summaries; those come only from the platform.
+
 ## 0.75.3 (2026-12-20)
 - Posting a video on a channel registers the channel (and keeps a handle the tracker gives). A chat where the account was made in the story but only written down as a fact had its post refused, so the channel stayed unregistered, the Stats button never appeared and nothing counted views or sales.
 - The tracker is told that a finished sign-up or profile is `outlet.set registered`, never a fact, and turns about accounts, profiles and publishing now bring it the platform rules.

@@ -129,3 +129,14 @@ test('turns about a finished account or profile bring the platform rules to the 
     assert.match(trackerGuide(new Set(['fans'])).extra, /- Accounts: a finished sign-up or profile/);
     assert.doesNotMatch(trackerGuide(new Set()).core, /- Accounts:/);
 });
+
+test('a channel with a video gets its real numbers at the top when the talk turns to sales (0.75.4)', () => {
+    const s = base();
+    ok(s, { op: 'outlet.set', outlet: 'Starlight', registered: true }, 'user');
+    ok(s, { op: 'project.add', title: 'Clip' });
+    ok(s, { op: 'project.release', project: 'Clip', outlet: 'Starlight', priceCents: 1299 }, 'user');
+    const p = renderPrompt(s, { budget: 20000, recentText: 'She checks the phone. Four sales?' }).text;
+    assert.match(p, /Platform facts:[\s\S]*Starlight shows exactly this right now:.*0 sold.*These are the only numbers/);
+    const quiet = renderPrompt(s, { budget: 20000, recentText: 'They make tea.' }).text;
+    assert.doesNotMatch(quiet, /shows exactly this right now/);
+});

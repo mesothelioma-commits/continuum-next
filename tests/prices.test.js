@@ -86,5 +86,7 @@ test('talk about the channel or its numbers puts the empty channel at the top as
     assert.ok(t.indexOf('Platform facts') < t.indexOf('Projects:'));
     assert.match(renderPrompt(s, { budget: 8000, recentText: 'Any new views?' }).text, /Platform facts/);
     applyOp(s, { op: 'project.release', project: 'first', outlet: 'starlight' }, { src: 'user' });
-    assert.doesNotMatch(renderPrompt(s, { budget: 8000, recentText: 'Any new views on Starlight?' }).text, /Platform facts/);
+    const after = renderPrompt(s, { budget: 8000, recentText: 'Any new views on Starlight?' }).text;
+    assert.doesNotMatch(after, /is EMPTY/);
+    assert.match(after, /Platform facts:\n- Starlight \(Harbor Lights\) shows exactly this right now/, 'posted: the real numbers instead (0.75.4)');
 });
