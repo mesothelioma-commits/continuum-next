@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.81.1 (2026-12-21)
+- A regenerated reply keeps the fixes pasted on the reply it replaced, as a new swipe already did. A fix pasted on a reply and then regenerated had been lost.
+- Rules can have a `closing` line: one short reminder sent at the very end of what the story model reads, after the player's message, while the rule is active.
+- The repeated-opener note fires when three of the last five replies open with the same word (it needed three in a row).
+
 ## 0.81.0 (2026-12-21)
 - Match faces: a new setting (Faces in pictures) keeps one person's face in pictures made with Generate, Still and Storyboard, from the photo portrait uploaded for them in the dashboard, through ComfyUI and IP-Adapter (PLUS FACE). It uses Image Generation's model and sampler, and saves the picture beside SillyTavern's own. Shots of two or more people, and people with no uploaded portrait, use the prompt alone. Face strength is a setting (0.6 by default).
 - ComfyUI needs one small node for it, in extras/comfyui (see the README).

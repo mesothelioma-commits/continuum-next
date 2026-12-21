@@ -4,7 +4,7 @@
 
 import { emptyState } from './state/model.js';
 import { applyOp } from './state/ops.js';
-import { derive, messageKey, prune, clone, offStory, swipeHandOps, worldEntriesFor, lostHandOps } from './state/history.js';
+import { derive, messageKey, prune, clone, offStory, swipeHandOps, worldEntriesFor, lostHandOps, regenHandOps } from './state/history.js';
 import { runRules } from './rules.js';
 import { physicalPass } from './state/physical.js';
 import { knowledgePass } from './state/knowledge.js';
@@ -686,9 +686,11 @@ export function setTurn(index, data) {
     const prev = m.turns[key];
     // Keep hand edits and button actions; replace only automatic ops. A new swipe takes those of the
     // version it replaced (v0.70.3).
-    const kept = prev ? prev.ops.filter(o => o.src !== 'model') : swipeHandOps(m.turns, msg);
-    m.turns[key] = { ...data, ops: [...(data.ops || []), ...kept], at: Date.now(), idx: index };
+    let kept = prev ? prev.ops.filter(o => o.src !== 'model') : swipeHandOps(m.turns, msg);
     const live = liveKeys();
+    // v0.81.1: a regenerated reply takes the fixes of the one it replaced.
+    if (!prev && !kept.length) kept = regenHandOps(m.turns, index, live);
+    m.turns[key] = { ...data, ops: [...(data.ops || []), ...kept], at: Date.now(), idx: index };
     prune(m.turns, live);
     invalidate();
 }

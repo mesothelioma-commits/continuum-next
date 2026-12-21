@@ -46,3 +46,9 @@ test('v0.79.1: a word that opens the last three replies is named, a pronoun is n
     assert.equal(repeatedOpener(['"Right."', '"Right."']), '');
     assert.match(closingNote({ opener: 'Right' }), /do not use "Right" this reply/);
 });
+
+test('v0.81.1: an opener in three of the last five replies is named', async () => {
+    const { repeatedOpener } = await import('../src/style.js');
+    assert.equal(repeatedOpener(['"So, yes."', '"Right."', '"Okay."', '"Right, fine."', '"Right. Go."']), 'Right');
+    assert.equal(repeatedOpener(['"So."', '"Right."', '"Okay."', '"Fine."', '"Right."']), '');
+});

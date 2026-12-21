@@ -267,6 +267,22 @@ export function activeNotes(s) {
     return [...new Set(out)];
 }
 
+/**
+ * v0.81.1: the closing reminders of active rules. A rule's `closing` is one short line that goes in
+ * the closing note after the player's message, where the story model weighs it most; its `note`
+ * stays with the other rules above.
+ */
+export function activeClosing(s) {
+    const out = [];
+    for (const rule of s.ruleDefs || []) {
+        if (rule.enabled === false || !rule.closing) continue;
+        for (const owner of owners(s, rule)) {
+            if (test(s, rule.when, owner)) out.push(fill(rule.closing, s, owner));
+        }
+    }
+    return [...new Set(out)].slice(0, 3);
+}
+
 /** Validate rule definitions. Returns problems. */
 export function checkRules(rules) {
     const errs = [];
@@ -281,6 +297,7 @@ export function checkRules(rules) {
         if (!r.when || typeof r.when !== 'object') errs.push(`rules[${i}].when is required`);
         if (r.then != null && !Array.isArray(r.then)) errs.push(`rules[${i}].then must be an array of ops`);
         if (r.note != null && (typeof r.note !== 'string' || r.note.length > 600)) errs.push(`rules[${i}].note must be text (max 600)`);
+        if (r.closing != null && (typeof r.closing !== 'string' || r.closing.length > 240)) errs.push(`rules[${i}].closing must be text (max 240)`);
         if (!r.then?.length && !r.note) errs.push(`rules[${i}] needs "then" or "note"`);
     });
     return errs;

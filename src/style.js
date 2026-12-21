@@ -117,18 +117,20 @@ const HOURW = 'one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve';
  * replies). The model copies its own last replies, so a tic grows; naming it breaks the loop.
  * `replies`: the newest character replies, oldest first. Returns the word, or ''.
  */
-export function repeatedOpener(replies, n = 3) {
-    const last = replies.slice(-n);
+export function repeatedOpener(replies, n = 3, of = 5) {
+    const last = replies.slice(-of);
     if (last.length < n) return '';
     const firsts = last.map(t => {
         const q = String(t ?? '').match(/["“]\s*([A-Za-z']+)/);
         return q ? q[1].toLowerCase() : '';
     });
-    const w = firsts[0];
-    if (!w || firsts.some(x => x !== w)) return '';
+    // v0.81.1: three of the last five, not three in a row ("So" once in between hid "Right").
+    const count = {};
+    for (const x of firsts) if (x) count[x] = (count[x] ?? 0) + 1;
     // Names and pronouns start sentences naturally; only a filler word is a tic.
-    if (/^(i|you|we|he|she|they|it|the|a|an|this|that|what|is|are|do|did|can)$/.test(w)) return '';
-    return w[0].toUpperCase() + w.slice(1);
+    const w = Object.keys(count).filter(x => count[x] >= n && !/^(i|you|we|he|she|they|it|the|a|an|this|that|what|is|are|do|did|can)$/.test(x))
+        .sort((a, b) => count[b] - count[a])[0];
+    return w ? w[0].toUpperCase() + w.slice(1) : '';
 }
 
 const AMERICAN = [

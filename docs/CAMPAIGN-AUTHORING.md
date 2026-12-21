@@ -391,6 +391,7 @@ Reply style also accepts `avoid`: a list of words or phrases the AI must never u
 Rules give a campaign its own logic without code. Each rule has a condition (`when`). It can also have:
 - `then`: ops that run once when the condition **becomes** true.
 - `note`: text sent to the AI **for as long as** the condition is true.
+- `closing` (optional, at most 240 characters): one short line that goes at the very end of what the story model reads, after the player's message, while the rule is active. Use it sparingly, for the one thing that keeps slipping (a character's tone). At most three closing lines are sent.
 
 ```json
 "rules": [

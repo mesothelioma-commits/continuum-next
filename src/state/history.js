@@ -166,6 +166,17 @@ export function swipeHandOps(turns, msg) {
 }
 
 /**
+ * v0.81.1: a regenerated reply (the old one deleted, a new one in its place, no swipes) keeps the
+ * player's hand ops from the newest reply that stood at the same place and is gone now. Without
+ * this a fix pasted on a reply was lost when that reply was regenerated.
+ */
+export function regenHandOps(turns, index, liveKeys) {
+    const gone = Object.entries(turns).filter(([k, t]) => !liveKeys.has(k) && t.idx === index && !t.dismissed && (t.ops ?? []).some(o => o.src !== 'model'))
+        .sort((a, b) => (b[1].at ?? 0) - (a[1].at ?? 0));
+    return gone.length ? gone[0][1].ops.filter(o => o.src !== 'model').map(o => ({ ...o })) : [];
+}
+
+/**
  * v0.71.0: the shared-world entries a chat takes in. A chat that is not shared (an old save, a test
  * run, another timeline) leaves out its own campaign's entries: those belong to that campaign's main
  * story, not to this one. Other campaigns' entries still arrive.
