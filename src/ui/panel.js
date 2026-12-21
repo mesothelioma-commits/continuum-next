@@ -107,7 +107,7 @@ export function refresh() {
     const active = store.isActive();
     const d = active ? store.current() : null;
     const s = d?.state;
-    const reviewCount = (m?.review?.length || 0) + (d?.rows.reduce((a, r) => a + r.conflicts.length, 0) || 0);
+    const reviewCount = (m?.review?.length || 0) + (d?.rows.reduce((a, r) => a + r.conflicts.length, 0) || 0) + (m ? store.lostFixes().length : 0);
     const head = `
       <div class="cn-head">
         <div class="cn-title">Continuum Next${s?.campaign ? ` · ${esc(s.campaign.title)}` : ''}</div>
@@ -903,7 +903,14 @@ function review(s, m, d) {
     const chat = store.ctx().chat || [];
     const conflicts = d.rows.flatMap(r => r.conflicts.map(c => ({ ...c, index: r.index })));
     const q = (m.review || []).map((r, i) => ({ ...r, i }));
-    return `
+    const lost = store.lostFixes();
+    const lostBlock = lost.length ? `<h4>Your fixes on a removed reply</h4>
+      <p class="cn-muted">These were applied by hand (or by a button) on a reply that was later deleted or regenerated, so they no longer count. Restore puts them on the latest message, at the current story time.</p>
+      ${lost.map((e, i) => `<div class="cn-card"><div class="cn-small">${e.idx != null ? `Was on message #${e.idx}` : 'Was on a reply that is gone'} · ${e.ops.length} change${e.ops.length === 1 ? '' : 's'}</div>
+        <code class="cn-small">${esc(e.ops.map(o => JSON.stringify(o)).join('\n'))}</code>
+        <div><button class="menu_button" data-cn="lost-restore" data-i="${i}">Restore</button>
+        <button class="menu_button" data-cn="lost-dismiss" data-i="${i}">Dismiss</button></div></div>`).join('')}` : '';
+    return `${lostBlock}
       <p class="cn-muted">Changes the tracker proposed but could not apply safely. Fix the JSON if needed and apply, or dismiss.</p>
       ${q.map(r => {
         const idx = chat.findIndex(x => x && store.messageKeyOf(x) === r.key);
@@ -1273,6 +1280,16 @@ async function onClick(e) {
         case 'review-dismiss':
             m.review.splice(Number(t.dataset.i), 1);
             await store.save();
+            return refresh();
+        case 'lost-restore': {
+            const res = await store.restoreLost(Number(t.dataset.i));
+            if (res.rejected.length) toast('warning', `${res.applied} restored; not restored: ${res.rejected[0].reason}`);
+            else toast('success', `${res.applied} restored`);
+            window.dispatchEvent(new Event('cn:changed'));
+            return refresh();
+        }
+        case 'lost-dismiss':
+            await store.dismissLost(Number(t.dataset.i));
             return refresh();
         case 'review-clear':
             m.review = [];

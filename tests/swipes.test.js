@@ -16,3 +16,22 @@ test('a new swipe takes the hand ops of the versions it replaced, not the tracke
     assert.equal(swipeHandOps(turns, { ...msg, swipes: [v1, v3, v2] }).filter(o => o.op === 'shoot.plan').length, 1);
     assert.deepEqual(swipeHandOps(turns, { ...msg, swipes: [v2] }), []);
 });
+
+test('v0.76.1: fixes on a deleted or regenerated reply are offered back, once', async () => {
+    const { lostHandOps } = await import('../src/state/history.js');
+    const fix = [{ op: 'outlet.set', outlet: 'starlight', registered: true, src: 'user' }, { op: 'scene.set', summary: 'x', src: 'user' }];
+    const turns = {
+        live1: { ops: [{ op: 'scene.set', summary: 'x', src: 'user' }], at: 5 },
+        gone1: { ops: [...fix, { op: 'char.set', char: 'Sam', mood: 'calm', src: 'model' }], at: 1, idx: 7 },
+        gone2: { ops: fix.slice(0, 1), at: 2 },
+        gone3: { ops: [{ op: 'char.set', char: 'Sam', mood: 'calm', src: 'model' }], at: 3 },
+        gone4: { ops: [{ op: 'fact.add', text: 'y', src: 'user' }], at: 4, dismissed: true },
+    };
+    const lost = lostHandOps(turns, new Set(['live1']));
+    assert.equal(lost.length, 1);
+    assert.deepEqual(lost[0].ops.map(o => o.op), ['outlet.set']);
+    assert.deepEqual(lost[0].keys.sort(), ['gone1', 'gone2']);
+    // Once restored onto a live message, nothing is offered.
+    turns.live1.ops.push({ op: 'outlet.set', outlet: 'starlight', registered: true, src: 'user' });
+    assert.equal(lostHandOps(turns, new Set(['live1'])).length, 0);
+});

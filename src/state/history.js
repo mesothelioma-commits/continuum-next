@@ -176,6 +176,32 @@ export function worldEntriesFor(entries, { shared = true, campaign = '' } = {}) 
 }
 
 /** Drop turns for messages that no longer exist anywhere (keeps metadata small). */
+/**
+ * v0.76.1: the player's own fixes (hand ops, button actions) on replies that are no longer in the
+ * chat (deleted or regenerated, not swiped), newest first. An op that a live message already holds,
+ * or that a newer lost reply already offers, is left out; a reply whose fixes were dismissed is too.
+ * Each entry: { keys, at, idx, ops } (keys: every lost reply that held these ops).
+ */
+export function lostHandOps(turns, liveKeys) {
+    const sig = o => JSON.stringify({ ...o, src: undefined, _src: undefined });
+    const held = new Set();
+    for (const [k, t] of Object.entries(turns)) if (liveKeys.has(k)) for (const o of t.ops ?? []) held.add(sig(o));
+    const out = [];
+    const lost = Object.entries(turns).filter(([k, t]) => !liveKeys.has(k) && !t.dismissed && (t.ops ?? []).some(o => o.src !== 'model'))
+        .sort((a, b) => (b[1].at ?? 0) - (a[1].at ?? 0));
+    for (const [k, t] of lost) {
+        const own = t.ops.filter(o => o.src !== 'model');
+        const fresh = own.filter(o => !held.has(sig(o)));
+        const prev = out.find(e => own.some(o => e.sigs.has(sig(o))));
+        if (prev) prev.keys.push(k);
+        if (!fresh.length) continue;
+        if (prev) continue;
+        for (const o of fresh) held.add(sig(o));
+        out.push({ keys: [k], at: t.at ?? 0, idx: Number.isInteger(t.idx) ? t.idx : null, ops: fresh.map(o => ({ ...o })), sigs: new Set(own.map(sig)) });
+    }
+    return out.map(({ sigs, ...e }) => e);
+}
+
 export function prune(turns, keepKeys, maxOrphans = 400) {
     const orphans = Object.keys(turns).filter(k => !keepKeys.has(k));
     if (orphans.length <= maxOrphans) return 0;

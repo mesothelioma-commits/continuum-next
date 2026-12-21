@@ -4,7 +4,7 @@
 
 import { emptyState } from './state/model.js';
 import { applyOp } from './state/ops.js';
-import { derive, messageKey, prune, clone, offStory, swipeHandOps, worldEntriesFor } from './state/history.js';
+import { derive, messageKey, prune, clone, offStory, swipeHandOps, worldEntriesFor, lostHandOps } from './state/history.js';
 import { runRules } from './rules.js';
 import { physicalPass } from './state/physical.js';
 import { knowledgePass } from './state/knowledge.js';
@@ -268,6 +268,7 @@ export async function commitOps(ops, src = 'user', anchorIndex = lastIndex()) {
             const t = (m.turns[key] ??= { ops: [], at: Date.now() });
             t.ops.push(...keep);
             t.at = Date.now();
+            t.idx = anchorIndex;
         }
     }
     invalidate();
@@ -677,10 +678,42 @@ export function setTurn(index, data) {
     // Keep hand edits and button actions; replace only automatic ops. A new swipe takes those of the
     // version it replaced (v0.70.3).
     const kept = prev ? prev.ops.filter(o => o.src !== 'model') : swipeHandOps(m.turns, msg);
-    m.turns[key] = { ...data, ops: [...(data.ops || []), ...kept], at: Date.now() };
-    const live = new Set((ctx().chat || []).map(messageKey));
+    m.turns[key] = { ...data, ops: [...(data.ops || []), ...kept], at: Date.now(), idx: index };
+    const live = liveKeys();
     prune(m.turns, live);
     invalidate();
+}
+
+/** Keys of every message and every swipe in the chat. */
+function liveKeys() {
+    const keys = new Set();
+    for (const msg of ctx().chat || []) {
+        keys.add(messageKey(msg));
+        if (Array.isArray(msg.swipes)) for (const text of msg.swipes) keys.add(messageKey({ ...msg, mes: text }));
+    }
+    return keys;
+}
+
+/** v0.76.1: the player's fixes on replies that were deleted or regenerated (see lostHandOps). */
+export function lostFixes() {
+    const m = meta();
+    return m ? lostHandOps(m.turns ?? {}, liveKeys()) : [];
+}
+
+/** Put a lost reply's fixes back, on the latest message; the lost reply is then dismissed. */
+export async function restoreLost(i) {
+    const e = lostFixes()[i];
+    if (!e) return { applied: 0, rejected: [] };
+    const r = await commitOps(e.ops.map(({ src, _src, ...o }) => o), 'user');
+    if (r.applied) { for (const k of e.keys) if (meta().turns[k]) meta().turns[k].dismissed = true; await save(); }
+    return r;
+}
+
+export async function dismissLost(i) {
+    const e = lostFixes()[i];
+    if (!e) return;
+    for (const k of e.keys) if (meta().turns[k]) meta().turns[k].dismissed = true;
+    await save();
 }
 
 export function turnFor(index) {

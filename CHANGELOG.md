@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.76.1 (2026-12-21)
+- Fixes you applied by hand (or with a button) on a reply that was later deleted or regenerated no longer vanish without a word: the Review tab lists them under "Your fixes on a removed reply" with Restore (puts them on the latest message) and Dismiss, and the tab's count includes them. Swipes still carry fixes over as before. Turns now remember their message number, and swipe versions are no longer pruned as stray turns.
+
 ## 0.76.0 (2026-12-20)
 - Creator platforms: `platform.define` describes a platform (from a world, a campaign or a pack); a switchable pack with `platforms: true` switches each one on per chat in the Packs tab, with its options scaling audience speed, fees and fan activity (`platform.config`). A campaign's own channel is `platform.channel` (registered, handle, numbers, payout account, its own fan and post phrases). A platform with a registered channel or a posted video in the chat cannot be switched off. An older chat keeps the outlet it already has, and campaign refresh brings in the platform definitions.
 - Platform kinds: a clip store sells single videos only; a free tube site's posts are free, earn ad money per view and send some viewers on to the creator's paid channels; a cam site runs live shows (`live.start`, `live.end`) with viewers and tips simulated in 5-minute steps and paid like sales.
