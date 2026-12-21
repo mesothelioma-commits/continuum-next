@@ -127,6 +127,8 @@ const AMERICAN = [
     [/\ball sorted\b/gi, 'all set'], [/\bget (it|this|that|them) sorted\b(?! out)/gi, (m, w) => `get ${w} sorted out`],
     [/\b(do you|you) fancy (a|some|it|that)\b/gi, (m, y, w) => `${y} want ${w}`], [/\bfancy (a|some) /gi, (m, w) => `want ${w} `],
     [/\b(i|you|we|they) reckon\b/gi, (m, w) => `${w} think`], [/\breckon so\b/gi, 'think so'],
+    [/\b(be|was|were|been|being|am|is|are) sat\b/gi, (m, v) => `${v} sitting`], [/\b(be|was|were|been|being|am|is|are) stood\b/gi, (m, v) => `${v} standing`],
+    [/\b(i'd|i would|we'd|we would|you'd) quite like\b/gi, (m, w) => `${w} really like`],
 ];
 export function americanize(text) {
     let out = String(text ?? '');
@@ -140,7 +142,7 @@ export function americanize(text) {
     return out;
 }
 
-const BRITISH = /\b((?:the|our|my|your|her|his|a|their) flat(?! (?:on|against|out|of|to|tummy|stomach|belly|chest|back))|mum|mate|bloody|reckon|cheers|proper (?:one|scene|video|job|bed|shower|meal)|fortnight|whilst|sorted|telly|quid|innit|knackered|loo|different to|losing the plot|mind you|queue|trousers|cuppa|rubbish|holiday|post office|uni|maths|pavement|fancy (?:a|it|that|some)|do you fancy|cheeky|arse|arsed|go on then|half (?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)|gutted|chuffed|skint|bollocks|you lot|ta|blokes?|knickers)\b/gi;
+const BRITISH = /\b((?:the|our|my|your|her|his|a|their) flat(?! (?:on|against|out|of|to|tummy|stomach|belly|chest|back))|mum|mate|bloody|reckon|cheers|proper (?:one|scene|video|job|bed|shower|meal)|fortnight|whilst|sorted|telly|quid|innit|knackered|loo|different to|losing the plot|mind you|queue|trousers|cuppa|rubbish|holiday|post office|uni|maths|pavement|fancy (?:a|it|that|some)|do you fancy|cheeky|arse|arsed|go on then|half (?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)|gutted|chuffed|skint|bollocks|you lot|ta|blokes?|knickers|(?:be|was|were|been|am|is|are) (?:sat|stood)|(?:i'd|we'd|i would) quite like)\b/gi;
 
 const COMMON = new Set(['she looks at him', 'he looks at her', 'she looks at you', 'for a moment', 'one of them']);
 

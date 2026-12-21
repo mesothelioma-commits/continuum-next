@@ -39,3 +39,42 @@ test('v0.77.3: "It\'s what, eight? Half eight." is caught; the closing note give
     const { closingNote } = await import('../src/inject.js');
     assert.match(closingNote({ style: {}, playerName: 'Sam', playerMsg: 'Hi', now: '2026-10-05T19:30:00' }), /If anyone mentions the time, it is 7:30 PM \(say it the American way: "seven-thirty"\)\. Never guess another\./);
 });
+
+test('v0.78.2: the prompt says when the story began and which day it is', async () => {
+    const { storyDayLine } = await import('../src/render.js');
+    assert.equal(storyDayLine('2026-10-05T09:15:00', '2026-10-06T07:43:00'), 'This story began Monday, October 5, 2026, 9:15 AM: today is its day 2 (22 hours in). Anyone counting days since it started counts 2 days.');
+    assert.match(storyDayLine('2026-10-05T09:15:00', '2026-10-05T10:00:00'), /day 1 \(45 minutes in\)\. Anyone counting days since it started counts today only\./);
+    assert.match(storyDayLine('2026-10-05T09:15:00', '2026-10-12T09:15:00'), /day 8 \(7 days in\)/);
+    assert.equal(storyDayLine(null, '2026-10-05T10:00:00'), '');
+});
+
+test('v0.78.2: a "for this scene" fact ends six story hours on, even in the same place', async () => {
+    const { factLive } = await import('../src/state/ops.js');
+    const s = { scene: { location: 'home' }, clock: { now: '2026-10-05T15:00:00' } };
+    const f = { until: 'scene', scene: 'home', at: '2026-10-05T10:00:00' };
+    assert.equal(factLive(s, f), true);
+    s.clock.now = '2026-10-05T16:01:00';
+    assert.equal(factLive(s, f), false);
+    s.clock.now = '2026-10-05T11:00:00'; s.scene.location = 'gym';
+    assert.equal(factLive(s, f), false);
+});
+
+test('v0.78.2: "be sat", "be stood" and "I\'d quite like" are British slips', async () => {
+    const { americanize } = await import('../src/style.js');
+    assert.equal(americanize("I'd quite like to be sat still for an hour; he was stood there."), "I'd really like to be sitting still for an hour; he was standing there.");
+    assert.equal(americanize('She sat still. He stood up.'), 'She sat still. He stood up.');
+});
+
+test('v0.78.2: "It\'s for this scene." in a fact\'s text makes it a scene fact, without the words', async () => {
+    const { applyOp } = await import('../src/state/ops.js');
+    const { emptyState: createState } = await import('../src/state/model.js');
+    const s = createState();
+    s.clock.now = '2026-10-05T10:00:00';
+    applyOp(s, { op: 'place.add', id: 'home', name: 'Home' }, { src: 'campaign' });
+    applyOp(s, { op: 'scene.set', location: 'home' }, { src: 'campaign' });
+    const r = applyOp(s, { op: 'fact.add', text: 'For the first take: lights low. It\'s for this scene. [for-the-first-take-lights-low]', knownBy: 'all' }, { src: 'model' });
+    assert.equal(r.ok, true, r.reason);
+    const f = Object.values(s.facts).at(-1);
+    assert.equal(f.text, 'For the first take: lights low.');
+    assert.equal(f.until, 'scene');
+});

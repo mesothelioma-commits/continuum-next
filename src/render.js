@@ -118,6 +118,15 @@ export function relevance(text, focus) {
     return score;
 }
 
+/** v0.78.2: "This story began Monday, October 5, 9:15 AM: today is its day 2 (22 hours in)." */
+export function storyDayLine(start, now) {
+    if (!start || !now || String(start) > String(now)) return '';
+    const day = Math.round((Date.parse(String(now).slice(0, 10)) - Date.parse(String(start).slice(0, 10))) / 864e5) + 1;
+    const mins = Math.max(0, Math.round(diffMinutes(start, now)));
+    const span = mins < 120 ? `${mins} minutes in` : mins < 72 * 60 ? `${Math.round(mins / 60)} hours in` : `${Math.round(mins / 1440)} days in`;
+    return `This story began ${formatLong(start)}: today is its day ${day} (${span}). Anyone counting days since it started counts ${day === 1 ? 'today only' : `${day} days`}.`;
+}
+
 // Words too general to be trigger keys, whatever a campaign says (v0.49).
 const GENERIC_KEYS = new Set('one two none back time times next type day days week weeks year years way thing things lot bit first last new old good bad high low like likes love loves favorite personal private essential strong moderate enjoys yes without together afterward afterwards taking started little testing experiences sometimes usually always never often'.split(' '));
 
@@ -175,6 +184,8 @@ export function sections(s, opts = {}) {
         })(),
         // v0.77.1: a reply once said "only about half seven" with the clock at 5:56 PM.
         `When anyone says, thinks or checks what time it is, it is ${formatClock(now)}: never another time.`,
+        // v0.78.2: how long the story has run. A reply on its second morning said "we're six days in".
+        storyDayLine(opts.storyStart, now),
         loc ? `Location: ${placePath(s, loc).join(', ')}` : '',
         // v0.47.1: say whose home the room is in (a model once had a roommate suggest "your place" in their shared apartment).
         loc && s.places[loc]?.kind === 'room' && s.places[s.places[loc].parent]?.detail ? `${s.places[s.places[loc].parent].name}: ${s.places[s.places[loc].parent].detail}` : '',

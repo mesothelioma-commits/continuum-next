@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.78.2 (2026-12-21)
+- The time notes say when the story began and which day it is ("This story began Monday, October 5, 2026, 9:15 AM: today is its day 2 (22 hours in)"). A reply on the second morning said "we're six days in". Not for a chat continued from another.
+- A "for this scene" fact also ends six story hours after it was noted, not only when the scene moves: at home all day, Monday's scene notes were still sent on Tuesday. A fact whose text says "It's for this scene." (the tracker sometimes writes that instead of until:"scene") is now a scene fact, without those words or a trailing [id].
+- British "be sat", "be stood" and "I'd quite like" are flagged, and put the American way in the earlier replies the model reads.
+
 ## 0.78.1 (2026-12-21)
 - The story's notes name a released video by its listing title, the video it is and which release it was ("Real first timers" (the video "First night", their first release)), in the projects list, the platform's comments and the comments they have read. A planned shoot says it is not filmed yet, nobody has seen it and no comment is about it. A fan comment saying it "felt like I shouldn't have been watching" was taken to be about a planned voyeur video. The player's own narration keeps the plain listing title.
 

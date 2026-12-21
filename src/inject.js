@@ -57,7 +57,9 @@ export function buildInjection(chatOverride = null) {
     const now = sceneNow(d.state, m.packs, playerMsg, { refuse: answerMessage(d.state, m.packs, playerMsg).refuse });
     const anticipated = now.extra;
     const latestText = chat.filter(x => !offStory(x)).slice(-1)[0]?.mes ?? '';
-    const r = renderPrompt(d.state, { budget, recentText, latestText, chapters, anticipate: anticipated });
+    // v0.78.2: the chat's start (not for a chat continued from another: its story began earlier).
+    const storyStart = m.handoff ? null : m.base?.clock?.now ?? null;
+    const r = renderPrompt(d.state, { budget, recentText, latestText, chapters, anticipate: anticipated, storyStart });
     let notes = m.campaign?.promptNotes ? `\n\n${m.campaign.promptNotes}` : '';
     // Narration packs switched on in this chat (v0.67), with what their options and the scene call for now.
     const pk = packText(d.state, m.packs, { act: now.act, stage: m.packs ? sceneStage(d.state, now.phys, { playerMsg, recent: tail.map(x => x.mes).join('\n') }) : null });

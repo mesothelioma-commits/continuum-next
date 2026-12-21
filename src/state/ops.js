@@ -487,7 +487,12 @@ export const OPS = {
         r.values[k] = Math.max(-100, Math.min(100, (r.values[k] ?? 0) + num(op.delta, 'delta', { min: -200, max: 200 })));
     },
     'fact.add'(s, op, ctx = {}) {
-        const t = text(op.text, 'text', { max: 1500 });
+        // v0.78.2: the tracker sometimes writes "It's for this scene." (and a [slug]) into the text
+        // instead of until:"scene", so the note never ended. The words are the mark.
+        const raw = text(op.text, 'text', { max: 1500 });
+        const sceneWords = /\s*It(?:'|’)?s for this scene\.?/i.test(raw);
+        const t = sceneWords ? raw.replace(/\s*It(?:'|’)?s for this scene\.?/gi, ' ').replace(/\s*\[[a-z0-9-]{8,}\]\s*$/, '').replace(/\s{2,}/g, ' ').trim() || raw : raw.replace(/\s*\[[a-z0-9-]{8,}\]\s*$/, '').trim() || raw;
+        if (sceneWords && op.until == null) op = { ...op, until: 'scene' };
         // An ended fact (its scene or time is over) can be stated again and starts over.
         if (Object.values(s.facts).some(f => factLive(s, f) && f.text.toLowerCase() === t.toLowerCase())) fail('That fact is already recorded');
         if (op.zone && op.zone !== 'any' && !ZONES.includes(op.zone)) fail(`zone must be any or one of: ${ZONES.join(', ')}`);
@@ -758,9 +763,12 @@ function endSceneFacts(s) {
 }
 
 /** Is a fact still in force? Facts for one occasion end with their scene or at their time. */
+export const SCENE_FACT_MINUTES = 6 * 60;
 export function factLive(s, f) {
     if (!f.until) return true;
-    if (f.until === 'scene') return (s.scene.location ?? null) === f.scene;
+    // v0.78.2: a scene's note also ends six story hours on: at home all day, Monday's "for this
+    // scene" notes were still sent on Tuesday morning.
+    if (f.until === 'scene') return (s.scene.location ?? null) === f.scene && !(f.at && diffMinutes(f.at, s.clock.now) > SCENE_FACT_MINUTES);
     return diffMinutes(f.until, s.clock.now) < 0;
 }
 
