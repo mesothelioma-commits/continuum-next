@@ -16,6 +16,7 @@ import { normalizeStyle } from './style.js';
 import { buildBase, castState, compareVersions, withPacks } from './campaign.js';
 import { castCampaign } from './cast.js';
 import { checkPack, chatPackActions, chatPacksSig, packOptions, packText, seedPacks, withChatPacks } from './packs.js';
+import { enabledPlatforms, lockedPlatforms, platformKey } from './state/platforms.js';
 import { applyFanText } from './state/fantext.js';
 import { applyNews } from './state/newstext.js';
 
@@ -311,6 +312,11 @@ export async function refreshCampaign(c) {
     if (!base.intake && !base.substanceProfiles) {
         for (const op of withPacks(c).start?.ops ?? []) if (op.op === 'substance.set' || op.op === 'substance.profile') applyOp(base, op, { src: 'campaign' });
     }
+    // v0.76: the platforms its world and campaign define, for a chat
+    // that started before. An outlet the chat already has stays as it is.
+    if (!base.platformDefs) {
+        for (const op of withPacks(c).start?.ops ?? []) if (op.op === 'platform.define' || op.op === 'platform.channel') applyOp(base, op, { src: 'campaign' });
+    }
     base.deals ??= {};
     base.limits ??= {};
     // Bring in the campaign's starting limits if this chat has none yet (older chats).
@@ -565,6 +571,24 @@ export function chatPacks() {
     return meta()?.packs ?? {};
 }
 
+/**
+ * v0.76: the platforms this chat could use (from its world, campaign and packs), each with whether
+ * it is on and whether it is locked on (a registered channel or a posted video in this chat).
+ */
+export function chatPlatforms() {
+    const m = meta();
+    if (!m?.base) return [];
+    const plat = Object.values(m.packs ?? {}).find(e => e?.pack?.platforms);
+    if (!plat) return [];
+    const opts = packOptions(plat.pack, plat.options);
+    // Every definition, whether switched on or not: the base with this pack on and all its platforms' definitions.
+    const s = withChatPacks(m.base, { ...m.packs, [plat.pack.id]: { ...plat, on: true } }, (st, op) => op.op !== 'platform.enable' && applyOp(st, op, { src: 'campaign' }));
+    const on = new Set(plat.on ? enabledPlatforms(s, opts) : []);
+    const st = current()?.state;
+    const locked = new Set(st ? lockedPlatforms(st) : []);
+    return Object.values(s.platformDefs ?? {}).map(d => ({ id: d.id, name: d.name, kind: d.kind, about: d.about ?? '', on: on.has(d.id), locked: locked.has(d.id), from: d.from ?? '' }));
+}
+
 /** What the switched-on packs add for this state (notes for the story and the tracker). */
 export function packNotes(state) {
     return packText(state, chatPacks());
@@ -580,6 +604,12 @@ export async function setChatPack(id, { on, options, adultOk = false } = {}) {
     const e = m?.packs?.[id];
     if (!e) throw new Error(`This chat has no pack "${id}"`);
     if (on === true && !e.on && e.pack.adult && !e.adultOk && !adultOk) throw new Error(`${e.pack.title} is for adult content: confirm before switching it on`);
+    // v0.76: a platform with a channel or a post in this chat stays on (switching it off would break what is recorded).
+    if (e.pack.platforms) {
+        const locked = chatPlatforms().filter(x => x.locked && x.on);
+        const off = on === false ? locked : locked.filter(x => options?.[platformKey(x.id)] === false);
+        if (off.length) throw new Error(`${off.map(x => x.name).join(' and ')} can't be switched off in this chat: ${off.length === 1 ? 'it has' : 'they have'} a registered channel or a posted video here.`);
+    }
     if (on != null) e.on = !!on;
     if (on === true && e.pack.adult) e.adultOk = true;
     if (options) e.options = packOptions(e.pack, { ...e.options, ...options });

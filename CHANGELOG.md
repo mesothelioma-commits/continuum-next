@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.76.0 (2026-12-20)
+- Creator platforms: `platform.define` describes a platform (from a world, a campaign or a pack); a switchable pack with `platforms: true` switches each one on per chat in the Packs tab, with its options scaling audience speed, fees and fan activity (`platform.config`). A campaign's own channel is `platform.channel` (registered, handle, numbers, payout account, its own fan and post phrases). A platform with a registered channel or a posted video in the chat cannot be switched off. An older chat keeps the outlet it already has, and campaign refresh brings in the platform definitions.
+- Platform kinds: a clip store sells single videos only; a free tube site's posts are free, earn ad money per view and send some viewers on to the creator's paid channels; a cam site runs live shows (`live.start`, `live.end`) with viewers and tips simulated in 5-minute steps and paid like sales.
+- Browsing a tube site: a catalogue of other people's videos built from the platform's word lists, the same all story day. `tube.browse`, `tube.watch` and `tube.stop`; the story gets "On screen" (the page of results or the video playing) and is told not to invent others. Live shows put a "Live" block with the counter and the latest tips at the top.
+- Dashboard: a Video sites screen and tile (browse, search, watch, go live and end the show).
+- Creator platforms pack 1.0.0 (18+): Plushpass (subscriptions), ClipCellar (clips), Tubelust (free tube site with a catalogue), Lamplight Live (cam), all off until switched on.
+
 ## 0.75.4 (2026-12-20)
 - Once a channel has videos, talk about it or its numbers puts its real dashboard figures at the top of the prompt as the only numbers on the page. Before, "0 sold" sat only in the project list and the story found three, then four, sales on a first video.
 - The tracker no longer records views, sales or buyers as facts, threads or scene summaries; those come only from the platform.

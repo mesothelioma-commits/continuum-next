@@ -9,15 +9,17 @@ import { library } from '../library.js';
 import { TILES, bondModel, columns, dollars, latestModel, metersModel, moneyModel, moveOps, needsModel, payOps, sendTextOps, textsModel, mediaModel, portraitPeople, priceOps, undecidedPriceOps, recordMediaOps, sendMediaOps, copyMediaOps, uploadMediaOps, deleteMediaOps, shootsModel, shootDraft, draftLength, conceptChoices, applyConcept, shootPlanOps, pitchLine, editModel, editOps, postModel, postOps, recentModel, toCents, todayModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, sceneModel, studioModel, tileOrder, toggleTile } from '../dashboard.js';
 import { addAction } from './actionbar.js';
 import { appendLine } from '../actions.js';
+import { tubeModel } from '../state/tube.js';
+import { liveModel } from '../state/live.js';
 import { fanCount, mountDesk, unmountDesk } from './fandesk.js';
 import { toggle as togglePanel } from './panel.js';
 
 let root = null;
-let view = 'home'; // home, chat (phone screens), money, fans, texts, media, shoots or edit
+let view = 'home'; // home, chat (phone screens), money, fans, texts, media, shoots, tube or edit
 let draft = null;  // the shoot being planned in the full planner (v0.62)
 let shootOpen = null; // a wrapped shoot opened: { id, tab: 'takes' | 'edit' | 'post' }
 const ef = { by: null, thumb: null, outlet: '', access: 'ppv', price: '', title: '' }; // edit and post choices
-const form = { pay: null, payAccount: '', payAmount: '', from: '', to: '', moveAmount: '', thread: null, textTo: '', textBody: '', waitWho: '', waitFrom: '', waitAbout: '', mOpen: null, mAct: null, mKind: 'photo', mTitle: '', mShows: '', mOn: '', mPurpose: 'private', mTo: '', mVia: 'text', mCaption: '', mDest: '', mFrom: '', mMove: '', mSite: '', mPublic: '', pVideo: '', pSub: '', error: {}, busy: false };
+const form = { pay: null, payAccount: '', payAmount: '', from: '', to: '', moveAmount: '', thread: null, textTo: '', textBody: '', waitWho: '', waitFrom: '', waitAbout: '', mOpen: null, mAct: null, mKind: 'photo', mTitle: '', mShows: '', mOn: '', mPurpose: 'private', mTo: '', mVia: 'text', mCaption: '', mDest: '', mFrom: '', mMove: '', mSite: '', mPublic: '', pVideo: '', pSub: '', tubeSite: '', tubeQ: '', tubeShown: '', tubePage: 0, liveSite: '', liveTitle: '', error: {}, busy: false };
 let layout = 'front';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -376,6 +378,7 @@ function render() {
         ${s && textsModel(s) ? `<button class="cn-dash-tab ${view === 'texts' ? 'on' : ''}" data-d="texts">${icon('phone', 18)}Texts${textBadge(s)}</button>` : ''}
         ${s && mediaModel(s) ? `<button class="cn-dash-tab ${view === 'media' ? 'on' : ''}" data-d="media">${icon('camera', 18)}Media</button>` : ''}
         ${s && shootsModel(s) ? `<button class="cn-dash-tab ${view === 'shoots' ? 'on' : ''}" data-d="shoots">${icon('clap', 18)}Shoots</button>` : ''}
+        ${s && (tubeModel(s) || liveModel(s)) ? `<button class="cn-dash-tab ${view === 'tube' ? 'on' : ''}" data-d="tube">${icon('camera', 18)}Video sites</button>` : ''}
         ${s && studioModel(s) ? `<button class="cn-dash-tab ${view === 'fans' ? 'on' : ''}" data-d="fans">${icon('fans', 18)}Fans${badge()}</button>` : ''}
         <button class="cn-dash-tab" data-d="panel">${icon('panel', 18)}Tracker</button></nav>` : '';
     const head = `<header class="cn-dash-head">
@@ -392,6 +395,9 @@ function render() {
         body = wide && hasChat() ? `<div class="cn-dash-grid cn-fans-grid">${col}${CHAT_ANCHOR}</div>` : col;
     } else if (view === 'media') {
         const col = `<div class="cn-dash-col cn-texts" data-col="media">${mediaView(s)}</div>`;
+        body = wide && hasChat() ? `<div class="cn-dash-grid cn-fans-grid">${col}${CHAT_ANCHOR}</div>` : col;
+    } else if (view === 'tube') {
+        const col = `<div class="cn-dash-col cn-texts" data-col="tube">${tubeView(s)}</div>`;
         body = wide && hasChat() ? `<div class="cn-dash-grid cn-fans-grid">${col}${CHAT_ANCHOR}</div>` : col;
     } else if (view === 'shoots') {
         const col = `<div class="cn-dash-col cn-texts" data-col="shoots">${shootsView(s)}</div>`;
@@ -530,7 +536,7 @@ function models(s) {
     const c = cfg();
     return {
         scene: sceneModel(s, c), next: nextModel(s), objective: objectiveModel(s, c), portrait: portraitModel(s, c),
-        money: moneyModel(s), needs: needsModel(s), texts: textsModel(s), media: mediaModel(s), shoots: shootsModel(s), today: todayModel(s), meters: metersModel(s, c), bond: bondModel(s, c),
+        money: moneyModel(s), needs: needsModel(s), texts: textsModel(s), media: mediaModel(s), shoots: shootsModel(s), tube: tubeModel(s), live: liveModel(s), today: todayModel(s), meters: metersModel(s, c), bond: bondModel(s, c),
         latest: latestModel(store.ctx().chat), recent: layout === 'front' ? [] : recentModel(store.ctx().chat), studio: studioModel(s, c), actions: store.chatActions(),
     };
 }
@@ -574,6 +580,15 @@ function tile(id, m) {
             return `<section class="cn-tile"><div class="cn-kicker">Photos and videos${x.count ? ` <span class="cn-dmuted">${x.count}</span>` : ''}</div>
                 ${rows ? `<ul class="cn-needlist">${rows}</ul>` : '<div class="cn-dmuted">Nothing recorded yet.</div>'}
                 <button class="cn-gold" data-d="media" style="align-self:flex-start">${icon('camera', 18)}${rows ? 'All media' : 'Take a photo or video'}</button></section>`;
+        }
+        case 'tube': {
+            const x = m.tube, l = m.live;
+            if (!x && !l) return '';
+            const what = l?.live ? `LIVE on ${esc(l.live.name)}: ${l.live.viewers} watching, ${money(l.live.tipsCents)} in tips`
+                : x?.watching ? `Watching “${esc(x.watching.title)}” on ${esc(x.name)}`
+                : [x ? `${esc(x.sites.map(t => t.name).join(', '))}: free videos to browse and watch` : '', l ? `${esc(l.sites.map(t => t.name).join(', '))}: live shows` : ''].filter(Boolean).join('. ');
+            return `<section class="cn-tile"><div class="cn-kicker">Video sites</div><div class="cn-dmuted">${what}</div>
+                <button class="cn-gold" data-d="tube" style="align-self:flex-start">${icon('camera', 18)}Open video sites</button></section>`;
         }
         case 'shoots': {
             const x = m.shoots;
@@ -790,6 +805,8 @@ function onClick(e) {
     if (d === 'fans') { view = 'fans'; return render(); }
     if (d === 'shoots' || d.startsWith('sd-')) return shootClick(d, b);
     if (d === 'texts') { view = 'texts'; form.thread = null; form.error = {}; return render(); }
+    if (d === 'tube') { view = 'tube'; form.error = {}; return render(); }
+    if (d.startsWith('tube-')) return tubeAction(d.slice(5), b);
     if (d === 'thread') return openThread(b.dataset.id);
     if (d === 'media') { view = 'media'; form.mOpen = null; form.mAct = null; form.error = {}; return render(); }
     if (d === 'media-open') { view = 'media'; form.mOpen = form.mOpen === b.dataset.id && view === 'media' && b.closest('.cn-media') ? null : b.dataset.id; form.mAct = null; form.error = {}; return render(); }
@@ -819,6 +836,93 @@ function onChange(e) {
     if (e.target.dataset?.f) { form[e.target.dataset.f] = e.target.value; if (e.target.tagName === 'SELECT') { form.error = {}; render(); } return; }
     const id = e.target.dataset?.tile;
     if (id) save(toggleTile(saved(), layout, id, e.target.checked));
+}
+
+// ---------- video sites (v0.76) ----------
+function tubeView(s) {
+    const live = liveView(s);
+    const x = tubeModel(s, form.tubeSite || null, form.tubeShown, form.tubePage);
+    if (!x) return live || '<section class="cn-tile"><div class="cn-dmuted">No video site is on in this chat. Switch one on in the Packs tab (Creator platforms).</div></section>';
+    const err = form.error.tube ? `<div class="cn-err" role="alert">${esc(form.error.tube)}</div>` : '';
+    const sites = x.sites.length > 1 ? `<label class="cn-flabel">Site <select class="cn-input" data-f="tubeSite">${x.sites.map(t => `<option value="${esc(t.id)}" ${t.id === x.outlet ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>` : '';
+    const rows = x.videos.map(v => `<li class="cn-thread"><span class="cn-thread-top"><b>${esc(v.title)}</b><span class="cn-dmuted">${v.minutes ? `${v.minutes} min` : ''}</span></span>
+        <span class="cn-thread-last">${esc(v.line.replace(/^"[^"]*" /, ''))}</span>
+        <button class="cn-ghost" data-d="tube-watch" data-id="${esc(v.id)}" style="align-self:flex-start">Watch</button></li>`).join('');
+    const pager = x.pages > 1 ? `<div class="cn-mrow"><button class="cn-ghost" data-d="tube-page" data-page="${x.page - 1}" ${x.page ? '' : 'disabled'}>‹ Newer</button><span class="cn-dmuted">Page ${x.page + 1} of ${x.pages}</span><button class="cn-ghost" data-d="tube-page" data-page="${x.page + 1}" ${x.page + 1 < x.pages ? '' : 'disabled'}>More ›</button></div>` : '';
+    return `${live}${x.watching ? `<section class="cn-tile"><div class="cn-kicker">Watching on ${esc(x.name)}</div><b>${esc(x.watching.title)}</b><div class="cn-dmuted">${esc(x.watching.shows ?? '')}</div><button class="cn-ghost" data-d="tube-stop" style="align-self:flex-start">Stop watching</button></section>` : ''}
+      <section class="cn-tile"><div class="cn-kicker">${esc(x.name)}</div>${sites}
+        <div class="cn-mrow"><input class="cn-input" data-f="tubeQ" value="${esc(form.tubeQ)}" placeholder="Search ${esc(x.name)}" aria-label="Search ${esc(x.name)}" autocomplete="off"><button class="cn-ghost" data-d="tube-search">Search</button></div>
+        <div class="cn-dmuted">${x.search ? `“${esc(x.search)}”: ` : 'Front page: '}${x.total.toLocaleString('en-US')} videos. Looking here is just for you; <b>Watch</b> or <b>Show in the story</b> puts it in the scene.</div>${err}
+        ${rows ? `<ul class="cn-needlist">${rows}</ul>` : '<div class="cn-dmuted">Nothing matches.</div>'}${pager}
+        <button class="cn-ghost" data-d="tube-show" style="align-self:flex-start">Show in the story</button></section>`;
+}
+
+// v0.76: going live on a cam site, and the show's counter while it runs.
+function liveView(s) {
+    const l = liveModel(s);
+    if (!l) return '';
+    const err = form.error.live ? `<div class="cn-err" role="alert">${esc(form.error.live)}</div>` : '';
+    if (l.live) {
+        const tips = l.live.tips.map(t => `<li class="cn-thread"><span class="cn-thread-top"><b>${esc(t.name)}</b><span>${money(t.cents)}</span></span>${t.ask ? `<span class="cn-thread-last">“${esc(t.ask)}”</span>` : ''}</li>`).join('');
+        return `<section class="cn-tile"><div class="cn-kicker">LIVE on ${esc(l.live.name)} · ${l.live.minutes} min</div>
+            <div><b>${l.live.viewers}</b> watching (peak ${l.live.peak}) · <b>${money(l.live.tipsCents)}</b> in tips</div>
+            ${tips ? `<ul class="cn-needlist">${tips}</ul>` : '<div class="cn-dmuted">No tips yet.</div>'}${err}
+            <button class="cn-ghost" data-d="tube-golive-end" style="align-self:flex-start">End the show</button></section>`;
+    }
+    const site = l.sites.find(t => t.id === form.liveSite) ?? l.sites[0];
+    const pick = l.sites.length > 1 ? `<label class="cn-flabel">Site <select class="cn-input" data-f="liveSite">${l.sites.map(t => `<option value="${esc(t.id)}" ${t.id === site.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>` : '';
+    return `<section class="cn-tile"><div class="cn-kicker">Live on ${esc(site.name)}</div>${pick}
+        <div class="cn-dmuted">${site.followers} followers${site.last ? ` · last show ${site.last.minutes} min, ${money(site.last.tipsCents)} in tips` : ''}. Viewers and tips come by themselves while you are live.</div>
+        <label class="cn-flabel">Show title <input class="cn-input" data-f="liveTitle" value="${esc(form.liveTitle)}" placeholder="Optional" autocomplete="off"></label>${err}
+        <button class="cn-gold" data-d="tube-golive" data-id="${esc(site.id)}" style="align-self:flex-start">${icon('camera', 18)}Go live</button></section>`;
+}
+
+async function tubeAction(kind, b) {
+    const s = store.current()?.state;
+    if (!s || form.busy) return;
+    form.error = {};
+    if (kind === 'golive' || kind === 'golive-end') {
+        const ops = kind === 'golive' ? [{ op: 'live.start', outlet: b.dataset.id, title: form.liveTitle.trim() || undefined }] : [{ op: 'live.end' }];
+        const name = s.outlets[b.dataset.id]?.name ?? s.outlets[s.live?.outlet]?.name ?? '';
+        const line = kind === 'golive' ? `*I go live on ${name}.*` : '*I end the show.*';
+        form.busy = true;
+        render();
+        try {
+            const { rejected } = await store.commitOps(ops, 'user');
+            if (rejected.length) form.error.live = rejected.map(r => r.reason).join(' ');
+            else {
+                if (kind === 'golive') form.liveTitle = '';
+                const ta = document.getElementById('send_textarea');
+                if (ta) { ta.value = appendLine(ta.value, line); ta.dispatchEvent(new Event('input', { bubbles: true })); }
+            }
+        } catch (e) { form.error.live = e.message; }
+        form.busy = false;
+        window.dispatchEvent(new Event('cn:changed'));
+        return render();
+    }
+    if (kind === 'search') { form.tubeShown = form.tubeQ.trim(); form.tubePage = 0; return render(); }
+    if (kind === 'page') { form.tubePage = Math.max(0, Number(b.dataset.page) || 0); return render(); }
+    const x = tubeModel(s, form.tubeSite || null, form.tubeShown, form.tubePage);
+    if (!x) return;
+    const v = kind === 'watch' ? x.videos.find(y => y.id === b.dataset.id) : null;
+    const ops = kind === 'watch' ? [{ op: 'tube.watch', outlet: x.outlet, video: b.dataset.id }]
+        : kind === 'show' ? [{ op: 'tube.browse', outlet: x.outlet, search: x.search, page: x.page }]
+        : [{ op: 'tube.stop' }];
+    const line = kind === 'watch' && v ? `*I put on “${v.title}” on ${x.name}.*` : kind === 'show' ? `*I pull up ${x.name}${x.search ? ` and search “${x.search}”` : ''}.*` : '*I stop the video.*';
+    form.busy = true;
+    render();
+    try {
+        const { rejected } = await store.commitOps(ops, 'user');
+        if (rejected.length) form.error.tube = rejected.map(r => r.reason).join(' ');
+        else {
+            const ta = document.getElementById('send_textarea');
+            if (ta) { ta.value = appendLine(ta.value, line); ta.dispatchEvent(new Event('input', { bubbles: true })); }
+            globalThis.toastr?.success('It is in the scene and in your message.', '', { timeOut: 2000 });
+        }
+    } catch (e) { form.error.tube = e.message; }
+    form.busy = false;
+    window.dispatchEvent(new Event('cn:changed'));
+    render();
 }
 
 // ---------- texts (v0.57) ----------

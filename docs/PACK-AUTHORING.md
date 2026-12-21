@@ -201,6 +201,26 @@ A campaign carries a switchable pack in `packs` and may switch it on with `packS
 - The tracker sends `substance.use` with `who` and `form` (and `count`). By hand, `substance.set` corrects a level or tolerance and `substance.profile` says how one person is on it ("gets giggly and affectionate"); campaigns set profiles too.
 
 
+## Creator platforms
+
+A switchable pack with `"platforms": true` switches creator platforms on per chat. Platforms are defined with `platform.define` by the pack itself, by a world or by a campaign; a definition alone puts nothing in the story. The Packs tab shows one switch per defined platform (option keys `platform-<id>`); a platform's own `on` (default true) is its default. A platform with a registered channel or a posted video in the chat cannot be switched off there.
+
+```json
+{ "op": "platform.define", "id": "clipcellar", "name": "ClipCellar", "kind": "clips", "on": false,
+  "about": "Shown in the Packs tab", "feePct": 35, "holdHours": 48, "settleHour": 9, "minPayoutCents": 2500,
+  "priceCents": 899, "suggested": ["price"], "detail": "What the story knows about it",
+  "audience": { "discovery": 700 }, "marketing": { "sites": [] }, "fans": { "commentRate": 0.02 } }
+```
+
+Kinds:
+
+- `subscription`: subscriptions plus pay-per-view (as before).
+- `clips`: single videos only; no subscriptions.
+- `tube`: every post is free (`access: "free"`). `tube.adCentsPer1000` pays ad money per view; `tube.funnel` is the share of a free video's viewers sent on to the creator's newest paid post elsewhere. `tube.catalog` (`tags`, `titles`, `words`, `creators`, `describe`, `minMinutes`, `maxMinutes`) builds the site's other videos, the same all story day, which people browse (`tube.browse`) and watch (`tube.watch`).
+- `cam`: live shows. `live.start` and `live.end`; `cam` holds `discovery`, `reach`, `leave`, `tipRate`, `tipMinCents`, `tipMaxCents`, `followRate`, `names` and `requests`. Tips are paid like sales.
+
+`platform.config` (from the pack's options) multiplies `speed` (new viewers), `fees` and `fans` (comments and messages). A campaign sets its own channel with `platform.channel` (`registered`, `handle`, `metrics`, `payoutAccount`, and `phrases` / `postPhrases` added to the platform's fan and post phrases).
+
 ## Guidance for the AI
 
 - `extractionNotes` go to the **tracking** model. Say exactly which op to send for which event in the story, and what *not* to send. For example: "One of the listed workouts actually done is task.do with who (it already changes energy and soreness, wears the gear and counts the habit; send no meter.add, skill.practice or habit.done for it)." The tracker follows these literally.

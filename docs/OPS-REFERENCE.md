@@ -1,6 +1,6 @@
 # Operation reference
 
-Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.75.4). Do not edit by hand: change the code or its doc comments and regenerate.
+Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.76.0). Do not edit by hand: change the code or its doc comments and regenerate.
 
 Every change to the story state is an **op**: a JSON object with an `"op"` name and fields. Campaigns, packs, buttons, hand edits and the AI tracker all send ops, and `applyOp` in `src/state/ops.js` validates each one before it changes anything. See [ARCHITECTURE.md](ARCHITECTURE.md) for how ops flow, and [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) for worked examples of most of them.
 
@@ -9,7 +9,7 @@ Columns:
 - **AI may send**: whether the tracking model may propose it. Ops marked "no" are for campaigns, packs, buttons and hand edits only; the tracker's proposals of them are refused.
 - **Guide**: whether [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) has an example.
 
-190 ops in 28 modules; 135 may be sent by the AI tracker.
+199 ops in 31 modules; 140 may be sent by the AI tracker.
 
 ## `src/state/ops.js`
 
@@ -286,6 +286,30 @@ Columns:
 | `substance.set` | `who`, `substance`, `level`, `clear`, `tolerance`, `lastUse` | no | — | { who, substance, level?, tolerance?, clear? } a correction by hand. |
 | `substance.config` | `afterScale` | no | — | { afterScale?, supply?, cravings? } how hard after-effects hit (0 none, 1 as defined, 2 double), and the optional parts. |
 | `substance.profile` | `who`, `substance`, `text` | no | — | { who, substance, text } how this person is on it (campaign or by hand). |
+
+## `src/state/platforms.js`
+
+| Op | Fields | AI may send | Guide | What it does |
+|---|---|---|---|---|
+| `platform.define` | `id`, `kind`, `name`, `feePct`, `on` | no | yes | A world, campaign or pack: a platform anyone in the setting could use. Nothing exists in the story until a chat switches it on (platform.enable, from the Creator platforms pack). |
+| `platform.channel` | `platform` | no | yes | A campaign or by hand: its own channel on a platform (registered, handle, numbers, payout account). |
+| `platform.config` | — | no | — | The chat's platform options (from the pack): audience speed, fees and fan activity, as multipliers. |
+| `platform.enable` | `platforms` | no | — | Switch platforms on in this chat (from the pack's options). One already in the chat is kept as it is. |
+
+## `src/state/tube.js`
+
+| Op | Fields | AI may send | Guide | What it does |
+|---|---|---|---|---|
+| `tube.browse` | `outlet`, `search`, `page`, `who` | yes | — | Someone opens the site or searches it (the tracker, or by hand). |
+| `tube.watch` | `outlet`, `video`, `title`, `search`, `who` | yes | — | Someone opens the site or searches it (the tracker, or by hand). */ 'tube.browse'(s, op) { const o = tubeOf(s, op.outlet); const q = String(op.search ?? '').trim().slice(0, 80); s.browsing = { outlet: o.id, search: q, page: Math.max(0, Math.min(20, Math.round(Number(op.page) \|\| 0))), at: s.clock.now, who: viewers(s, op.who) }; }, /** Someone puts a video on: by its id, by its title among what is on screen, or the first match for a search. |
+| `tube.stop` | — | yes | — | They stop watching, or close the site. |
+
+## `src/state/live.js`
+
+| Op | Fields | AI may send | Guide | What it does |
+|---|---|---|---|---|
+| `live.start` | `outlet`, `who`, `title` | yes | — | They go live (the tracker when the story starts a show, or by hand). Going live means the account exists. |
+| `live.end` | — | yes | — | The show ends. |
 
 ## `src/state/shoot.js`
 

@@ -7,6 +7,7 @@ import { test, fill } from './rules.js';
 import { FACING, POSES, STAGES, actLine, anticipate, physicalLines } from './state/physical.js';
 import { FAMILIES, PARTS, liveActs, missing } from './state/acts.js';
 import { playerId } from './state/model.js';
+import { enabledPlatforms, platformKey } from './state/platforms.js';
 
 export const PACK_FORMAT = 'continuum-next/pack@1';
 const ID_RE = /^[a-z0-9][a-z0-9-]{1,63}$/;
@@ -23,7 +24,8 @@ const str = (v, max) => typeof v === 'string' && v.length <= max;
 export const isNarration = p => p?.format === PACK_FORMAT && (p.kind === 'narration' || p.kind === 'switchable');
 export const isSwitchable = p => p?.format === PACK_FORMAT && p.kind === 'switchable';
 // What a switchable pack's ops may do: define things, never put people or items in the story.
-const SWITCHABLE_OPS = ['substance.define', 'substance.config', 'meter.define', 'price.set'];
+// v0.76: and platforms (a pack with `platforms: true` switches each defined platform on or off per chat).
+const SWITCHABLE_OPS = ['substance.define', 'substance.config', 'meter.define', 'price.set', 'platform.define', 'platform.config'];
 
 /** Does an `if` on a pack's op or button hold for these options? Every key must match. */
 export function optionsHold(cond, opts) {
@@ -50,6 +52,7 @@ export function checkPack(p) {
     for (const k of ['describe', 'promptNotes', 'extractionNotes']) if (p[k] != null && !str(p[k], 20000)) errs.push(`${k} must be text`);
     if (p.kind === 'narration') for (const k of ['ops', 'macros', 'actions']) if (p[k]?.length) errs.push(`a narration pack has no ${k}: it only shapes what the story model is told`);
     if (p.kind === 'switchable' && p.macros?.length) errs.push('a switchable pack has no macros');
+    if (p.platforms != null && (typeof p.platforms !== 'boolean' || (p.platforms && p.kind !== 'switchable'))) errs.push('platforms must be true or false, and only on a switchable pack');
     const opts = p.options ?? [];
     if (!Array.isArray(opts)) errs.push('options must be an array');
     const ids = new Set();
@@ -147,6 +150,12 @@ export function withChatPacks(base, chatPacks, apply) {
     for (const e of on) {
         const opts = packOptions(e.pack, e.options);
         for (const { if: cond, ...op } of e.pack.ops ?? []) if (optionsHold(cond, opts)) apply(s, op);
+    }
+    // v0.76: after every pack has defined its platforms (and the world and campaign theirs), switch on the chosen ones.
+    const plat = on.find(e => e.pack.platforms);
+    if (plat) {
+        const ids = enabledPlatforms(s, packOptions(plat.pack, plat.options));
+        if (ids.length) apply(s, { op: 'platform.enable', platforms: ids });
     }
     return s;
 }
@@ -382,6 +391,8 @@ export function packOptions(p, given = {}) {
             : o.kind === 'choice' ? (o.choices.some(c => c.id === v) ? v : d)
             : String(v).slice(0, TEXT_MAX);
     }
+    // v0.76: a platforms pack keeps a switch per platform the chat has chosen (the platforms come from the world, campaign or pack).
+    if (p.platforms) for (const [k, v] of Object.entries(given ?? {})) if (k.startsWith(platformKey('')) && typeof v === 'boolean') out[k] = v;
     return out;
 }
 

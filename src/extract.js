@@ -2,6 +2,7 @@
 // The model never writes state directly: its proposals are validated by ops.js,
 // and anything that fails goes to the review queue.
 
+import { tubeSearch } from './state/tube.js';
 import { copyLabel } from './state/gallery.js';
 import { headerDate } from './dates.js';
 import { residentIndex } from './state/residents.js';
@@ -30,6 +31,9 @@ const OP_GUIDE = `Allowed operations (use names or ids exactly as listed in STAT
 {"op":"item.set","item":"Item","condition":"..."}  {"op":"item.remove","item":"Item"}   (consumed/destroyed)
 {"op":"meter.add","owner":"Name","meter":"meter","delta":N}
 {"op":"substance.use","who":"Name","form":"form","count":N}   someone drinks, smokes or takes one of the Substances in STATE (count defaults to 1)
+{"op":"tube.browse","outlet":"id","search":"words","page":N}   someone opens a tube platform (the list under Tube sites) or searches it
+{"op":"live.start","outlet":"id","who":["Name"],"title":"..."}   they actually go live on a cam platform   {"op":"live.end"}   the show ends (tips come by themselves; never record them)
+{"op":"tube.watch","outlet":"id","video":"id"|"title":"..."}   someone puts on one of the videos on screen (Tube sites lists them with ids)   {"op":"tube.stop"}   they stop watching or close it
 {"op":"substance.stock","stash":"stash","who":"Name"|"at":"Place","count":N}   someone buys or brings home one of the Stashes in STATE (a bottle, an eighth, a pack)
 {"op":"money.tx","account":"Account","cents":-1250,"memo":"..."}   negative = spent
 {"op":"debt.set","debt":"Name","cents":N,"due":"YYYY-MM-DDTHH:MM"}
@@ -93,7 +97,7 @@ const OP_GUIDE = `Allowed operations (use names or ids exactly as listed in STAT
 {"op":"trait.set","who":"Name","group":"...","name":"...","value":"..."}   a lasting trait or preference clearly revealed
 {"op":"project.add","title":"...","kind":"video|photos|...","participants":["Name"],"deal":"release agreement id"}   a planned recording/creative project
 {"op":"project.record","project":"id","on":true|false}   camera starts / stops   {"op":"project.set","project":"id","stage":"editing|ready|...","deal":"id"}
-{"op":"project.asset","project":"id","label":"...","kind":"edit|photo|thumbnail"}   {"op":"project.release","project":"id","outlet":"id","access":"ppv|subscribers","priceCents":N,"title":"..."}   only when it is actually published; give the price and title the story chose
+{"op":"project.asset","project":"id","label":"...","kind":"edit|photo|thumbnail"}   {"op":"project.release","project":"id","outlet":"id","access":"ppv|subscribers","priceCents":N,"title":"..."}   only when it is actually published; give the price and title the story chose (a clips platform sells single videos only; on a tube platform every post is free, no price)
 {"op":"resident.add","name":"Full Name","age":N,"job":"...","look":"...","manner":"...","home":"Place","work":"Place"}   a newly named person who lives or works in the city and could be met again (a regular bartender, a neighbour), with only what the story says
 {"op":"resident.set","resident":"Name","job":"...","work":"Place","home":"Place","look":"..."}   the story establishes or changes a resident's job, workplace, home or look
 {"op":"resident.note","resident":"Name","text":"..."}   something noticeable happens to or about a resident that they and people around them would remember (moved, new job, engaged, hurt, met someone, saw something)
@@ -183,7 +187,7 @@ Return ONLY a JSON object: {"ops":[ ... ]}. No commentary.`;
 // them every call. Core ones always go; each group joins when the state or the messages call for it.
 const OP_GROUP = [
     [/^(camera\.set|project\.|privacy\.set|media\.|shoot\.)/, 'media'],
-    [/^(promo\.run|fans?\.|comment\.|business\.|message\.reply|request\.|outlet\.|ads?\.|sale\.record)/, 'fans'],
+    [/^(promo\.run|fans?\.|comment\.|business\.|message\.reply|request\.|outlet\.|ads?\.|sale\.record|tube\.|live\.)/, 'fans'],
     [/^(resident\.|venue\.offer|job\.|service\.use|calendar\.add|news\.add|city\.event)/, 'world'],
     [/^(travel|gear\.|skill\.practice|timer\.start|task\.do)/, 'gear'],
 ];
@@ -206,7 +210,10 @@ export function trackerGroups(s, msgText = '') {
     const projects = Object.values(s.projects ?? {});
     const outs = Object.values(s.outlets ?? {});
     // Fans: from the words, or while a request is accepted and waiting to be delivered.
-    if (GROUP_WORDS.fans.test(t) || named([...Object.values(s.businesses ?? {}), ...outs].map(b => b.name)) || outs.some(o => (o.inbox ?? []).some(m => m.req?.status === 'accepted'))) g.add('fans');
+    // v0.76: browsing words count only where there is a tube site to browse (or one is on screen).
+    const tube = (outs.some(o => o.kind === 'tube' && o.tube?.catalog) && (s.browsing || s.watching || /\b(porn|browse|browsing|scroll|scrolling|search|searched|searching|watch|watching|tube|clips?)\b/i.test(t)))
+        || (outs.some(o => o.kind === 'cam') && (s.live || /\b(live|cam|camming|stream|streaming|broadcast|tips?|tipped)\b/i.test(t)));
+    if (tube || GROUP_WORDS.fans.test(t) || named([...Object.values(s.businesses ?? {}), ...outs].map(b => b.name)) || outs.some(o => (o.inbox ?? []).some(m => m.req?.status === 'accepted'))) g.add('fans');
     // Projects are named, priced and released in money talk too, so fans brings media; and any
     // unreleased project keeps it (a title can be settled in a line with no camera words).
     if (g.has('fans') || GROUP_WORDS.media.test(t) || projects.some(p => p.recording || !['released', 'archived'].includes(p.stage)) || Object.values(s.cameras ?? {}).some(c => c.on) || Object.values(s.shoots ?? {}).some(x => x.status !== 'wrapped') || (Object.keys(s.media ?? {}).length && /\b(send|sends|sent|sending|show|showed|shows|forward|forwarded|share|shared|delete|deleted|back(?:ed)? up)\b/i.test(t))) g.add('media');
@@ -346,9 +353,18 @@ function compactState(s, msgText = '', groups = null) {
     if (geared.length && on('gear')) lines.push('Gear and its parts: ' + geared.map(i => `${i.name}: ${s.gearDefs[i.gear.profile].parts.map(p => p.id).join(', ')}`).join(' | '));
     if (s.macroDefs?.length) lines.push('Happenings (use {"op":"macro","id":...} with the listed fields): ' + s.macroDefs.map(m => `${m.id}${m.params?.length ? ` (${m.params.join(', ')})` : ''}: ${m.describe}`).join(' | '));
     const outs = Object.values(s.outlets ?? {});
-    if (outs.length) lines.push('Platforms: ' + outs.map(o => `${o.name} [${o.id}] ${o.registered ? `registered${o.handle ? ` as ${o.handle}` : ''}` : 'not registered'}; ${Object.entries(o.metrics).map(([k, v]) => `${k}=${v}`).join(', ')}${o.priceCents ? `; video price ${(o.priceCents / 100).toFixed(2)}${o.suggested?.includes('price') ? ' (only the platform\'s suggestion; not chosen yet)' : ''}` : ''}${o.audience?.subPriceCents ? `; subscription ${(o.audience.subPriceCents / 100).toFixed(2)}/month${o.suggested?.includes('sub') ? ' (only the platform\'s suggestion; not chosen yet)' : ''}` : ''}${o.autoPromote?.length ? `; posting agent running on ${o.autoPromote.join(', ')}` : ''}${o.marketing?.ads?.length ? `; paid ads ${o.ads?.on ? 'ON' : 'off'} (options: ${o.marketing.ads.map(x => `${x.id} ${(x.costCents / 100).toFixed(2)}`).join(', ')}${o.ads?.auto?.length ? `; automatic: ${o.ads.auto.join(', ')}` : ''})` : ''}`).join(' | '));
+    if (outs.length) lines.push('Platforms: ' + outs.map(o => `${o.name} [${o.id}]${o.kind && o.kind !== 'subscription' ? ` (${o.kind})` : ''} ${o.registered ? `registered${o.handle ? ` as ${o.handle}` : ''}` : 'not registered'}; ${Object.entries(o.metrics).map(([k, v]) => `${k}=${v}`).join(', ')}${o.priceCents ? `; video price ${(o.priceCents / 100).toFixed(2)}${o.suggested?.includes('price') ? ' (only the platform\'s suggestion; not chosen yet)' : ''}` : ''}${o.audience?.subPriceCents ? `; subscription ${(o.audience.subPriceCents / 100).toFixed(2)}/month${o.suggested?.includes('sub') ? ' (only the platform\'s suggestion; not chosen yet)' : ''}` : ''}${o.autoPromote?.length ? `; posting agent running on ${o.autoPromote.join(', ')}` : ''}${o.marketing?.ads?.length ? `; paid ads ${o.ads?.on ? 'ON' : 'off'} (options: ${o.marketing.ads.map(x => `${x.id} ${(x.costCents / 100).toFixed(2)}`).join(', ')}${o.ads?.auto?.length ? `; automatic: ${o.ads.auto.join(', ')}` : ''})` : ''}`).join(' | '));
     const fans = fanStateLine(s);
     if (fans && on('fans')) lines.push(fans);
+    // v0.76: what is on a tube site's screen, with ids the tracker can name in tube.watch.
+    const camSites = outs.filter(o => o.kind === 'cam');
+    if (camSites.length && on('fans')) lines.push(`Cam sites: ${camSites.map(o => `${o.name} [${o.id}]`).join(', ')}; ${s.live ? `LIVE now on ${s.outlets[s.live.outlet]?.name} since ${s.live.since.slice(11, 16)}` : 'nobody live'}`);
+    const tubes = outs.filter(o => o.kind === 'tube' && o.tube?.catalog);
+    if (tubes.length && on('fans')) {
+        const b = s.browsing && s.outlets[s.browsing.outlet];
+        const shown = b ? tubeSearch(s, b, s.browsing.search, s.browsing.page).videos.map(v => `${v.id}: "${v.title}"`).join(' | ') : '';
+        lines.push(`Tube sites: ${tubes.map(o => `${o.name} [${o.id}]`).join(', ')}${s.watching ? `; watching "${s.watching.video.title}"` : ''}${b ? `; on screen (${b.name}${s.browsing.search ? `, "${s.browsing.search}"` : ''}): ${shown || 'nothing'}` : ''}`);
+    }
     const shops = Object.values(s.businesses ?? {});
     if (shops.length && on('fans')) lines.push('Businesses: ' + shops.map(b => `${b.name} [${b.id}]${b.handle ? ` ${b.handle}` : ''}${b.person ? ` (${b.person})` : ''}${b.perks?.some(p => p.uses > 0) ? `; perks: ${b.perks.filter(p => p.uses > 0).map(p => p.text).join(', ')}` : ''}`).join(' | '));
     const jobs = Object.values(s.jobs ?? {});

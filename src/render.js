@@ -8,6 +8,9 @@ import { placePath } from './state/model.js';
 import { activeNotes } from './rules.js';
 import { dealStatus, factLive } from './state/ops.js';
 import { outletMoney, outletFigures } from './state/production.js';
+import { KIND_TEXT } from './state/platforms.js';
+import { tubeLines } from './state/tube.js';
+import { liveLines } from './state/live.js';
 import { cyclePhase, marksOn } from './state/body.js';
 import { physicalLines } from './state/physical.js';
 import { arrivedTexts, habitCount, habitNow, habitWhen, openAwaits, openStatus, partyName } from './state/life.js';
@@ -279,6 +282,8 @@ export function sections(s, opts = {}) {
     }
     add(1, 'Someone here tonight', encounterLines(s));
     add(1, 'Under the influence (where each one is; let it show in how they talk and move)', substanceLines(s, here.map(c => c.id), formatClock), { trim: 'end' });
+    add(0, 'On screen', tubeLines(s));
+    add(0, 'Live', liveLines(s));
     add(0, activeShoot(s) ? 'On set' : 'Shoots', shootLines(s, opts.recentText ?? null));
     add(0, 'Due now', events.filter(e => e.status === 'due').map(e => {
         const late = diffMinutes(e.at, now);
@@ -382,13 +387,15 @@ export function sections(s, opts = {}) {
             .map(o => `- ${o.name}${o.handle ? ` (${o.handle})` : ''} is registered but EMPTY: nothing has been posted there yet, so it has no views and nobody can watch or buy anything on it.`);
     }
     add(3, 'Platforms', outlets.map(o => {
-        if (!o.registered) return `- ${o.name}: not registered`;
+        // v0.76: what kind of platform it is (a clip store sells no subscriptions, a tube site is free).
+        const kind = o.kind && o.kind !== 'subscription' ? ` [${KIND_TEXT[o.kind]}]` : '';
+        if (!o.registered) return `- ${o.name}${kind}: not registered`;
         const m = outletMoney(o, now);
         const metrics = Object.entries(o.metrics).map(([k, v]) => `${v.toLocaleString('en-US')} ${k}`).join(', ');
         const cash = m.gross ? `; earned ${money(m.gross)} gross, ${money(m.holding)} still on hold, ${money(m.cleared)} cleared awaiting payout, ${money(m.paid)} paid out` : '';
         const posted = projects.filter(p => p.release?.outlet === o.id).length;
         const empty = posted ? '' : '; nothing posted there yet: the page has no videos, so nobody can watch, view or buy anything on it';
-        return `- ${o.name}${o.handle ? ` (${o.handle})` : ''}: ${metrics || 'no audience yet'}${empty}${cash}`;
+        return `- ${o.name}${kind}${o.handle ? ` (${o.handle})` : ''}: ${metrics || 'no audience yet'}${empty}${cash}`;
     }));
 
     // Relationships

@@ -112,6 +112,10 @@ The people who live in a world, whether or not they are in the current scene. De
 
 **Written-up news.** With the news writer on (Settings), the model writes each recent headline up as a short article, plus a weekly column from the week's public city-life happenings, using only the facts in the headline and its `text`. Give a headline a `text` with the facts you want in the article. Articles are shared by every story in the world (`user/files/continuum-news-<world>.json`).
 
+### Platforms
+
+A world can define the creator platforms its people use with `platform.define` (see PACK-AUTHORING, Creator platforms); every campaign set there shares them. A campaign sets its own channel on one with `platform.channel`. The platforms appear in a chat only while a pack with `"platforms": true` (Creator platforms) is on; carry it in the campaign's `packs` and switch it on in `packSettings`.
+
 ### Packs
 
 A pack is ready-made content a campaign carries: `{"format": "continuum-next/pack@1", "id", "title", "version", "describe", "ops": [...], "macros"?, "rules"?, "extractionNotes"?, "promptNotes"?}`. Put whole pack files in the campaign's `packs` list. Their ops run first, so the campaign binds them with its own ops (for the car pack: `gear.fit` on the car item with its readings, and `skill.set` for whoever works on it). A pack should not name people or places; the campaign does. Packs shipped: `car-workshop` (a compact sedan), `computers-electronics` (desktop, laptop, home server, smartphone, and twelve skilled jobs), `photo-video` (tripod, ring light, portable drive, mirrorless camera, microphone kit, and ten skilled jobs), `kitchen-garden` (potted herbs, pantry and fridge, oven, chef's knife, gas grill, kitchen timers, and eleven skilled jobs that use up ingredients), `fitness-outdoors` (a soreness meter, yoga mat, running shoes, hiking boots, and ten workout jobs).

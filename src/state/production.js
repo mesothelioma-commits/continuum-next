@@ -158,6 +158,7 @@ export const PRODUCTION_OPS = {
             checkSites(s, o, sites, ctx);
             if (sites.length) o.autoPromote = sites; else delete o.autoPromote;
         }
+        if (op.subPriceCents !== undefined && ['clips', 'tube', 'cam'].includes(o.kind)) fail(`${o.name} has no subscriptions`);
         if (op.subPriceCents !== undefined) { if (!o.audience) fail(`${o.name} has no audience simulation`); o.audience.subPriceCents = Math.round(num(op.subPriceCents, 'subPriceCents', 0, 1e7)); unsuggest(o, 'sub'); }
         if (ctx.src !== 'model') {
             if (op.feePct !== undefined) o.feePct = num(op.feePct, 'feePct', 0, 100);
@@ -281,9 +282,13 @@ export const PRODUCTION_OPS = {
             if (!d) fail('Release needs a linked release agreement (project.set deal) that everyone has agreed to');
             if (st !== 'agreed' && st !== 'done') fail(`Release agreement "${d.title}" is ${st}, not agreed`);
         }
-        const access = op.access ?? p.access ?? 'ppv';
+        // v0.76: what kind of platform it is decides what can be posted there.
+        const access = o.kind === 'tube' ? 'free' : (op.access ?? p.access ?? 'ppv');
+        if (o.kind === 'clips' && access === 'subscribers') fail(`${o.name} sells single videos only: no subscriptions there`);
+        if (access === 'free' && o.kind !== 'tube') fail(`Only a free tube site posts free videos; ${o.name} sells them`);
+        if (o.kind === 'cam') fail(`${o.name} is for live shows: go live there instead of posting a video`);
         // v0.58.1: the story posts nothing at a price nobody chose (a campaign's numbers can be only the platform's suggestion).
-        if (ctx.src === 'model') {
+        if (ctx.src === 'model' && access !== 'free') {
             const open = unchosenPrices(o, { video: access === 'ppv' && !(op.priceCents > 0) && !(p.priceCents > 0) });
             if (open.length) fail(`No ${open.join(' or ')} chosen yet on ${o.name}: they decide it first (outlet.set${p.priceCents ? '' : ' or project.set priceCents'}); nothing goes up until they have`);
         }
@@ -291,7 +296,7 @@ export const PRODUCTION_OPS = {
         // A pay-per-view release is never free by accident: a 0 (or no price) falls back to the
         // price already set on the project, then the outlet's (v0.31.1).
         const given = op.priceCents != null ? Math.round(num(op.priceCents, 'priceCents', 0, 1e8)) : null;
-        const price = access === 'subscribers' ? 0 : given || (p.priceCents || o.priceCents || given || 0);
+        const price = access === 'subscribers' || access === 'free' ? 0 : given || (p.priceCents || o.priceCents || given || 0);
         const handle = str(op.handle, 'handle', 80);
         if (!o.registered) { o.registered = true; o.registeredAt = s.clock.now; if (handle && !o.handle) o.handle = handle; }
         p.release = { outlet: o.id, at: s.clock.now, access, priceCents: price, title: str(op.title, 'title', 120) ?? p.title };
@@ -386,8 +391,16 @@ export function outletFigures(s, o) {
         const bits = [`${count(m.views ?? 0, 'view')} in total, ${count(m.followers ?? 0, 'follower')}, ${count(m.subscribers ?? 0, 'subscriber')}`];
         for (const p of released) {
             const forSubs = p.release.access === 'subscribers';
+            if (p.release.access === 'free') { bits.push(`"${p.release.title ?? p.title}" (free to watch) ${count(p.views ?? 0, 'view')}${p.adCents ? `, ${usd(p.adCents)} in ad money` : ''}`); continue; }
             const newSubs = p.newSubs ? `, ${count(p.newSubs, 'new subscriber')}` : '';
             bits.push(`"${p.release.title ?? p.title}" (${forSubs ? 'for subscribers' : `pay-per-view ${usd(p.release.priceCents ?? 0)}`}) ${count(p.views ?? 0, 'view')}${forSubs ? '' : `, ${p.sales} sold`}${newSubs}`);
+        }
+        // v0.76: a cam site's shows (live, or the last one).
+        if (o.kind === 'cam') {
+            if (s.live?.outlet === o.id) bits.push(`LIVE now: ${Math.round(s.live.viewers)} watching, ${usd(s.live.tipsCents)} in tips so far`);
+            const last = o.shows?.at(-1);
+            if (last) bits.push(`${count(o.shows.length, 'show')}; last one ${last.minutes} min, peak ${last.peak} watching, ${usd(last.tipsCents)} in tips`);
+            else if (s.live?.outlet !== o.id) bits.push('no shows yet');
         }
         const earned = cash.cleared + cash.holding + cash.paid;
         const cm = commentSummary(s, o);

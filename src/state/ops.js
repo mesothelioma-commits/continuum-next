@@ -34,6 +34,9 @@ import { PERMIT_MODEL_OPS, PERMIT_OPS } from './permits.js';
 import { STANCE_MODEL_OPS, STANCE_OPS } from './stances.js';
 import { ageGear, bindGearOps, GEAR_MODEL_OPS, GEAR_OPS, TASK_OPS } from './gear.js';
 import { SUBSTANCE_MODEL_OPS, SUBSTANCE_OPS, runSubstances } from './substances.js';
+import { PLATFORM_OPS } from './platforms.js';
+import { TUBE_MODEL_OPS, TUBE_OPS, tubePass } from './tube.js';
+import { LIVE_MODEL_OPS, LIVE_OPS, livePass } from './live.js';
 
 const MAX_TEXT = 2000;
 
@@ -176,6 +179,8 @@ export function tick(s, from, to) {
     if (mins > 0) ageGear(s, from, to);
     if (mins > 0) setDownHeld(s, to);
     if (mins > 0) runSubstances(s, from, to);
+    if (mins > 0) tubePass(s);
+    if (mins > 0) livePass(s, from, to, OPS);
 }
 
 // Cups, food and other things in hand get put down within half an hour; nobody holds a
@@ -795,6 +800,8 @@ export const MODEL_OPS = new Set([
     ...FLUID_MODEL_OPS,
     ...GEAR_MODEL_OPS,
     ...SUBSTANCE_MODEL_OPS,
+    ...TUBE_MODEL_OPS,
+    ...LIVE_MODEL_OPS,
 ]);
 
 for (const [k, fn] of Object.entries(PRODUCTION_OPS)) OPS[k] = (s, op, ctx) => fn(s, op, ctx, { dealStatus });
@@ -807,6 +814,8 @@ for (const [k, fn] of Object.entries(LIFE_OPS)) OPS[k] = (s, op, ctx) => fn(s, o
 for (const [k, fn] of Object.entries(MEDIA_OPS)) OPS[k] = (s, op, ctx) => fn(s, op, ctx, { OPS });
 Object.assign(OPS, ENCOUNTER_OPS);
 for (const [k, fn] of Object.entries(SUBSTANCE_OPS)) OPS[k] = (s, op, ctx) => fn(s, op, ctx, { OPS });
+for (const [k, fn] of Object.entries(PLATFORM_OPS)) OPS[k] = (s, op, ctx) => fn(s, op, ctx, { OPS });
+Object.assign(OPS, TUBE_OPS, LIVE_OPS);
 for (const [k, fn] of Object.entries(SHOOT_OPS)) OPS[k] = (s, op, ctx) => fn(s, op, ctx, { OPS });
 for (const [k, fn] of Object.entries(GALLERY_OPS)) OPS[k] = (s, op, ctx) => fn(s, op, ctx, { OPS });
 for (const [k, fn] of Object.entries(FAN_OPS)) OPS[k] = (s, op, ctx) => fn(s, op, ctx, { OPS });

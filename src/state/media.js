@@ -40,7 +40,8 @@ export const AUDIENCE_DEFAULTS = {
     subReach: 0, subRateSubs: null, subBuyRate: null, churnPerPost: 0, churnFloor: null, churnIdle: null, promoViews: 0, promoHalfLife: 24, promoFatigue: 0,
     crowding: 0.5, followerFatigue: 0.5, subFatigue: 0, ppvFatigue: 0,
 };
-export const ACCESS = ['ppv', 'subscribers'];
+// v0.76: 'free' is a free tube site's only kind of post (paid by ads per view).
+export const ACCESS = ['ppv', 'subscribers', 'free'];
 
 const luck = (id, v) => 1 + v * (2 * (parseInt(hash(String(id)), 36) / 2 ** 53) - 1);
 export const accessOf = p => p.release?.access ?? 'ppv';
@@ -59,6 +60,19 @@ export function startWave(s, p, o) {
     const subTotal = (a.subReach ?? 0) * (o.metrics.subscribers ?? 0) * quality / (1 + (a.subFatigue ?? 0) * recent);
     const recentPpv = Object.values(s.projects ?? {}).filter(x => x !== p && x.release?.outlet === o.id && accessOf(x) === 'ppv' && diffMinutes(weekAgo, x.release.at) > 0).length;
     p.wave = { at: s.clock.now, total: Math.round(total), subTotal: Math.round(subTotal), subBuy: 1 / (1 + (a.ppvFatigue ?? 0) * recentPpv), views: 0, followers: 0, subs: 0, buys: 0, done: false };
+    // v0.76: a free video sends some of its viewers on to the creator's paid channels (their newest post there).
+    if (o.kind === 'tube' && o.tube?.funnel > 0) {
+        for (const q of Object.values(s.outlets ?? {})) {
+            if (q === o || !q.registered || !q.audience || q.kind === 'tube') continue;
+            const r = Object.values(s.projects ?? {}).filter(x => x.release?.outlet === q.id).sort((x, y) => x.release.at.localeCompare(y.release.at)).at(-1);
+            if (!r) continue;
+            const n = Math.round(p.wave.total * o.tube.funnel);
+            if (!n) continue;
+            (q.promos ??= []).push({ at: s.clock.now, project: r.id, site: o.name, by: 'tube', text: '', total: n, subTotal: 0, half: a.halfLife,
+                conv: { follow: 1, sub: 1, buy: 1 }, views: 0, followers: 0, subs: 0, buys: 0, grossCents: 0, done: false, promo: true });
+            if (q.promos.length > 200) q.promos.splice(0, q.promos.length - 200);
+        }
+    }
 }
 
 // Promotion posts and paid ads live in marketing.js (one wave per post).
@@ -73,15 +87,22 @@ function flow(s, o, a, p, w, from, to, OPS) {
     const df = f2 - f1;
     const dv = w.total * df, dsv = (w.subTotal ?? 0) * df;
     const forSubs = accessOf(p) === 'subscribers';
+    const free = accessOf(p) === 'free';
     const cv = w.conv ?? { follow: 1, sub: 1, buy: 1 };
     const subRate = (forSubs ? (a.subRateSubs ?? a.subRate) : a.subRate) * cv.sub;
-    const buys = forSubs ? 0 : dv * a.buyRate * cv.buy + dsv * (a.subBuyRate ?? a.buyRate) * (w.subBuy ?? 1);
+    const buys = forSubs || free ? 0 : dv * a.buyRate * cv.buy + dsv * (a.subBuyRate ?? a.buyRate) * (w.subBuy ?? 1);
     const before = { v: Math.floor(w.views), f: Math.floor(w.followers), s: Math.floor(w.subs), b: Math.floor(w.buys) };
     const eng = engagement(s, o, to);
     w.views += dv + dsv; w.followers += dv * a.followRate * cv.follow * eng; w.subs += dv * subRate * eng; w.buys += buys;
     fanComments(s, o, p, w, dv + dsv, dv + dsv ? dsv / (dv + dsv) : 0, to);
     const nv = Math.floor(w.views) - before.v, nf = Math.floor(w.followers) - before.f, ns = Math.floor(w.subs) - before.s, nb = Math.floor(w.buys) - before.b;
     if (nv) { o.metrics.views = (o.metrics.views ?? 0) + nv; p.views = (p.views ?? 0) + nv; }
+    // v0.76: a free tube site pays by views (ads), a dollar or more at a time.
+    if (nv && o.tube?.adCentsPer1000 && !w.promo) {
+        w.adCarry = (w.adCarry ?? 0) + nv * o.tube.adCentsPer1000 / 1000;
+        const c = Math.floor(w.adCarry);
+        if (c >= 100) { OPS['sale.record'](s, { outlet: o.id, count: 1, priceCents: c, memo: `ad revenue: ${p.title}` }, { src: 'campaign' }); w.adCarry -= c; p.adCents = (p.adCents ?? 0) + c; w.grossCents = (w.grossCents ?? 0) + c; }
+    }
     if (nf) o.metrics.followers = (o.metrics.followers ?? 0) + nf;
     if (ns) {
         o.metrics.subscribers = (o.metrics.subscribers ?? 0) + ns;
@@ -148,8 +169,8 @@ export function waveText(s, p) {
     const h = diffMinutes(w.at, s.clock.now) / 60;
     const promoting = (o.promos ?? []).some(x => x.project === p.id && !x.done);
     const phase = promoting ? 'promotion running' : w.done ? 'settled' : h < (o.audience?.halfLife ?? 36) ? 'still picking up' : 'slowing down';
-    const forSubs = accessOf(p) === 'subscribers';
-    const kind = forSubs ? 'for subscribers' : `pay-per-view ${usd(p.release.priceCents ?? 0)}`;
+    const forSubs = accessOf(p) === 'subscribers', free = accessOf(p) === 'free';
+    const kind = forSubs ? 'for subscribers' : free ? `free to watch${p.adCents ? `, ${usd(p.adCents)} in ad money` : ''}` : `pay-per-view ${usd(p.release.priceCents ?? 0)}`;
     const subs = p.newSubs ? `, ${p.newSubs} new subscriber${p.newSubs === 1 ? '' : 's'}` : '';
     // v0.69: how far along its wave it is, so a few hours of numbers are not read as a verdict.
     const half = o.audience?.halfLife ?? 36;
@@ -159,7 +180,7 @@ export function waveText(s, p) {
     const so = `a new release finds most of its viewers and buyers over its first ${days} days, so early numbers say little`;
     // A promotion brings views on its own schedule, so only the age is given then.
     const early = w.done || h >= half * 3 ? '' : promoting ? `; ${age} in: ${so}` : share < 0.8 ? `; ${age} in, about ${Math.max(1, Math.round(share * 100))}% of the views it will get so far: ${so}` : '';
-    return `${kind}; ${(p.views ?? 0).toLocaleString('en-US')} view${p.views === 1 ? '' : 's'}${forSubs ? '' : `, ${p.sales} sold`}${subs} (${phase}${early})`;
+    return `${kind}; ${(p.views ?? 0).toLocaleString('en-US')} view${p.views === 1 ? '' : 's'}${forSubs || free ? '' : `, ${p.sales} sold`}${subs} (${phase}${early})`;
 }
 
 // ---------- camera ----------

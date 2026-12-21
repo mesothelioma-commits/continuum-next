@@ -18,6 +18,14 @@ function optionField(id, o, v) {
     return `<label class="cn-pack-field cn-pack-wide">${esc(o.label)}<textarea class="text_pole" rows="2" maxlength="1000" ${data}>${esc(v)}</textarea>${help}</label>`;
 }
 
+// v0.76: one switch per platform the chat could use (from its world, campaign and packs).
+function platformBlock(id) {
+    const list = store.chatPlatforms();
+    if (!list.length) return '<div class="cn-small cn-muted">No platforms are defined for this chat yet.</div>';
+    const kinds = { subscription: 'subscriptions + pay-per-view', clips: 'clip store', tube: 'free tube site', cam: 'live cam' };
+    return `<div class="cn-pack-group">Platforms</div><div class="cn-pack-toggles">${list.map(x => `<div><label class="checkbox_label cn-pack-toggle"><input type="checkbox" data-pack="${esc(id)}" data-pack-opt="platform-${esc(x.id)}" ${x.on ? 'checked' : ''} ${x.locked && x.on ? 'disabled' : ''}> ${esc(x.name)} <span class="cn-tag">${esc(kinds[x.kind] ?? x.kind)}</span></label>${x.locked && x.on ? '<div class="cn-pack-help"><span class="cn-small">Stays on: this chat has a channel or a posted video there.</span></div>' : x.about ? `<div class="cn-pack-help"><span class="cn-small">${esc(x.about)}</span></div>` : ''}</div>`).join('')}</div>`;
+}
+
 function card(id, e) {
     const p = e.pack;
     const opts = packOptions(p, e.options);
@@ -39,6 +47,7 @@ function card(id, e) {
           <span class="cn-tag">${e.from === 'campaign' ? 'from the campaign' : 'added'}</span>
         </div>
         ${p.describe ? `<div class="cn-small">${esc(p.describe)}</div>` : ''}
+        ${e.on && p.platforms ? platformBlock(id) : ''}
         ${e.on ? body : (p.options?.length ? '<div class="cn-small cn-muted">Switch it on to set its options.</div>' : '')}
         ${e.on && isSwitchable(p) ? (() => { const a = chatPackActions({ [id]: e }); return a.length ? `<div class="cn-small">Buttons: ${a.map(x => esc(x.label)).join(', ')}</div>` : ''; })() : ''}
         ${catalogBlock(p)}
@@ -103,6 +112,12 @@ export async function packsChange(el, { confirmBox, toast, refresh }) {
             toast('success', `${e.pack.title} is ${on ? 'on' : 'off'} from the next reply`);
             window.dispatchEvent(new Event('cn:changed'));
         } else {
+            if (e.pack.platforms && el.dataset.packOpt?.startsWith('platform-')) {
+                await store.setChatPack(id, { options: { [el.dataset.packOpt]: el.checked } });
+                window.dispatchEvent(new Event('cn:changed'));
+                refresh();
+                return true;
+            }
             const o = (e.pack.options ?? []).find(x => x.id === el.dataset.packOpt);
             if (!o) return true;
             await store.setChatPack(id, { options: { [o.id]: o.kind === 'toggle' ? el.checked : el.value } });
