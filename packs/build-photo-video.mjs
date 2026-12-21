@@ -95,11 +95,11 @@ const tasks = [
 
 const pack = {
     format: 'continuum-next/pack@1',
-    id: 'photo-video', title: 'Photo and video gear', version: '1.0.0',
+    id: 'photo-video', title: 'Photo and video gear', version: '1.0.1',
     describe: 'Creator gear: a tripod with a phone clamp, a ring light, a portable hard drive, a used mirrorless camera and a microphone kit, each with wearing parts, symptoms and failures; and ten skilled jobs (lighting, framing, photo sets, handheld filming, audio, editing, color, blurring faces or tattoos, retouching, exporting) settled by skill against difficulty. Uses the skills photography, film, editing, lighting and audio. Bind it in the campaign with gear.fit on the gear they own.',
     ops: [tripod, ringLight, drive, camera, mic, ...tasks],
     extractionNotes: 'Shoots: each time the tripod or ring light is set up is gear.use uses 1 on it; hours a light is actually on, a drive copying or a camera filming are gear.use hours. A space or card reading the text states is gear.set stats (free or card, in GB). One of the listed skilled jobs actually done (lighting set up, a video edited, a blur done) is task.do; do not add skill.practice for it.',
-    promptNotes: 'Creator gear behaves as its readings say: a slipping tripod sags, a dim ring light tints, a nearly full drive cannot take a long shoot. A skilled job listed as settled goes the way it says.',
+    promptNotes: 'Creator gear behaves as its readings say: a slipping tripod sags, a dim ring light tints, a nearly full drive cannot take a long shoot. A skilled job listed as settled goes the way it says. Gear with no reading shown works and has room: never make up free space, file sizes or a fault, or make storage a worry.',
 };
 fs.writeFileSync(new URL('./photo-video.pack.json', import.meta.url), JSON.stringify(pack, null, 2) + '\n');
 console.log(`photo-video ${pack.version}: ${pack.ops.filter(o => o.op === 'gear.define').length} profiles, ${tasks.length} jobs`);

@@ -31,7 +31,7 @@ const parts = [
 ];
 const pack = {
     format: 'continuum-next/pack@1',
-    id: 'car-workshop', title: 'Car and workshop', version: '1.0.0',
+    id: 'car-workshop', title: 'Car and workshop', version: '1.0.1',
     describe: 'A high-mileage 2000s compact sedan: fuel, miles, eleven wearing parts with symptoms and failures, shop and by-hand repairs with a car-repair skill, and travel by car, bus, rideshare, ferry, bike or on foot. Bind it in the campaign with gear.fit on the car item (current readings) and skill.set for whoever works on it.',
     ops: [
         { op: 'gear.define', id: 'compact-sedan', name: '2000s compact sedan', kind: 'vehicle', fuelStat: 'fuel', fuelPrice: 'Gas',
@@ -40,7 +40,7 @@ const pack = {
           describe: 'A 2000s compact sedan: reliable, cheap to fix, and at high mileage things start to need attention.' },
     ],
     extractionNotes: 'Vehicles: when people drive somewhere, record travel with by set to the car (it moves the car, uses fuel and adds miles); walking to the next room is not travel, and never move a car with item.move. A fill-up is gear.fill (payFrom the account that pays). A repair or maintenance actually done is gear.service with the part id and by (shop, or the person who did it), payFrom when it is paid. Something breaking in the story is gear.set with the part and failed true. Time spent working on the car by hand is also skill.practice (car repair).',
-    promptNotes: 'Vehicles and gear readings are real: a quarter tank is a quarter tank, and a problem listed there shows when it is used (sounds, warning lights, how it drives) and does not fix itself.',
+    promptNotes: 'Vehicles and gear readings are real: a quarter tank is a quarter tank, and a problem listed there shows when it is used (sounds, warning lights, how it drives) and does not fix itself. A vehicle with no problem listed runs fine: never make up a reading or a fault.',
 };
 fs.writeFileSync(new URL('./car-workshop.pack.json', import.meta.url), JSON.stringify(pack, null, 2) + '\n');
 console.log(`car-workshop ${pack.version}: ${parts.length} parts`);

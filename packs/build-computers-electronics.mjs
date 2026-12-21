@@ -112,11 +112,11 @@ const tasks = [
 
 const pack = {
     format: 'continuum-next/pack@1',
-    id: 'computers-electronics', title: 'Computers and electronics', version: '1.0.0',
+    id: 'computers-electronics', title: 'Computers and electronics', version: '1.0.1',
     describe: 'A gaming desktop, a laptop, a home server and a smartphone, each with wearing parts, symptoms and failures; shop or by-hand repairs; and twelve skilled jobs (soldering, PC building, server and network setup, smart-home, screen repair, data recovery) whose results are settled by skill against difficulty. Bind it in the campaign with gear.fit on the devices and skill.set for whoever works on them.',
     ops: [desktop, laptop, server, phone, ...tasks],
     extractionNotes: 'Computers: real time someone spends gaming, editing, rendering or working on a computer is gear.use with hours on that item (a laptop also gets uses 1 for each full charge it runs through). A repair actually done is gear.service with the part id and by (shop, or the person). Something breaking in the story (a dropped phone, a dead drive) is gear.set with the part and failed true; a storage reading the text states is gear.set stats free. One of the listed skilled jobs actually done is task.do (it counts as practice; do not add skill.practice for it).',
-    promptNotes: 'Computers and devices behave as their readings say: a worn battery dies early, a loud fan means heat, a failing drive can lose what is not backed up. A skilled job listed as settled goes the way it says.',
+    promptNotes: 'Computers and devices behave as their readings say: a worn battery dies early, a loud fan means heat, a failing drive can lose what is not backed up. A skilled job listed as settled goes the way it says. A device with no reading shown works and has room: never make up free space, file sizes, battery or a fault, or make storage a worry.',
 };
 fs.writeFileSync(new URL('./computers-electronics.pack.json', import.meta.url), JSON.stringify(pack, null, 2) + '\n');
 console.log(`computers-electronics ${pack.version}: ${pack.ops.filter(o => o.op === 'gear.define').length} profiles, ${tasks.length} jobs`);

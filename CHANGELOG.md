@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.70.4 (2026-12-20)
+- Gear packs (car and workshop, computers and electronics, kitchen and herbs, photo and video gear) 1.0.1: a device or vehicle with no reading shown works and has room, and replies never make up a reading, a shortage or a fault. Before, the notes told replies to act on readings that were not in the prompt, and a character made up the free space on a laptop and turned a file copy into a storage problem.
+
 ## 0.70.3 (2026-12-20)
 - Swipes keep what the player did by hand: a new version of a reply takes the hand ops (director bar, planner, pasted fixes) of the versions it replaced. Before, a shoot planned and started on a reply that was then swiped vanished, so the recording never reached the Media tab.
 - Tracker: the camera examples no longer carry an example person's name (the tracker had created a camera called "Robin's phone"); a camera is one already in STATE or the device by its owner's real name, and recording that has started or is still running in the reply needs `on: true`.

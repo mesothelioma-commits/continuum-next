@@ -2,7 +2,7 @@
   "format": "continuum-next/pack@1",
   "id": "kitchen-garden",
   "title": "Kitchen and herbs",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "describe": "Potted herbs that dry out, wilt, recover and grow on the clock; a pantry and fridge with groceries and baking staples that run out and partly spoil, restocked at per-unit prices; an oven, a chef's knife and a gas grill with wearing parts; kitchen timers that finish and spoil on time; and eleven skilled jobs (cookies, bread, cake, pastry, quick meals, dinner, cooking for guests, tricky sauces, grilling, harvesting and propagating herbs) that use up ingredients. Skills: baking, cooking, grilling, gardening.",
   "ops": [
     {
@@ -626,5 +626,5 @@
     }
   ],
   "extractionNotes": "Kitchen: watering the herbs is gear.fill on them with stat water. Buying groceries or staples is gear.fill on the pantry with the stat and amount (payFrom the account that pays). One of the listed cooking, baking or herb jobs actually done is task.do (it uses the ingredients and starts its timer); do not add skill.practice for it. Something timed that is not a listed job (a marinade, a pot of beans) is timer.start; taking something out or calling it off is timer.stop. Food eaten from the fridge without cooking a listed job is gear.set on the pantry (stats groceries, the new amount).",
-  "promptNotes": "Kitchen readings are real: an empty pantry means a store run or takeout, a timer left too long spoils what is in it, and herbs that are not watered wilt."
+  "promptNotes": "Kitchen readings are real: an empty pantry means a store run or takeout, a timer left too long spoils what is in it, and herbs that are not watered wilt. Never make up a shortage that is not listed."
 }

@@ -74,3 +74,12 @@ test('a dead battery stops the car until it is fixed; trip times are offered whe
     applyOp(s, { op: 'gear.service', item: 'Old hatchback', part: 'battery', by: 'shop' }, M);
     assert.match(tripLines(s, 'shall we drive to Hilltop Market?').join('\n'), /To Hilltop Market: 6 mi; by Old hatchback about \d+ min; bus about \d+ min; walking about 120 min/);
 });
+
+test('gear packs: with no reading shown nothing is wrong, and nothing is made up (0.70.4)', async () => {
+    const fs = await import('node:fs');
+    for (const id of ['car-workshop', 'computers-electronics', 'kitchen-garden', 'photo-video']) {
+        const p = JSON.parse(fs.readFileSync(new URL(`../packs/${id}.pack.json`, import.meta.url), 'utf8'));
+        assert.equal(p.version, '1.0.1', id);
+        assert.match(p.promptNotes, /[Nn]ever make up/, id);
+    }
+});
