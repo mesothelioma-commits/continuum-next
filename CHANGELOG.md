@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.70.8 (2026-12-20)
+- Review queue: harmless leftovers are no longer queued (a change a happening already made, a position or touch for someone who is not there, closing a thread that does not exist), and entries for messages more than about 20 replies back, or swiped away, are cleared.
+- Two items with one name: the one the person in the change owns is theirs, and with no person named, the one on someone in the scene. Before, "Smartphone" with one each was always a question.
+- A long title's whole slug finds its record (ids are cut at 48 characters, and the tracker often writes the full slug).
+
 ## 0.70.7 (2026-12-20)
 - Tracker: directions and notes for a job in progress (how to cut, frame, set up or word something) are not recorded as facts, threads or memories; they are done when the job is. From a play-test where one character's notes on an edit became facts and a memory, and every later reply repeated them.
 

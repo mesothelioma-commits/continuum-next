@@ -50,6 +50,18 @@ function exchange(chat, index) {
  * Track message `index`. `force` re-runs even if it was tracked already.
  * Returns {applied, review} or null when skipped.
  */
+/** Messages kept in view for the review queue: about 20 replies and the player's messages between them. */
+export const REVIEW_WINDOW = 40;
+
+/** A rejected change nobody needs to look at: the engine already did it, or it is about someone not there. */
+export function harmless(r) {
+    const why = String(r?.reason ?? '');
+    if (why === 'A happening in the same answer already changes this meter') return true;
+    if (/ is not in the same place$/.test(why) || why === 'Contact needs two people') return true;
+    if (r?.op?.op === 'thread.set' && /^Unknown thread /.test(why) && ['done', 'dropped', undefined].includes(r.op.status)) return true;
+    return false;
+}
+
 export async function track(index, { force = false } = {}) {
     const m = meta();
     const chat = ctx().chat || [];
@@ -132,9 +144,12 @@ export async function track(index, { force = false } = {}) {
         if (idxNow >= 0) setTurn(idxNow, record);
         else m.turns[key] = { ...record, at: Date.now() };
 
-        // Review queue entries remember which message they belong to.
-        m.review = (m.review || []).filter(r => r.key !== key);
-        for (const r of review) m.review.push({ key, op: r.op, reason: r.reason, at: Date.now() });
+        // Review queue entries remember which message they belong to. v0.70.8: harmless leftovers
+        // (already done, or about someone who is not there) are not queued, and entries for messages
+        // more than about 20 replies back, or swiped away, are cleared.
+        const recent = new Set((ctx().chat || []).slice(-REVIEW_WINDOW).map(messageKey));
+        m.review = (m.review || []).filter(r => r.key !== key && recent.has(r.key));
+        for (const r of review) if (!harmless(r)) m.review.push({ key, op: r.op, reason: r.reason, at: Date.now() });
         if (m.review.length > 100) m.review.splice(0, m.review.length - 100);
 
         m.lastExtraction = { at: Date.now(), key, raw: String(raw).slice(0, 8000), parseError, accepted: accepted.length, review: review.length, call: m.usage?.last ?? null };

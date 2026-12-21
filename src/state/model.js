@@ -92,6 +92,8 @@ export function lookup(table, ref, { firstName = false, filter = null } = {}) {
     let rows = Object.values(table).filter(r => (!filter || filter(r)));
     let hits = rows.filter(r => norm(r.id) === key || norm(r.name ?? r.title) === key);
     if (!hits.length && firstName) hits = rows.filter(r => norm(r.name).split(/\s+/)[0] === key);
+    // v0.70.8: ids are cut at 48 characters; the tracker often writes the whole slug of a long title.
+    if (!hits.length && ref.length > 48 && /^[a-z0-9-]+$/.test(ref)) hits = rows.filter(r => r.id === slug(ref));
     if (hits.length > 1) fail(`"${ref}" is ambiguous (${hits.map(h => h.id).join(', ')})`);
     return hits[0]?.id ?? null;
 }
@@ -115,8 +117,11 @@ export function itemId(state, ref, { near = null, place = null, required = true 
         id = lookup(state.items, ref);
     } catch (e) {
         // Several share the name: prefer one held by `near`, then one at `place` or the scene.
-        const tries = [near && (i => i.holder?.ref === near), place && (i => i.holder?.type === 'place' && i.holder.ref === place),
-            state.scene?.location && (i => i.holder?.type === 'place' && i.holder.ref === state.scene.location)].filter(Boolean);
+        // v0.70.8: then the one `near` owns ("Smartphone" carried by its owner), and one on someone in the scene.
+        const here = state.scene?.location;
+        const onSomeoneHere = i => ['worn', 'carried'].includes(i.holder?.type) && state.characters[i.holder.ref]?.location === here;
+        const tries = [near && (i => i.holder?.ref === near), near && (i => i.owner === near), place && (i => i.holder?.type === 'place' && i.holder.ref === place),
+            here && (i => i.holder?.type === 'place' && i.holder.ref === here), here && onSomeoneHere].filter(Boolean);
         for (const f of tries) {
             try { id = lookup(state.items, ref, { filter: f }); } catch { id = null; }
             if (id) break;
