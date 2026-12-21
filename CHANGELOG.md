@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.84.0 (2026-12-21)
+- Lore packs no longer share one limit of three entries: each pack sends at most its own few (its `loreLimit`), so a lingerie-heavy scene can't crowd out a Star Wars or toy entry. All packs together send at most 6 entries and 5,000 characters, both new settings in the Settings tab (Lore entries a reply, Lore characters a reply).
+- Entries named in the newest message go first, so the slots go to what was just brought up rather than what has been talked about for a while. A pack's note is sent only when one of its entries is.
+
 ## 0.83.0 (2026-12-21)
 - New pack: Lore: Lingerie (`lore-lingerie`, 18+, off until switched on). 86 entries describing lingerie in detail: bra styles, fit and closures, panty cuts, one-pieces, sleepwear and robes, corsets and shapewear, stockings, garters and hosiery, fabrics and laces, trims and accessories, costumes, men's underwear, dressing and undressing, the marks it leaves, care, cost, and how it reads on camera. Keys avoid everyday words, so Christmas stockings, a bathrobe or a shoelace bring nothing.
 - Lore: Sex, toys and adult work 1.1.0: its lingerie entry moved to the new pack.

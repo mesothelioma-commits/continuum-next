@@ -33,10 +33,27 @@ test('v0.78: entries come only when their names come up; capitals match as writt
 
 test('v0.78: at most loreLimit entries and about 2,600 characters a reply', () => {
     const many = Array.from({ length: 10 }, (_, i) => ({ id: `e${i}`, title: `Entry ${i}`, keys: ['Starlight'], text: 'x'.repeat(1100) }));
-    const r = loreFor(on(many), 'Starlight', 'Starlight');
+    const r = loreFor(on(many), 'Starlight', 'Starlight', { chars: 2600 });
     assert.equal(r.matched, 10);
     assert.equal(r.entries.length, 2);
+    assert.equal(loreFor(on(many), 'Starlight', 'Starlight').entries.length, 3); // v0.84: 5,000 characters by default
     const small = Array.from({ length: 10 }, (_, i) => ({ id: `e${i}`, title: `Entry ${i}`, keys: ['Starlight'], text: 'short' }));
     assert.equal(loreFor(on(small, { loreLimit: 5 }), 'Starlight').entries.length, 5);
     assert.equal(loreFor(on(small), 'Starlight').entries.length, 3);
+});
+
+test('v0.84: each pack keeps its own slots, the total comes from settings, the newest mention goes first', () => {
+    const mk = (id, n, note) => ({ on: true, pack: { id, loreNote: note, lore: Array.from({ length: n }, (_, i) => ({ id: `${id}-${i}`, title: `${id} ${i}`, keys: [`${id}word`], text: 'short' })) } });
+    const packs = { a: mk('a', 8, 'Note A.'), b: mk('b', 8, 'Note B.') };
+    const text = 'aword aword aword bword';
+    const r = loreFor(packs, text, text);
+    assert.deepEqual(r.entries.map(x => x.pack).sort(), ['a', 'a', 'a', 'b', 'b', 'b']);
+    assert.equal(loreFor(packs, text, text, { total: 4 }).entries.length, 4);
+    assert.equal(loreFor(packs, text, text, { total: 20 }).entries.length, 6);
+    // Talked about for a while (older messages, more often) loses to what was just brought up.
+    const fresh = loreFor(packs, 'aword aword aword aword\nbword', 'bword', { total: 2 });
+    assert.deepEqual(fresh.entries.map(x => x.pack), ['b', 'b']);
+    assert.deepEqual(fresh.notes, ['Note B.']);
+    assert.match(loreText(packs, text, text, { total: 1 }), /Note A\./);
+    assert.doesNotMatch(loreText(packs, text, text, { total: 1 }), /Note B\./);
 });

@@ -108,7 +108,7 @@ export function checkPack(p) {
  * Names match in any case ("revan" finds Revan). An everyday word written with a capital matches
  * only as written ("Force" but not "force it").
  */
-export const LORE_MAX = 600, LORE_TEXT = 1200, LORE_CHARS = 2600;
+export const LORE_MAX = 600, LORE_TEXT = 1200, LORE_CHARS = 5000;
 function checkLore(p) {
     const errs = [];
     if (p.lore == null) return errs;
@@ -148,40 +148,51 @@ function loreHit(key, text, raw) {
 /**
  * v0.78: the lore entries this conversation calls for, from the switched-on packs: those whose
  * names come up in the recent messages, most names first, a hit in the newest message counting
- * double; at most the packs' loreLimit (default 3) and about 2,600 characters.
+ * double. v0.84: each pack sends at most its own loreLimit (default 3), so one pack cannot crowd out
+ * another; all packs together send at most `total` entries (default 6) and `chars` characters
+ * (default 5,000), both from the player's settings. Entries named in the newest message go first, so
+ * the slots go to what was just brought up rather than what has been talked about for a while.
  */
-export function loreFor(chatPacks, recentText, latestText = '') {
+export const LORE_TOTAL = 6;
+export function loreFor(chatPacks, recentText, latestText = '', opts = {}) {
     const scored = [];
-    let limit = 0, notes = [];
+    const total = Math.max(1, Math.min(20, Math.round(Number(opts.total) || LORE_TOTAL)));
+    const maxChars = Math.max(1000, Math.min(20000, Math.round(Number(opts.chars) || LORE_CHARS)));
+    const perPack = {};
+    let notes = [];
     for (const e of Object.values(chatPacks ?? {})) {
         if (!e?.on || !e.pack?.lore?.length) continue;
-        limit = Math.max(limit, e.pack.loreLimit ?? 3);
+        perPack[e.pack.id] = e.pack.loreLimit ?? 3;
         let hits = 0;
         for (const [i, x] of e.pack.lore.entries()) {
             const keys = (x.keys ?? []).filter(k => loreHit(k, '', recentText));
             if (!keys.length) continue;
             const late = (x.keys ?? []).filter(k => loreHit(k, '', latestText)).length;
-            scored.push({ pack: e.pack.id, id: x.id, title: x.title, text: x.text, score: keys.length + late, order: i });
+            scored.push({ pack: e.pack.id, id: x.id, title: x.title, text: x.text, fresh: late > 0, score: keys.length + late, order: i });
             hits++;
         }
-        if (hits && e.pack.loreNote) notes.push(e.pack.loreNote);
+        if (hits && e.pack.loreNote) notes.push({ pack: e.pack.id, note: e.pack.loreNote });
     }
-    scored.sort((a, b) => b.score - a.score || a.order - b.order);
-    const out = [];
+    scored.sort((a, b) => (b.fresh - a.fresh) || b.score - a.score || a.order - b.order);
+    const out = [], used = {};
     let chars = 0;
     for (const x of scored) {
-        if (out.length >= limit) break;
+        if (out.length >= total) break;
+        if ((used[x.pack] ?? 0) >= perPack[x.pack]) continue;
         const line = `- ${x.title}: ${x.text}`;
-        if (out.length && chars + line.length > LORE_CHARS) continue;
+        if (out.length && chars + line.length > maxChars) continue;
         out.push({ ...x, line });
+        used[x.pack] = (used[x.pack] ?? 0) + 1;
         chars += line.length;
     }
+    // A pack's note only when one of its entries is sent.
+    notes = notes.filter(n => used[n.pack]).map(n => n.note);
     return { entries: out, notes: [...new Set(notes)], matched: scored.length };
 }
 
 /** The lore lines for the prompt, or ''. */
-export function loreText(chatPacks, recentText, latestText = '') {
-    const { entries, notes } = loreFor(chatPacks, recentText, latestText);
+export function loreText(chatPacks, recentText, latestText = '', opts = {}) {
+    const { entries, notes } = loreFor(chatPacks, recentText, latestText, opts);
     if (!entries.length) return '';
     const head = 'Real-world reference for what is being talked about. It is accurate: never contradict it or add details it does not give. A character knows only what the story says they know.';
     return `[Reference]\n${[head, ...notes].join(' ')}\n${entries.map(x => x.line).join('\n')}`;

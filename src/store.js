@@ -48,6 +48,8 @@ export const DEFAULT_SETTINGS = {
     newsWriter: true,      // the model writes up the town's news (shared by every story in the world)
     faceMode: 'off', // v0.81: 'face' keeps one person's face from their uploaded portrait (ComfyUI + IP-Adapter)
     faceWeight: 0.6,
+    loreTotal: 6, // v0.84: lore entries a reply, all packs together (each pack also keeps its own limit)
+    loreChars: 5000,
     promptStyle: 'tags', // v0.79: picture prompts for photos and videos: 'tags' (SDXL) or 'sentences'
     americanHistory: true, // v0.77.4: when every voice is American, earlier replies reach the model with British words put the American way
     sceneInUserTurn: true, // during sex or a close look, the scene note rides on the player's latest message

@@ -66,7 +66,7 @@ export function buildInjection(chatOverride = null) {
     const narration = [pk.promptNotes, ...pk.notes.map(n => `- ${n}`)].filter(Boolean).join('\n');
     if (narration) notes += `\n\n[Narration]\n${narration}`;
     // v0.78: lore packs' reference entries whose names come up in the recent messages.
-    const lore = loreText(m.packs, recentText, latestText);
+    const lore = loreText(m.packs, recentText, latestText, { total: set.loreTotal, chars: set.loreChars });
     if (lore) notes += `\n\n${lore}`;
     // A chat continued from an earlier one: the handoff goes first until the first exchange is done.
     const handoff = handoffText(m.handoff);
