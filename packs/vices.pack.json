@@ -1,0 +1,962 @@
+{
+  "format": "continuum-next/pack@1",
+  "id": "vices",
+  "title": "Vices",
+  "version": "1.0.0",
+  "kind": "switchable",
+  "adult": false,
+  "describe": "Drinking, smoking and party drugs, tracked over time: each takes its real time to come on and wear off, a big night brings a hangover or comedown, regular use builds tolerance, and mixing two has its own effect. Pick which ones are in play; each brings its own buttons.",
+  "options": [
+    {
+      "id": "alcohol",
+      "label": "Alcohol",
+      "kind": "toggle",
+      "default": true,
+      "group": "In play",
+      "describe": "Beer, wine, shots and cocktails."
+    },
+    {
+      "id": "cannabis",
+      "label": "Cannabis",
+      "kind": "toggle",
+      "default": true,
+      "group": "In play",
+      "describe": "Joints, bong hits, vape pulls and edibles (which take over an hour to come on)."
+    },
+    {
+      "id": "caffeine",
+      "label": "Caffeine",
+      "kind": "toggle",
+      "default": true,
+      "group": "In play",
+      "describe": "Coffee, espresso, tea and energy drinks."
+    },
+    {
+      "id": "nicotine",
+      "label": "Nicotine",
+      "kind": "toggle",
+      "default": false,
+      "group": "In play",
+      "describe": "Cigarettes, nicotine vapes and cigars."
+    },
+    {
+      "id": "party",
+      "label": "MDMA and cocaine",
+      "kind": "toggle",
+      "default": false,
+      "group": "In play",
+      "describe": "Pills and lines, with a comedown after."
+    },
+    {
+      "id": "psychedelics",
+      "label": "Psychedelics",
+      "kind": "toggle",
+      "default": false,
+      "group": "In play",
+      "describe": "Mushrooms and LSD: long, deep trips and a tender afterglow."
+    },
+    {
+      "id": "hangovers",
+      "label": "Hangovers and comedowns",
+      "kind": "choice",
+      "default": "normal",
+      "choices": [
+        {
+          "id": "none",
+          "label": "None"
+        },
+        {
+          "id": "light",
+          "label": "Light (half as long)"
+        },
+        {
+          "id": "normal",
+          "label": "Normal"
+        },
+        {
+          "id": "harsh",
+          "label": "Harsh (half again as long)"
+        },
+        {
+          "id": "brutal",
+          "label": "Brutal (twice as long)"
+        }
+      ],
+      "describe": "How long the morning after lasts. Only a real night brings one on."
+    }
+  ],
+  "ops": [
+    {
+      "op": "substance.define",
+      "if": {
+        "alcohol": true
+      },
+      "id": "alcohol",
+      "name": "Alcohol",
+      "unit": "drinks",
+      "max": 20,
+      "clearPerHour": 1,
+      "describe": "Standard drinks: a beer, a glass of wine or a shot is one.",
+      "bands": [
+        {
+          "atLeast": 0.5,
+          "text": "tipsy"
+        },
+        {
+          "atLeast": 3,
+          "text": "buzzed: loose, louder, warm"
+        },
+        {
+          "atLeast": 5,
+          "text": "drunk: clumsy hands, slower words, bold"
+        },
+        {
+          "atLeast": 8,
+          "text": "very drunk: unsteady, slurring, poor coordination and memory"
+        },
+        {
+          "atLeast": 12,
+          "text": "dangerously drunk: can barely stand, may be sick or pass out"
+        }
+      ],
+      "forms": [
+        {
+          "id": "beer",
+          "name": "Beer",
+          "amount": 1,
+          "onsetMin": 20,
+          "effects": {
+            "bladder": 20,
+            "thirst": -15
+          }
+        },
+        {
+          "id": "wine",
+          "name": "Glass of wine",
+          "amount": 1,
+          "onsetMin": 20,
+          "effects": {
+            "bladder": 12,
+            "thirst": -10
+          }
+        },
+        {
+          "id": "shot",
+          "name": "Shot",
+          "amount": 1,
+          "onsetMin": 10,
+          "effects": {
+            "bladder": 4
+          }
+        },
+        {
+          "id": "cocktail",
+          "name": "Cocktail",
+          "amount": 1.5,
+          "onsetMin": 20,
+          "effects": {
+            "bladder": 10,
+            "thirst": -5
+          }
+        }
+      ],
+      "after": [
+        {
+          "peakAtLeast": 3,
+          "hours": 4,
+          "text": "a little rough: dry mouth, dull head"
+        },
+        {
+          "peakAtLeast": 5,
+          "hours": 8,
+          "text": "hungover: headache, dry mouth, queasy, light and noise hurt"
+        },
+        {
+          "peakAtLeast": 8,
+          "hours": 14,
+          "text": "badly hungover: pounding head, nausea, wiped out"
+        }
+      ],
+      "tolerance": {
+        "perUse": 0.02,
+        "max": 0.6,
+        "fadeDays": 21,
+        "text": "a practiced drinker: it shows less than the count says"
+      },
+      "mixes": [
+        {
+          "with": "cannabis",
+          "text": "crossfaded: the high hits harder, dizzy, the room may spin"
+        },
+        {
+          "with": "cocaine",
+          "text": "the coke masks how drunk they are: they feel sharper than they are and drink faster"
+        },
+        {
+          "with": "mdma",
+          "text": "the roll goes muddy and they dry out fast: they need water"
+        }
+      ]
+    },
+    {
+      "op": "substance.define",
+      "if": {
+        "cannabis": true
+      },
+      "id": "cannabis",
+      "name": "Cannabis",
+      "unit": "hits",
+      "max": 12,
+      "halfLifeMin": 150,
+      "describe": "A bong hit is one; a puff of a joint or a vape pull is half; an edible is three and comes on slowly.",
+      "bands": [
+        {
+          "atLeast": 0.5,
+          "text": "a little high: relaxed, giggly"
+        },
+        {
+          "atLeast": 2,
+          "text": "high: slow, hungry, everything funny or fascinating"
+        },
+        {
+          "atLeast": 5,
+          "text": "very high: heavy-lidded, losing the thread mid-sentence"
+        },
+        {
+          "atLeast": 9,
+          "text": "greened out: dizzy, sweaty, anxious, needs to lie down"
+        }
+      ],
+      "forms": [
+        {
+          "id": "bong",
+          "name": "Bong hit",
+          "amount": 1,
+          "onsetMin": 5
+        },
+        {
+          "id": "joint",
+          "name": "Puff of a joint",
+          "amount": 0.5,
+          "onsetMin": 5
+        },
+        {
+          "id": "vape",
+          "name": "Vape pull",
+          "amount": 0.5,
+          "onsetMin": 5
+        },
+        {
+          "id": "edible",
+          "name": "Edible (10 mg)",
+          "amount": 3,
+          "onsetMin": 75,
+          "effects": {
+            "hunger": 10
+          }
+        }
+      ],
+      "after": [
+        {
+          "peakAtLeast": 5,
+          "hours": 6,
+          "text": "foggy: slow, dry-eyed, hungry"
+        }
+      ],
+      "tolerance": {
+        "perUse": 0.03,
+        "max": 1.5,
+        "fadeDays": 14,
+        "text": "a daily smoker: it takes a lot more to get them really high"
+      },
+      "mixes": [
+        {
+          "with": "mushrooms",
+          "text": "the weed deepens the trip and can tip it into overwhelming"
+        },
+        {
+          "with": "lsd",
+          "text": "the weed deepens the trip and can tip it into overwhelming"
+        }
+      ]
+    },
+    {
+      "op": "substance.define",
+      "if": {
+        "caffeine": true
+      },
+      "id": "caffeine",
+      "name": "Caffeine",
+      "unit": "cups",
+      "max": 10,
+      "halfLifeMin": 300,
+      "describe": "A cup of coffee or an espresso is one; tea is half; an energy drink one and a half.",
+      "bands": [
+        {
+          "atLeast": 1,
+          "text": "caffeinated: alert"
+        },
+        {
+          "atLeast": 3,
+          "text": "wired: talking fast, restless"
+        },
+        {
+          "atLeast": 5,
+          "text": "jittery: racing heart, shaky hands, can’t sit still"
+        }
+      ],
+      "forms": [
+        {
+          "id": "coffee",
+          "name": "Cup of coffee",
+          "amount": 1,
+          "onsetMin": 20,
+          "effects": {
+            "bladder": 12,
+            "thirst": -20
+          }
+        },
+        {
+          "id": "espresso",
+          "name": "Espresso",
+          "amount": 1,
+          "onsetMin": 10,
+          "effects": {
+            "bladder": 4
+          }
+        },
+        {
+          "id": "tea",
+          "name": "Cup of tea",
+          "amount": 0.5,
+          "onsetMin": 20,
+          "effects": {
+            "bladder": 10,
+            "thirst": -20
+          }
+        },
+        {
+          "id": "energy-drink",
+          "name": "Energy drink",
+          "amount": 1.5,
+          "onsetMin": 15,
+          "effects": {
+            "bladder": 15,
+            "thirst": -15
+          }
+        }
+      ],
+      "after": [
+        {
+          "peakAtLeast": 3,
+          "hours": 3,
+          "text": "caffeine crash: tired, foggy, a little headachy"
+        }
+      ],
+      "tolerance": {
+        "perUse": 0.05,
+        "max": 1,
+        "fadeDays": 7,
+        "text": "a heavy coffee drinker: it barely touches them"
+      }
+    },
+    {
+      "op": "substance.define",
+      "if": {
+        "nicotine": true
+      },
+      "id": "nicotine",
+      "name": "Nicotine",
+      "unit": "cigarettes",
+      "max": 10,
+      "halfLifeMin": 120,
+      "describe": "A cigarette is one; a vape pull a fifth; a cigar two.",
+      "bands": [
+        {
+          "atLeast": 0.5,
+          "text": "a nicotine buzz: calm, a little light-headed"
+        },
+        {
+          "atLeast": 3,
+          "text": "too much nicotine: queasy, clammy, head spinning"
+        }
+      ],
+      "forms": [
+        {
+          "id": "cigarette",
+          "name": "Cigarette",
+          "amount": 1,
+          "onsetMin": 2
+        },
+        {
+          "id": "nic-vape",
+          "name": "Nicotine vape pull",
+          "amount": 0.2,
+          "onsetMin": 2
+        },
+        {
+          "id": "cigar",
+          "name": "Cigar",
+          "amount": 2,
+          "onsetMin": 5
+        }
+      ],
+      "tolerance": {
+        "perUse": 0.1,
+        "max": 2,
+        "fadeDays": 10,
+        "text": "a regular smoker: no buzz anymore, just relief"
+      }
+    },
+    {
+      "op": "substance.define",
+      "if": {
+        "party": true
+      },
+      "id": "mdma",
+      "name": "MDMA",
+      "unit": "pills",
+      "max": 4,
+      "halfLifeMin": 180,
+      "describe": "A pill is one; half a pill a half. Comes on in about 45 minutes.",
+      "bands": [
+        {
+          "atLeast": 0.2,
+          "text": "a warm glow: chatty, open"
+        },
+        {
+          "atLeast": 0.6,
+          "text": "rolling: euphoric, touch feels amazing, loves everyone, jaw tight"
+        },
+        {
+          "atLeast": 1.5,
+          "text": "rolling hard: overheated, eyes wobbling, jaw clenching, needs water and air"
+        }
+      ],
+      "forms": [
+        {
+          "id": "pill",
+          "name": "Pill",
+          "amount": 1,
+          "onsetMin": 45,
+          "effects": {
+            "thirst": 20
+          }
+        },
+        {
+          "id": "half-pill",
+          "name": "Half a pill",
+          "amount": 0.5,
+          "onsetMin": 40,
+          "effects": {
+            "thirst": 10
+          }
+        }
+      ],
+      "after": [
+        {
+          "peakAtLeast": 0.5,
+          "hours": 24,
+          "text": "the comedown: low, drained, flat, a little sad"
+        },
+        {
+          "peakAtLeast": 1.5,
+          "hours": 48,
+          "text": "a hard comedown: empty, teary, exhausted"
+        }
+      ],
+      "tolerance": {
+        "perUse": 0.3,
+        "max": 2,
+        "fadeDays": 30,
+        "text": "used too often lately: the magic is fading"
+      },
+      "mixes": [
+        {
+          "with": "cocaine",
+          "text": "the coke fights the roll: edgy and heart racing instead of warm"
+        }
+      ]
+    },
+    {
+      "op": "substance.define",
+      "if": {
+        "party": true
+      },
+      "id": "cocaine",
+      "name": "Cocaine",
+      "unit": "lines",
+      "max": 10,
+      "halfLifeMin": 45,
+      "describe": "A line is one; a bump half. Hits in minutes, fades within the hour.",
+      "bands": [
+        {
+          "atLeast": 0.5,
+          "text": "a sharp lift: alert, confident"
+        },
+        {
+          "atLeast": 2,
+          "text": "high: talking fast, restless, sniffing, sure of everything"
+        },
+        {
+          "atLeast": 5,
+          "text": "too much: heart pounding, jaw grinding, paranoid edges"
+        }
+      ],
+      "forms": [
+        {
+          "id": "line",
+          "name": "Line",
+          "amount": 1,
+          "onsetMin": 3
+        },
+        {
+          "id": "bump",
+          "name": "Bump",
+          "amount": 0.5,
+          "onsetMin": 2
+        }
+      ],
+      "after": [
+        {
+          "peakAtLeast": 2,
+          "hours": 4,
+          "text": "coming down: flat, irritable, wanting another line"
+        },
+        {
+          "peakAtLeast": 5,
+          "hours": 10,
+          "text": "a hard comedown: anxious, wrecked, can’t sleep"
+        }
+      ],
+      "tolerance": {
+        "perUse": 0.05,
+        "max": 1,
+        "fadeDays": 7,
+        "text": "used to it: it takes more lines to get there"
+      }
+    },
+    {
+      "op": "substance.define",
+      "if": {
+        "psychedelics": true
+      },
+      "id": "mushrooms",
+      "name": "Mushrooms",
+      "unit": "grams",
+      "max": 8,
+      "halfLifeMin": 120,
+      "describe": "Dried grams; about an hour to come on, four to six hours in all.",
+      "bands": [
+        {
+          "atLeast": 0.3,
+          "text": "a little lit up: colors brighter, giggly"
+        },
+        {
+          "atLeast": 1,
+          "text": "tripping: patterns breathe, time stretches, feelings run deep"
+        },
+        {
+          "atLeast": 3,
+          "text": "tripping hard: the world melts, the self loosens; needs a calm place and a steady friend"
+        }
+      ],
+      "forms": [
+        {
+          "id": "mushrooms",
+          "name": "Gram of mushrooms",
+          "amount": 1,
+          "onsetMin": 50
+        },
+        {
+          "id": "mushroom-tea",
+          "name": "Cup of mushroom tea",
+          "amount": 1,
+          "onsetMin": 25,
+          "effects": {
+            "thirst": -15,
+            "bladder": 10
+          }
+        }
+      ],
+      "after": [
+        {
+          "peakAtLeast": 1,
+          "hours": 12,
+          "text": "the afterglow: tired, tender, thoughtful"
+        }
+      ],
+      "tolerance": {
+        "perUse": 0.5,
+        "max": 3,
+        "fadeDays": 5,
+        "text": "tripped recently: it hits softer"
+      },
+      "mixes": [
+        {
+          "with": "lsd",
+          "text": "both at once: an overwhelming, unpredictable trip"
+        }
+      ]
+    },
+    {
+      "op": "substance.define",
+      "if": {
+        "psychedelics": true
+      },
+      "id": "lsd",
+      "name": "LSD",
+      "unit": "tabs",
+      "max": 4,
+      "halfLifeMin": 240,
+      "describe": "A tab is one; half a tab a half. About an hour to come on, eight to twelve hours in all.",
+      "bands": [
+        {
+          "atLeast": 0.2,
+          "text": "a light shimmer: everything a bit more interesting"
+        },
+        {
+          "atLeast": 0.6,
+          "text": "tripping: visuals, time stretching, everything profound"
+        },
+        {
+          "atLeast": 1.5,
+          "text": "tripping hard: lost in it, hard to talk, needs a calm place and a steady friend"
+        }
+      ],
+      "forms": [
+        {
+          "id": "tab",
+          "name": "Tab",
+          "amount": 1,
+          "onsetMin": 60
+        },
+        {
+          "id": "half-tab",
+          "name": "Half a tab",
+          "amount": 0.5,
+          "onsetMin": 60
+        }
+      ],
+      "after": [
+        {
+          "peakAtLeast": 0.6,
+          "hours": 10,
+          "text": "the afterglow: wrung out, can’t sleep yet, reflective"
+        }
+      ],
+      "tolerance": {
+        "perUse": 0.6,
+        "max": 3,
+        "fadeDays": 5,
+        "text": "tripped recently: it hits softer"
+      }
+    },
+    {
+      "op": "substance.config",
+      "if": {
+        "hangovers": "none"
+      },
+      "afterScale": 0
+    },
+    {
+      "op": "substance.config",
+      "if": {
+        "hangovers": "light"
+      },
+      "afterScale": 0.5
+    },
+    {
+      "op": "substance.config",
+      "if": {
+        "hangovers": "harsh"
+      },
+      "afterScale": 1.5
+    },
+    {
+      "op": "substance.config",
+      "if": {
+        "hangovers": "brutal"
+      },
+      "afterScale": 2
+    }
+  ],
+  "actions": [
+    {
+      "id": "beer",
+      "label": "Beer",
+      "group": "Vices",
+      "if": {
+        "alcohol": true
+      },
+      "draft": "*I drink a beer.*",
+      "ops": [
+        {
+          "op": "substance.use",
+          "who": "{{player}}",
+          "form": "beer"
+        }
+      ]
+    },
+    {
+      "id": "wine",
+      "label": "Wine",
+      "group": "Vices",
+      "if": {
+        "alcohol": true
+      },
+      "draft": "*I drink a glass of wine.*",
+      "ops": [
+        {
+          "op": "substance.use",
+          "who": "{{player}}",
+          "form": "wine"
+        }
+      ]
+    },
+    {
+      "id": "shot",
+      "label": "Shot",
+      "group": "Vices",
+      "if": {
+        "alcohol": true
+      },
+      "draft": "*I take a shot.*",
+      "ops": [
+        {
+          "op": "substance.use",
+          "who": "{{player}}",
+          "form": "shot"
+        }
+      ]
+    },
+    {
+      "id": "cocktail",
+      "label": "Cocktail",
+      "group": "Vices",
+      "if": {
+        "alcohol": true
+      },
+      "draft": "*I drink a cocktail.*",
+      "ops": [
+        {
+          "op": "substance.use",
+          "who": "{{player}}",
+          "form": "cocktail"
+        }
+      ]
+    },
+    {
+      "id": "bong",
+      "label": "Bong hit",
+      "group": "Vices",
+      "if": {
+        "cannabis": true
+      },
+      "draft": "*I take a hit from the bong.*",
+      "ops": [
+        {
+          "op": "substance.use",
+          "who": "{{player}}",
+          "form": "bong"
+        }
+      ]
+    },
+    {
+      "id": "joint",
+      "label": "Joint",
+      "group": "Vices",
+      "if": {
+        "cannabis": true
+      },
+      "draft": "*I take a puff from the joint.*",
+      "ops": [
+        {
+          "op": "substance.use",
+          "who": "{{player}}",
+          "form": "joint"
+        }
+      ]
+    },
+    {
+      "id": "vape",
+      "label": "Vape",
+      "group": "Vices",
+      "if": {
+        "cannabis": true
+      },
+      "draft": "*I take a pull from the vape pen.*",
+      "ops": [
+        {
+          "op": "substance.use",
+          "who": "{{player}}",
+          "form": "vape"
+        }
+      ]
+    },
+    {
+      "id": "edible",
+      "label": "Edible",
+      "group": "Vices",
+      "if": {
+        "cannabis": true
+      },
+      "draft": "*I eat an edible.*",
+      "ops": [
+        {
+          "op": "substance.use",
+          "who": "{{player}}",
+          "form": "edible"
+        }
+      ]
+    },
+    {
+      "id": "coffee",
+      "label": "Coffee",
+      "group": "Vices",
+      "if": {
+        "caffeine": true
+      },
+      "draft": "*I drink a cup of coffee.*",
+      "ops": [
+        {
+          "op": "substance.use",
+          "who": "{{player}}",
+          "form": "coffee"
+        }
+      ]
+    },
+    {
+      "id": "cigarette",
+      "label": "Cigarette",
+      "group": "Vices",
+      "if": {
+        "nicotine": true
+      },
+      "draft": "*I smoke a cigarette.*",
+      "ops": [
+        {
+          "op": "substance.use",
+          "who": "{{player}}",
+          "form": "cigarette"
+        }
+      ]
+    },
+    {
+      "id": "pill",
+      "label": "Pill",
+      "group": "Vices",
+      "if": {
+        "party": true
+      },
+      "draft": "*I take a pill.*",
+      "ops": [
+        {
+          "op": "substance.use",
+          "who": "{{player}}",
+          "form": "pill"
+        }
+      ]
+    },
+    {
+      "id": "line",
+      "label": "Line",
+      "group": "Vices",
+      "if": {
+        "party": true
+      },
+      "draft": "*I do a line.*",
+      "ops": [
+        {
+          "op": "substance.use",
+          "who": "{{player}}",
+          "form": "line"
+        }
+      ]
+    },
+    {
+      "id": "mushrooms",
+      "label": "Mushrooms",
+      "group": "Vices",
+      "if": {
+        "psychedelics": true
+      },
+      "draft": "*I eat a gram of mushrooms.*",
+      "ops": [
+        {
+          "op": "substance.use",
+          "who": "{{player}}",
+          "form": "mushrooms"
+        }
+      ]
+    },
+    {
+      "id": "tab",
+      "label": "Tab",
+      "group": "Vices",
+      "if": {
+        "psychedelics": true
+      },
+      "draft": "*I put a tab on my tongue.*",
+      "ops": [
+        {
+          "op": "substance.use",
+          "who": "{{player}}",
+          "form": "tab"
+        }
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "let-it-show",
+      "when": {
+        "any": [
+          {
+            "meter": "alcohol",
+            "owner": "*",
+            "atLeast": 0.2
+          },
+          {
+            "meter": "cannabis",
+            "owner": "*",
+            "atLeast": 0.2
+          },
+          {
+            "meter": "caffeine",
+            "owner": "*",
+            "atLeast": 0.2
+          },
+          {
+            "meter": "nicotine",
+            "owner": "*",
+            "atLeast": 0.2
+          },
+          {
+            "meter": "mdma",
+            "owner": "*",
+            "atLeast": 0.2
+          },
+          {
+            "meter": "cocaine",
+            "owner": "*",
+            "atLeast": 0.2
+          },
+          {
+            "meter": "mushrooms",
+            "owner": "*",
+            "atLeast": 0.2
+          },
+          {
+            "meter": "lsd",
+            "owner": "*",
+            "atLeast": 0.2
+          }
+        ]
+      },
+      "note": "Under the influence: let each person’s level show in how they talk, move and choose, at the strength listed for them now, and no stronger or weaker. Nobody sobers up, comes on or comes down faster than the clock says; an edible or a pill that has not kicked in yet is felt as nothing, or barely. The morning after is felt until it is listed as over."
+    }
+  ],
+  "promptNotes": "",
+  "extractionNotes": "Vices: every drink, hit, puff, pull, pill, line or tab actually taken in these messages is substance.use with who and form, one per person (count for several: two shots is count 2). A shared joint is one joint puff per pull, for each person who pulls on it. Nothing for drinks only offered, poured or held, or for a use that only gets talked about."
+}

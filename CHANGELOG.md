@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.74.0 (2026-12-20)
+- New switchable pack **Vices** (`vices` 1.0.0): alcohol, cannabis, caffeine, nicotine, MDMA, cocaine, mushrooms and LSD, each with forms, levels, after-effects, tolerance and mixes, and 14 buttons. Options pick which are in play and how hard hangovers and comedowns hit. A note tells the story model to let levels show, only while someone has something in them.
+- Tolerance now comes from earlier use: a use adds to it about six hours later, so a heavy night does not soften itself. Gains fade from when they arrive.
+- A level that halves over time ends once it falls below half the substance's first level, so the morning after starts when it should.
+- *Still coming on* is shown only for forms that take 20 minutes or more (an edible, a pill), not for a hit that lands in minutes.
+
 ## 0.73.0 (2026-12-20)
 - Switchable packs (`"kind": "switchable"`): switched on or off per chat in the Packs tab with options, like narration packs, but they may also define substances, meters and prices, and bring their own buttons. Each op and button can be gated by the pack's options (`if`). Switching one or changing an option applies to the whole chat at once.
 - `substance.config`: how hard after-effects hit (`afterScale`: 0 none, 1 as defined, 2 double), and switches for supply and cravings.

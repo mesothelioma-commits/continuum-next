@@ -80,17 +80,21 @@ test('a hangover follows a heavy night, sized by the peak, and ends on time (0.7
     assert.equal(s.intake['robin-hale'].booze.after, undefined);
 });
 
-test('tolerance shifts how a level feels, and fades with a break (0.72.0)', () => {
+test('tolerance from earlier use shifts how a level feels, and fades with a break (0.72.0, 0.74.0)', () => {
     const s = story();
     applyOp(s, { op: 'substance.use', who: 'Robin Hale', form: 'pint', count: 5 }, M);
+    assert.equal(s.intake['robin-hale'].booze.tol, 0, 'tonight\u2019s drinks do not soften tonight');
+    assert.match(renderPrompt(s, { budget: 20000, recentText: '' }).text, /drunk \(about 5 drinks/);
+    wait(s, 6 * 60);
     assert.equal(s.intake['robin-hale'].booze.tol, 0.5);
+    applyOp(s, { op: 'substance.use', who: 'Robin Hale', form: 'pint', count: 5 }, M);
     // 5 drinks with tolerance 0.5 feels like 3.3: buzzed, not drunk.
     const p = renderPrompt(s, { budget: 20000, recentText: '' }).text;
     assert.match(p, /buzzed \(about 5 drinks of booze in them\)/);
     assert.match(p, /a regular: it takes more to show/);
     assert.match(p, /how Robin is on it: gets loud and hugs everyone/);
     wait(s, 7 * 24 * 60);
-    assert.equal(s.intake['robin-hale'].booze.tol, 0.25);
+    assert.ok(Math.abs(s.intake['robin-hale'].booze.tol - 0.5) < 0.02, `the second night\u2019s gain arrived, then a week halved it: ${s.intake['robin-hale'].booze.tol}`);
 });
 
 test('two substances on at once get their mix line; a level set by hand also clears (0.72.0)', () => {

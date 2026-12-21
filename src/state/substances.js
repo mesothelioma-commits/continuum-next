@@ -12,6 +12,7 @@ import { addMinutes, diffMinutes } from '../clock.js';
 import { charId, fail, lookup } from './model.js';
 
 const STEP = 5; // minutes per simulation step
+const TOL_DELAY = 6 * 60; // minutes before a use adds to tolerance
 const str = (v, what, max, optional = false) => {
     if (v == null || v === '') { if (optional) return undefined; fail(`Missing ${what}`); }
     if (typeof v !== 'string') fail(`${what} must be text`);
@@ -116,7 +117,8 @@ export const SUBSTANCE_OPS = {
         if (form.onsetMin > 0) r.pending.push({ amount, at: s.clock.now, onsetMin: form.onsetMin, done: 0, form: form.id });
         else raise(s, who, sub, r, amount);
         r.lastUse = s.clock.now;
-        if (sub.tolerance) r.tol = r2(Math.min(sub.tolerance.max, r.tol + sub.tolerance.perUse * amount));
+        // Tolerance is what earlier use did: tonight's drinks count from about six hours on, not tonight.
+        if (sub.tolerance) (r.tolNext ??= []).push({ gain: sub.tolerance.perUse * amount, at: s.clock.now });
         for (const [m, d] of effects) OPS['meter.add'](s, { meter: m, owner: who, delta: d * count }, { src: 'campaign' });
     },
     /** { who, substance, level?, tolerance?, clear? } a correction by hand. */
@@ -169,6 +171,7 @@ export function runSubstances(s, from, to) {
             if (!sub) continue;
             const m = (s.meters[who] ??= {});
             if ((m[sid] ?? 0) > r.peak) r.peak = r2(m[sid]);
+            const floor = sub.clearPerHour ? 0.005 : Math.min(0.1, (sub.bands[0]?.atLeast ?? 0.2) / 2);
             let t = from;
             for (let left = mins; left > 0;) {
                 const level = m[sid] ?? 0;
@@ -185,7 +188,8 @@ export function runSubstances(s, from, to) {
                 const cur = m[sid] ?? 0;
                 const cleared = sub.clearPerHour ? cur - sub.clearPerHour * step / 60 : cur * 0.5 ** (step / sub.halfLifeMin);
                 // Unrounded while stepping (rounding every 5 minutes would drift); rounded once below.
-                m[sid] = Math.max(0, cleared < 0.005 ? 0 : cleared);
+                // A half-life never quite reaches zero: below half the first level it is gone.
+                m[sid] = Math.max(0, cleared < floor ? 0 : cleared);
                 if (m[sid] <= 0 && !r.pending.length && r.peak > 0) {
                     const a = [...sub.after].reverse().find(x => r.peak >= x.peakAtLeast);
                     const scale = s.substanceConfig?.afterScale ?? 1;
@@ -197,6 +201,13 @@ export function runSubstances(s, from, to) {
             if (typeof m[sid] === 'number') m[sid] = r2(m[sid]);
             if (r.after && diffMinutes(r.after.until, to) >= 0) delete r.after;
             if (r.tol && sub.tolerance) r.tol = r2(r.tol * 0.5 ** (mins / (sub.tolerance.fadeDays * 24 * 60)));
+            if (r.tolNext?.length && sub.tolerance) {
+                const due = r.tolNext.filter(x => diffMinutes(x.at, to) >= TOL_DELAY);
+                // Each gain has been fading since it arrived (a long time skip spans both).
+                const fade = x => 0.5 ** ((diffMinutes(x.at, to) - TOL_DELAY) / (sub.tolerance.fadeDays * 24 * 60));
+                if (due.length) r.tol = r2(Math.min(sub.tolerance.max, r.tol + due.reduce((a, x) => a + x.gain * fade(x), 0)));
+                r.tolNext = r.tolNext.filter(x => !due.includes(x));
+            }
         }
     }
 }
@@ -245,8 +256,9 @@ export function substanceLines(s, people, fmtTime = t => t) {
                 parts.push(`${b.text} (about ${Math.round(v * 10) / 10}${sub.unit ? ' ' + sub.unit : ''} of ${sub.name.toLowerCase()} in them)`);
                 active.push(sid);
             }
-            if (coming > 0.05) {
-                const p = r.pending[0];
+            // A few minutes' onset (a bong hit) is not worth a line; an edible's hour is.
+            if (coming > 0.05 && r.pending.some(p => p.onsetMin >= 20)) {
+                const p = r.pending.find(x => x.onsetMin >= 20);
                 const ready = addMinutes(p.at, p.onsetMin);
                 parts.push(`more is still coming on (${sub.forms[p.form]?.name ?? sub.name} taken at ${fmtTime(p.at)}; fully on by about ${fmtTime(ready)}): ${b ? 'it will get stronger' : 'nothing yet, or barely'}`);
             }
