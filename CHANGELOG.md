@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.70.6 (2026-12-20)
+- Reply style: replies say what something is, plainly, without "it's not X, it's Y" or "that's not nothing, that's Y" contrasts, and never "not nothing". A model habit that kept coming back in play.
+
 ## 0.70.5 (2026-12-20)
 - No pop-up after a reply just because some tracked changes were left for review: they wait in the Review tab, whose count shows them. Pop-ups stay for tracking that failed. Before, "N change(s) tracked, N need review" appeared after nearly every reply, mostly for harmless leftovers.
 

@@ -211,6 +211,8 @@ export function renderStyle(style, { playerName = '', cues = [], noLength = fals
     if (playerName) lines.push(`Read ${playerName}'s tone. A joke, a tease or a deliberately absurd suggestion (for example one that breaks a rule a character just set) gets a reaction as a joke: a laugh, a groan, a roast, a comeback. Nobody adopts it as a real plan or option unless ${playerName} shows they mean it. On decisions they share, characters keep their own opinions instead of handing the choice to ${playerName}.`);
     // v0.65.1: a guest "remembered" something nobody said ("she said last night…"), and read titles off a screen, then asked to hear them.
     lines.push('Continuity: a character refers back to something said or done only if it happened in this chat or is in the story notes. Never invent an earlier conversation or quote someone saying what they never said. Keep each moment in order: what a character has just seen, read or heard, they do not ask for again as if it were new.');
+    // v0.70.6: a model tic that kept coming back in play ("That's not nothing. That's a whole day").
+    lines.push('Say what something is, plainly: no "it\'s not X, it\'s Y" or "that\'s not nothing, that\'s Y" contrasts that deny what nobody said, and never "not nothing".');
     if (style.avoid?.length) lines.push(`Never use these words or phrases: ${style.avoid.join(', ')}.`);
     if (style.custom) lines.push(style.custom);
     for (const c of cues) lines.push(`Correction: ${c.text}`);

@@ -78,3 +78,9 @@ test('the reply style keeps references to the past to what really happened', () 
     assert.match(t, /Continuity: a character refers back to something said or done only if it happened in this chat or is in the story notes\. Never invent an earlier conversation/);
     assert.match(t, /what a character has just seen, read or heard, they do not ask for again/);
 });
+
+test('the reply style rules out "not X, it\'s Y" contrasts and "not nothing" (0.70.6)', () => {
+    const t = renderStyle({ ...defaultStyle('Balanced'), enabled: true }, { playerName: 'Sam' });
+    assert.match(t, /Say what something is, plainly/);
+    assert.match(t, /never "not nothing"/);
+});
