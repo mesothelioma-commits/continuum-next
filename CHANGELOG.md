@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.70.7 (2026-12-20)
+- Tracker: directions and notes for a job in progress (how to cut, frame, set up or word something) are not recorded as facts, threads or memories; they are done when the job is. From a play-test where one character's notes on an edit became facts and a memory, and every later reply repeated them.
+
 ## 0.70.6 (2026-12-20)
 - Reply style: replies say what something is, plainly, without "it's not X, it's Y" or "that's not nothing, that's Y" contrasts, and never "not nothing". A model habit that kept coming back in play.
 

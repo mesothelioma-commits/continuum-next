@@ -29,6 +29,7 @@ test('the tracker keeps threads for committed goals and does not turn suggestion
     assert.match(p, /never split one plan into several threads/);
     assert.match(p, /Never open one to buy or get something they already own/);
     assert.match(p, /Suggestions are not rules/);
+    assert.match(p, /Directions and notes for a job in progress .* are not facts, threads or memories/);
 });
 
 test('the camera examples name no example person, and a running camera needs on true (0.70.3)', async () => {
