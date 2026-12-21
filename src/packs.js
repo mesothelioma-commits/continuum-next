@@ -97,8 +97,92 @@ export function checkPack(p) {
         }
     }
     errs.push(...checkCatalog(p, ids));
+    errs.push(...checkLore(p));
     if (p.kind === 'switchable') errs.push(...checkSwitchable(p, ids, opts));
     return errs;
+}
+
+/**
+ * v0.78: a pack's lore, real-world reference sent only when its names come up, like lorebook
+ * entries: `lore: [{ id, title, keys: [names], text }]`, `loreLimit` entries a reply (default 3).
+ * A key with a capital letter matches only as written ("Force" but not "force it").
+ */
+export const LORE_MAX = 600, LORE_TEXT = 1200, LORE_CHARS = 2600;
+function checkLore(p) {
+    const errs = [];
+    if (p.lore == null) return errs;
+    if (!Array.isArray(p.lore) || p.lore.length > LORE_MAX) return [`lore must be a list of up to ${LORE_MAX} entries`];
+    if (p.loreLimit != null && !(Number.isInteger(p.loreLimit) && p.loreLimit >= 1 && p.loreLimit <= 8)) errs.push('loreLimit must be a whole number, 1–8');
+    if (p.loreNote != null && !str(p.loreNote, 600)) errs.push('loreNote must be text (max 600)');
+    const seen = new Set();
+    for (const [i, e] of p.lore.entries()) {
+        const at = `lore[${i}]`;
+        if (!isObj(e)) { errs.push(`${at} must be an object`); continue; }
+        if (!ID_RE.test(e.id ?? '')) errs.push(`${at}.id invalid`);
+        if (seen.has(e.id)) errs.push(`${at}.id "${e.id}" is used twice`);
+        seen.add(e.id);
+        if (!str(e.title, 80) || !e.title) errs.push(`${at}.title required (max 80)`);
+        if (!str(e.text, LORE_TEXT) || !e.text) errs.push(`${at}.text required (max ${LORE_TEXT})`);
+        if (!Array.isArray(e.keys) || !e.keys.length || e.keys.length > 20 || e.keys.some(k => !str(k, 40) || String(k).trim().length < 2)) errs.push(`${at}.keys must be 1–20 names (2–40 characters)`);
+        else for (const k of e.keys) if (!/[A-Z]/.test(k) && LORE_GENERIC.has(String(k).toLowerCase())) errs.push(`${at}.keys: "${k}" is an everyday word; use names (write it with a capital to match only as written)`);
+    }
+    return errs;
+}
+// Everyday words that would fire an entry in any conversation unless written with a capital.
+const LORE_GENERIC = new Set('force empire rebel rebels republic clone clones droid droids saber sabers order order 66 master dark light side ship war wars star stars sword swords game games movie movies film films book books show series episode'.split(' '));
+
+const loreRe = new Map();
+function loreHit(key, text, raw) {
+    let re = loreRe.get(key);
+    if (!re) {
+        const k = String(key).trim();
+        const exact = /[A-Z]/.test(k);
+        re = new RegExp(`(?<![A-Za-z0-9])${esc(exact ? k : k.toLowerCase())}(?:s|es|'s|’s)?(?![A-Za-z0-9])`, exact ? '' : 'i');
+        loreRe.set(key, re);
+    }
+    return re.test(raw);
+}
+
+/**
+ * v0.78: the lore entries this conversation calls for, from the switched-on packs: those whose
+ * names come up in the recent messages, most names first, a hit in the newest message counting
+ * double; at most the packs' loreLimit (default 3) and about 2,600 characters.
+ */
+export function loreFor(chatPacks, recentText, latestText = '') {
+    const scored = [];
+    let limit = 0, notes = [];
+    for (const e of Object.values(chatPacks ?? {})) {
+        if (!e?.on || !e.pack?.lore?.length) continue;
+        limit = Math.max(limit, e.pack.loreLimit ?? 3);
+        let hits = 0;
+        for (const [i, x] of e.pack.lore.entries()) {
+            const keys = (x.keys ?? []).filter(k => loreHit(k, '', recentText));
+            if (!keys.length) continue;
+            const late = (x.keys ?? []).filter(k => loreHit(k, '', latestText)).length;
+            scored.push({ pack: e.pack.id, id: x.id, title: x.title, text: x.text, score: keys.length + late, order: i });
+            hits++;
+        }
+        if (hits && e.pack.loreNote) notes.push(e.pack.loreNote);
+    }
+    scored.sort((a, b) => b.score - a.score || a.order - b.order);
+    const out = [];
+    let chars = 0;
+    for (const x of scored) {
+        if (out.length >= limit) break;
+        const line = `- ${x.title}: ${x.text}`;
+        if (out.length && chars + line.length > LORE_CHARS) continue;
+        out.push({ ...x, line });
+        chars += line.length;
+    }
+    return { entries: out, notes: [...new Set(notes)], matched: scored.length };
+}
+
+/** The lore lines for the prompt, or ''. */
+export function loreText(chatPacks, recentText, latestText = '') {
+    const { entries, notes } = loreFor(chatPacks, recentText, latestText);
+    if (!entries.length) return '';
+    const head = 'Real-world reference for what is being talked about. It is accurate: never contradict it or add details it does not give. A character knows only what the story says they know.';
+    return `[Reference]\n${[head, ...notes].join(' ')}\n${entries.map(x => x.line).join('\n')}`;
 }
 
 /** v0.73: a switchable pack's ops (definitions only) and buttons, each optionally gated by `if`. */

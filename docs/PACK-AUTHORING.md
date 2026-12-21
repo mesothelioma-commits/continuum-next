@@ -278,6 +278,24 @@ A narration pack (`"kind": "narration"`) adds nothing to the world. It only shap
 - **Where a chat gets it:** a campaign can carry it in `packs` (it is then listed in each of its chats, off unless the campaign's `packSettings` switches it on), or it can sit alone in the library (import the pack file), where any chat can add it.
 - A newer copy of a pack keeps each chat's on/off and option values; new options take their defaults.
 
+### Lore (reference entries)
+
+A pack can carry `lore`: real-world reference, such as a film series, a game or a sport, sent to the story model only when its names come up in the last four messages, like lorebook entries. A small model's memory of such details is unreliable; the entries give it the facts.
+
+```json
+"loreLimit": 3,
+"loreNote": "Starlight Saga facts: a character who is not a fan knows only the famous basics.",
+"lore": [
+  { "id": "robin-hale", "title": "Robin Hale", "keys": ["Robin Hale", "Hale"], "text": "The saga's hero, a pilot from Harbor View." }
+]
+```
+
+- **Keys are names**, 1–20 of 2–40 characters. A key with a capital letter matches only as written ("Tide" fires on "the Tide", not "the tide is in"); a lowercase key matches any case. Plurals and possessives match too. Everyday words (force, empire, rebel, droid, saber, episode and the like) are refused in lowercase; avoid common first names on their own.
+- **Each reply gets at most `loreLimit` entries** (1–8, default 3) and about 2,600 characters, the entries with the most names in the recent messages first; a name in the newest message counts double.
+- `text` is up to 1,200 characters; a pack holds up to 600 entries. Keep entries to well-established facts.
+- They are sent under `[Reference]`, marked as accurate, with the note that a character knows only what the story says they know, plus the pack's `loreNote`. Who in a story is a fan belongs in the campaign.
+- Lore works in any narration or switchable pack; a pack with only lore needs no options or rules.
+
 ### Answering the player's message (`attempts`)
 
 A narration pack with `"attempts": true` makes the engine read the player's newest message as attempts (`src/attempts.js`): acts from any switched-on pack's catalog, other characters' stances by their words (`stance.set` with `words`), money handed over, knowing something, agreeing to something, and anything else the message has another character do. Each attempt gets the other character's answer from `willingness` in `src/state/stances.js`, and the lines go after the player's message. An act they turn down is not narrated as happening. The pack's options with these ids steer it:

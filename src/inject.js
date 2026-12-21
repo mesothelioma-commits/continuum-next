@@ -10,7 +10,7 @@ import { pageNote } from './state/fans.js';
 import { handoffText } from './handoff.js';
 import { gazeAt, sceneFocus, sceneStage } from './state/physical.js';
 import { activeNotes } from './rules.js';
-import { packText, sceneNow } from './packs.js';
+import { loreText, packText, sceneNow } from './packs.js';
 import { answerMessage } from './attempts.js';
 import { renderPrompt } from './render.js';
 import { measureInjection } from './model.js';
@@ -63,6 +63,9 @@ export function buildInjection(chatOverride = null) {
     const pk = packText(d.state, m.packs, { act: now.act, stage: m.packs ? sceneStage(d.state, now.phys, { playerMsg, recent: tail.map(x => x.mes).join('\n') }) : null });
     const narration = [pk.promptNotes, ...pk.notes.map(n => `- ${n}`)].filter(Boolean).join('\n');
     if (narration) notes += `\n\n[Narration]\n${narration}`;
+    // v0.78: lore packs' reference entries whose names come up in the recent messages.
+    const lore = loreText(m.packs, recentText, latestText);
+    if (lore) notes += `\n\n${lore}`;
     // A chat continued from an earlier one: the handoff goes first until the first exchange is done.
     const handoff = handoffText(m.handoff);
     return { text: (handoff ? handoff + '\n\n' : '') + r.text + notes, handoff: !!handoff, dropped: r.dropped, trimmed: r.trimmed, chapters: chapters.length, budget };

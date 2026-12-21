@@ -31,7 +31,7 @@ node tools/release-check.mjs      # private-word scan + tests + regression repla
 3. **Pure modules stay pure.** `src/state/*`, `src/render.js`, `src/extract.js`, `src/campaign.js`, `src/rules.js`, `src/clock.js` and the others listed in ARCHITECTURE.md import nothing from SillyTavern, the DOM or `src/store.js`.
 4. **The model proposes; code decides.** Only ops in `MODEL_OPS` may come from the tracker. Ops that define the world refuse `ctx.src === 'model'`.
 5. **Deterministic engine.** No `Math.random()` and no `Date.now()` in `src/state/`. Hash stable inputs for uncertain outcomes. The one exception is `games.js`: a card deal draws real randomness once, when the player presses the button, and stores the dealt cards in the op, so replays still match.
-6. **No story content in the engine.** Tests and docs use made-up names: "Robin Hale", "Sam Carter", "Harbor View", "Harbor Gym". Packs name no people or places.
+6. **No story content in the engine.** Tests and docs use made-up names: "Robin Hale", "Sam Carter", "Harbor View", "Harbor Gym". Packs name no people or places. Lore packs about real fiction (a film series, a game) are kept outside this repository, like campaigns.
 7. **Don't invent unknowns.** Leave what the source material leaves open, and label defaults as defaults.
 8. **Keep docs and tests in step.** Every change gets a test. Every user-visible change gets a CHANGELOG line and a `manifest.json` version bump. Every op change gets a regenerated `docs/OPS-REFERENCE.md`.
 9. **Report what you verified.** State which commands you ran and their results. Never claim a pass you did not see.
