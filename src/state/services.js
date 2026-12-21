@@ -41,7 +41,8 @@ function ownersOf(s, o) {
 /** This story's own services, as listings for the world history. */
 export function serviceListings(s) {
     const out = [];
-    for (const o of publicOutlets(s)) {
+    // v0.71.0: a site is open to other stories once it is registered, from that moment.
+    for (const o of publicOutlets(s).filter(x => x.registered)) {
         const a = o.audience ?? {};
         const ppv = Object.values(s.projects ?? {}).filter(p => p.release?.outlet === o.id && p.release.priceCents)
             .sort((x, y) => String(x.release.at).localeCompare(String(y.release.at))).slice(-5)
@@ -52,7 +53,7 @@ export function serviceListings(s) {
             menu[k] = v.perMin ? { perMin: v.perMin } : { min: v.min, max: v.max };
         }
         out.push({
-            op: 'service.list', name: siteName(o), kind: o.kind ?? 'subscription site', outlet: o.id,
+            op: 'service.list', name: siteName(o), kind: o.kind ?? 'subscription site', outlet: o.id, ...(o.registeredAt ? { since: o.registeredAt } : {}),
             owners: ownersOf(s, o), ownersKnown: !!o.ownersKnown,
             about: str(o.about ?? '', 300),
             ...(a.subPriceCents ? { subCents: a.subPriceCents } : {}),

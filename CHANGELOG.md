@@ -3,6 +3,8 @@
 ## 0.71.0 (2026-12-20)
 - A per-chat switch in the City tab: *Share this chat with the world*. On (the default), a chat writes its public changes to its world's shared history as before. Off, it writes nothing, takes out what it wrote earlier, and leaves out changes from other chats of its own campaign (another timeline of the same story); changes from other campaigns still arrive. For old saves, test runs and alternate timelines, so only the main chats shape the world.
 
+- A fan site is listed for other stories only once it is registered, and from the time it was registered. Before, an unregistered channel was listed as open for business from the story's first minute.
+
 ## 0.70.8 (2026-12-20)
 - Review queue: harmless leftovers are no longer queued (a change a happening already made, a position or touch for someone who is not there, closing a thread that does not exist), and entries for messages more than about 20 replies back, or swiped away, are cleared.
 - Two items with one name: the one the person in the change owns is theirs, and with no person named, the one on someone in the scene. Before, "Smartphone" with one each was always a question.

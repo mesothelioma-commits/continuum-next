@@ -83,8 +83,8 @@ function ownEntries(w) {
     })));
     // This story's own sites and businesses, listed for the other stories from the start.
     const since = store.meta()?.base?.clock?.now ?? state.clock.now;
-    for (const op of serviceListings(state)) {
-        own.push({ id: 'L' + hash(`${chat}|${JSON.stringify(op)}`), at: since, op, text: `${op.name} (${op.kind}) is open for business`, entity: `service:${op.name.toLowerCase()}`, chat, campaign, key: 'listing' });
+    for (const { since: from, ...op } of serviceListings(state)) {
+        own.push({ id: 'L' + hash(`${chat}|${JSON.stringify(op)}`), at: from ?? since, op, text: `${op.name} (${op.kind}) is open for business`, entity: `service:${op.name.toLowerCase()}`, chat, campaign, key: 'listing' });
     }
     return own;
 }

@@ -147,7 +147,10 @@ export const PRODUCTION_OPS = {
         if (ctx.src === 'model' && locked.length) fail(`${locked.join(', ')} can only be changed by hand or by the campaign`);
         if (ctx.src === 'model' && op.suggested !== undefined) fail('Whether a price is only a suggestion is set by hand or by the campaign');
         if (op.suggested !== undefined) setSuggested(o, op.suggested);
-        if (op.registered !== undefined) o.registered = !!op.registered;
+        if (op.registered !== undefined) {
+            if (op.registered && !o.registered) o.registeredAt = s.clock.now;
+            o.registered = !!op.registered;
+        }
         if (op.handle !== undefined) o.handle = str(op.handle, 'handle', 80) ?? '';
         if (op.priceCents !== undefined) { o.priceCents = Math.round(num(op.priceCents, 'priceCents', 0, 1e8)); unsuggest(o, 'price'); }
         if (op.autoPromote !== undefined) {

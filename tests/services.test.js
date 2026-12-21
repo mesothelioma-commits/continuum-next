@@ -176,3 +176,15 @@ test('the same story in an earlier chat, under a name it picked later, is still 
     applyOp(s, { op: 'service.list', name: 'Moonrise on Starlight', outlet: 'site', _campaign: 'Another Story', _chat: 'other chat' }, ctx);
     assert.deepEqual(Object.keys(s.services), ['moonrise-on-starlight']);
 });
+
+test('a site is listed for other stories only once registered, dated from then (0.71.0)', () => {
+    const a = storyA();
+    const o = Object.values(a.outlets)[0];
+    applyOp(a, { op: 'outlet.set', outlet: o.id, registered: false }, { src: 'user' });
+    assert.equal(serviceListings(a).length, 0);
+    applyOp(a, { op: 'clock.advance', minutes: 90 }, { src: 'user' });
+    applyOp(a, { op: 'outlet.set', outlet: o.id, registered: true }, { src: 'user' });
+    const [l] = serviceListings(a);
+    assert.equal(l.name, 'Late Night on Starlight');
+    assert.equal(l.since, a.clock.now);
+});
