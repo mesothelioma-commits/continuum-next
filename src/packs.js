@@ -105,7 +105,8 @@ export function checkPack(p) {
 /**
  * v0.78: a pack's lore, real-world reference sent only when its names come up, like lorebook
  * entries: `lore: [{ id, title, keys: [names], text }]`, `loreLimit` entries a reply (default 3).
- * A key with a capital letter matches only as written ("Force" but not "force it").
+ * Names match in any case ("revan" finds Revan). An everyday word written with a capital matches
+ * only as written ("Force" but not "force it").
  */
 export const LORE_MAX = 600, LORE_TEXT = 1200, LORE_CHARS = 2600;
 function checkLore(p) {
@@ -129,14 +130,15 @@ function checkLore(p) {
     return errs;
 }
 // Everyday words that would fire an entry in any conversation unless written with a capital.
-const LORE_GENERIC = new Set('force empire rebel rebels republic clone clones droid droids saber sabers order order 66 master dark light side ship war wars star stars sword swords game games movie movies film films book books show series episode'.split(' '));
+const LORE_GENERIC = new Set(['force', 'empire', 'rebel', 'rebels', 'republic', 'clone', 'clones', 'droid', 'droids', 'saber', 'sabers', 'order', 'master', 'dark', 'light', 'side', 'ship', 'war', 'wars', 'star', 'stars', 'sword', 'swords', 'game', 'games', 'movie', 'movies', 'film', 'films', 'book', 'books', 'show', 'series', 'episode', 'episode i',
+    'resistance', 'exile', 'operations', 'legends', 'canon', 'emperor', 'the emperor', 'grievous', 'snips', 'outlaws', 'squadrons', 'galaxies', 'armada', 'bloodline', 'aftermath', 'ascendancy', 'mission', 'visas', 'bby', 'aby', 'duel', 'duels']);
 
 const loreRe = new Map();
 function loreHit(key, text, raw) {
     let re = loreRe.get(key);
     if (!re) {
         const k = String(key).trim();
-        const exact = /[A-Z]/.test(k);
+        const exact = /[A-Z]/.test(k) && LORE_GENERIC.has(k.toLowerCase());
         re = new RegExp(`(?<![A-Za-z0-9])${esc(exact ? k : k.toLowerCase())}(?:s|es|'s|’s)?(?![A-Za-z0-9])`, exact ? '' : 'i');
         loreRe.set(key, re);
     }

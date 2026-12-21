@@ -290,7 +290,7 @@ A pack can carry `lore`: real-world reference, such as a film series, a game or 
 ]
 ```
 
-- **Keys are names**, 1–20 of 2–40 characters. A key with a capital letter matches only as written ("Tide" fires on "the Tide", not "the tide is in"); a lowercase key matches any case. Plurals and possessives match too. Everyday words (force, empire, rebel, droid, saber, episode and the like) are refused in lowercase; avoid common first names on their own.
+- **Keys are names**, 1–20 of 2–40 characters. Names match in any case, so a player who types "robin hale" still gets the entry. An everyday word (force, empire, rebel, resistance, legends and the like) is refused in lowercase; written with a capital it matches only as written ("Force" fires on "the Force", not "don't force it"). Plurals and possessives match too. Everyday words (force, empire, rebel, droid, saber, episode and the like) are refused in lowercase; avoid common first names on their own.
 - **Each reply gets at most `loreLimit` entries** (1–8, default 3) and about 2,600 characters, the entries with the most names in the recent messages first; a name in the newest message counts double.
 - `text` is up to 1,200 characters; a pack holds up to 600 entries. Keep entries to well-established facts.
 - They are sent under `[Reference]`, marked as accurate, with the note that a character knows only what the story says they know, plus the pack's `loreNote`. Who in a story is a fan belongs in the campaign.

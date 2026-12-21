@@ -1,7 +1,7 @@
 # Changelog
 
 ## 0.78.0 (2026-12-21)
-- Lore packs: a pack can carry `lore`, real-world reference entries keyed on names, sent under [Reference] only when those names come up in the last four messages: at most three a reply (the pack's `loreLimit`) and about 2,600 characters, the best match first. A capitalized key matches only as written. See PACK-AUTHORING.
+- Lore packs: a pack can carry `lore`, real-world reference entries keyed on names, sent under [Reference] only when those names come up in the last four messages: at most three a reply (the pack's `loreLimit`) and about 2,600 characters, the best match first. Names match in any case; an everyday word written with a capital ("Force") matches only as written. See PACK-AUTHORING.
 
 ## 0.77.4 (2026-12-21)
 - When every character's voice is American, the earlier story replies reach the model with British words put the American way (bloke → guy, arse → ass, telly → TV, mum → mom, "go on then" → "go on", "half eight" → "eight-thirty", and more). The saved chat and the player's messages are not changed. A model copies its own earlier replies, so one slip became the character's voice. On by default; a checkbox in the settings turns it off.
