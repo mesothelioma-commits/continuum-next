@@ -2,6 +2,7 @@
 
 ## 0.77.2 (2026-12-21)
 - The tracker keeps a planned video's details (who does what on camera, order, props, light, dry runs) in that video's plan instead of filing each one as a fact or thread, where the story kept going back over them every reply.
+- Updating a chat's campaign gives each drive the campaign's current wording (what it moves someone to do); how strong it is stays the chat's own.
 - Moods are recorded as feelings (giggly, cozy, nervous), not work modes like "practical" or "focused", unless the story shows someone all business.
 - American characters' voice sheets now say how to say things the American way (TV, ass, mom, "seven-thirty"; never telly, arse, "half seven", "go on then", "sorted"). The British-drift check no longer fires on "palms flat" or "Miss Fancy", and now catches arse, "go on then", "half seven", gutted, skint and more.
 

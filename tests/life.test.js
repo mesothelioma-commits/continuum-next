@@ -357,3 +357,19 @@ test('refresh brings starting tolerance and how someone is on a substance into a
     s = store.current().state;
     assert.equal(s.intake['robin-hale'].herb.tol, 1, 'the chat keeps its own once it has them');
 });
+
+test('v0.77.2: refresh gives drives the campaign\u2019s current wording, keeping the chat\u2019s level (store)', async () => {
+    const md = {};
+    globalThis.SillyTavern = { getContext: () => ({ chatMetadata: md, chat: [], extensionSettings: {}, saveSettingsDebounced() {}, saveMetadata: async () => {}, getCurrentChatId: () => 'dr' }) };
+    const store = await import('../src/store.js');
+    const { buildBase: bb } = await import('../src/campaign.js');
+    const camp = act => ({ format: 'continuum-next/campaign@1', id: 'drive-test', title: 'Drive test', version: '1.0.0', start: { time: '2026-10-05T09:00', ops: [
+        { op: 'char.add', name: 'Robin Hale' }, { op: 'drive.set', who: 'Robin', drive: 'security', level: 75, act }] } });
+    const base = bb(camp('push the money plan forward'));
+    base.drives['robin-hale'].security.level = 40;
+    store.enable({ base, campaign: camp('push the money plan forward') });
+    await store.refreshCampaign({ ...camp('daydream about the money'), version: '1.0.1' });
+    const d = store.current().state.drives['robin-hale'].security;
+    assert.equal(d.act, 'daydream about the money');
+    assert.equal(d.level, 40);
+});

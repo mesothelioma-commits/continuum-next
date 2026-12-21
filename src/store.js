@@ -408,6 +408,11 @@ export async function refreshCampaign(c) {
         // Voice sheets (v0.38) follow the campaign; edits by hand are recorded changes and still apply.
         base.voices = {};
         for (const [who, v] of Object.entries(fresh.voices ?? {})) if (base.characters?.[who]) base.voices[who] = v;
+        // v0.77.2: what each drive moves someone to do follows the campaign's wording; how strong it is stays the chat's.
+        for (const [who, list] of Object.entries(fresh.drives ?? {})) for (const [k, d] of Object.entries(list)) {
+            const mine = base.drives?.[who]?.[k];
+            if (mine) { mine.act = d.act; mine.name = d.name; }
+        }
         // Body fluid profiles (v0.36): kinds the chat lacks are added. Since v0.45.5 the ones it has take the
         // campaign's current settings (how often, how much), keeping when they last happened.
         for (const [who, kinds] of Object.entries(fresh.fluids ?? {})) {
