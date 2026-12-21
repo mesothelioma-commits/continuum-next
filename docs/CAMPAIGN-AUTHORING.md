@@ -530,10 +530,14 @@ Each promotion post is tracked on its own: one post per site, with that site's r
   - `limitPerWeek` (optional) is the site's posting rule. The agent keeps to it, and breaking it by hand bans the account there for 30 days.
 
   Sites the story names that aren't listed get the `default` profile; unset values are 1. A site matches by name, alias, or a name containing it. The AI is told the listed sites and their notes, so the story tends to use them.
+- **Their own accounts on a site** (0.77). `social.join {site, handle}` makes one, when the story shows the sign-up done; one account serves every channel. A post from a site where they have an account also reaches `followers × account.reach` of its followers, and `account.grow` of each post's views follow the account. After a week with no posts it loses `account.decay` of its followers a day; breaking the site's weekly limit costs 15%. Defaults: `{"reach":0.3,"grow":0.03,"decay":0.01}`; set a site's own with `"account":{...}`, or `"accounts":false` for a site with anonymous posts only. `social.set` changes the handle (followers only by hand); `social.leave` deletes the account. The story is told each account's exact follower count, and the tracker never records followers.
 - **Paid ads.** Each ad is a product with a cost and `views`, plus its own conversion multipliers and half-life.
   - Ads run only while switched on (`ads.set` with `on: true`), and you can switch them on or off at any time.
   - `ad.run` buys one ad now. `ads.set` with `auto: [ids]` runs those ads on every release.
   - The cost comes from the platform's payout account, or the account set with `ads.set account`. An automatic ad the account can't pay for is skipped and noted, never charged.
+  - A live ad (`"live":true,"minutes":30`, for cam sites) runs only during a show and brings its `views` as viewers over its minutes; it can't run on releases. On a tube site, the views an ad brings earn ad money like the upload's own.
+  - A creator platform's ad prices follow the chat's fees setting (0.77).
+- **Marketing screen** (0.77). The dashboard's Marketing tab and tile show each channel's sites with your accounts (make one there), Post now, the ads (on/off, run now, run on every release), the posting agent's sites and where traffic comes from. Each button records the change and writes a line into your message.
 - **Analytics.** The Business tab shows totals by site, by video (the platform's own audience vs. each site and ad) and a post log with each post's text. The 📈 Check marketing button puts the totals into your message. "Earned" counts sales and first-month subscriptions after the platform fee.
 
 ### Fans: comments, messages, tips, requests and calls

@@ -71,8 +71,18 @@ export function livePass(s, from, to, OPS) {
         // Followers and strangers arrive over the first half hour; some leave every step.
         const want = knob(o, 'reach') * (o.metrics.followers ?? 0) + knob(o, 'discovery');
         const arrive = age <= 30 ? want * (STEP / 30) * (0.7 + 0.6 * rnd(`${k}a`)) : knob(o, 'discovery') * 0.05 * (0.5 + rnd(`${k}b`));
+        // v0.77: a paid live ad brings its viewers in evenly over its minutes.
+        let boosted = 0;
+        if (l.boost && diffMinutes(t, l.boost.until) >= 0 && diffMinutes(l.boost.from, t) > 0) {
+            boosted = l.boost.viewers * STEP / l.boost.minutes * (0.8 + 0.4 * rnd(`${k}ad`));
+            l.boost.brought += boosted;
+            const w = (o.promos ?? []).findLast(x => x.live && x.ad === l.boost.ad && x.at === l.boost.from);
+            if (w) w.views += boosted;
+        }
         const before = l.viewers;
-        l.viewers = Math.max(0, l.viewers * (1 - knob(o, 'leave')) + arrive);
+        l.viewers = Math.max(0, l.viewers * (1 - knob(o, 'leave')) + arrive + boosted);
+        l.strangers += boosted;
+        l.followCarry += boosted * knob(o, 'followRate');
         l.strangers += arrive * (knob(o, 'discovery') / Math.max(1, want));
         l.peak = Math.max(l.peak, Math.round(l.viewers));
         // Tips: some viewers tip, a dollar to twenty (the platform's range), named.

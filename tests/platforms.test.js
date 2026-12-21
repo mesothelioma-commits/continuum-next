@@ -257,3 +257,47 @@ test('a campaign\'s channel adds its own fan and post phrases to the platform\'s
     assert.deepEqual(s.outlets.starlight.fans.phrases, { praise: ['Harbor Lights forever'], names: ['fan_a'] });
     assert.deepEqual(s.outlets.starlight.marketing.phrases.post, ['Fresh from {handle}']);
 });
+
+// ---------- ads on every platform (0.77.0) ----------
+test('pack ads: prices follow the fees setting; a live ad brings viewers into a running show; tube ads earn ad money (0.77.0)', () => {
+    const tube = { ...tubeDef, audience: { ...tubeDef.audience, promoViews: 1000 }, marketing: { sites: [], ads: [{ id: 'promoted', name: 'Promoted video', costCents: 1500, views: 8000, halfLife: 8 }] } };
+    const cam = { ...camDef, marketing: { sites: [], ads: [{ id: 'slot', name: 'Front slot', costCents: 1000, views: 120, live: true, minutes: 30 }] } };
+    const pack = { ...platformsPack, ops: [...platformsPack.ops, tube, cam] };
+    const make = (fees = 'usual') => withChatPacks(buildBase(camp([{ op: 'money.tx', account: 'studio', cents: 10000, memo: 'start' }])),
+        { 'test-platforms': { on: true, options: packOptions(pack, { 'platform-freeflix': true, 'platform-glowcam': true, fees }), pack } }, apply);
+    assert.equal(make('higher').outlets.freeflix.marketing.ads[0].costCents, 2300, 'fees 1.5x, to the dollar');
+    const s = make();
+    assert.equal(s.outlets.freeflix.marketing.ads[0].costCents, 1500);
+    // The live ad needs a show, cannot run on releases, and is paid from the platform's payout account.
+    apply(s, { op: 'ads.set', outlet: 'glowcam', on: true });
+    assert.match(applyOp(s, { op: 'ad.run', outlet: 'glowcam', ad: 'slot' }, { src: 'model' }).reason, /not live/);
+    assert.match(applyOp(s, { op: 'ads.set', outlet: 'glowcam', auto: ['slot'] }, { src: 'model' }).reason, /during a live show/);
+    apply(s, { op: 'live.start', outlet: 'glowcam', who: ['Sam'] });
+    apply(s, { op: 'clock.advance', minutes: 5 });
+    assert.ok(applyOp(s, { op: 'ad.run', outlet: 'glowcam', ad: 'slot' }, { src: 'model' }).ok);
+    assert.equal(s.accounts.studio.cents, 9000);
+    assert.match(applyOp(s, { op: 'ad.run', outlet: 'glowcam', ad: 'slot' }, { src: 'model' }).reason, /still running/);
+    apply(s, { op: 'clock.advance', minutes: 40 });
+    assert.ok(Math.abs(s.live.boost.brought - 120) < 30, `about 120 brought (${s.live.boost.brought})`);
+    assert.ok(s.outlets.glowcam.promos.at(-1).views > 90, 'the ad shows its viewers in the traffic report');
+    apply(s, { op: 'live.end' });
+    // A promoted tube video: its views earn ad money like the upload's own.
+    assert.ok(post(s, 'Free one', 'freeflix').ok);
+    apply(s, { op: 'clock.advance', minutes: 3 * 24 * 60 });
+    const before = s.projects['free-one'].adCents ?? 0;
+    apply(s, { op: 'ads.set', outlet: 'freeflix', on: true });
+    apply(s, { op: 'ad.run', outlet: 'freeflix', ad: 'promoted' });
+    apply(s, { op: 'clock.advance', minutes: 2 * 24 * 60 });
+    assert.ok(s.projects['free-one'].adCents - before >= 600, `8000 promoted views at $1/1000 earn about $8 (${s.projects['free-one'].adCents - before})`);
+});
+
+test('the Creator platforms pack: every platform has ads, every site can hold an account (1.1.0)', async () => {
+    const fs = await import('node:fs');
+    const pack = JSON.parse(fs.readFileSync(new URL('../packs/creator-platforms.pack.json', import.meta.url), 'utf8'));
+    assert.deepEqual(checkPack(pack), []);
+    for (const d of pack.ops.filter(o => o.op === 'platform.define')) assert.ok(d.marketing?.ads?.length >= 2, `${d.name} has ads`);
+    const s = withChatPacks(buildBase(camp()), { 'creator-platforms': { on: true, options: packOptions(pack, Object.fromEntries(pack.ops.filter(o => o.op === 'platform.define').map(d => [`platform-${d.id}`, true]))), pack } }, apply);
+    for (const id of ['plushpass', 'clipcellar', 'tubelust', 'lamplight']) assert.ok(s.outlets[id].marketing.ads.length >= 2, id);
+    assert.ok(applyOp(s, { op: 'social.join', site: 'Chirp', handle: '@sam' }, { src: 'model' }).ok);
+    assert.equal(s.outlets.plushpass.marketing.sites.find(x => x.name === 'Real Couples').account.grow, 0.05);
+});

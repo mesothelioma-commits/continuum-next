@@ -23,6 +23,7 @@ export const TILES = {
     media: { label: 'Photos and videos', note: 'Everything recorded, who has a copy and where it is' },
     shoots: { label: 'Shoots', note: 'Videos you are planning or filming; opens the planner' },
     tube: { label: 'Video sites', note: 'Browse and watch a free tube site; hidden when the chat has none' },
+    marketing: { label: 'Marketing', note: 'Your accounts on promotion sites, ads and where traffic comes from; hidden until a channel is registered' },
     next: { label: 'Next on the clock', note: 'Countdown to the next scheduled thing' },
     objective: { label: 'Objective', note: 'Progress toward what is due' },
     portrait: { label: 'Portrait', note: 'The main character, your status together' },
@@ -46,9 +47,9 @@ export function layoutFor(width) {
 }
 
 export const DEFAULT_TILES = {
-    front: ['scene', 'needs', 'portrait', 'next', 'objective', 'chat', 'texts', 'media', 'shoots', 'tube', 'today', 'meters', 'bond', 'studio', 'accounts', 'actions'],
-    open: ['scene', 'needs', 'next', 'objective', 'today', 'texts', 'media', 'shoots', 'tube', 'actions', 'chat', 'portrait', 'meters', 'bond', 'studio', 'accounts'],
-    desk: ['scene', 'needs', 'next', 'objective', 'today', 'texts', 'media', 'shoots', 'tube', 'accounts', 'actions', 'chat', 'portrait', 'meters', 'bond', 'studio'],
+    front: ['scene', 'needs', 'portrait', 'next', 'objective', 'chat', 'texts', 'media', 'shoots', 'tube', 'marketing', 'today', 'meters', 'bond', 'studio', 'accounts', 'actions'],
+    open: ['scene', 'needs', 'next', 'objective', 'today', 'texts', 'media', 'shoots', 'tube', 'marketing', 'actions', 'chat', 'portrait', 'meters', 'bond', 'studio', 'accounts'],
+    desk: ['scene', 'needs', 'next', 'objective', 'today', 'texts', 'media', 'shoots', 'tube', 'marketing', 'accounts', 'actions', 'chat', 'portrait', 'meters', 'bond', 'studio'],
 };
 
 /**

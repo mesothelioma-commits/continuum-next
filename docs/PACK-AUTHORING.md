@@ -203,6 +203,8 @@ A campaign carries a switchable pack in `packs` and may switch it on with `packS
 
 ## Creator platforms
 
+A platform's `marketing` takes the same `sites` and `ads` as `marketing.config` (CAMPAIGN-AUTHORING, Marketing), including each site's `account` settings and live ads for cam sites. The pack's fees option also scales ad prices.
+
 A switchable pack with `"platforms": true` switches creator platforms on per chat. Platforms are defined with `platform.define` by the pack itself, by a world or by a campaign; a definition alone puts nothing in the story. The Packs tab shows one switch per defined platform (option keys `platform-<id>`); a platform's own `on` (default true) is its default. A platform with a registered channel or a posted video in the chat cannot be switched off there.
 
 ```json

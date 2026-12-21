@@ -125,3 +125,77 @@ test('the tracker must name sites, not describe them; the agent can post an olde
     ok(s, { op: 'promo.run', project: 'a', sites: ['Big Board'], by: 'agent' }, 'model');
     assert.equal(s.outlets.starlight.promos.at(-1).by, 'agent');
 });
+
+test('v0.77: an account on a site gains followers from its posts, and they see later posts', () => {
+    const s = world();
+    release(s, 'a');
+    no(s, { op: 'social.join', site: 'Nowhere Board', handle: '@x' });
+    no(s, { op: 'social.join', site: 'Big Board', handle: '@latenight', followers: 5000 });
+    ok(s, { op: 'social.join', site: 'bigboard', handle: '@latenight' }, 'model');
+    no(s, { op: 'social.join', site: 'Big Board' }, 'model');
+    assert.equal(s.socials['big board'].site, 'Big Board');
+    ok(s, { op: 'promo.run', sites: ['Big Board'] }, 'model');
+    const first = s.outlets.starlight.promos.at(-1);
+    assert.equal(first.total, 2000, 'no followers yet: strangers only');
+    assert.equal(first.acct, 'big board');
+    days(s, 3);
+    const f = s.socials['big board'].followers;
+    assert.ok(Math.abs(f - 2000 * 0.03) < 1, `about 3% of the views follow (${f})`);
+    release(s, 'b');
+    ok(s, { op: 'promo.run', project: 'b', sites: ['Big Board'] }, 'model');
+    const second = s.outlets.starlight.promos.at(-1);
+    assert.equal(second.fromAcct, Math.round(Math.floor(f) * 0.3), 'its followers see the next post');
+    assert.ok(second.total > 2000 / (1 + 0.5 * 1.5) - 1, 'and add to the strangers');
+    assert.match(marketingLines(s).join('\n'), /Big Board as @latenight, \d+ followers, last post today/);
+    assert.match(marketingLine(s), /Our accounts: Big Board @latenight: \d+ followers, 2 posts/);
+    no(s, { op: 'social.set', site: 'Big Board', followers: 9000 });
+    ok(s, { op: 'social.set', site: 'Big Board', handle: '@latenight2' }, 'model');
+    assert.equal(s.socials['big board'].handle, '@latenight2');
+});
+
+test('v0.77: an idle account fades after a week; spam costs followers; leaving ends it', () => {
+    const s = world();
+    ok(s, { op: 'marketing.config', outlet: 'Starlight', sites: [...MKT.sites.slice(0, 1), { ...MKT.sites[1], limitPerWeek: 1, account: { decay: 0.1 } }, { name: 'Anon Board', accounts: false }] });
+    no(s, { op: 'social.join', site: 'Anon Board' });
+    ok(s, { op: 'social.join', site: 'Couples Corner', handle: '@cc', followers: 1000 });
+    days(s, 7);
+    assert.equal(s.socials['couples corner'].followers, 1000, 'a week of quiet costs nothing');
+    days(s, 2);
+    assert.ok(Math.abs(s.socials['couples corner'].followers - 1000 * 0.9 ** 2) < 0.01, 'then 10% a day here');
+    release(s, 'a');
+    ok(s, { op: 'promo.run', sites: ['Couples Corner'] });
+    const before = s.socials['couples corner'].followers;
+    ok(s, { op: 'promo.run', sites: ['Couples Corner'] });
+    assert.ok(s.outlets.starlight.promos.at(-1).banned);
+    assert.ok(Math.abs(s.socials['couples corner'].followers - before * 0.85) < 0.01, 'breaking the weekly limit costs 15%');
+    ok(s, { op: 'social.leave', site: 'Couples Corner' }, 'model');
+    assert.equal(marketingLines(s).join('\n').includes('@cc'), false);
+    ok(s, { op: 'social.join', site: 'Couples Corner', handle: '@cc' }, 'model');
+    assert.equal(s.socials['couples corner'].followers, 0, 'a new account starts from nothing');
+});
+
+test('v0.77: the Marketing screen shows the channel, its sites with accounts, ads, the agent and traffic', async () => {
+    const { marketingModel } = await import('../src/state/marketing.js');
+    const s = world();
+    assert.equal(marketingModel(s).releases.length, 0);
+    release(s, 'a');
+    ok(s, { op: 'social.join', site: 'Big Board', handle: '@late' });
+    ok(s, { op: 'outlet.set', outlet: 'Starlight', autoPromote: ['Couples Corner'] });
+    ok(s, { op: 'ads.set', on: true, auto: ['boost'] });
+    ok(s, { op: 'promo.run', sites: ['Big Board'] });
+    days(s, 2);
+    const m = marketingModel(s);
+    assert.equal(m.name, 'Starlight');
+    assert.deepEqual(m.releases.map(r => r.title), ['a']);
+    const big = m.sites.find(x => x.name === 'Big Board');
+    assert.equal(big.account.handle, '@late');
+    assert.ok(big.account.followers > 0);
+    assert.equal(m.sites.find(x => x.name === 'Couples Corner').agent, true);
+    assert.deepEqual(m.ads.map(a => [a.id, a.auto, a.ready]), [['boost', true, true]]);
+    assert.equal(m.adAccount.name, 'Business');
+    assert.equal(m.traffic[0].site, 'Big Board');
+    // No registered channel and no accounts: no screen.
+    const empty = world();
+    ok(empty, { op: 'outlet.set', outlet: 'Starlight', registered: false });
+    assert.equal(marketingModel(empty), null);
+});

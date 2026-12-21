@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.77.0 (2026-12-21)
+- Accounts on promotion sites: `social.join` (when the story shows the sign-up), `social.set`, `social.leave`. Posts from a site where they have an account also reach its followers, and its followers grow from each post's views; a quiet week starts a slow fade, and breaking a site's posting limit costs followers. The story is told the exact follower counts; the tracker never records them.
+- Ads on every platform: a cam site's live ads bring viewers into a running show; on a tube site, views from ads earn ad money. A creator platform's ad prices follow the chat's fees setting.
+- Dashboard: a Marketing screen and tile: sites and accounts (make one there), Post now, ads (on/off, run now, every release), the posting agent and where traffic comes from. Every button also writes a line into your message.
+- Creator platforms pack 1.1.0: two ads per platform (Plushpass Discover spotlight and a boosted Chirp post; ClipCellar Featured in store and Top of search; Tubelust Promoted video and Homepage banner; Lamplight Live Front-page live slot and Featured performer), Tubelust links can be posted on promotion sites, and each promotion site has its own account growth (Lustboard fast and fickle, Real Couples slow and loyal, Chirp in between).
+
 ## 0.76.1 (2026-12-21)
 - Fixes you applied by hand (or with a button) on a reply that was later deleted or regenerated no longer vanish without a word: the Review tab lists them under "Your fixes on a removed reply" with Restore (puts them on the latest message) and Dismiss, and the tab's count includes them. Swipes still carry fixes over as before. Turns now remember their message number, and swipe versions are no longer pruned as stray turns.
 

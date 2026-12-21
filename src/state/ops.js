@@ -19,7 +19,7 @@ import { GALLERY_MODEL_OPS, GALLERY_OPS } from './gallery.js';
 import { ENCOUNTER_OPS } from './encounters.js';
 import { SHOOT_MODEL_OPS, SHOOT_OPS } from './shoot.js';
 import { FAN_MODEL_OPS, FAN_OPS } from './fans.js';
-import { MARKETING_MODEL_OPS, MARKETING_OPS } from './marketing.js';
+import { MARKETING_MODEL_OPS, MARKETING_OPS, socialPass } from './marketing.js';
 import { BUSINESS_MODEL_OPS, BUSINESS_OPS, simulateBusinesses } from './business.js';
 import { WORLD_MODEL_OPS, WORLD_OPS } from './cityops.js';
 import { RESIDENT_MODEL_OPS, RESIDENT_OPS } from './residents.js';
@@ -172,6 +172,7 @@ export function tick(s, from, to) {
     if (mins > 0) runDeliveries(s, to, OPS);
     if (mins > 0) growDrives(s, mins);
     if (mins > 0) simulateAudience(s, from, to, OPS);
+    if (mins > 0) socialPass(s, from, to);
     if (mins > 0) simulateBusinesses(s, from, to);
     if (mins > 0) settlePayroll(s, from, to);
     if (mins > 0) runCityLife(s, from, to);

@@ -77,6 +77,7 @@ export function startWave(s, p, o) {
 
 // Promotion posts and paid ads live in marketing.js (one wave per post).
 export { startPromo } from './marketing.js';
+import { growAccount } from './marketing.js';
 
 /** Move one wave forward from `from` to `to`: views, follows, subscriptions, purchases. */
 function flow(s, o, a, p, w, from, to, OPS) {
@@ -94,11 +95,12 @@ function flow(s, o, a, p, w, from, to, OPS) {
     const before = { v: Math.floor(w.views), f: Math.floor(w.followers), s: Math.floor(w.subs), b: Math.floor(w.buys) };
     const eng = engagement(s, o, to);
     w.views += dv + dsv; w.followers += dv * a.followRate * cv.follow * eng; w.subs += dv * subRate * eng; w.buys += buys;
+    if (w.acct) growAccount(s, w, dv);
     fanComments(s, o, p, w, dv + dsv, dv + dsv ? dsv / (dv + dsv) : 0, to);
     const nv = Math.floor(w.views) - before.v, nf = Math.floor(w.followers) - before.f, ns = Math.floor(w.subs) - before.s, nb = Math.floor(w.buys) - before.b;
     if (nv) { o.metrics.views = (o.metrics.views ?? 0) + nv; p.views = (p.views ?? 0) + nv; }
     // v0.76: a free tube site pays by views (ads), a dollar or more at a time.
-    if (nv && o.tube?.adCentsPer1000 && !w.promo) {
+    if (nv && o.tube?.adCentsPer1000 && (!w.promo || w.ad)) {
         w.adCarry = (w.adCarry ?? 0) + nv * o.tube.adCentsPer1000 / 1000;
         const c = Math.floor(w.adCarry);
         if (c >= 100) { OPS['sale.record'](s, { outlet: o.id, count: 1, priceCents: c, memo: `ad revenue: ${p.title}` }, { src: 'campaign' }); w.adCarry -= c; p.adCents = (p.adCents ?? 0) + c; w.grossCents = (w.grossCents ?? 0) + c; }

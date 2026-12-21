@@ -42,7 +42,9 @@ function enable(s, d, OPS) {
         }, { src: 'campaign' });
         if (d.audience) OPS['audience.config'](s, { outlet: d.id, ...d.audience, discovery: (d.audience.discovery ?? 30) * cfg.speed, ...(d.audience.promoViews != null ? { promoViews: d.audience.promoViews * cfg.speed } : {}) }, { src: 'campaign' });
         const post = ch.postPhrases ?? d.marketing?.phrases?.post;
-        if (d.marketing) OPS['marketing.config'](s, { outlet: d.id, ...d.marketing, ...(post ? { phrases: { post } } : {}) }, { src: 'campaign' });
+        // v0.77: the chat's fees setting scales ad prices too.
+        const ads = d.marketing?.ads && cfg.fees !== 1 ? d.marketing.ads.map(a => ({ ...a, costCents: Math.max(100, Math.round(a.costCents * cfg.fees / 100) * 100) })) : d.marketing?.ads;
+        if (d.marketing) OPS['marketing.config'](s, { outlet: d.id, ...d.marketing, ...(ads ? { ads } : {}), ...(post ? { phrases: { post } } : {}) }, { src: 'campaign' });
         if (d.fans) {
             const f = { ...d.fans, ...(ch.phrases ? { phrases: { ...(d.fans.phrases ?? {}), ...ch.phrases } } : {}) };
             for (const k of FAN_RATES) if (f[k] != null) f[k] *= cfg.fans;
@@ -55,6 +57,7 @@ function enable(s, d, OPS) {
         if (cfg.fees !== 1) o.feePct = Math.min(60, Math.round(o.feePct * cfg.fees * 10) / 10);
         if (o.audience && cfg.speed !== 1) { o.audience.discovery *= cfg.speed; o.audience.promoViews *= cfg.speed; }
         if (o.fans && cfg.fans !== 1) for (const k of FAN_RATES) if (o.fans[k] != null) o.fans[k] *= cfg.fans;
+        if (o.marketing?.ads && cfg.fees !== 1) for (const ad of o.marketing.ads) ad.costCents = Math.max(100, Math.round(ad.costCents * cfg.fees / 100) * 100);
     }
     const o = s.outlets[d.id];
     o.kind = d.kind;

@@ -10,6 +10,7 @@ import { TILES, bondModel, columns, dollars, latestModel, metersModel, moneyMode
 import { addAction } from './actionbar.js';
 import { appendLine } from '../actions.js';
 import { tubeModel } from '../state/tube.js';
+import { marketingModel } from '../state/marketing.js';
 import { liveModel } from '../state/live.js';
 import { fanCount, mountDesk, unmountDesk } from './fandesk.js';
 import { toggle as togglePanel } from './panel.js';
@@ -19,7 +20,7 @@ let view = 'home'; // home, chat (phone screens), money, fans, texts, media, sho
 let draft = null;  // the shoot being planned in the full planner (v0.62)
 let shootOpen = null; // a wrapped shoot opened: { id, tab: 'takes' | 'edit' | 'post' }
 const ef = { by: null, thumb: null, outlet: '', access: 'ppv', price: '', title: '' }; // edit and post choices
-const form = { pay: null, payAccount: '', payAmount: '', from: '', to: '', moveAmount: '', thread: null, textTo: '', textBody: '', waitWho: '', waitFrom: '', waitAbout: '', mOpen: null, mAct: null, mKind: 'photo', mTitle: '', mShows: '', mOn: '', mPurpose: 'private', mTo: '', mVia: 'text', mCaption: '', mDest: '', mFrom: '', mMove: '', mSite: '', mPublic: '', pVideo: '', pSub: '', tubeSite: '', tubeQ: '', tubeShown: '', tubePage: 0, liveSite: '', liveTitle: '', error: {}, busy: false };
+const form = { pay: null, payAccount: '', payAmount: '', from: '', to: '', moveAmount: '', thread: null, textTo: '', textBody: '', waitWho: '', waitFrom: '', waitAbout: '', mOpen: null, mAct: null, mKind: 'photo', mTitle: '', mShows: '', mOn: '', mPurpose: 'private', mTo: '', mVia: 'text', mCaption: '', mDest: '', mFrom: '', mMove: '', mSite: '', mPublic: '', pVideo: '', pSub: '', tubeSite: '', tubeQ: '', tubeShown: '', tubePage: 0, liveSite: '', liveTitle: '', mktSite: '', mktRelease: '', mktPick: {}, mktHandle: {}, error: {}, busy: false };
 let layout = 'front';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -379,6 +380,7 @@ function render() {
         ${s && mediaModel(s) ? `<button class="cn-dash-tab ${view === 'media' ? 'on' : ''}" data-d="media">${icon('camera', 18)}Media</button>` : ''}
         ${s && shootsModel(s) ? `<button class="cn-dash-tab ${view === 'shoots' ? 'on' : ''}" data-d="shoots">${icon('clap', 18)}Shoots</button>` : ''}
         ${s && (tubeModel(s) || liveModel(s)) ? `<button class="cn-dash-tab ${view === 'tube' ? 'on' : ''}" data-d="tube">${icon('camera', 18)}Video sites</button>` : ''}
+        ${s && marketingModel(s) ? `<button class="cn-dash-tab ${view === 'marketing' ? 'on' : ''}" data-d="marketing">${icon('swap', 18)}Marketing</button>` : ''}
         ${s && studioModel(s) ? `<button class="cn-dash-tab ${view === 'fans' ? 'on' : ''}" data-d="fans">${icon('fans', 18)}Fans${badge()}</button>` : ''}
         <button class="cn-dash-tab" data-d="panel">${icon('panel', 18)}Tracker</button></nav>` : '';
     const head = `<header class="cn-dash-head">
@@ -395,6 +397,9 @@ function render() {
         body = wide && hasChat() ? `<div class="cn-dash-grid cn-fans-grid">${col}${CHAT_ANCHOR}</div>` : col;
     } else if (view === 'media') {
         const col = `<div class="cn-dash-col cn-texts" data-col="media">${mediaView(s)}</div>`;
+        body = wide && hasChat() ? `<div class="cn-dash-grid cn-fans-grid">${col}${CHAT_ANCHOR}</div>` : col;
+    } else if (view === 'marketing') {
+        const col = `<div class="cn-dash-col cn-texts" data-col="marketing">${marketingView(s)}</div>`;
         body = wide && hasChat() ? `<div class="cn-dash-grid cn-fans-grid">${col}${CHAT_ANCHOR}</div>` : col;
     } else if (view === 'tube') {
         const col = `<div class="cn-dash-col cn-texts" data-col="tube">${tubeView(s)}</div>`;
@@ -536,7 +541,7 @@ function models(s) {
     const c = cfg();
     return {
         scene: sceneModel(s, c), next: nextModel(s), objective: objectiveModel(s, c), portrait: portraitModel(s, c),
-        money: moneyModel(s), needs: needsModel(s), texts: textsModel(s), media: mediaModel(s), shoots: shootsModel(s), tube: tubeModel(s), live: liveModel(s), today: todayModel(s), meters: metersModel(s, c), bond: bondModel(s, c),
+        money: moneyModel(s), needs: needsModel(s), texts: textsModel(s), media: mediaModel(s), shoots: shootsModel(s), tube: tubeModel(s), live: liveModel(s), marketing: marketingModel(s), today: todayModel(s), meters: metersModel(s, c), bond: bondModel(s, c),
         latest: latestModel(store.ctx().chat), recent: layout === 'front' ? [] : recentModel(store.ctx().chat), studio: studioModel(s, c), actions: store.chatActions(),
     };
 }
@@ -589,6 +594,15 @@ function tile(id, m) {
                 : [x ? `${esc(x.sites.map(t => t.name).join(', '))}: free videos to browse and watch` : '', l ? `${esc(l.sites.map(t => t.name).join(', '))}: live shows` : ''].filter(Boolean).join('. ');
             return `<section class="cn-tile"><div class="cn-kicker">Video sites</div><div class="cn-dmuted">${what}</div>
                 <button class="cn-gold" data-d="tube" style="align-self:flex-start">${icon('camera', 18)}Open video sites</button></section>`;
+        }
+        case 'marketing': {
+            const x = m.marketing;
+            if (!x) return '';
+            const accts = x.accounts.map(a => `${esc(a.site)} ${a.followers} follower${a.followers === 1 ? '' : 's'}`).join(' · ');
+            const top = x.traffic?.[0];
+            const what = [accts || 'No accounts on promotion sites yet', top ? `most traffic from ${esc(top.site)} (${top.views} views)` : '', x.spendCents ? `${money(x.spendCents)} spent on ads` : ''].filter(Boolean).join('. ');
+            return `<section class="cn-tile"><div class="cn-kicker">Marketing${x.name ? ` · ${esc(x.name)}` : ''}</div><div class="cn-dmuted">${what}</div>
+                <button class="cn-gold" data-d="marketing" style="align-self:flex-start">${icon('swap', 18)}Open marketing</button></section>`;
         }
         case 'shoots': {
             const x = m.shoots;
@@ -761,6 +775,7 @@ async function moneyAction(kind) {
 function onInput(e) {
     // Framing: move the preview as the slider moves; it is saved when let go (onChange).
     if (e.target.dataset?.portraitY) { const t = e.target.closest('.cn-prow')?.querySelector('.cn-pthumb'); if (t) t.style.backgroundPosition = `center ${e.target.value}%`; return; }
+    if (e.target.dataset?.mktHandle) form.mktHandle[e.target.dataset.mktHandle] = e.target.value;
     const k = e.target.dataset?.f;
     if (k) form[k] = e.target.value;
     if (draft && shootInput(e.target)) updateTotal();
@@ -806,6 +821,8 @@ function onClick(e) {
     if (d === 'shoots' || d.startsWith('sd-')) return shootClick(d, b);
     if (d === 'texts') { view = 'texts'; form.thread = null; form.error = {}; return render(); }
     if (d === 'tube') { view = 'tube'; form.error = {}; return render(); }
+    if (d === 'marketing') { view = 'marketing'; form.error = {}; return render(); }
+    if (d.startsWith('mkt-')) return mktAction(d.slice(4), b);
     if (d.startsWith('tube-')) return tubeAction(d.slice(5), b);
     if (d === 'thread') return openThread(b.dataset.id);
     if (d === 'media') { view = 'media'; form.mOpen = null; form.mAct = null; form.error = {}; return render(); }
@@ -833,6 +850,7 @@ function onChange(e) {
     // and redrawing when a box loses focus would swap out the button being clicked.
     if (draft && shootInput(e.target)) { if (e.target.tagName === 'SELECT') render(); else updateTotal(); return; }
     if (e.target.dataset?.ef) { ef[e.target.dataset.ef] = e.target.value; form.error = {}; if (e.target.tagName === 'SELECT') render(); return; }
+    if (e.target.dataset?.mktPick) { form.mktPick[e.target.dataset.mktPick] = e.target.checked; return; }
     if (e.target.dataset?.f) { form[e.target.dataset.f] = e.target.value; if (e.target.tagName === 'SELECT') { form.error = {}; render(); } return; }
     const id = e.target.dataset?.tile;
     if (id) save(toggleTile(saved(), layout, id, e.target.checked));
@@ -875,6 +893,108 @@ function liveView(s) {
         <div class="cn-dmuted">${site.followers} followers${site.last ? ` · last show ${site.last.minutes} min, ${money(site.last.tipsCents)} in tips` : ''}. Viewers and tips come by themselves while you are live.</div>
         <label class="cn-flabel">Show title <input class="cn-input" data-f="liveTitle" value="${esc(form.liveTitle)}" placeholder="Optional" autocomplete="off"></label>${err}
         <button class="cn-gold" data-d="tube-golive" data-id="${esc(site.id)}" style="align-self:flex-start">${icon('camera', 18)}Go live</button></section>`;
+}
+
+// ---------- marketing (v0.77) ----------
+function marketingView(s) {
+    const x = marketingModel(s, form.mktSite || null);
+    if (!x) return '<section class="cn-tile"><div class="cn-dmuted">Nothing to market yet: register a channel first.</div></section>';
+    const err = form.error.mkt ? `<div class="cn-err" role="alert">${esc(form.error.mkt)}</div>` : '';
+    const pick = x.channels.length > 1 ? `<label class="cn-flabel">Channel <select class="cn-input" data-f="mktSite">${x.channels.map(c => `<option value="${esc(c.id)}" ${c.id === x.outlet ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>` : '';
+    if (!x.outlet) return `<section class="cn-tile"><div class="cn-kicker">Accounts</div>${x.accounts.map(a => `<div>${esc(a.site)} ${esc(a.handle)}: <b>${a.followers}</b> followers</div>`).join('')}</section>`;
+    // Sites and their accounts.
+    const siteRows = x.sites.map(t => {
+        const a = t.account;
+        const right = a ? `<b>${a.followers}</b> follower${a.followers === 1 ? '' : 's'}`
+            : t.accounts ? `<span class="cn-mrow"><input class="cn-input" data-mkt-handle="${esc(t.name)}" value="${esc(form.mktHandle[t.name] ?? '')}" placeholder="@handle" aria-label="Handle on ${esc(t.name)}" autocomplete="off" style="max-width:140px">
+                <button class="cn-ghost" data-d="mkt-join" data-id="${esc(t.name)}">Make an account</button></span>` : '<span class="cn-dmuted">anonymous posts only</span>';
+        const sub = [a ? `${esc(a.handle || 'no handle')} · ${a.posts} post${a.posts === 1 ? '' : 's'}${a.lastPost ? ` · last post ${a.lastPost.views} views (${a.lastPost.fromAcct} from followers)` : ''}` : esc(t.note || ''),
+            t.limitPerWeek ? `at most ${t.limitPerWeek} a week` : '', t.banned ? `banned until ${t.banned}` : ''].filter(Boolean).join(' · ');
+        return `<li class="cn-thread"><span class="cn-thread-top"><b>${esc(t.name)}</b><span>${right}</span></span><span class="cn-thread-last">${sub}</span></li>`;
+    }).join('');
+    const sites = x.sites.length ? `<section class="cn-tile"><div class="cn-kicker">Promotion sites and your accounts</div><ul class="cn-needlist">${siteRows}</ul></section>` : '';
+    // Post a release now.
+    const rel = x.releases.find(r => r.id === form.mktRelease) ?? x.releases[0];
+    const post = x.canPost && x.sites.length ? `<section class="cn-tile"><div class="cn-kicker">Post now</div>
+        ${x.releases.length ? `<label class="cn-flabel">Video <select class="cn-input" data-f="mktRelease">${x.releases.map(r => `<option value="${esc(r.id)}" ${r.id === rel.id ? 'selected' : ''}>${esc(r.title)}</option>`).join('')}</select></label>
+        <div class="cn-mrow" role="group" aria-label="Sites to post on">${x.sites.map(t => `<label class="cn-flabel" style="flex-direction:row;gap:6px;align-items:center"><input type="checkbox" data-mkt-pick="${esc(t.name)}" ${form.mktPick[t.name] ? 'checked' : ''}${t.banned ? ' disabled' : ''}>${esc(t.name)}</label>`).join('')}</div>
+        <button class="cn-gold" data-d="mkt-post" style="align-self:flex-start">Post it</button>` : '<div class="cn-dmuted">Nothing posted on this channel yet.</div>'}</section>` : '';
+    // Paid ads.
+    const adRows = x.ads.map(a => `<li class="cn-thread"><span class="cn-thread-top"><b>${esc(a.name)}</b><span>${money(a.costCents)}</span></span>
+        <span class="cn-thread-last">${esc(a.note || '')}${a.live ? ' (during a live show)' : ''}</span>
+        ${x.adsOn ? `<span class="cn-mrow"><button class="cn-ghost" data-d="mkt-ad" data-id="${esc(a.id)}" ${a.ready ? '' : 'disabled'}>Run now</button>
+        ${a.live ? '' : `<button class="cn-ghost" data-d="mkt-auto" data-id="${esc(a.id)}" aria-pressed="${a.auto}">${a.auto ? '✓ On every release' : 'Run on every release'}</button>`}</span>` : ''}</li>`).join('');
+    const ads = x.ads.length ? `<section class="cn-tile"><div class="cn-kicker">Paid ads · ${x.adsOn ? 'on' : 'off'}</div>
+        <div class="cn-dmuted">${x.adAccount ? `Paid from ${esc(x.adAccount.name)} (${money(x.adAccount.cents)}).` : 'No account to pay from.'}${x.spendCents ? ` Spent ${money(x.spendCents)}, earned back ${money(x.adNetCents)}.` : ''}</div>
+        <ul class="cn-needlist">${adRows}</ul>
+        <button class="cn-ghost" data-d="mkt-ads" style="align-self:flex-start">${x.adsOn ? 'Switch ads off' : 'Switch ads on'}</button></section>` : '';
+    // Posting agent.
+    const agent = x.canPost && x.sites.length ? `<section class="cn-tile"><div class="cn-kicker">Posting agent</div>
+        <div class="cn-dmuted">Posts every new release on the sites you tick, within each site's rules.</div>
+        <div class="cn-mrow">${x.sites.map(t => `<button class="cn-ghost" data-d="mkt-agent" data-id="${esc(t.name)}" aria-pressed="${t.agent}">${t.agent ? '✓ ' : ''}${esc(t.name)}</button>`).join('')}</div></section>` : '';
+    // Traffic.
+    const rows = x.traffic.map(t => `<li class="cn-thread"><span class="cn-thread-top"><b>${esc(t.site)}</b><span>${money(t.netCents)}</span></span>
+        <span class="cn-thread-last">${t.posts ? `${t.posts} post${t.posts === 1 ? '' : 's'}` : ''}${t.posts && t.ads ? ', ' : ''}${t.ads ? `${t.ads} ad${t.ads === 1 ? '' : 's'}` : ''} · ${t.views} views · ${t.followers} followers · ${t.subs} subs · ${t.buys} bought${t.running ? ' · still running' : ''}</span></li>`).join('');
+    const traffic = `<section class="cn-tile"><div class="cn-kicker">Where traffic comes from</div>${rows ? `<ul class="cn-needlist">${rows}</ul>` : '<div class="cn-dmuted">No posts or ads yet.</div>'}
+        <button class="cn-ghost" data-d="mkt-tell" style="align-self:flex-start">Put this in my message</button></section>`;
+    return `<section class="cn-tile"><div class="cn-kicker">Marketing · ${esc(x.name)}${x.handle ? ` (${esc(x.handle)})` : ''}</div>${pick}${err}</section>${sites}${post}${ads}${agent}${traffic}`;
+}
+
+async function mktAction(kind, b) {
+    const s = store.current()?.state;
+    if (!s || form.busy) return;
+    const x = marketingModel(s, form.mktSite || null);
+    if (!x?.outlet) return;
+    form.error = {};
+    const id = b.dataset.id;
+    let ops = [], line = '';
+    if (kind === 'tell') {
+        const t = x.traffic.map(r => `${r.site}: ${r.views} views, ${r.followers} followers, ${r.subs} subs, ${r.buys} bought`).join('; ');
+        const a = x.accounts.map(r => `${r.site} ${r.handle}: ${r.followers} followers`).join('; ');
+        line = `*I check where our ${x.name} traffic comes from. ${t || 'No posts or ads yet'}.${a ? ` Our accounts: ${a}.` : ''}*`;
+    } else if (kind === 'join') {
+        const handle = (form.mktHandle[id] ?? '').trim();
+        ops = [{ op: 'social.join', site: id, handle }];
+        line = `*I make us an account on ${id}${handle ? `: ${handle}` : ''}.*`;
+    } else if (kind === 'post') {
+        const rel = x.releases.find(r => r.id === form.mktRelease) ?? x.releases[0];
+        const sites = x.sites.filter(t => form.mktPick[t.name] && !t.banned).map(t => t.name);
+        if (!rel || !sites.length) { form.error.mkt = 'Pick a video and at least one site.'; return render(); }
+        ops = [{ op: 'promo.run', outlet: x.outlet, project: rel.id, sites }];
+        line = `*I post “${rel.title}” on ${sites.join(' and ')}.*`;
+    } else if (kind === 'ads') {
+        ops = [{ op: 'ads.set', outlet: x.outlet, on: !x.adsOn }];
+        line = x.adsOn ? `*I switch off our paid ads on ${x.name}.*` : `*I switch on paid ads for ${x.name}.*`;
+    } else if (kind === 'ad') {
+        const a = x.ads.find(y => y.id === id);
+        ops = [{ op: 'ad.run', outlet: x.outlet, ad: id }];
+        line = `*I pay ${money(a?.costCents ?? 0)} for a ${a?.name ?? 'paid ad'} on ${x.name}.*`;
+    } else if (kind === 'auto') {
+        const auto = x.ads.filter(a => a.auto).map(a => a.id);
+        const on = !auto.includes(id);
+        ops = [{ op: 'ads.set', outlet: x.outlet, auto: on ? [...auto, id] : auto.filter(a => a !== id) }];
+        line = `*I set ${x.ads.find(a => a.id === id)?.name ?? 'the ad'} to ${on ? 'run on every new release' : 'stop running on new releases'}.*`;
+    } else if (kind === 'agent') {
+        const now = x.sites.filter(t => t.agent).map(t => t.name);
+        const on = !now.includes(id);
+        ops = [{ op: 'outlet.set', outlet: x.outlet, autoPromote: on ? [...now, id] : now.filter(t => t !== id) }];
+        line = on ? `*I set the posting agent to post our new releases on ${id} too.*` : `*I take ${id} off the posting agent's list.*`;
+    } else return;
+    form.busy = true;
+    render();
+    try {
+        const { rejected } = ops.length ? await store.commitOps(ops, 'user') : { rejected: [] };
+        if (rejected.length) form.error.mkt = rejected.map(r => r.reason).join(' ');
+        else {
+            if (kind === 'join') delete form.mktHandle[id];
+            if (kind === 'post') form.mktPick = {};
+            const ta = document.getElementById('send_textarea');
+            if (ta) { ta.value = appendLine(ta.value, line); ta.dispatchEvent(new Event('input', { bubbles: true })); }
+        }
+    } catch (e) { form.error.mkt = e.message; }
+    form.busy = false;
+    window.dispatchEvent(new Event('cn:changed'));
+    render();
 }
 
 async function tubeAction(kind, b) {
