@@ -162,8 +162,6 @@ export function sections(s, opts = {}) {
     const loc = s.scene.location;
     add(0, 'Now', [
         `Time: ${formatLong(now)} (${partOfDay(now)})${s.clock.weather ? ` · Weather: ${s.clock.weather}` : ''}`,
-        // v0.77.1: a reply once said "only about half seven" with the clock at 5:56 PM.
-        `When anyone says, thinks or checks what time it is, it is ${formatClock(now)}: never another time.`,
         // v0.49.1: the next thing on the clock, at the top. A model once said "forty minutes" with
         // fourteen left, counting down from a number in the opening message instead of the clock.
         (() => {
@@ -174,6 +172,8 @@ export function sections(s, opts = {}) {
             const span = left < 60 ? `${left} minute${left === 1 ? '' : 's'}` : relative(next.at, now).replace(/^in /, '');
             return `Next on the clock: ${next.title} at ${formatClock(next.at)}, ${span} from now. If anyone says how long is left, it is ${span}; times said in earlier messages are out of date.`;
         })(),
+        // v0.77.1: a reply once said "only about half seven" with the clock at 5:56 PM.
+        `When anyone says, thinks or checks what time it is, it is ${formatClock(now)}: never another time.`,
         loc ? `Location: ${placePath(s, loc).join(', ')}` : '',
         // v0.47.1: say whose home the room is in (a model once had a roommate suggest "your place" in their shared apartment).
         loc && s.places[loc]?.kind === 'room' && s.places[s.places[loc].parent]?.detail ? `${s.places[s.places[loc].parent].name}: ${s.places[s.places[loc].parent].detail}` : '',
