@@ -339,3 +339,21 @@ test('refresh gives drives the campaign\u2019s current wording, keeping the chat
     assert.equal(d.act, 'plan the next video');
     assert.equal(d.level, 75);
 });
+
+test('refresh brings starting tolerance and how someone is on a substance into an older chat, once (store, 0.75.2)', async () => {
+    const md = {};
+    globalThis.SillyTavern = { getContext: () => ({ chatMetadata: md, chat: [], extensionSettings: {}, saveSettingsDebounced() {}, saveMetadata: async () => {}, getCurrentChatId: () => 'sub' }) };
+    const store = await import('../src/store.js');
+    const { buildBase: bb } = await import('../src/campaign.js');
+    const camp = extra => ({ format: 'continuum-next/campaign@1', id: 'sub-test', title: 'Sub test', version: '1.0.0', start: { time: '2026-10-05T09:00', ops: [
+        { op: 'char.add', name: 'Robin Hale' }, ...extra] } });
+    store.enable({ base: bb(camp([])), campaign: camp([]) });
+    const extra = [{ op: 'substance.set', who: 'Robin', substance: 'herb', tolerance: 1, lastUse: 'now' }, { op: 'substance.profile', who: 'Robin', substance: 'herb', text: 'goes quiet' }];
+    await store.refreshCampaign({ ...camp(extra), version: '1.0.1' });
+    let s = store.current().state;
+    assert.equal(s.intake['robin-hale'].herb.tol, 1);
+    assert.equal(s.substanceProfiles['robin-hale'].herb, 'goes quiet');
+    await store.refreshCampaign({ ...camp([{ op: 'substance.set', who: 'Robin', substance: 'herb', tolerance: 0.2 }]), version: '1.0.2' });
+    s = store.current().state;
+    assert.equal(s.intake['robin-hale'].herb.tol, 1, 'the chat keeps its own once it has them');
+});

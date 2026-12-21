@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.75.2 (2026-12-20)
+- Updating a chat's campaign brings in where each person starts with substances and how each is on them (tolerance, last use, profiles), when the chat has none of its own yet. A chat that already has them keeps its own.
+
 ## 0.75.1 (2026-12-20)
 - A campaign can set someone's tolerance, last use (`lastUse`: "now" or a time) and how they are on a substance before a switchable pack defines it: a campaign's start runs before the chat's packs. They wait, unused, until the substance is defined. A level still needs the substance.
 

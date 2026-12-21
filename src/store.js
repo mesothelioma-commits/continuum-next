@@ -306,6 +306,11 @@ export async function refreshCampaign(c) {
     base.ruleDefs = clone(c.rules || []).map(r => (enabled.get(r.id) === false ? { ...r, enabled: false } : r));
     base.ruleState ??= {};
     base.capacityWhen = c.capacity ? clone(c.capacity) : null;
+    // v0.75.2: where each one starts with substances and how each is on them (tolerance, profiles),
+    // for a chat that started before its campaign had them: added once, never over the chat's own.
+    if (!base.intake && !base.substanceProfiles) {
+        for (const op of withPacks(c).start?.ops ?? []) if (op.op === 'substance.set' || op.op === 'substance.profile') applyOp(base, op, { src: 'campaign' });
+    }
     base.deals ??= {};
     base.limits ??= {};
     // Bring in the campaign's starting limits if this chat has none yet (older chats).
