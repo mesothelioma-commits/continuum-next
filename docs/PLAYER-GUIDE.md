@@ -91,6 +91,25 @@ Arousal builds from the act or contact the engine has recorded, so the act has t
 
 Views, sales, followers and fan messages come only from the simulation. A number a reply invents is not recorded; the fan platform's dashboard page shows the real ones.
 
+## Marketing your videos
+
+When a campaign's fan platform defines promotion sites, marketing is always on once the channel is registered: there is no separate pack to switch on. A posted video gets the platform's own trickle of viewers; promotion on other sites brings the rest.
+
+**The surest way: the dashboard's Marketing page** (under More on the front screen)
+
+1. **Make an account** on a site. Its followers grow from what you post there; posting anonymously still works.
+2. **Post it** sends the newest video to the sites you tick, right away. **Put this in my message** writes the line for you to send instead.
+3. **Posting agent**: tick sites, and every new video is promoted there automatically when it posts. **Run now** pushes an older video once.
+4. **Paid ads** cost real money from the account the platform pays into. Switch them on, then run one, or mark it automatic.
+
+**In chat**
+
+- **Promote:** say the posts go up, naming the sites. `*We post the teaser on the two forums with the link.*` (using the sites' names). "We should promote it" or researching sites records nothing.
+- **Make an account:** `*Robin finishes signing us up on the site as @yourhandle.*`
+- **Set up the agent:** `*I set up the posting agent for these three sites and switch it on.*` (naming them). After that, do not post new videos by hand as well.
+- **Pace it.** Each site tires of the same audience; posting every video everywhere has diminishing returns, and some sites limit posts per week.
+- **Check:** Marketing page, "Where traffic comes from", and the platform page's views per video.
+
 ## When something did not register
 
 Most misses are fixed in under a minute: try these in order.
