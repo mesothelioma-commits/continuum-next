@@ -213,3 +213,9 @@ test('v0.86.7: the tracker re-recording a post already made (same video, same si
     ok(s, { op: 'promo.run', sites: ['Big Board'] }, 'model');
     assert.equal(s.outlets.starlight.promos.length, 3, 'a real repost later still counts');
 });
+
+test('v0.86.8: the prompt says the sites have no content rules beyond the ones given', () => {
+    const s = world();
+    const line = marketingLines(s).find(l => l.includes('Promotion sites'));
+    assert.match(line, /These are all their rules/);
+});

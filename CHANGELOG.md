@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.86.8 (2026-12-22)
+- Marketing: promotion sites have only the rules the campaign gives them (such as posting limits). The prompt says so, and the tracker no longer records rules a character "reads" on a site (a required consent statement, no editing), which had become facts the story then kept to.
+
 ## 0.86.7 (2026-12-22)
 - Marketing: when the tracker records again a promotion post already made (with a dashboard button or by hand on the message before), the same video on the same site within 2 hours, it is not counted as a second post. A second post had cost views to site fatigue and used up a weekly posting slot, risking a ban. It also fixes ones already in a chat. The same account recorded again (any capitals, with or without @) is nothing new instead of waiting in Review.
 

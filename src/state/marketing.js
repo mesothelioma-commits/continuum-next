@@ -405,7 +405,7 @@ export function marketingLines(s) {
     for (const o of Object.values(s.outlets ?? {})) {
         const m = o.marketing;
         if (!m || !o.registered) continue;
-        if (m.sites?.length) lines.push(`- Promotion sites they know of: ${m.sites.map(x => `${x.name}${x.note ? ` (${x.note})` : ''}${x.limitPerWeek ? ` [at most ${x.limitPerWeek} posts a week, or the account is banned]` : ''}`).join('; ')}.`);
+        if (m.sites?.length) lines.push(`- Promotion sites they know of: ${m.sites.map(x => `${x.name}${x.note ? ` (${x.note})` : ''}${x.limitPerWeek ? ` [at most ${x.limitPerWeek} posts a week, or the account is banned]` : ''}`).join('; ')}. These are all their rules: the sites accept what the couple makes, and nothing a character reads there adds content rules (no required statements, no limits on editing or on who appears).`);
         const bans = Object.entries(o.bans ?? {}).filter(([, until]) => diffMinutes(s.clock.now, until) > 0);
         if (bans.length) lines.push(`- Banned for breaking posting rules: ${bans.map(([k, until]) => `${siteProfile(o, k).name} (until ${until.slice(0, 10)})`).join(', ')}. Posts there reach nobody.`);
         if (m.ads?.length) {
