@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildBase, CAMPAIGN_FORMAT, checkCampaign } from '../src/campaign.js';
 import { applyOp } from '../src/state/ops.js';
-import { extraPages, readyToPost, postModel, postOps, bondModel, metersModel, moneyModel, moveOps, needsModel, payOps, sendTextOps, textsModel, todayModel, toCents, columns, latestModel, recentModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, portraitPeople, sceneArt, studioModel, sceneModel, spanText, tileOrder, toggleTile } from '../src/dashboard.js';
+import { extraPages, channelModel, readyToPost, postModel, postOps, bondModel, metersModel, moneyModel, moveOps, needsModel, payOps, sendTextOps, textsModel, todayModel, toCents, columns, latestModel, recentModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, portraitPeople, sceneArt, studioModel, sceneModel, spanText, tileOrder, toggleTile } from '../src/dashboard.js';
 
 function base(time = '2026-10-05T09:46') {
     return buildBase({
@@ -276,7 +276,7 @@ test('v0.86.2: the pages past the front screen\'s five buttons, for its More pag
     assert.ok(pages.length >= 1, 'a chat with a player has more pages');
     assert.equal(pages[0].d, 'texts');
     for (const p of pages) {
-        assert.ok(['texts', 'media', 'shoots', 'tube', 'marketing'].includes(p.d), p.d);
+        assert.ok(['texts', 'media', 'shoots', 'tube', 'marketing', 'channel'].includes(p.d), p.d);
         assert.ok(p.icon && p.label);
     }
     assert.ok(!pages.some(p => ['home', 'chat', 'money', 'fans'].includes(p.d)), 'the bar already has these');
@@ -301,4 +301,27 @@ test('v0.86.3: a video finished in the story, with no filmed shoot, can be poste
     assert.equal(s.projects[pid].release.outlet, 'starlight');
     assert.deepEqual(readyToPost(s), []);
     assert.equal(postModel(s, pid), null, 'posted once');
+});
+
+test('v0.86.5: the fan platform dashboard: numbers, money, and each posted video with what fans see', () => {
+    const s = base();
+    const ok = (op, src = 'campaign') => { const r = applyOp(s, op, { src }); assert.ok(r.ok, `${op.op}: ${r.reason}`); };
+    assert.equal(channelModel(s), null);
+    ok({ op: 'account.add', id: 'biz', name: 'Business', cents: 0 });
+    ok({ op: 'outlet.add', id: 'starlight', name: 'Starlight', registered: true, handle: '@robinandsam', priceCents: 1299, feePct: 20, holdHours: 48, minPayoutCents: 2500, payoutAccount: 'biz' });
+    ok({ op: 'fans.config', outlet: 'Starlight', dmPerSubDay: 0.5 });
+    assert.ok(extraPages(s).some(p => p.d === 'channel' && p.label === 'Starlight'));
+    ok({ op: 'project.add', id: 'clip', title: 'Clip' });
+    ok({ op: 'project.add', id: 'later', title: 'Later' });
+    ok({ op: 'project.set', project: 'later', stage: 'ready' });
+    ok({ op: 'project.release', project: 'clip', outlet: 'Starlight', title: 'Rainy night', priceCents: 1299 }, 'user');
+    ok({ op: 'sale.record', project: 'clip', count: 2 });
+    const x = channelModel(s, { clip: { text: 'They kiss on the couch, then…' } });
+    assert.deepEqual([x.name, x.handle, x.live, x.feePct, x.holdHours, x.minPayout, x.payoutTo], ['Starlight', '@robinandsam', true, 20, 48, 2500, 'Business']);
+    assert.equal(x.videos.length, 1);
+    const v = x.videos[0];
+    assert.deepEqual([v.title, v.access, v.price, v.sales, v.gross, v.quality, v.about, v.aboutFrom], ['Rainy night', 'ppv', 1299, 2, 2598, null, 'They kiss on the couch, then…', 'footage']);
+    assert.equal(x.holding, 2078, 'two sales less the 20% fee, still on hold');
+    assert.equal(x.unposted, 1);
+    assert.equal(channelModel(s).videos[0].aboutFrom, 'pending', 'not written yet');
 });

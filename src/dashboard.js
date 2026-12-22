@@ -13,7 +13,7 @@ import { outletMoney, unchosenPrices } from './state/production.js';
 import { copyLabel, holderKind, itemLabel, storageItems } from './state/gallery.js';
 import { BEAT_MINUTES, activeShoot, conceptsFor, defaultRoles, fillNames, fillText, rollingFor, shootLength, shootScore } from './state/shoot.js';
 import { skillLevel } from './state/gear.js';
-import { SHOTS } from './state/media.js';
+import { SHOTS, waveText } from './state/media.js';
 import { tubeModel } from './state/tube.js';
 import { marketingModel } from './state/marketing.js';
 import { liveModel } from './state/live.js';
@@ -847,6 +847,7 @@ export function extraPages(s) {
         shootsModel(s) && { d: 'shoots', icon: 'clap', label: 'Shoots' },
         (tubeModel(s) || liveModel(s)) && { d: 'tube', icon: 'camera', label: 'Video sites' },
         marketingModel(s) && { d: 'marketing', icon: 'swap', label: 'Marketing' },
+        channelModel(s) && { d: 'channel', icon: 'fans', label: channelModel(s).name },
     ].filter(Boolean);
 }
 
@@ -859,4 +860,41 @@ export function readyToPost(s) {
     return Object.values(s.projects ?? {})
         .filter(p => p.kind === 'video' && !p.release && ['recorded', 'editing', 'ready'].includes(p.stage) && !wrapped.has(p.id))
         .map(p => ({ id: p.id, title: p.title, stage: p.stage }));
+}
+
+/**
+ * v0.86.5: the creator dashboard of the fan platform: the channel's
+ * numbers, money, prices and each posted video with its numbers and what fans see on it.
+ * `about`: the descriptions written for posted videos, by project id (chat metadata fanText.releases).
+ */
+export function channelModel(s, about = {}) {
+    const o = Object.values(s.outlets ?? {}).find(x => x.fans);
+    if (!o) return null;
+    const m = o.metrics ?? {};
+    const cash = Array.isArray(o.receipts) ? outletMoney(o, s.clock.now) : { gross: 0, holding: 0, cleared: 0, paid: 0 };
+    const videos = Object.values(s.projects ?? {}).filter(p => p.release?.outlet === o.id)
+        .sort((a, b) => b.release.at.localeCompare(a.release.at))
+        .map(p => {
+            const access = p.release.access ?? 'ppv';
+            const text = about?.[p.id]?.text ?? '';
+            return {
+                id: p.id, title: p.release.title ?? p.title, at: p.release.at, access,
+                price: access === 'ppv' ? p.release.priceCents ?? 0 : null,
+                views: p.views ?? 0, sales: p.sales ?? 0, gross: p.grossCents ?? 0, newSubs: p.newSubs ?? 0,
+                quality: p.quality ?? null, status: waveText(s, p),
+                comments: (o.comments ?? []).filter(c => c.project === p.id).length,
+                // What fans react to: written from the messages recorded on camera; the plan only if nothing was.
+                about: text || '', aboutFrom: text ? 'footage' : 'pending',
+            };
+        });
+    const unposted = Object.values(s.projects ?? {}).filter(p => p.kind === 'video' && !p.release && ['recorded', 'editing', 'ready'].includes(p.stage)).length;
+    return {
+        id: o.id, name: o.name, handle: o.handle ?? '', live: !!o.registered,
+        followers: m.followers ?? 0, subscribers: m.subscribers ?? 0, views: m.views ?? 0,
+        earned: (cash.cleared ?? 0) + (cash.holding ?? 0) + (cash.paid ?? 0), holding: cash.holding ?? 0, ready: cash.cleared ?? 0, paid: cash.paid ?? 0,
+        feePct: o.feePct ?? 0, holdHours: o.holdHours ?? 0, minPayout: o.minPayoutCents ?? 0,
+        payoutTo: s.accounts?.[o.payoutAccount]?.name ?? '',
+        prices: { video: o.priceCents ?? 0, sub: o.audience ? o.audience.subPriceCents ?? 0 : null, open: unchosenPrices(o) },
+        videos, unposted,
+    };
 }

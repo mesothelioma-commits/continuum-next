@@ -6,7 +6,7 @@
 import * as store from '../store.js';
 import { formatClock, toMs } from '../clock.js';
 import { library } from '../library.js';
-import { TILES, extraPages, readyToPost, bondModel, columns, dollars, latestModel, metersModel, moneyModel, moveOps, needsModel, payOps, sendTextOps, textsModel, mediaModel, portraitPeople, priceOps, undecidedPriceOps, recordMediaOps, sendMediaOps, copyMediaOps, uploadMediaOps, deleteMediaOps, shootsModel, shootDraft, draftLength, conceptChoices, applyConcept, shootPlanOps, pitchLine, editModel, editOps, postModel, postOps, recentModel, toCents, todayModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, sceneModel, studioModel, tileOrder, toggleTile } from '../dashboard.js';
+import { TILES, extraPages, readyToPost, channelModel, bondModel, columns, dollars, latestModel, metersModel, moneyModel, moveOps, needsModel, payOps, sendTextOps, textsModel, mediaModel, portraitPeople, priceOps, undecidedPriceOps, recordMediaOps, sendMediaOps, copyMediaOps, uploadMediaOps, deleteMediaOps, shootsModel, shootDraft, draftLength, conceptChoices, applyConcept, shootPlanOps, pitchLine, editModel, editOps, postModel, postOps, recentModel, toCents, todayModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, sceneModel, studioModel, tileOrder, toggleTile } from '../dashboard.js';
 import { addAction } from './actionbar.js';
 import { faceFor, framePrompts, generateFrame, generatePrompt, liveStills, mediaArt, mediaFrames, promptsFor, storyboardFrames } from '../shots.js';
 import { appendLine } from '../actions.js';
@@ -390,6 +390,7 @@ function render() {
         ${s && shootsModel(s) ? `<button class="cn-dash-tab ${view === 'shoots' ? 'on' : ''}" data-d="shoots">${icon('clap', 18)}Shoots</button>` : ''}
         ${s && (tubeModel(s) || liveModel(s)) ? `<button class="cn-dash-tab ${view === 'tube' ? 'on' : ''}" data-d="tube">${icon('camera', 18)}Video sites</button>` : ''}
         ${s && marketingModel(s) ? `<button class="cn-dash-tab ${view === 'marketing' ? 'on' : ''}" data-d="marketing">${icon('swap', 18)}Marketing</button>` : ''}
+        ${s && channelModel(s) ? `<button class="cn-dash-tab ${view === 'channel' ? 'on' : ''}" data-d="channel">${icon('fans', 18)}${esc(channelModel(s).name)}</button>` : ''}
         ${s && studioModel(s) ? `<button class="cn-dash-tab ${view === 'fans' ? 'on' : ''}" data-d="fans">${icon('fans', 18)}Fans${badge()}</button>` : ''}
         <button class="cn-dash-tab" data-d="panel">${icon('panel', 18)}Tracker</button></nav>` : '';
     const head = `<header class="cn-dash-head">
@@ -409,6 +410,9 @@ function render() {
         body = wide && hasChat() ? `<div class="cn-dash-grid cn-fans-grid">${col}${CHAT_ANCHOR}</div>` : col;
     } else if (view === 'marketing') {
         const col = `<div class="cn-dash-col cn-texts" data-col="marketing">${marketingView(s)}</div>`;
+        body = wide && hasChat() ? `<div class="cn-dash-grid cn-fans-grid">${col}${CHAT_ANCHOR}</div>` : col;
+    } else if (view === 'channel') {
+        const col = `<div class="cn-dash-col cn-texts" data-col="channel">${channelView(s)}</div>`;
         body = wide && hasChat() ? `<div class="cn-dash-grid cn-fans-grid">${col}${CHAT_ANCHOR}</div>` : col;
     } else if (view === 'tube') {
         const col = `<div class="cn-dash-col cn-texts" data-col="tube">${tubeView(s)}</div>`;
@@ -839,6 +843,7 @@ function onClick(e) {
     if (d === 'texts') { view = 'texts'; form.thread = null; form.error = {}; return render(); }
     if (d === 'tube') { view = 'tube'; form.error = {}; return render(); }
     if (d === 'marketing') { view = 'marketing'; form.error = {}; return render(); }
+    if (d === 'channel') { view = 'channel'; return render(); }
     if (d.startsWith('mkt-')) return mktAction(d.slice(4), b);
     if (d.startsWith('tube-')) return tubeAction(d.slice(5), b);
     if (d === 'thread') return openThread(b.dataset.id);
@@ -875,6 +880,38 @@ function onChange(e) {
 }
 
 // ---------- video sites (v0.76) ----------
+// v0.86.5: the fan platform's creator dashboard: channel numbers, money, prices, and every posted
+// video with its numbers and the description fans react to.
+function channelView(s) {
+    const x = channelModel(s, store.meta()?.fanText?.releases ?? {});
+    if (!x) return '<section class="cn-tile"><div class="cn-dmuted">This chat has no fan platform.</div></section>';
+    const n = v => Number(v ?? 0).toLocaleString('en-US');
+    const day = at => new Date(toMs(at)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+    const q = v => v == null ? 'average (not scored)' : `${v}/10`;
+    const head = `<section class="cn-tile"><div class="cn-kicker">${esc(x.name)}${x.handle ? ` · ${esc(x.handle)}` : ''}</div>
+        ${x.live ? '' : '<div class="cn-dmuted">Not signed up yet: the channel opens when they register in the story.</div>'}
+        <div class="cn-stats"><div><b>${n(x.followers)}</b><span>followers</span></div><div><b>${n(x.subscribers)}</b><span>subscribers</span></div><div><b>${n(x.views)}</b><span>views</span></div></div></section>`;
+    const cash = `<section class="cn-tile"><div class="cn-kicker">Earnings</div>
+        <div class="cn-drow"><span>Earned after fees</span><b>${money(x.earned)}</b></div>
+        <div class="cn-drow"><span>On hold</span><b>${money(x.holding)}</b></div>
+        <div class="cn-drow"><span>Ready to pay out</span><b>${money(x.ready)}</b></div>
+        <div class="cn-drow"><span>Paid out</span><b>${money(x.paid)}</b></div>
+        <div class="cn-dmuted">${[x.feePct ? `${x.name} keeps ${x.feePct}%` : '', x.holdHours ? `sales are held ${x.holdHours} h` : '', x.minPayout ? `pays out once ${money(x.minPayout)} is ready` : '', x.payoutTo ? `to ${esc(x.payoutTo)}` : ''].filter(Boolean).join(' · ')}</div></section>`;
+    const prices = `<section class="cn-tile"><div class="cn-kicker">Prices</div>
+        <div class="cn-drow"><span>Video (pay per view)</span><b>${x.prices.open.includes('video price') || !x.prices.video ? 'not chosen yet' : money(x.prices.video)}</b></div>
+        ${x.prices.sub != null ? `<div class="cn-drow"><span>Subscription</span><b>${x.prices.open.includes('subscription price') || !x.prices.sub ? 'not chosen yet' : `${money(x.prices.sub)} a month`}</b></div>` : ''}</section>`;
+    const vids = x.videos.map(v => `<div class="cn-mcard"><div class="cn-thread-top"><b>${esc(v.title)}</b><span class="cn-dmuted">posted ${esc(day(v.at))}</span></div>
+        <div class="cn-dmuted">${esc(v.status)}</div>
+        <div class="cn-dmuted">${v.access === 'ppv' ? `${money(v.gross)} in sales · ` : ''}${v.comments} comment${v.comments === 1 ? '' : 's'} · quality ${esc(q(v.quality))}</div>
+        <details ${x.videos.length === 1 ? 'open' : ''}><summary class="cn-dmuted">What fans see in it</summary>
+          <div>${v.about ? esc(v.about) : '<i>Not written yet: it is written from the messages recorded on camera, shortly after posting.</i>'}</div></details></div>`).join('');
+    const list = `<section class="cn-tile cn-media"><div class="cn-kicker">Videos</div>
+        ${vids || '<div class="cn-dmuted">Nothing posted yet.</div>'}
+        ${x.unposted ? `<button class="cn-ghost" data-d="shoots" style="align-self:flex-start">${x.unposted} finished, not posted: open Shoots</button>` : ''}
+        <button class="cn-ghost" data-d="fans" style="align-self:flex-start">Comments and messages</button></section>`;
+    return head + list + cash + prices;
+}
+
 function tubeView(s) {
     const live = liveView(s);
     const x = tubeModel(s, form.tubeSite || null, form.tubeShown, form.tubePage);

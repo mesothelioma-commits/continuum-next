@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.86.5 (2026-12-22)
+- Dashboard: a page for the fan platform's creator dashboard, named after the platform (a top tab on wide screens; under More on a phone or a foldable's front screen). It shows followers, subscribers and views; each posted video, newest first, with its price, views, sales, money, comments, quality and how far along its views are; **What fans see in it**, the description fans react to, written from the messages recorded on camera; earnings (on hold, ready, paid out, with the fee, hold and minimum payout); prices; and a link to Shoots when a finished video is not posted yet.
+
 ## 0.86.4 (2026-12-22)
 - The tracker posts a video when the story posts it: it no longer needs an agreed release agreement first (a video posted in the story waited in Review for one). A linked agreement that someone declined or withdrew still stops it.
 
