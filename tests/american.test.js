@@ -65,3 +65,10 @@ test('v0.84.4: "never British" in a dialect still reads as American', () => {
     assert.equal(allAmerican({ voices: { a: { dialect: 'American English, never British' } } }), true);
     assert.equal(allAmerican({ voices: { a: { dialect: 'American English' }, b: { dialect: 'British, from Leeds' } } }), false);
 });
+
+test('v0.86.1: "full stop" as the punctuation mark, and "we\'re stood", put the American way', () => {
+    assert.equal(americanize('But put a full stop in the middle of it. Full stops after each line.'), 'But put a period in the middle of it. Periods after each line.');
+    assert.equal(americanize("Since we're stood here and I'm sat down."), "Since we're standing here and I'm sitting down.");
+    const keep = 'The car came to a full stop at the light.';
+    assert.equal(americanize(keep), keep);
+});

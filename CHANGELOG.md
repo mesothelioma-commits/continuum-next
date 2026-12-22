@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.86.1 (2026-12-22)
+- American stories: "full stop" as the punctuation mark ("put a full stop in the middle") becomes "period", and "we're stood" or "I'm sat" becomes "standing" or "sitting", in the copy of earlier replies the model reads; both also count as British slips for the dialect check. A car coming to a full stop is left alone.
+
 ## 0.86.0 (2026-12-22)
 - Tic tracker: a phrase a character says in many of their last 50 replies ("Here's what I'll say about…", "properly") is named in the reply prompt so the next reply says it another way, and listed under their Voice in the People tab with **Ban** (adds it, quoted, to their Never list, which replies are checked against) and **Fine** (it is how they talk: not flagged again). The recent-replies repetition check missed phrases that spread slowly over hundreds of messages. Everyday speech, names and places ("in the car") are not counted.
 - Habits on the voice sheet: "topic words: what they do" lines (`habits` in `voice.set`, edited in People, then Voice), sent only when a topic word comes up in the last few messages, such as "title, caption, description: pitches three ideas at once".

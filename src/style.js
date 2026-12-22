@@ -154,6 +154,11 @@ const AMERICAN = [
     [/\b(i|you|we|they) reckon\b/gi, (m, w) => `${w} think`], [/\breckon so\b/gi, 'think so'],
     [/\b(be|was|were|been|being|am|is|are) sat\b/gi, (m, v) => `${v} sitting`], [/\b(be|was|were|been|being|am|is|are) stood\b/gi, (m, v) => `${v} standing`],
     [/\b(i'd|i would|we'd|we would|you'd) quite like\b/gi, (m, w) => `${w} really like`],
+    // v0.86.1: "we're stood here", "I'm sat"; and the punctuation mark ("put a full stop in the middle"),
+    // not a car coming to a full stop.
+    [/\b(i'm|we're|you're|they're|he's|she's|i’m|we’re|you’re|they’re|he’s|she’s) sat\b/gi, (m, v) => `${v} sitting`], [/\b(i'm|we're|you're|they're|he's|she's|i’m|we’re|you’re|they’re|he’s|she’s) stood\b/gi, (m, v) => `${v} standing`],
+    [/\b((?:put|puts|add|adds|need|needs|want|wants|with|without|missing|stick|use) (?:a |the |some |two |three )?)full stop(s?)\b/gi, (m, pre, pl) => `${pre}period${pl}`],
+    [/\bfull stop(s?)(?= (?:in the middle|at the end|after|between|before)\b)/gi, (m, pl) => `period${pl}`],
 ];
 export function americanize(text) {
     let out = String(text ?? '');
@@ -167,7 +172,7 @@ export function americanize(text) {
     return out;
 }
 
-const BRITISH = /\b(trainers|car parks?|(?:the|our|my|your|her|his|a|their) flat(?! (?:on|against|out|of|to|tummy|stomach|belly|chest|back))|mum|mate|bloody|reckon|cheers|proper (?:one|scene|video|job|bed|shower|meal)|fortnight|whilst|sorted|telly|quid|innit|knackered|loo|different to|losing the plot|mind you|queue|trousers|cuppa|rubbish|holiday|post office|uni|maths|pavement|fancy (?:a|it|that|some)|do you fancy|cheeky|arse|arsed|go on then|half (?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)|gutted|chuffed|skint|bollocks|you lot|ta|blokes?|knickers|cunt|(?:be|was|were|been|am|is|are) (?:sat|stood)|(?:i'd|we'd|i would) quite like)\b/gi;
+const BRITISH = /\b(trainers|car parks?|(?:the|our|my|your|her|his|a|their) flat(?! (?:on|against|out|of|to|tummy|stomach|belly|chest|back))|mum|mate|bloody|reckon|cheers|proper (?:one|scene|video|job|bed|shower|meal)|fortnight|whilst|sorted|telly|quid|innit|knackered|loo|different to|losing the plot|mind you|queue|trousers|cuppa|rubbish|holiday|post office|uni|maths|pavement|fancy (?:a|it|that|some)|do you fancy|cheeky|arse|arsed|go on then|half (?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)|gutted|chuffed|skint|bollocks|you lot|ta|blokes?|knickers|cunt|(?:be|was|were|been|am|is|are|i'm|we're|you're|they're|he's|she's) (?:sat|stood)|(?:put|add|need|want|with|without|missing) (?:a |the |some )?full stops?|(?:i'd|we'd|i would) quite like)\b/gi;
 
 const COMMON = new Set(['she looks at him', 'he looks at her', 'she looks at you', 'for a moment', 'one of them']);
 
