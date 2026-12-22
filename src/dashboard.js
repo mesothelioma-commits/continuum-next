@@ -807,13 +807,14 @@ export function editOps(s, { shoot, by, thumb }) {
 
 /** Where it can go up, and at what price. */
 export function postModel(s, shoot) {
+    // v0.86.3: a shoot, or a video project made in the story with no wrapped shoot (it had no Post button).
     const sh = s.shoots?.[shoot];
-    const p = sh?.project ? s.projects?.[sh.project] : null;
-    if (!p || p.release || sh.private) return null;
+    const p = sh?.project ? s.projects?.[sh.project] : sh ? null : s.projects?.[shoot];
+    if (!p || p.release || sh?.private || (!sh && p.kind !== 'video')) return null;
     const outlets = Object.values(s.outlets ?? {}).filter(o => o.registered).map(o => ({
         id: o.id, name: o.name, price: o.priceCents ?? 0, unchosen: unchosenPrices(o).includes('video price'), subs: !!o.audience,
     }));
-    return { title: p.title, project: p.id, edited: !!sh.edit, outlets };
+    return { title: p.title, project: p.id, edited: !!sh?.edit || (sh?.status !== 'wrapped' && p.stage === 'ready'), outlets };
 }
 
 /** Post it: release the project on a platform. */
@@ -847,4 +848,15 @@ export function extraPages(s) {
         (tubeModel(s) || liveModel(s)) && { d: 'tube', icon: 'camera', label: 'Video sites' },
         marketingModel(s) && { d: 'marketing', icon: 'swap', label: 'Marketing' },
     ].filter(Boolean);
+}
+
+/**
+ * v0.86.3: videos finished in the story but not posted, that no filmed shoot card can post: made
+ * without the shoot tools, or planned there and then filmed in the story (the plan never wrapped).
+ */
+export function readyToPost(s) {
+    const wrapped = new Set(Object.values(s.shoots ?? {}).filter(x => x.status === 'wrapped' && x.project).map(x => x.project));
+    return Object.values(s.projects ?? {})
+        .filter(p => p.kind === 'video' && !p.release && ['recorded', 'editing', 'ready'].includes(p.stage) && !wrapped.has(p.id))
+        .map(p => ({ id: p.id, title: p.title, stage: p.stage }));
 }

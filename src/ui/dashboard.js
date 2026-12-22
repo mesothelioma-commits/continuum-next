@@ -6,7 +6,7 @@
 import * as store from '../store.js';
 import { formatClock, toMs } from '../clock.js';
 import { library } from '../library.js';
-import { TILES, extraPages, bondModel, columns, dollars, latestModel, metersModel, moneyModel, moveOps, needsModel, payOps, sendTextOps, textsModel, mediaModel, portraitPeople, priceOps, undecidedPriceOps, recordMediaOps, sendMediaOps, copyMediaOps, uploadMediaOps, deleteMediaOps, shootsModel, shootDraft, draftLength, conceptChoices, applyConcept, shootPlanOps, pitchLine, editModel, editOps, postModel, postOps, recentModel, toCents, todayModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, sceneModel, studioModel, tileOrder, toggleTile } from '../dashboard.js';
+import { TILES, extraPages, readyToPost, bondModel, columns, dollars, latestModel, metersModel, moneyModel, moveOps, needsModel, payOps, sendTextOps, textsModel, mediaModel, portraitPeople, priceOps, undecidedPriceOps, recordMediaOps, sendMediaOps, copyMediaOps, uploadMediaOps, deleteMediaOps, shootsModel, shootDraft, draftLength, conceptChoices, applyConcept, shootPlanOps, pitchLine, editModel, editOps, postModel, postOps, recentModel, toCents, todayModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, sceneModel, studioModel, tileOrder, toggleTile } from '../dashboard.js';
 import { addAction } from './actionbar.js';
 import { faceFor, framePrompts, generateFrame, generatePrompt, liveStills, mediaArt, mediaFrames, promptsFor, storyboardFrames } from '../shots.js';
 import { appendLine } from '../actions.js';
@@ -1529,7 +1529,15 @@ function shootsView(s) {
         <div class="cn-dmuted">Plan it yourself beat by beat, or let ${esc(x.partner ?? 'them')} pitch: the tracker saves a plan anyone describes in the story.</div>
         <div class="cn-sd-btns"><button class="cn-gold" data-d="sd-new">${icon('clap', 18)}New plan</button><button class="cn-ghost" data-d="sd-ask">Ask ${esc(x.partner ?? 'them')} for an idea</button></div>${err}</section>`;
     const sect = (label, list, kind) => list.length ? `<section class="cn-tile cn-media"><div class="cn-kicker">${label}</div>${list.map(sh => card(sh, kind)).join('')}</section>` : '';
-    return `${lead}${x.onSet ? sect('On set', [x.onSet], 'active') : ''}${sect('Planned', x.planned, 'planned')}${sect('Filmed', x.wrapped, 'wrapped')}`;
+    // v0.86.3: finished in the story, not through a filmed shoot: posted from here.
+    const ready = readyToPost(s);
+    const readyHtml = ready.length ? `<section class="cn-tile cn-media"><div class="cn-kicker">Ready to post</div>${ready.map(p => {
+        const open = shootOpen?.id === p.id && shootOpen.tab === 'post';
+        return `<div class="cn-mcard cn-sd-card"><div class="cn-thread-top"><b>${esc(p.title)}</b><span class="cn-dmuted">${p.stage === 'ready' ? 'finished' : esc(p.stage)}</span></div>
+            <div class="cn-dmuted">Made in the story; not posted anywhere yet.</div>
+            <div class="cn-sd-btns"><button class="cn-gold ${open ? 'on' : ''}" data-d="sd-tab" data-tab="post" data-id="${esc(p.id)}" aria-expanded="${open}">Post</button></div>${open ? postHtml(s, p.id) : ''}</div>`;
+    }).join('')}</section>` : '';
+    return `${lead}${readyHtml}${x.onSet ? sect('On set', [x.onSet], 'active') : ''}${sect('Planned', x.planned, 'planned')}${sect('Filmed', x.wrapped, 'wrapped')}`;
 }
 
 // v0.80: one picture prompt per beat, from the plan (room, wardrobe, framing).

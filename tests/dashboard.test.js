@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildBase, CAMPAIGN_FORMAT, checkCampaign } from '../src/campaign.js';
 import { applyOp } from '../src/state/ops.js';
-import { extraPages, bondModel, metersModel, moneyModel, moveOps, needsModel, payOps, sendTextOps, textsModel, todayModel, toCents, columns, latestModel, recentModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, portraitPeople, sceneArt, studioModel, sceneModel, spanText, tileOrder, toggleTile } from '../src/dashboard.js';
+import { extraPages, readyToPost, postModel, postOps, bondModel, metersModel, moneyModel, moveOps, needsModel, payOps, sendTextOps, textsModel, todayModel, toCents, columns, latestModel, recentModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, portraitPeople, sceneArt, studioModel, sceneModel, spanText, tileOrder, toggleTile } from '../src/dashboard.js';
 
 function base(time = '2026-10-05T09:46') {
     return buildBase({
@@ -280,4 +280,25 @@ test('v0.86.2: the pages past the front screen\'s five buttons, for its More pag
         assert.ok(p.icon && p.label);
     }
     assert.ok(!pages.some(p => ['home', 'chat', 'money', 'fans'].includes(p.d)), 'the bar already has these');
+});
+
+test('v0.86.3: a video finished in the story, with no filmed shoot, can be posted from the dashboard', () => {
+    const s = base();
+    const ok = op => { const r = applyOp(s, op, { src: 'user' }); assert.ok(r.ok, `${op.op}: ${r.reason}`); };
+    ok({ op: 'outlet.add', id: 'starlight', name: 'Starlight', registered: true, priceCents: 1299 });
+    // Planned with the shoot tools, then filmed in the story: the plan never wrapped.
+    ok({ op: 'shoot.plan', title: 'Rainy night' });
+    const sh = Object.values(s.shoots)[0];
+    const pid = sh.project;
+    ok({ op: 'project.set', project: pid, stage: 'ready' });
+    ok({ op: 'project.add', title: 'Photo set', kind: 'photos' });
+    assert.deepEqual(readyToPost(s), [{ id: pid, title: s.projects[pid].title, stage: 'ready' }], 'videos only, ready ones');
+    const m = postModel(s, pid);
+    assert.equal(m.edited, true);
+    const r = postOps(s, { shoot: pid, outlet: 'starlight', title: 'Rain' });
+    assert.equal(r.ops[0].op, 'project.release');
+    ok(r.ops[0]);
+    assert.equal(s.projects[pid].release.outlet, 'starlight');
+    assert.deepEqual(readyToPost(s), []);
+    assert.equal(postModel(s, pid), null, 'posted once');
 });
