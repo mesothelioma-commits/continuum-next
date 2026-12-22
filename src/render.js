@@ -205,6 +205,15 @@ export function sections(s, opts = {}) {
     const chars = Object.values(s.characters);
     const here = chars.filter(c => loc && c.location === loc);
     const away = chars.filter(c => !(loc && c.location === loc));
+    // v0.84.4: a mark on a part their clothes now cover can't be seen (dried come under a buttoned shirt).
+    const MARK_ZONES = [[/chest|ribs|breast|tits|nipple/, 'chest'], [/belly|stomach|navel|waist/, 'waist'], [/cock|penis|balls|crotch|groin|pussy|vulva|pubic/, 'hips'], [/back\b|shoulder blade/, 'back'], [/thigh|\bleg/, 'legs']];
+    const hidden = (s, id, m) => {
+        const ex = exposure(s, id);
+        if (!ex) return false;
+        const t = `${m.where ?? ''} ${m.what ?? ''}`.toLowerCase();
+        const zones = MARK_ZONES.filter(([re]) => re.test(t)).map(([, z]) => z);
+        return zones.length > 0 && zones.every(z => ex[z] === 'covered');
+    };
     const charBlock = c => {
         const worn = itemsHeldBy(s, 'worn', c.id).map(i => itemLabel(i));
         const carried = itemsHeldBy(s, 'carried', c.id).map(i => itemLabel(i, s));
@@ -221,7 +230,7 @@ export function sections(s, opts = {}) {
             carried.length && `holding/carrying: ${carried.join(', ')}`,
             ...meterLine(s, c.id),
             ...Object.values(s.cycles ?? {}).filter(cy => cy.owner === c.id && !(cy.private && c.player)).map(cy => cyclePhase(s, cy)?.phase?.text).filter(Boolean),
-            marksOn(s, 'char', c.id).length && `on body: ${marksOn(s, 'char', c.id).map(m => `${m.what}${m.where ? ` (${m.where})` : ''}${m.drops ? ` — ${wetText(s, m)}` : ''}`).join('; ')}`,
+            marksOn(s, 'char', c.id).length && `on body: ${marksOn(s, 'char', c.id).map(m => `${m.what}${m.where ? ` (${m.where})` : ''}${m.drops ? ` — ${wetText(s, m)}` : ''}${hidden(s, c.id, m) ? ' — under clothes now, not visible' : ''}`).join('; ')}`,
         ].filter(Boolean);
         return `- ${c.name}${c.player ? ' (player)' : ''}: ${bits.join('; ')}`;
     };

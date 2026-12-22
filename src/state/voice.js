@@ -46,7 +46,7 @@ export function voiceLines(s, { max = 3 } = {}) {
             v.examples?.length && `Example lines (the voice, not events): ${v.examples.map(x => `"${x}"`).join(' ')}`,
         ].filter(Boolean);
         // v0.77.2: American characters drifted into British words ("telly", "arse", "half seven").
-        if (/american|\bu\.?s\.?\b/i.test(v.dialect ?? '')) parts.push('American speech only: TV, ass, mom, apartment, "seven-thirty"; never telly, arse, mum, bloke, flat, "half seven", "go on then", "sorted", "a proper one", reckon, knackered, cheeky or "fancy" for want.');
+        if (/american|\bu\.?s\.?\b/i.test(v.dialect ?? '')) parts.push('American speech only: TV, ass, mom, apartment, panties, pants, pussy, "seven-thirty"; never telly, arse, mum, bloke, flat, knickers, trousers, "half seven", "go on then", "sorted", "a proper one", reckon, knackered, cheeky or "fancy" for want.');
         return `- ${first}${v.dialect ? ` (${v.dialect})` : ''}: ${parts.join(' ')}`;
     });
 }
@@ -66,5 +66,7 @@ export function neverPhrases(s) {
 
 /** Whether any voice asks for American English (turns on the British-drift check). */
 /** v0.77.4: every set dialect is American, so British words in a story reply are slips, not a character's voice. */
-export const allAmerican = s => wantsAmerican(s) && !Object.values(s.voices ?? {}).some(v => /british|scottish|irish|welsh|australian|new zealand|\bu\.?k\.?\b|cockney|london/i.test(v.dialect ?? ''));
+// v0.84.4: "never British" says American, not British (only what the dialect says it is counts).
+const saysNot = d => String(d ?? '').replace(/\b(?:never|not|no|isn't|without)\b[^.;,:]*/gi, '');
+export const allAmerican = s => wantsAmerican(s) && !Object.values(s.voices ?? {}).some(v => /british|scottish|irish|welsh|australian|new zealand|\bu\.?k\.?\b|cockney|london/i.test(saysNot(v.dialect)));
 export const wantsAmerican = s => Object.values(s.voices ?? {}).some(v => /american|\bu\.?s\.?\b/i.test(v.dialect ?? ''));

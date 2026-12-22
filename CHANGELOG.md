@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.84.4 (2026-12-21)
+- A mark on a part of the body that clothes now cover says so ("— under clothes now, not visible"): with dried come still listed on his chest, a reply kept writing him bare-chested after he had buttoned a shirt over it.
+- A dialect that says what someone is not ("American, never British") is not read as that dialect.
+- The American speech line for American voices also names panties, pants and pussy, never knickers or trousers.
+
 ## 0.84.3 (2026-12-21)
 - When every voice in the story is American, the facts, notes and summaries in Continuum's prompt get the same British-to-American wording as the earlier replies. They are written from the model's own replies, so a saved "a good bra and knickers" kept teaching it British words every turn. Lore entries are left as written.
 - The British-to-American wording also covers the body word ("her cunt" becomes "her pussy"; the insult "you cunt" stays as written), "trousers" (pants) and "round his/her" (around). "Cunt" counts toward the "keep American English" cue.

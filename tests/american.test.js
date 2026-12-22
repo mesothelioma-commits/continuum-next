@@ -60,3 +60,8 @@ test('v0.84.3: the body word, trousers and "round his" go American; the insult s
     assert.equal(americanize('A good bra and knickers; her trousers.'), 'A good bra and panties; her pants.');
     assert.equal(americanize('her round ass; she turns round'), 'her round ass; she turns round');
 });
+
+test('v0.84.4: "never British" in a dialect still reads as American', () => {
+    assert.equal(allAmerican({ voices: { a: { dialect: 'American English, never British' } } }), true);
+    assert.equal(allAmerican({ voices: { a: { dialect: 'American English' }, b: { dialect: 'British, from Leeds' } } }), false);
+});

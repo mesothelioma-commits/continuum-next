@@ -280,3 +280,12 @@ test('v0.84.2: a look that says naked counts as nothing on', () => {
     ok(s, { op: 'char.set', char: 'Robin', appearance: 'naked, hair down' }, 'user');
     assert.match(line(), /wearing: nothing \(naked\)/);
 });
+
+test('v0.84.4: a mark under clothes says it cannot be seen', () => {
+    const s = base();
+    ok(s, { op: 'mark.add', on: 'Sam', what: 'dried come', where: 'chest' }, 'user');
+    const line = () => renderPrompt(s, { budget: 24000 }).text.split('\n').find(l => l.startsWith('- Sam Carter'));
+    assert.match(line(), /dried come \(chest\) — under clothes now, not visible/);
+    ok(s, { op: 'item.move', item: 'Charcoal T-shirt', at: 'Living room' });
+    assert.doesNotMatch(line(), /not visible/);
+});
