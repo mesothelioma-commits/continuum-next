@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.85.1 (2026-12-22)
+- An edited video that is not posted yet tells the story that naming and describing it is the fun part: ideas get thrown around and built on, and a good-enough title is picked fast. Given only the edit's weak spots, a character graded every title idea instead of pitching her own.
+
 ## 0.85.0 (2026-12-21)
 - New pack: In bed: arousal and climax (`in-bed`, 18+, switchable, off until switched on per chat). Arousal builds each story minute from the act or contact someone is in, at the pace of their sex profile: some acts work fast on them, some slowly, and some can't finish them alone (they stop at "close"). The prompt gives each person's band (warming up, worked up, close, on the edge) with their tells for it and what they want next, one move at a time in order, plus their likes, no's and how they talk in bed. Options: who decides when someone comes (mixed by default: nobody comes before "close", and from "on the edge" they come unless someone holds back; or only your messages; or their body), discover profiles as you play, and tracking your own character's arousal (shown in their body; when they come is always your call). An orgasm is noticed when arousal drops from close; someone who can come again stays worked up, and someone who needs time builds nothing until it has passed.
 - Sex profiles (`bed.profile`, set by the campaign or by hand) are edited in the People tab under each character's **In bed**. With discover on, the tab lists only what has come up in a scene, with the whole profile behind a spoilers toggle and a "Mark all as found out" button (`bed.reveal`).

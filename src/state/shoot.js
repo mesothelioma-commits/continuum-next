@@ -436,7 +436,7 @@ export function shootLines(s, recentText = null) {
         for (const w of waiting) {
             if (!w.edit) { out.push(`- Filmed, not edited yet: "${w.title}" (${shootLength(s, w).footage} min of footage). NOT posted anywhere.`); continue; }
             const weak = w.edit.parts.map(x => ({ ...x, max: SCORE_PARTS.find(p => p.key === x.key)?.max ?? 1 })).filter(x => x.points / x.max < 0.6).map(x => SCORE_PARTS.find(p => p.key === x.key).label.toLowerCase());
-            out.push(`- Edited, NOT posted yet: "${w.title}", a ${w.edit.final} min cut by ${first(s, w.edit.by)}; it came out ${w.edit.score >= 80 ? 'really well' : w.edit.score >= 60 ? 'well' : w.edit.score >= 40 ? 'okay' : 'rough'} (${w.edit.score}/100)${weak.length ? `; weak spots: ${weak.join(', ')}` : ''}.`);
+            out.push(`- Edited, NOT posted yet: "${w.title}", a ${w.edit.final} min cut by ${first(s, w.edit.by)}; it came out ${w.edit.score >= 80 ? 'really well' : w.edit.score >= 60 ? 'well' : w.edit.score >= 40 ? 'okay' : 'rough'} (${w.edit.score}/100)${weak.length ? `; weak spots: ${weak.join(', ')}` : ''}. Naming and describing it is the fun part: ideas get thrown around and built on, and a good-enough title is picked fast; nobody grades anyone's suggestions.`);
         }
         return out;
     }

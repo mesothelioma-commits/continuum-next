@@ -178,6 +178,6 @@ test('the edit: a score from light, angles, beats, moments, retakes, editing, th
     // The edit: the project is ready, with that quality; the story hears how it came out.
     ok(s, { op: 'shoot.edit', by: 'Robin' }, 'model');
     assert.deepEqual([p.stage, p.quality, sh.edit.score], ['ready', 7.8, 78]);
-    assert.match(renderPrompt(s, { budget: 9000 }).text, /Edited, NOT posted yet: "Coming home late", a 11 min cut by Robin; it came out well \(78\/100\); weak spots: light, natural moments\./);
+    assert.match(renderPrompt(s, { budget: 9000 }).text, /Edited, NOT posted yet: "Coming home late", a 11 min cut by Robin; it came out well \(78\/100\); weak spots: light, natural moments\. Naming and describing it is the fun part: ideas get thrown around and built on, and a good-enough title is picked fast; nobody grades anyone's suggestions\./);
     assert.equal(applyOp(s, { op: 'shoot.edit', thumb: 4 }, { src: 'user' }).ok, false);
 });
