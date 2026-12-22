@@ -142,6 +142,9 @@ const AMERICAN = [
     [/\bknackered\b/gi, 'wiped out'], [/\bskint\b/gi, 'broke'], [/\ba quid\b/gi, 'a buck'], [/\bquid\b/gi, 'bucks'],
     [/\binnit\b/gi, 'right'], [/\bwhilst\b/gi, 'while'], [/\bcuppa\b/gi, 'cup of coffee'], [/\bgutted\b/gi, 'crushed'],
     [/\bchuffed\b/gi, 'thrilled'], [/\bbollocks\b/gi, 'bullshit'], [/\bfortnight\b/gi, 'two weeks'], [/\bknickers\b/gi, 'panties'],
+    // v0.84.3: the body word, not the insult ("you cunt" stays as written).
+    [/\b(her|my|your|their|the) cunt\b/gi, (m, d) => `${d} pussy`], [/\bcunt (?=(?:clench|grip|tighten|squeez|clamp|open|flutter|pulse|spasm|throb|drip|ache)\w*)/gi, 'pussy '],
+    [/\btrousers\b/gi, 'pants'], [/\bround (him|her|his|my|your|their|them|it)\b/gi, (m, w) => `around ${w}`],
     [/\brubbish\b/gi, 'trash'], [/\bthe loo\b/gi, 'the bathroom'],
     [/\btrainers\b/gi, 'sneakers'], [/\bcar parks\b/gi, 'parking lots'], [/\bcar park\b/gi, 'parking lot'],
     [/\b(the|our|my|your|her|his|a|their) flat\b(?! (?:on|against|out|of|to|tummy|stomach|belly|chest|back))/gi, (m, d) => `${d} apartment`],
@@ -164,7 +167,7 @@ export function americanize(text) {
     return out;
 }
 
-const BRITISH = /\b(trainers|car parks?|(?:the|our|my|your|her|his|a|their) flat(?! (?:on|against|out|of|to|tummy|stomach|belly|chest|back))|mum|mate|bloody|reckon|cheers|proper (?:one|scene|video|job|bed|shower|meal)|fortnight|whilst|sorted|telly|quid|innit|knackered|loo|different to|losing the plot|mind you|queue|trousers|cuppa|rubbish|holiday|post office|uni|maths|pavement|fancy (?:a|it|that|some)|do you fancy|cheeky|arse|arsed|go on then|half (?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)|gutted|chuffed|skint|bollocks|you lot|ta|blokes?|knickers|(?:be|was|were|been|am|is|are) (?:sat|stood)|(?:i'd|we'd|i would) quite like)\b/gi;
+const BRITISH = /\b(trainers|car parks?|(?:the|our|my|your|her|his|a|their) flat(?! (?:on|against|out|of|to|tummy|stomach|belly|chest|back))|mum|mate|bloody|reckon|cheers|proper (?:one|scene|video|job|bed|shower|meal)|fortnight|whilst|sorted|telly|quid|innit|knackered|loo|different to|losing the plot|mind you|queue|trousers|cuppa|rubbish|holiday|post office|uni|maths|pavement|fancy (?:a|it|that|some)|do you fancy|cheeky|arse|arsed|go on then|half (?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)|gutted|chuffed|skint|bollocks|you lot|ta|blokes?|knickers|cunt|(?:be|was|were|been|am|is|are) (?:sat|stood)|(?:i'd|we'd|i would) quite like)\b/gi;
 
 const COMMON = new Set(['she looks at him', 'he looks at her', 'she looks at you', 'for a moment', 'one of them']);
 

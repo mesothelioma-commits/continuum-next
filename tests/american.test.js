@@ -52,3 +52,11 @@ test('v0.81.1: an opener in three of the last five replies is named', async () =
     assert.equal(repeatedOpener(['"So, yes."', '"Right."', '"Okay."', '"Right, fine."', '"Right. Go."']), 'Right');
     assert.equal(repeatedOpener(['"So."', '"Right."', '"Okay."', '"Fine."', '"Right."']), '');
 });
+
+test('v0.84.3: the body word, trousers and "round his" go American; the insult stays', () => {
+    assert.equal(americanize('Her cunt tightens round his fingers.'), 'Her pussy tightens around his fingers.');
+    assert.equal(americanize('— cunt clenching in waves'), '— pussy clenching in waves');
+    assert.equal(americanize('"You cunt," she says.'), '"You cunt," she says.');
+    assert.equal(americanize('A good bra and knickers; her trousers.'), 'A good bra and panties; her pants.');
+    assert.equal(americanize('her round ass; she turns round'), 'her round ass; she turns round');
+});

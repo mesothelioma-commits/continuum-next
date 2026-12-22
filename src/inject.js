@@ -60,6 +60,9 @@ export function buildInjection(chatOverride = null) {
     // v0.78.2: the chat's start (not for a chat continued from another: its story began earlier).
     const storyStart = m.handoff ? null : m.base?.clock?.now ?? null;
     const r = renderPrompt(d.state, { budget, recentText, latestText, chapters, anticipate: anticipated, storyStart });
+    // v0.84.3: facts, notes and summaries were written from the model's replies: when every voice
+    // is American, they reach it the American way too (a saved "bra and knickers" taught it knickers).
+    if (set.americanHistory !== false && allAmerican(d.state)) r.text = americanize(r.text);
     let notes = m.campaign?.promptNotes ? `\n\n${m.campaign.promptNotes}` : '';
     // Narration packs switched on in this chat (v0.67), with what their options and the scene call for now.
     const pk = packText(d.state, m.packs, { act: now.act, stage: m.packs ? sceneStage(d.state, now.phys, { playerMsg, recent: tail.map(x => x.mes).join('\n') }) : null });

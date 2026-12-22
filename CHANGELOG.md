@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.84.3 (2026-12-21)
+- When every voice in the story is American, the facts, notes and summaries in Continuum's prompt get the same British-to-American wording as the earlier replies. They are written from the model's own replies, so a saved "a good bra and knickers" kept teaching it British words every turn. Lore entries are left as written.
+- The British-to-American wording also covers the body word ("her cunt" becomes "her pussy"; the insult "you cunt" stays as written), "trousers" (pants) and "round his/her" (around). "Cunt" counts toward the "keep American English" cue.
+
 ## 0.84.2 (2026-12-21)
 - Someone known to have nothing on is shown as "wearing: nothing (naked)" instead of "(nothing recorded)", which the model could read as unknown: a reply had invented knickers under a dropped robe and the tracker kept them as a fact. A look that says naked counts too.
 - A worn thing put away in another room (yesterday's towel taken to the laundry) no longer marks its wearer naked: what they have on is unknown until the story says. Taking it off where they are still does.
