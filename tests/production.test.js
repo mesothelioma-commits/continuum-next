@@ -36,16 +36,21 @@ test('recording is shown to the AI; stopping makes a take', () => {
     assert.match(renderPrompt(s).text, /First video \(video\): recorded; NOT posted anywhere yet; 1 file\(s\); no release agreement yet/);
 });
 
-test('tracking cannot release without an agreed release agreement; posting registers the channel (0.75.3)', () => {
+test('tracking releases what the story posts, unless a linked agreement was refused; posting registers the channel (0.75.3, 0.86.4)', () => {
     const s = base();
     ok(s, { op: 'project.add', title: 'Clip' });
-    no(s, { op: 'project.release', project: 'Clip', outlet: 'Starlight' }, /release agreement/);
+    ok(s, { op: 'project.add', title: 'Other' });
+    ok(s, { op: 'deal.propose', title: 'Release Other', by: 'Robin', with: ['Sam'] });
+    ok(s, { op: 'project.set', project: 'Other', deal: 'Release Other' });
+    ok(s, { op: 'deal.respond', deal: 'Release Other', who: 'Sam', answer: 'no' });
+    no(s, { op: 'project.release', project: 'Other', outlet: 'Starlight' }, /is declined: someone said no/);
     assert.equal(s.outlets.starlight.registered, false, 'a refused release registers nothing');
+    // No agreement, or one still pending: the story posting it is enough.
     ok(s, { op: 'deal.propose', title: 'Release Clip', by: 'Robin', with: ['Sam'] });
     ok(s, { op: 'project.set', project: 'Clip', deal: 'Release Clip' });
-    no(s, { op: 'project.release', project: 'Clip', outlet: 'Starlight' }, /is pending, not agreed/);
-    ok(s, { op: 'deal.respond', deal: 'Release Clip', who: 'Sam', answer: 'yes' });
     ok(s, { op: 'project.release', project: 'Clip', outlet: 'Starlight', handle: '@afterhours' });
+    ok(s, { op: 'project.add', title: 'Third' });
+    ok(s, { op: 'project.release', project: 'Third', outlet: 'Starlight' });
     assert.equal(s.projects.clip.stage, 'released');
     assert.equal(s.outlets.starlight.handle, '@afterhours');
     assert.equal(s.outlets.starlight.registeredAt, s.clock.now);

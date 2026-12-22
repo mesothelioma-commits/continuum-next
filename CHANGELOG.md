@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.86.4 (2026-12-22)
+- The tracker posts a video when the story posts it: it no longer needs an agreed release agreement first (a video posted in the story waited in Review for one). A linked agreement that someone declined or withdrew still stops it.
+
 ## 0.86.3 (2026-12-22)
 - Dashboard, Shoots: a **Ready to post** list for videos finished in the story but not posted, with the same Post form (title, platform, price) as a filmed shoot. A video made without the shoot tools, or planned there and then filmed in the story, had no Post button anywhere; the tracker can post one only when a release agreement is agreed, so it waited in Review.
 

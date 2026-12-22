@@ -320,7 +320,7 @@ How money flows:
 - When the clock passes a settlement time (daily at `settleHour`), matured receipts are paid into `payoutAccount`. This only happens once at least `minPayoutCents` has matured.
 - Payouts are derived from the clock like everything else, so swiping away a sale also removes its payout.
 
-**Consent gate:** automatic tracking can release a project only when it is linked to a release agreement (`project.set deal`) whose status is `agreed`. Releasing by hand from the panel is always allowed.
+**Release:** automatic tracking releases a project when the story posts it. A release agreement (`project.set deal`) is optional: if one is linked and someone declined it or withdrew, the tracker cannot release the project. Releasing by hand from the panel is always allowed.
 
 Rule conditions: `{"project":"First video","stage":"released","salesAtLeast":10}`, `{"project":"x","recording":true}`, `{"outlet":"starlight","registered":true}`, `{"outlet":"starlight","metric":"followers","atLeast":1000}`.
 

@@ -276,11 +276,13 @@ export const PRODUCTION_OPS = {
         // v0.75.3: posting on a channel means the account exists. The tracker once wrote a finished
         // sign-up as a fact, and the post was then refused for the missing registration; now the
         // release registers it (after every other check passes).
+        // v0.86.4: the story posting it is enough; only a linked agreement someone said no to (or
+        // took back) stops it. Requiring an agreed agreement first left a video the characters
+        // posted in the story waiting in Review.
         if (ctx.src === 'model') {
             const d = p.deal && s.deals?.[p.deal];
             const st = d && deps.dealStatus(d);
-            if (!d) fail('Release needs a linked release agreement (project.set deal) that everyone has agreed to');
-            if (st !== 'agreed' && st !== 'done') fail(`Release agreement "${d.title}" is ${st}, not agreed`);
+            if (st === 'declined' || st === 'withdrawn') fail(`Release agreement "${d.title}" is ${st}: someone said no to posting it`);
         }
         // v0.76: what kind of platform it is decides what can be posted there.
         const access = o.kind === 'tube' ? 'free' : (op.access ?? p.access ?? 'ppv');
