@@ -127,6 +127,7 @@ The **Author** tab builds campaigns inside SillyTavern. You can start from the w
 | Document | For |
 |---|---|
 | [USER-GUIDE.md](docs/USER-GUIDE.md) | Players: every tab, setting and workflow |
+| [PLAYER-GUIDE.md](docs/PLAYER-GUIDE.md) | Players: how to phrase messages so filming, clothes, sex, time and money are tracked, and fixing misses |
 | [CAMPAIGN-AUTHORING.md](docs/CAMPAIGN-AUTHORING.md) | Writing campaigns and worlds, with examples of the ops |
 | [PACK-AUTHORING.md](docs/PACK-AUTHORING.md) | Writing packs: gear, parts, stats, skilled jobs, timers |
 | [AI-AUTHORING.md](docs/AI-AUTHORING.md) | Having an AI assistant write packs, campaigns or engine modules, with ready prompts |

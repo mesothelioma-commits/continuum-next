@@ -1,0 +1,104 @@
+# How to trigger features in chat
+
+A player's cheat sheet: how to phrase your messages so the tracker records what happens, and what to do when it misses something. The examples use the made-up characters Sam Carter (the player) and Robin Hale. For every tab and setting, see [USER-GUIDE.md](USER-GUIDE.md).
+
+## How the tracker reads your messages
+
+The tracker reads each exchange after the reply and records only what the text plainly shows happening. Plans, wishes and "let's" do not count; the action itself does.
+
+- **Say it happened, in an action line.** `*I press record on my phone and prop it on the dresser.*` registers. "We should film this" does not.
+- **Name the thing.** "I take off my grey hoodie" moves that hoodie. "I get comfortable" moves nothing.
+- **Say where it goes.** "She drops her bra on the hall floor" puts the bra in the hall. Without a place, it can end up nowhere useful.
+- **One clear statement beats several hints.** If a reply is vague about something that matters (a camera, a garment, a payment), put it plainly in your next message.
+- **Your own message counts too.** What your character does in your message is tracked the same way as the reply.
+- **Check the Tracker panel's Prompt tab** after a key moment: it lists what was recorded for each message, and what was refused.
+
+## Filming: recording, titles, prices and posting
+
+A video is only real to the engine while a camera is recording for it: those messages become the video fans see. The surest way is the dashboard's **Shoots** page.
+
+**The surest way: Shoots**
+
+1. **Plan it** on Shoots (New plan), or let the other character pitch one in the story; the tracker saves a plan someone describes.
+2. Press **Start**. You are on set: a director bar appears above the message box, and its buttons record starts, cuts, angles and marked moments exactly.
+3. Press **Wrap** when you are done. The video appears under Filmed.
+4. **Edit & score** sets its quality (0 to 10), which sizes views and sales. Skipping it leaves an average 5.
+5. **Post**: title, platform and price, in one form. A video made in the story instead shows under **Ready to post**.
+
+**In chat, without the buttons**
+
+- **Start recording:** say the button press. `*I hit record on my phone and set it on the dresser, pointed at the bed.*` Aiming, propping up or handing over a phone does not start it.
+- **Stop recording:** `*I stop the recording.*` Until then everything is on the tape.
+- **Photos are not video:** "I take a photo" is a photo.
+- **Check it worked:** the dashboard shows ● REC, or the Tracker shows the project as RECORDING.
+- **Title and price:** say them as decided. "Let's call it 'Rainy night', $12.99" records both right away.
+- **Posting:** `*We upload it to the site.*` (naming the platform) posts it. Quality is fixed once posted, so score or set it first.
+- **A new video is a new project.** Say it is a new video ("new video, new file") so the tracker does not reuse the posted one.
+
+**Check it was posted:** the fan platform's page on the dashboard (named after the platform) lists each posted video with its numbers and **What fans see in it**, written from the recorded messages a little after posting.
+
+## Clothes, nudity, come and marks
+
+The engine knows what someone wears only from garments it can name, and knows a mark (come, lube, spit) stays until someone washes it off.
+
+**Clothes**
+
+- **Name each garment when it comes off, and where it lands.** `*I pull her lace bra off and drop it by the bed.*` A garment with no place can linger as "still worn".
+- **Name what goes on.** "I put on my black t-shirt and jeans" dresses him. "I get dressed" may dress no one. A garment the story names that the engine does not have yet is added as named.
+- **Stripping everything:** "She strips naked" or "we get in the shower" takes off everything they wear.
+- **Oral and sex take the underwear in the way off.** Still, say it if it matters where it went.
+- **Check:** the dashboard portrait and People tab list "wearing:". "wearing: nothing (naked)" means the engine knows they are naked.
+
+**Come and other fluids**
+
+- **Say who comes and where it lands.** `*He comes across her stomach.*` records an orgasm for him and a mark on her stomach. "Inside her" is recorded as inside.
+- **Each climax is its own.** Two in one message are two. A squirt with an orgasm is both.
+- **"Close" is not coming.** "Come for me" or "I'm close" records nothing until it happens.
+
+**Marks stay until washed**
+
+- **Clean up in words.** "We shower", "she wipes it off with a towel" or "I wash my hands" clears marks. Otherwise dried come stays on the body, and replies keep mentioning it.
+- **Covered marks stay hidden.** A mark under clothes is listed as "under clothes now, not visible", so putting a shirt on stops replies describing a bare, marked chest.
+- **Check:** Tracker, Body tab: marks per person and where they are.
+
+## Sex scenes and the In bed pack
+
+Arousal builds from the act or contact the engine has recorded, so the act has to be named for it to count.
+
+- **Name the act and who does it.** "I go down on her", "she strokes me", "I slide inside her" each start a specific contact. "We fool around" starts nothing in particular.
+- **Name position changes.** "She climbs on top", "I turn her over onto her front": the engine tracks pose and who faces whom.
+- **Say when something stops.** "I pull out and kiss her" ends intercourse; otherwise it keeps counting.
+- **Your character's climax is always yours to write.** The engine never decides it.
+- **The other character's climax (mixed mode, the default):** they do not come before "close" unless your message makes them. From "on the edge" they come unless someone holds back. To hold them there, say so: "I slow down and keep her right on the edge."
+- **Their wants come in order.** The prompt hands the reply their next move for their band; follow their lead in the reply, or name the move you make.
+- **Check:** Tracker, People tab, In bed (per person): band (warming up, worked up, close, on the edge), and with discover mode, what you have found out. Turn the pack and its options on or off in the Packs tab.
+
+## Time, places, money, texts and fans
+
+| You want | Say it like this | Not enough |
+| --- | --- | --- |
+| Skip ahead | "Time skip: Monday, October 12, 9 AM" or "An hour later" at the start of your message | "Later that week" |
+| Move somewhere at home | "I head to the kitchen", "I follow her to the bedroom" | Talking as if you are already there |
+| Go out | "We take a rideshare to the bar" (by bus, ferry or car works too) | "We end up at the bar" |
+| Buy something | "I pay $14 for two drinks" (or just order: the venue's price is used) | "Drinks are on me" with nothing bought |
+| Pay a bill or debt | "I pay the $1,250 rent from my checking", or the Money page | "We'll sort rent out" |
+| Agree to a plan | "Yes, let's do it" to their proposal | Flirting or a shrug (not a yes) |
+| Text someone | The Texts page, or "I text Robin: 'on my way'" | "I'll text her later" |
+| Answer a fan | "I type the reply and hit send: '…'" | Drafting it together (stays a draft) |
+| Set a price | "We set the video price to $12.99" | "Maybe $12.99?" |
+| Sign up on a platform | "We finish signing up as @yourhandle" | Choosing a name |
+| A habit (gym, run) | Doing it in the story | Planning it |
+
+Views, sales, followers and fan messages come only from the simulation. A number a reply invents is not recorded; the fan platform's dashboard page shows the real ones.
+
+## When something did not register
+
+Most misses are fixed in under a minute: try these in order.
+
+1. **Tracker, Review tab.** Changes the tracker proposed but the engine refused (with the reason). Press **Apply** to make one count, or **Dismiss** it.
+2. **Say it again, plainly, in your next message.** `*Just to be clear: the camera is recording now.*` The tracker records it then.
+3. **The Ops box** on your latest message takes an exact fix as a line of JSON (see [OPS-REFERENCE.md](OPS-REFERENCE.md); an AI assistant can write one for you). It applies after that message, and swiping or regenerating keeps it.
+4. **Regenerate the reply** when the reply itself got it wrong (wrong clothes, a made-up detail). Fixes you pasted on your own message stay.
+5. **Editing an earlier message** removes what was tracked for it. Use it to delete a wrong line the story keeps repeating, then re-check that message's changes.
+
+**Signs something is off:** a character mentions clothes they took off, a camera "recording" that the dashboard does not show, or a time that disagrees with the clock. Check the Body, Items and Scene tabs, then fix as above.
