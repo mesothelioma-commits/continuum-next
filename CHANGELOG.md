@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.86.0 (2026-12-22)
+- Tic tracker: a phrase a character says in many of their last 50 replies ("Here's what I'll say about…", "properly") is named in the reply prompt so the next reply says it another way, and listed under their Voice in the People tab with **Ban** (adds it, quoted, to their Never list, which replies are checked against) and **Fine** (it is how they talk: not flagged again). The recent-replies repetition check missed phrases that spread slowly over hundreds of messages. Everyday speech, names and places ("in the car") are not counted.
+- Habits on the voice sheet: "topic words: what they do" lines (`habits` in `voice.set`, edited in People, then Voice), sent only when a topic word comes up in the last few messages, such as "title, caption, description: pitches three ideas at once".
+- A voice sheet list that is full, or an entry that is too long, is no longer cut without a word: what was dropped is noted on the sheet, shown in the People tab with each list's count (for example "16/16 full"), and flagged in the Health tab until that field is set again.
+
 ## 0.85.1 (2026-12-22)
 - An edited video that is not posted yet tells the story that naming and describing it is the fun part: ideas get thrown around and built on, and a good-enough title is picked fast. Given only the edit's weak spots, a character graded every title idea instead of pitching her own.
 

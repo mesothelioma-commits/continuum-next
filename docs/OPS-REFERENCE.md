@@ -1,6 +1,6 @@
 # Operation reference
 
-Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.85.0). Do not edit by hand: change the code or its doc comments and regenerate.
+Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.86.0). Do not edit by hand: change the code or its doc comments and regenerate.
 
 Every change to the story state is an **op**: a JSON object with an `"op"` name and fields. Campaigns, packs, buttons, hand edits and the AI tracker all send ops, and `applyOp` in `src/state/ops.js` validates each one before it changes anything. See [ARCHITECTURE.md](ARCHITECTURE.md) for how ops flow, and [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) for worked examples of most of them.
 
@@ -9,7 +9,7 @@ Columns:
 - **AI may send**: whether the tracking model may propose it. Ops marked "no" are for campaigns, packs, buttons and hand edits only; the tracker's proposals of them are refused.
 - **Guide**: whether [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) has an example.
 
-205 ops in 32 modules; 142 may be sent by the AI tracker.
+206 ops in 32 modules; 142 may be sent by the AI tracker.
 
 ## `src/state/ops.js`
 
@@ -199,7 +199,8 @@ Columns:
 
 | Op | Fields | AI may send | Guide | What it does |
 |---|---|---|---|---|
-| `voice.set` | `who`, `clear`, `dialect`, `manner`, `names`, `upset`, `phrases`, `never`, `examples` | no | yes | { who, dialect?, manner?, names?, upset?, phrases?[], never?[], examples?[], clear? } |
+| `voice.set` | `who`, `clear`, `habits`, `dialect`, `manner`, `names`, `upset`, `phrases`, `never`, `examples` | no | yes | { who, dialect?, manner?, names?, upset?, phrases?[], never?[], examples?[], clear? } |
+| `voice.tic` | `who`, `phrase`, `ban`, `forms` | no | — | v0.86: { who, phrase, ban: true\|false } From the tic tracker: ban a phrase (it joins the Never list, quoted, so replies are checked for it) or mark it fine (it is not flagged again). |
 
 ## `src/state/gear.js`
 

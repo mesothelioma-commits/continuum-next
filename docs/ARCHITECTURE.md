@@ -250,5 +250,6 @@ They never decide outcomes; they only put decided things into words.
 | `src/library.js`, `src/worldsync.js` | Campaign library; shared world history files |
 | `src/chapters.js`, `src/continue.js` | Summaries; continuing in a new chat |
 | `src/style.js` | Reply style presets and measurement |
+| `src/tics.js` | Pet phrases a character repeats over their last 50 replies (pure: text in, phrases out) |
 | `src/health.js` | Long-chat health checks |
 | `src/ui/*` | The panel and its tabs, settings drawer, action bar, fan desk, pop-ups |

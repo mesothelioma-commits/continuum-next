@@ -28,6 +28,8 @@ import { STAGES, outletMoney } from '../state/production.js';
 import { money } from '../render.js';
 import { cyclePhase, marksOn, targetName } from '../state/body.js';
 import { bandOf } from '../state/bed.js';
+import { LIMITS, habitLines } from '../state/voice.js';
+import { chatTics, formsOf } from '../tics.js';
 import { arrivedTexts, habitCount, openStatus, partyName } from '../state/life.js';
 import { CERTAINTY, SOURCES, staleViews } from '../state/knowledge.js';
 import { strength } from '../state/bonds.js';
@@ -217,15 +219,25 @@ function picture(s) {
 function voiceBlock(s, c) {
     const v = s.voices?.[c.id] ?? {}, op = { op: 'voice.set', who: c.id };
     const j = a => (a ?? []).join('; ');
-    return `<details class="cn-card"><summary><b>Voice</b> <span class="cn-small">${v.manner ? esc(v.manner.slice(0, 80)) + '…' : 'how they talk (sent with every reply)'}</span></summary>
+    // v0.86: how full each list is, what a list had to drop, and the pet phrases found in this chat.
+    const n = k => { const c = v[k]?.length ?? 0; return `<span class="cn-small${c >= LIMITS[k] ? ' cn-bad' : ''}">${c}/${LIMITS[k]}${c >= LIMITS[k] ? ' full' : ''}</span>`; };
+    const cut = Object.values(v.cut ?? {});
+    const tics = c.player ? [] : (chatTics(s, store.ctx().chat || [], x => !offStory(x)).find(t => t.id === c.id)?.tics ?? []);
+    const full = (v.never?.length ?? 0) >= LIMITS.never;
+    const warn = cut.length + tics.length;
+    return `<details class="cn-card"><summary><b>Voice</b> <span class="cn-small">${warn ? `<span class="cn-bad">${tics.length ? `${tics.length} pet phrase${tics.length === 1 ? '' : 's'}` : ''}${tics.length && cut.length ? ' · ' : ''}${cut.length ? 'something was cut' : ''}</span> · ` : ''}${v.manner ? esc(v.manner.slice(0, 80)) + '…' : 'how they talk (sent with every reply)'}</span></summary>
+      ${cut.length ? `<div class="cn-small cn-bad">${cut.map(x => `<div>⚠ ${esc(x)}</div>`).join('')}</div>` : ''}
+      ${tics.length ? `<div class="cn-small"><b>Pet phrases in this chat</b> (said in many of their last ${tics[0].of} replies; the reply prompt already asks for other wording):
+        ${tics.map(t => `<div class="cn-row cn-wrap">"${esc(t.phrase)}" <span class="cn-muted">${t.count} of ${t.of}</span> ${full ? '<span class="cn-muted">Never list full</span>' : btn('Ban', { op: 'voice.tic', who: c.id, phrase: t.phrase, forms: formsOf(t.phrase) }, 'Add it to the Never list: replies are checked for it')}${btn('Fine', { op: 'voice.tic', who: c.id, phrase: t.phrase, ban: false }, 'It is part of how they talk: stop flagging it')}</div>`).join('')}</div>` : ''}
       <div class="cn-grid">
         <label>Dialect ${field(op, 'dialect', v.dialect ?? '')}</label>
         <label>Manner ${field(op, 'manner', v.manner ?? '', { area: true })}</label>
         <label>Names they use ${field(op, 'names', v.names ?? '')}</label>
         <label>When upset ${field(op, 'upset', v.upset ?? '')}</label>
-        <label>Sounds like (separate with ;) ${field(op, 'phrases', j(v.phrases), { area: true })}</label>
-        <label>Never (separate with ;  a "quoted phrase" is also checked in replies) ${field(op, 'never', j(v.never), { area: true })}</label>
-        <label>Example lines (separate with ;) ${field(op, 'examples', j(v.examples), { area: true })}</label>
+        <label>Sounds like (separate with ;) ${n('phrases')} ${field(op, 'phrases', j(v.phrases), { area: true })}</label>
+        <label>Never (separate with ;  a "quoted phrase" is also checked in replies) ${n('never')} ${field(op, 'never', j(v.never), { area: true })}</label>
+        <label>Example lines (separate with ;) ${n('examples')} ${field(op, 'examples', j(v.examples), { area: true })}</label>
+        <label>Habits (one a line, "topic words: what they do"; sent only when a topic word comes up) ${n('habits')} ${field(op, 'habits', habitLines(v).join('\n'), { area: true })}</label>
       </div></details>`;
 }
 

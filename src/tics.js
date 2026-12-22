@@ -1,0 +1,113 @@
+// v0.86: pet phrases a character keeps coming back to, over a long window of their own replies.
+// The model rereads its earlier replies and copies them, so a phrase said now and then
+// ("Here's what I'll say about…") spreads to a third of the replies over a few hundred messages,
+// too slowly for the recent-replies repetition check to see. Pure: text in, phrases out.
+
+const QUOTE = /["“”]([^"“”]{1,2000})["“”]/g;
+const WORD = /[\p{L}\p{N}]+(?:'[\p{L}\p{N}]+)*/gu;
+
+// Everyday words: a phrase made only of these is ordinary speech ("I don't know"), never a tic.
+const STOP = new Set(`a about after again all also am an and any are as at back be because been before being but by can can't come could did didn't do does doesn't doing don't down even for from get go going gonna got had has have haven't he he'd he's her here him his how i i'd i'll i'm i've if in into is isn't it it'll it's its just know let let's like look make me more much my no not now of off oh okay on one only or other our out over really right said say see she she'd she's so some something still take tell than that that's the their them then there there's these they they're thing think this those though through time to too two up us want was wasn't way we we'll we're were what what's when where which while who why will with won't would wouldn't yeah yes yet you you'd you'll you're your`.split(/\s+/));
+
+// Words that turn into a voice's filler when said again and again.
+const FILLER = new Set('proper honestly literally basically genuinely actually obviously absolutely totally seriously anyway darling sweetheart babe lovely brilliant indeed precisely exactly frankly clearly simply quite rather perfect'.split(' '));
+// Forms of one filler counted together ("proper" and "properly"); a ban covers each form.
+const FORMS = { properly: 'proper', perfectly: 'perfect', precise: 'precisely', exact: 'exactly' };
+export const formsOf = w => [w, ...Object.keys(FORMS).filter(k => FORMS[k] === w)];
+// A preposition, then a thing: where something is ("in the car", "on the bed"), not how someone talks.
+const PREP = new Set('in on at into onto from with by for of over under across behind near around through out off up down'.split(' '));
+
+const norm = t => String(t ?? '').replace(/[‘’]/g, "'").toLowerCase();
+
+/** The spoken lines of a reply, as sentences of lowercase words. */
+function sentences(text) {
+    const t = String(text ?? '').replace(/[‘’]/g, "'");
+    const spoken = [...t.matchAll(QUOTE)].map(m => m[1]);
+    return spoken.flatMap(q => q.split(/[.!?;:—–()]+|\s-\s|,\s*(?=(?:and|but|so|or)\b)/))
+        .map(x => norm(x).match(WORD) ?? []).filter(w => w.length);
+}
+
+const inside = (small, big) => ` ${big} `.includes(` ${small} `);
+
+/**
+ * replies: one character's replies, oldest first. Returns [{ phrase, count, of }], most used first.
+ * opts: window (replies looked at), min (replies a phrase must be in), share (of the window),
+ *       skip (phrases already banned or marked fine: a phrase inside or around one is left out),
+ *       names (words never part of a tic: people's names), max.
+ */
+export function findTics(replies, { window = 50, min = 5, share = 0.1, skip = [], names = [], max = 5 } = {}) {
+    const last = replies.slice(-window).filter(r => /["“”]/.test(r ?? ''));
+    if (last.length < 10) return [];
+    const need = Math.max(min, Math.ceil(share * last.length));
+    const nameSet = new Set(names.map(norm).flatMap(n => n.match(WORD) ?? []));
+    const count = new Map();
+    for (const r of last) {
+        const seen = new Set();
+        for (const w of sentences(r)) {
+            for (const x of w) { const f = FORMS[x] ?? x; if (FILLER.has(f)) seen.add(f); }
+            for (let n = 3; n <= 6; n++) for (let i = 0; i + n <= w.length; i++) {
+                const g = w.slice(i, i + n);
+                // Names are not tics; a filler word is counted on its own ("proper", not "do it properly").
+                if (g.some(x => nameSet.has(x) || FILLER.has(FORMS[x] ?? x))) continue;
+                // Where something is, at the end ("…bags in the car").
+                if (n >= 3 && PREP.has(g.at(-3)) && /^(a|an|the|my|your|his|her|their|our)$/.test(g.at(-2))) continue;
+                const content = g.filter(x => !STOP.has(x));
+                // Mostly everyday words, with one or two of its own: "here's what I'll say".
+                if (!content.length || content.length > Math.ceil(n / 2)) continue;
+                if (PREP.has(g[0]) && content.length === 1 && !STOP.has(g.at(-1))) continue;
+                // A phrase cut off before its noun ("say about the") is the same phrase without it.
+                if (/^(a|an|the|my|your|his|her|their|our|this|that|some|i|you|we|he|she|they|it)$/.test(g.at(-1))) continue;
+                if (STOP.has(g[0]) && STOP.has(g.at(-1)) && content.length === 1 && n === 3 && !FILLER.has(content[0])) continue;
+                seen.add(g.join(' '));
+            }
+        }
+        for (const k of seen) count.set(k, (count.get(k) ?? 0) + 1);
+    }
+    const skipN = skip.map(x => norm(x).replace(/^["“]|["”]$/g, '').trim()).filter(Boolean);
+    let hits = [...count].filter(([k, n]) => n >= need && !skipN.some(s => inside(s, k) || inside(k, s)))
+        .sort((a, b) => b[0].split(' ').length - a[0].split(' ').length || b[1] - a[1]);
+    // A shorter phrase inside a longer one that is said nearly as often is the same tic.
+    const kept = [];
+    for (const [k, n] of hits) if (!kept.some(([K, N]) => inside(k, K) && N >= n * 0.7)) kept.push([k, n]);
+    // A longer phrase that only sometimes carries a shorter, much commoner one: keep the shorter.
+    const out = kept.filter(([k, n]) => !kept.some(([K, N]) => K !== k && inside(K, k) && N >= n * 1.5));
+    return out.sort((a, b) => b[1] - a[1]).slice(0, max).map(([phrase, n]) => ({ phrase, count: n, of: last.length }));
+}
+
+/** The replies of each character, by the name on the message (oldest first). */
+export function repliesBy(chat, isStory = () => true) {
+    const by = new Map();
+    for (const m of chat ?? []) {
+        if (!m || m.is_user || m.is_system || !isStory(m)) continue;
+        const k = String(m.name ?? '');
+        if (!by.has(k)) by.set(k, []);
+        by.get(k).push(m.mes);
+    }
+    return by;
+}
+
+/**
+ * The tics of each character the model writes for, from the chat: [{ who, id, name, tics }].
+ * A phrase already in their Never list, or marked fine (voice.tic), is not a tic.
+ */
+export function chatTics(s, chat, isStory = () => true) {
+    const chars = Object.values(s.characters ?? {});
+    const names = chars.map(c => c.name);
+    const out = [];
+    for (const [name, replies] of repliesBy(chat, isStory)) {
+        const c = chars.find(x => !x.player && x.name.toLowerCase() === name.toLowerCase());
+        if (!c) continue;
+        const v = s.voices?.[c.id] ?? {};
+        const tics = findTics(replies, { names, skip: [...(v.never ?? []), ...(v.ticsOk ?? [])] });
+        if (tics.length) out.push({ who: c.name.split(' ')[0], id: c.id, name: c.name, tics });
+    }
+    return out;
+}
+
+/** Style cues for the reply prompt: a phrase a character keeps saying, named so it stops. */
+export function ticCues(s, chat, isStory) {
+    return chatTics(s, chat, isStory).map(t => {
+        const many = t.tics.length > 1;
+        return { kind: 'repetition', text: `${t.who} has ${many ? 'pet phrases' : 'a pet phrase'}: ${t.tics.slice(0, 3).map(x => `"${x.phrase}" (in ${x.count} of ${x.of} recent replies)`).join(', ')}. Leave ${many ? 'them' : 'it'} out of this reply and say it another way.` };
+    });
+}

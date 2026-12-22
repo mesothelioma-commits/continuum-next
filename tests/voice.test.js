@@ -38,3 +38,81 @@ test('a quoted "never" phrase in recent dialogue becomes a cue; narration does n
     assert.equal(measure(['"Cheers, mate." *She grins.*'], style, { never }).cues.filter(c => c.kind === 'never').length, 1);
     assert.equal(measure(['"My roommate is late."'], style, { never }).cues.filter(c => c.kind === 'never').length, 0, 'whole words only');
 });
+
+test('v0.86: the tic tracker finds a pet phrase over a long window, not places or everyday speech', async () => {
+    const { findTics, chatTics, ticCues } = await import('../src/tics.js');
+    const filler = i => [`"I don't know what you want from me, Sam. Not ${i} times."`, `"Put the ${i} bags in the car."`, `"Honestly? Give me ${i} minutes."`][i % 3];
+    const replies = Array.from({ length: 40 }, (_, i) => i % 5 === 0
+        ? `*She folds her arms.* "Here's what I'll say about ${['the rent', 'this', 'Tuesday', 'your mother'][i % 4]}: it waits. Do it properly." ${filler(i)}`
+        : `*She looks out the window.* ${filler(i)} "Number ${i}."`);
+    const tics = findTics(replies, { names: ['Sam Carter', 'Robin Hale'] });
+    const phrases = tics.map(t => t.phrase);
+    assert.ok(phrases.includes("here's what i'll say about"), phrases.join(' | '));
+    assert.ok(phrases.includes('proper'), 'properly counts as proper');
+    assert.ok(phrases.includes('honestly'), 'a filler word said in a third of replies');
+    assert.ok(!phrases.some(p => /car|don't know|sam/.test(p)), `no places, everyday speech or names: ${phrases.join(' | ')}`);
+    assert.equal(tics.find(t => t.phrase === 'proper').count, 8);
+    // Banned or marked fine: not a tic any more.
+    assert.deepEqual(findTics(replies, { names: ['Sam Carter'], skip: ['"here\'s what I\'ll say"', '"proper"', 'honestly'] }), []);
+    // Too few replies to judge.
+    assert.deepEqual(findTics(replies.slice(0, 8)), []);
+    // From a chat: by the name on the message, never the player's messages.
+    const s = cast();
+    const chat = replies.flatMap(mes => [{ is_user: true, name: 'Sam Carter', mes: '"Here\'s what I\'ll say about it. Properly."' }, { is_user: false, name: 'Robin Hale', mes }]);
+    const t = chatTics(s, chat);
+    assert.equal(t.length, 1);
+    assert.equal(t[0].name, 'Robin Hale');
+    assert.match(ticCues(s, chat)[0].text, /^Robin has pet phrases: "honestly" \(in 13 of 40 recent replies\), "here's what i'll say about" \(in 8 of 40 recent replies\), "proper" \(in 8 of 40 recent replies\)\. Leave them out/);
+});
+
+test('v0.86: banning a tic adds it, quoted, to the Never list; Fine stops the flag; a full list refuses', () => {
+    const s = cast();
+    assert.ok(applyOp(s, { op: 'voice.tic', who: 'Robin Hale', phrase: 'proper', forms: ['proper', 'properly'] }, U).ok);
+    assert.deepEqual(s.voices[s.characters[Object.keys(s.characters).find(k => s.characters[k].name === 'Robin Hale')].id].never.slice(-2), ['"proper"', '"properly"']);
+    assert.ok(applyOp(s, { op: 'voice.tic', who: 'Robin Hale', phrase: 'you know what', ban: false }, U).ok);
+    const v = Object.values(s.voices).find(x => x.ticsOk);
+    assert.deepEqual(v.ticsOk, ['you know what']);
+    assert.equal(applyOp(s, { op: 'voice.tic', who: 'Robin Hale', phrase: 'x' }, { src: 'model', limits: {} }).ok, false);
+    assert.ok(applyOp(s, { op: 'voice.set', who: 'Robin Hale', never: Array.from({ length: 16 }, (_, i) => `"w${i}"`) }, U).ok);
+    const r = applyOp(s, { op: 'voice.tic', who: 'Robin Hale', phrase: 'honestly' }, U);
+    assert.equal(r.ok, false);
+    assert.match(r.reason, /Never list is full \(16 of 16\)/);
+});
+
+test('v0.86: a list that is too full or an entry too long is noted on the sheet, until that field is set again', async () => {
+    const s = cast();
+    const id = Object.values(s.characters).find(c => c.name === 'Robin Hale').id;
+    const never = [...Array.from({ length: 17 }, (_, i) => `"w${i}"`), 'one more', `"${'x'.repeat(90)}"`];
+    assert.ok(applyOp(s, { op: 'voice.set', who: 'Robin Hale', never }, U).ok);
+    assert.equal(s.voices[id].never.length, 16);
+    assert.match(s.voices[id].cut.never, /^Never: full at 16: 3 more dropped \("\\"w16\\""|^Never: full at 16: 3 more dropped/);
+    assert.match(s.voices[id].cut.never, /"one more"/);
+    assert.ok(applyOp(s, { op: 'voice.set', who: 'Robin Hale', dialect: 'x'.repeat(70) }, U).ok);
+    assert.match(s.voices[id].cut.dialect, /^Dialect: cut to 60 characters/);
+    assert.ok(s.voices[id].cut.never, 'another field leaves the note');
+    const { healthChecks } = await import('../src/health.js');
+    assert.ok(healthChecks({ state: s, chat: [] }).some(c => c.id === 'voice-cut' && c.level === 'watch'));
+    assert.ok(applyOp(s, { op: 'voice.set', who: 'Robin Hale', never: ['"mate"'], dialect: 'American English' }, U).ok);
+    assert.equal(s.voices[id].cut, undefined);
+    assert.ok(!healthChecks({ state: s, chat: [] }).some(c => c.id === 'voice-cut'));
+});
+
+test('v0.86: a habit reaches the prompt only when its topic comes up', () => {
+    const s = cast();
+    assert.ok(applyOp(s, { op: 'voice.set', who: 'Robin Hale', habits: 'title, caption, description: pitches three ideas at once, one a terrible pun\nthe rent: changes the subject' }, U).ok);
+    assert.equal(voiceLines(s).join('').includes('pitches'), false, 'no talk, no habit');
+    assert.equal(voiceLines(s, { talk: 'We should eat.' }).join('').includes('pitches'), false);
+    const line = voiceLines(s, { talk: '"What about the captions?"' })[0];
+    assert.match(line, /Now that caption has come up: pitches three ideas at once, one a terrible pun/);
+    assert.ok(!line.includes('changes the subject'));
+    // A habit without topic words is refused, and the sheet stays as it was.
+    const before = JSON.stringify(s.voices);
+    const r = applyOp(s, { op: 'voice.set', who: 'Robin Hale', manner: 'Changed.', habits: 'just be nice' }, U);
+    assert.equal(r.ok, false);
+    assert.equal(JSON.stringify(s.voices), before);
+    // Objects work too; an empty list clears them.
+    assert.ok(applyOp(s, { op: 'voice.set', who: 'Robin Hale', habits: [{ when: ['naming'], does: 'jumps in first' }] }, U).ok);
+    assert.match(voiceLines(s, { talk: 'naming it now' })[0], /Now that naming has come up: jumps in first/);
+    assert.ok(applyOp(s, { op: 'voice.set', who: 'Robin Hale', habits: '' }, U).ok);
+    assert.equal(Object.values(s.voices).some(v => v.habits), false);
+});

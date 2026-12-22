@@ -62,6 +62,9 @@ export function healthChecks(input) {
     const cues = (input.styleCues ?? []).filter(c => ['repetition', 'dialect', 'never'].includes(c.kind));
     if (cues.length) add('voice', 'watch', 'The voice is drifting', `${cues.map(c => c.text.split(/(?<=\.)\s/)[0].replace(/\.$/, '').slice(0, 140)).join('; ')}. The reply-style note is already telling the model; if it persists, a repetition penalty in the preset helps.`);
     else add('voice', 'ok', 'Voice', 'No repeated tics, gestures or dialect slips in recent replies.');
+    // v0.86: a voice sheet field that was full or too long when it was set.
+    const cutNotes = s ? Object.entries(s.voices ?? {}).flatMap(([id, v]) => Object.values(v.cut ?? {}).map(t => `${s.characters?.[id]?.name?.split(' ')[0] ?? id}: ${t}`)) : [];
+    if (cutNotes.length) add('voice-cut', 'watch', 'A voice sheet lost entries', `${cutNotes.slice(0, 3).join('; ')}. Open People, then Voice, to shorten it or choose what stays.`);
     if (replies.length >= 40) {
         const avg = l => Math.round(l.reduce((a, { x }) => a + words(x.mes), 0) / l.length);
         const early = avg(replies.slice(1, 31)), late = avg(replies.slice(-10));

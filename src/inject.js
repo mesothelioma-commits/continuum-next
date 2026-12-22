@@ -17,6 +17,7 @@ import { measureInjection } from './model.js';
 import { ctx, current, isActive, meta, settings, chatStyle, chatId } from './store.js';
 import { americanize, measure, renderStyle, repeatedOpener } from './style.js';
 import { chaptersOutOfView, validChapters } from './chapters.js';
+import { ticCues } from './tics.js';
 
 export const PROMPT_KEY = 'continuum-next';
 export const STYLE_KEY = 'continuum-next-style';
@@ -94,7 +95,10 @@ export function buildStyle(chatOverride = null) {
     const replies = chat.filter(x => !x.is_user && !offStory(x)).slice(1).map(x => x.mes); // skip the greeting
     const state = current(chatOverride)?.state;
     const { rows, cues } = style.enabled ? measure(replies, style, state ? { never: neverPhrases(state), american: wantsAmerican(state) } : {}) : { rows: [], cues: [] };
-    const voices = state ? voiceLines(state) : [];
+    const talk = chat.filter(x => !offStory(x)).slice(-4).map(x => x.mes).join('\n');
+    const voices = state ? voiceLines(state, { talk }) : [];
+    // v0.86: pet phrases a character has said in many of their last 50 replies.
+    if (state && style.enabled && style.watchRepetition) cues.push(...ticCues(state, chat, offStory));
     const player = state && Object.values(state.characters).find(c => c.player);
     const playerName = player?.name || ctx().name1 || '';
     // During sex, what to write goes last, where the model weighs it most.
