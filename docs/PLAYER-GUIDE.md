@@ -88,6 +88,7 @@ Arousal builds from the act or contact the engine has recorded, so the act has t
 | Set a price | "We set the video price to $12.99" | "Maybe $12.99?" |
 | Sign up on a platform | "We finish signing up as @yourhandle" | Choosing a name |
 | A habit (gym, run) | Doing it in the story | Planning it |
+| Give a standing permission | "You can film me any time you want, no need to ask", one thing per permission | A vague "do whatever" |
 
 Views, sales, followers and fan messages come only from the simulation. A number a reply invents is not recorded; the fan platform's dashboard page shows the real ones.
 

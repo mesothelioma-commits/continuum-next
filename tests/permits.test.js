@@ -56,3 +56,14 @@ test('an unused go-ahead is brought up once its hours pass, only with both there
     go({ op: 'clock.advance', minutes: 24 * 60 }, { src: 'user' });
     assert.match(permitLines(s).due[0], /has not used it since 24 hours ago/);
 });
+
+test('a go-ahead recorded the wrong way round (it names its own holder, not the giver) is turned round', () => {
+    const { s, go } = home();
+    const a = go({ op: 'permit.add', who: 'Sam', from: 'Robin', what: 'film or photograph Sam any time for her own collection, without asking' }).id;
+    assert.equal(s.permits[a].who, s.characters[Object.keys(s.characters).find(k => s.characters[k].name === 'Robin Hale')].id);
+    assert.match(s.permits[a].from, /sam/i);
+    const b = go({ op: 'permit.add', who: 'Robin', from: 'Sam', what: 'grab Sam whenever she wants, without asking' }).id;
+    assert.match(s.permits[b].who, /robin/i, 'the right way round stays as it is');
+    const { due } = permitLines((s.clock.now = '2026-10-06T12:00:00', s));
+    assert.ok(due.length === 2 && due.every(l => l.startsWith('Robin has a standing go-ahead from Sam')), due.join('\n'));
+});

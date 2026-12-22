@@ -8,6 +8,7 @@ import { diffMinutes } from '../clock.js';
 import { charId, fail, newId, playerId } from './model.js';
 
 const first = (s, id) => (s.characters[id]?.name ?? id).split(' ')[0];
+const names = (s, id, text) => new RegExp(`\\b${first(s, id).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(text);
 
 function permitId(s, ref) {
     const all = s.permits ?? {};
@@ -24,7 +25,11 @@ export const PERMIT_OPS = {
      * existing one to widen or reword (the same two people), instead of adding another.
      */
     'permit.add'(s, op, ctx) {
-        const who = charId(s, op.who), from = charId(s, op.from);
+        let who = charId(s, op.who), from = charId(s, op.from);
+        // "who" is the one who may now do it, "from" the one who gave it. The tracker sometimes
+        // swaps them; "Robin may film Robin" is the tell: the go-ahead names its own holder and
+        // not the giver it is about (v0.86.6).
+        if (who !== from && names(s, who, op.what ?? '') && !names(s, from, op.what ?? '')) [who, from] = [from, who];
         if (who === from) fail('A go-ahead is given by one person to another');
         const what = String(op.what ?? '').trim();
         if (!what || what.length > 300) fail('what: what they may do, up to 300 characters');

@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.86.6 (2026-12-22)
+- Standing go-aheads: one the tracker recorded the wrong way round ("Robin may film Robin", when Sam gave Robin the go-ahead to film Sam) is turned round, so the right character is told to use it. It also fixes ones already in a chat. The tracker is told which name is which, and that a blanket permission is always a go-ahead, never only a fact.
+
 ## 0.86.5 (2026-12-22)
 - Dashboard: a page for the fan platform's creator dashboard, named after the platform (a top tab on wide screens; under More on a phone or a foldable's front screen). It shows followers, subscribers and views; each posted video, newest first, with its price, views, sales, money, comments, quality and how far along its views are; **What fans see in it**, the description fans react to, written from the messages recorded on camera; earnings (on hold, ready, paid out, with the fee, hold and minimum payout); prices; and a link to Shoots when a finished video is not posted yet.
 
