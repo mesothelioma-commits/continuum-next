@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.86.2 (2026-12-22)
+- Dashboard on a phone or a foldable's front screen: the bottom bar's last button is now **More** when the chat has Texts, Media, Shoots, Video sites or Marketing, and opens a page with each of them and the Tracker. Those pages were only in the wide layout's top tabs, so the front screen could not reach them. More carries the unread texts badge.
+
 ## 0.86.1 (2026-12-22)
 - American stories: "full stop" as the punctuation mark ("put a full stop in the middle") becomes "period", and "we're stood" or "I'm sat" becomes "standing" or "sitting", in the copy of earlier replies the model reads; both also count as British slips for the dialect check. A car coming to a full stop is left alone.
 

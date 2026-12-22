@@ -6,7 +6,7 @@
 import * as store from '../store.js';
 import { formatClock, toMs } from '../clock.js';
 import { library } from '../library.js';
-import { TILES, bondModel, columns, dollars, latestModel, metersModel, moneyModel, moveOps, needsModel, payOps, sendTextOps, textsModel, mediaModel, portraitPeople, priceOps, undecidedPriceOps, recordMediaOps, sendMediaOps, copyMediaOps, uploadMediaOps, deleteMediaOps, shootsModel, shootDraft, draftLength, conceptChoices, applyConcept, shootPlanOps, pitchLine, editModel, editOps, postModel, postOps, recentModel, toCents, todayModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, sceneModel, studioModel, tileOrder, toggleTile } from '../dashboard.js';
+import { TILES, extraPages, bondModel, columns, dollars, latestModel, metersModel, moneyModel, moveOps, needsModel, payOps, sendTextOps, textsModel, mediaModel, portraitPeople, priceOps, undecidedPriceOps, recordMediaOps, sendMediaOps, copyMediaOps, uploadMediaOps, deleteMediaOps, shootsModel, shootDraft, draftLength, conceptChoices, applyConcept, shootPlanOps, pitchLine, editModel, editOps, postModel, postOps, recentModel, toCents, todayModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, sceneModel, studioModel, tileOrder, toggleTile } from '../dashboard.js';
 import { addAction } from './actionbar.js';
 import { faceFor, framePrompts, generateFrame, generatePrompt, liveStills, mediaArt, mediaFrames, promptsFor, storyboardFrames } from '../shots.js';
 import { appendLine } from '../actions.js';
@@ -17,7 +17,7 @@ import { fanCount, mountDesk, unmountDesk } from './fandesk.js';
 import { toggle as togglePanel } from './panel.js';
 
 let root = null;
-let view = 'home'; // home, chat (phone screens), money, fans, texts, media, shoots, tube or edit
+let view = 'home'; // home, chat and more (phone screens), money, fans, texts, media, shoots, tube, marketing or edit
 let draft = null;  // the shoot being planned in the full planner (v0.62)
 let shootOpen = null; // a wrapped shoot opened: { id, tab: 'takes' | 'edit' | 'post' }
 const ef = { by: null, thumb: null, outlet: '', access: 'ppv', price: '', title: '' }; // edit and post choices
@@ -39,6 +39,7 @@ const ICON = {
     panel: '<path d="M4 4h16v16H4zM14 4v16"/>',
     edit: '<path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/>',
     close: '<path d="M6 6l12 12M18 6L6 18"/>',
+    more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
     up: '<path d="M6 15l6-6 6 6"/>',
     down: '<path d="M6 9l6 6 6-6"/>',
     money: '<path d="M3 7h18v10H3zM7 12h.01M17 12h.01"/><circle cx="12" cy="12" r="2.5"/>',
@@ -119,6 +120,7 @@ button.cn-tile { text-align: left; width: 100%; display: block; }
 .cn-dash-nav { display: flex; justify-content: space-around; gap: 4px; margin: 0 12px; margin-bottom: max(10px, env(safe-area-inset-bottom)); padding: 6px; border-radius: 30px; background: #1A1517; border: 1px solid #3A3134; }
 .cn-navb { flex: 1; min-height: 52px; border: none; background: none; border-radius: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 600; color: #CDBFAE; }
 .cn-navb.on { background: #F8CF88; color: #241605; }
+button.cn-more-b { display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 12px 18px; font-size: 17px; font-weight: 600; color: #FFF4E4; text-align: left; cursor: pointer; }
 .cn-edit-row { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 16px; background: #1A1517; border: 1px solid #3A3134; }
 .cn-edit-row.off { opacity: .55; }
 .cn-edit-row label { flex: 1; display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; }
@@ -353,7 +355,7 @@ export function openDash(which = null) {
         document.addEventListener('keydown', e => { if (e.key === 'Escape' && isDashOpen() && !e.target.closest?.('#sheld, #cn-fandesk') && !document.querySelector('dialog[open]')) closeDash(); });
     }
     view = which && ['home', 'chat', 'money', 'fans', 'shoots'].includes(which) ? which : (isDashOpen() ? view : 'home');
-    if (view === 'chat' && layoutFor(window.innerWidth) !== 'front') view = 'home';
+    if ((view === 'chat' || view === 'more') && layoutFor(window.innerWidth) !== 'front') view = 'home';
     root.hidden = false;
     render();
 }
@@ -375,6 +377,7 @@ export function refreshDash() {
 
 function render() {
     layout = layoutFor(window.innerWidth);
+    if (view === 'more' && layout !== 'front') view = 'home';
     root.className = `cn-dash cn-dash-${layout}`;
     const s = store.isActive() ? store.current()?.state : null;
     const title = s?.campaign?.title ?? 'Continuum Next';
@@ -428,12 +431,19 @@ function render() {
                 ${hasChat() ? CHAT_ANCHOR : chatColumn(m)}<div class="cn-dash-col" data-col="right">${c.right.map(id => tile(id, m)).join('')}</div></div>`;
         }
     }
+    // v0.86.2: the front screen's bar holds five; the other pages are under More (they were unreachable there).
+    const extra = extraPages(s).map(p => [p.d, p.icon, p.d === 'texts' ? `${p.label}${textBadge(s)}` : p.label]);
+    if (view === 'more') body = `<div class="cn-dash-col cn-more" style="max-width:640px;margin:0 auto">
+        ${extra.map(([d, ic, label]) => `<button class="cn-tile cn-more-b" data-d="${d}">${icon(ic)}<span>${label}</span></button>`).join('')}
+        <button class="cn-tile cn-more-b" data-d="panel">${icon('panel')}<span>Tracker</span></button></div>`;
+    const moreOn = view === 'more' || extra.some(([d]) => d === view);
     const nav = wide ? '' : `<nav class="cn-dash-nav" aria-label="Dashboard">
         <button class="cn-navb ${view === 'home' ? 'on' : ''}" data-d="home" ${view === 'home' ? 'aria-current="page"' : ''}>${icon('home')}Home</button>
         <button class="cn-navb ${view === 'chat' ? 'on' : ''}" data-d="chat" ${view === 'chat' ? 'aria-current="page"' : ''}>${icon('chat')}Chat</button>
         ${s ? `<button class="cn-navb ${view === 'money' ? 'on' : ''}" data-d="money" ${view === 'money' ? 'aria-current="page"' : ''}>${icon('money')}Money</button>` : ''}
         ${s && studioModel(s) ? `<button class="cn-navb ${view === 'fans' ? 'on' : ''}" data-d="fans" ${view === 'fans' ? 'aria-current="page"' : ''}>${icon('fans')}Fans${badge()}</button>` : ''}
-        <button class="cn-navb" data-d="panel">${icon('panel')}Tracker</button></nav>`;
+        ${extra.length ? `<button class="cn-navb ${moreOn ? 'on' : ''}" data-d="more" ${moreOn ? 'aria-current="page"' : ''}>${icon('more')}More${s && textsModel(s) ? textBadge(s) : ''}</button>`
+            : '<button class="cn-navb" data-d="panel">' + icon('panel') + 'Tracker</button>'}</nav>`;
     // Keep the caret where it was if a redraw replaces the box being typed in.
     const act = document.activeElement;
     const typing = act && root.contains(act) && act.dataset?.f ? { f: act.dataset.f, a: act.selectionStart, b: act.selectionEnd } : null;
@@ -819,6 +829,7 @@ function onClick(e) {
     if (d === 'close') return closeDash();
     if (d === 'chat') { view = layout === 'front' ? 'chat' : 'home'; render(); return document.getElementById('send_textarea')?.focus({ preventScroll: true }); }
     if (d === 'home') { view = 'home'; return render(); }
+    if (d === 'more') { view = 'more'; return render(); }
     if (d === 'edit') { view = view === 'edit' ? 'home' : 'edit'; return render(); }
     if (d === 'money') { view = 'money'; return render(); }
     if (d === 'pay-open') { form.pay = form.pay === b.dataset.id ? null : b.dataset.id; form.payAmount = ''; form.error = {}; return render(); }

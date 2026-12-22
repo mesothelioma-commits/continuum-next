@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildBase, CAMPAIGN_FORMAT, checkCampaign } from '../src/campaign.js';
 import { applyOp } from '../src/state/ops.js';
-import { bondModel, metersModel, moneyModel, moveOps, needsModel, payOps, sendTextOps, textsModel, todayModel, toCents, columns, latestModel, recentModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, portraitPeople, sceneArt, studioModel, sceneModel, spanText, tileOrder, toggleTile } from '../src/dashboard.js';
+import { extraPages, bondModel, metersModel, moneyModel, moveOps, needsModel, payOps, sendTextOps, textsModel, todayModel, toCents, columns, latestModel, recentModel, layoutFor, moveTile, nextModel, objectiveModel, portraitModel, portraitPeople, sceneArt, studioModel, sceneModel, spanText, tileOrder, toggleTile } from '../src/dashboard.js';
 
 function base(time = '2026-10-05T09:46') {
     return buildBase({
@@ -268,4 +268,16 @@ test('portraits: an uploaded photo beats the campaign art; the tile switches to 
     assert.equal(p.next, 'Robin Hale');
     assert.deepEqual(portraitPeople(s, { art: ART }).map(x => [x.name, x.player, !!x.url]), [['Robin Hale', false, true], ['Sam Carter', true, false]]);
     assert.equal(portraitModel(s, { art: ART, pick: 'Nobody Here' }).name, 'Robin Hale'); // a pick that left the story falls back
+});
+
+test('v0.86.2: the pages past the front screen\'s five buttons, for its More page', () => {
+    assert.deepEqual(extraPages(null), []);
+    const pages = extraPages(base());
+    assert.ok(pages.length >= 1, 'a chat with a player has more pages');
+    assert.equal(pages[0].d, 'texts');
+    for (const p of pages) {
+        assert.ok(['texts', 'media', 'shoots', 'tube', 'marketing'].includes(p.d), p.d);
+        assert.ok(p.icon && p.label);
+    }
+    assert.ok(!pages.some(p => ['home', 'chat', 'money', 'fans'].includes(p.d)), 'the bar already has these');
 });

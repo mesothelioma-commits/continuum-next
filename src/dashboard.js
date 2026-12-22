@@ -14,6 +14,9 @@ import { copyLabel, holderKind, itemLabel, storageItems } from './state/gallery.
 import { BEAT_MINUTES, activeShoot, conceptsFor, defaultRoles, fillNames, fillText, rollingFor, shootLength, shootScore } from './state/shoot.js';
 import { skillLevel } from './state/gear.js';
 import { SHOTS } from './state/media.js';
+import { tubeModel } from './state/tube.js';
+import { marketingModel } from './state/marketing.js';
+import { liveModel } from './state/live.js';
 
 /** Every tile there is. `fixed`: always shown (it cannot be turned off). */
 export const TILES = {
@@ -829,4 +832,19 @@ export function postOps(s, { shoot, outlet, access = 'ppv', price = '', title = 
     if (t && t !== m.title) op.title = t.slice(0, 120);
     const shown = op.title ?? m.title;
     return { ops: [op], line: `*We post "${shown}" on ${o.name}${op.access === 'subscribers' ? ' for our subscribers' : ` at ${dollars(op.priceCents ?? o.price)}`}.*` };
+}
+
+/**
+ * v0.86.2: the pages past Home, Chat, Money and Fans that this chat has, in tab order. The
+ * front screen's bar has room for five buttons, so these go under More there (they were missing).
+ */
+export function extraPages(s) {
+    if (!s) return [];
+    return [
+        textsModel(s) && { d: 'texts', icon: 'phone', label: 'Texts' },
+        mediaModel(s) && { d: 'media', icon: 'camera', label: 'Media' },
+        shootsModel(s) && { d: 'shoots', icon: 'clap', label: 'Shoots' },
+        (tubeModel(s) || liveModel(s)) && { d: 'tube', icon: 'camera', label: 'Video sites' },
+        marketingModel(s) && { d: 'marketing', icon: 'swap', label: 'Marketing' },
+    ].filter(Boolean);
 }
