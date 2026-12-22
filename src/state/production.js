@@ -6,7 +6,7 @@ import { addMedia, GALLERY_OPS } from './gallery.js';
 import { charId, fail, lookup, newId } from './model.js';
 import { ACCESS, SIMULATED, captureNow, capturedText, startPromo, startWave } from './media.js';
 import { commentSummary } from './fans.js';
-import { autoMarketing, checkSites } from './marketing.js';
+import { autoMarketing, checkSites, siteProfile } from './marketing.js';
 
 export const STAGES = ['idea', 'planned', 'recording', 'recorded', 'editing', 'ready', 'released', 'archived'];
 const METRIC_KEYS = /^[a-z][a-z0-9 _-]{0,29}$/;
@@ -318,9 +318,17 @@ export const PRODUCTION_OPS = {
         const released = Object.values(s.projects ?? {}).filter(p => p.release?.outlet === o.id).sort((a, b) => b.release.at.localeCompare(a.release.at));
         const p = op.project ? projectOf(s, op.project) : released[0];
         if (!p?.release || p.release.outlet !== o.id) fail(`Nothing released on ${o.name} to promote`);
-        const sites = [].concat(op.sites ?? []).map(x => String(x).trim()).filter(Boolean).slice(0, 10);
+        let sites = [].concat(op.sites ?? []).map(x => String(x).trim()).filter(Boolean).slice(0, 10);
         if (!sites.length) fail('Name the sites it was posted on ("sites": [...])');
         checkSites(s, o, sites, ctx);
+        // v0.86.7: the tracker re-recording a post that is already in (made with a dashboard button
+        // or by hand on the message before) is not a second post: same video, same site, within 2 hours.
+        if (ctx?.src === 'model') {
+            const canon = x => (siteProfile(o, x)?.name ?? x).toLowerCase();
+            const recent = (o.promos ?? []).filter(w => !w.ad && w.project === p.id && diffMinutes(w.at, s.clock.now) < 120).map(w => canon(w.site));
+            sites = sites.filter(x => !recent.includes(canon(x)));
+            if (!sites.length) return;
+        }
         startPromo(s, o, p, sites, op.by === 'agent' ? 'agent' : 'manual');
     },
     'sale.record'(s, op, ctx) {

@@ -263,6 +263,9 @@ export const MARKETING_OPS = {
         const site = prof?.name ?? name.slice(0, 60);
         const k = key(site);
         const was = s.socials?.[k];
+        // v0.86.7: the same account recorded again (any capitals, with or without @) is nothing new.
+        const bare = h => String(h ?? '').trim().replace(/^@/, '').toLowerCase();
+        if (was && !was.closed && ctx.src === 'model' && (op.handle == null || bare(op.handle) === bare(was.handle))) return;
         if (was && !was.closed && ctx.src === 'model') fail(`They already have an account on ${site}${was.handle ? ` (${was.handle})` : ''}`);
         const handle = op.handle == null ? (was?.handle ?? '') : String(op.handle).trim().slice(0, 60);
         if (op.followers != null && ctx.src === 'model') fail('Followers come from the posts, not from the story');

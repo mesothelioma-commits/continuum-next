@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.86.7 (2026-12-22)
+- Marketing: when the tracker records again a promotion post already made (with a dashboard button or by hand on the message before), the same video on the same site within 2 hours, it is not counted as a second post. A second post had cost views to site fatigue and used up a weekly posting slot, risking a ban. It also fixes ones already in a chat. The same account recorded again (any capitals, with or without @) is nothing new instead of waiting in Review.
+
 ## 0.86.6 (2026-12-22)
 - Standing go-aheads: one the tracker recorded the wrong way round ("Robin may film Robin", when Sam gave Robin the go-ahead to film Sam) is turned round, so the right character is told to use it. It also fixes ones already in a chat. The tracker is told which name is which, and that a blanket permission is always a go-ahead, never only a fact.
 

@@ -132,7 +132,9 @@ test('v0.77: an account on a site gains followers from its posts, and they see l
     no(s, { op: 'social.join', site: 'Nowhere Board', handle: '@x' });
     no(s, { op: 'social.join', site: 'Big Board', handle: '@latenight', followers: 5000 });
     ok(s, { op: 'social.join', site: 'bigboard', handle: '@latenight' }, 'model');
-    no(s, { op: 'social.join', site: 'Big Board' }, 'model');
+    no(s, { op: 'social.join', site: 'Big Board', handle: '@someoneelse' }, 'model');
+    ok(s, { op: 'social.join', site: 'Big Board', handle: 'LateNight' }, 'model'); // the same account again: nothing new
+    ok(s, { op: 'social.join', site: 'Big Board' }, 'model');
     assert.equal(s.socials['big board'].site, 'Big Board');
     ok(s, { op: 'promo.run', sites: ['Big Board'] }, 'model');
     const first = s.outlets.starlight.promos.at(-1);
@@ -198,4 +200,16 @@ test('v0.77: the Marketing screen shows the channel, its sites with accounts, ad
     const empty = world();
     ok(empty, { op: 'outlet.set', outlet: 'Starlight', registered: false });
     assert.equal(marketingModel(empty), null);
+});
+
+test('v0.86.7: the tracker re-recording a post already made (same video, same site, within 2 hours) adds nothing', () => {
+    const s = world();
+    release(s, 'a');
+    ok(s, { op: 'promo.run', sites: ['Big Board', 'Couples Corner'] });
+    ok(s, { op: 'clock.advance', minutes: 10 });
+    ok(s, { op: 'promo.run', sites: ['bigboard', 'Couples Corner'] }, 'model');
+    assert.equal(s.outlets.starlight.promos.length, 2, 'no second post');
+    ok(s, { op: 'clock.advance', minutes: 180 });
+    ok(s, { op: 'promo.run', sites: ['Big Board'] }, 'model');
+    assert.equal(s.outlets.starlight.promos.length, 3, 'a real repost later still counts');
 });
