@@ -8,6 +8,7 @@ import { applyOp, DEFAULT_LIMITS } from './ops.js';
 import { runRules } from '../rules.js';
 import { physicalPass } from './physical.js';
 import { knowledgePass } from './knowledge.js';
+import { bedPass } from './bed.js';
 import { cameraPass } from './media.js';
 import { encounterPass } from './encounters.js';
 import { shootPass } from './shoot.js';
@@ -126,6 +127,7 @@ export function derive(base, chat, turns, limits = DEFAULT_LIMITS, { world = nul
         }
         runRules(state, { limits });
         physicalPass(state);
+        bedPass(state);
         knowledgePass(state);
         cameraPass(state);
         encounterPass(state);

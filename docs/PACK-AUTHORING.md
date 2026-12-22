@@ -172,7 +172,7 @@ Every op and its fields: [OPS-REFERENCE.md](OPS-REFERENCE.md).
 
 A pack with `"kind": "switchable"` is switched on or off per chat in the Packs tab, like a narration pack, with the same `options`, `rules`, `promptNotes` and `extractionNotes`. Unlike a narration pack it may also:
 
-- define things in `ops`: only `substance.define`, `substance.config`, `meter.define` and `price.set`. They are applied at the start of the chat's replay while the pack is on, so switching it on or changing an option takes effect at once, for the whole chat.
+- define things in `ops`: only `substance.define`, `substance.config`, `meter.define`, `price.set`, `platform.define`, `platform.config` and `bed.config` (the In bed pack's switch and options; the sex profiles themselves are `bed.profile`, set by the campaign or the player). They are applied at the start of the chat's replay while the pack is on, so switching it on or changing an option takes effect at once, for the whole chat.
 - bring `actions` (buttons), in the same shape as a campaign's. A campaign button with the same id wins.
 - gate any op or button with `if`, naming option values: `{ "if": { "cannabis": true } }`, `{ "if": { "hangovers": ["harsh", "brutal"] } }`. Every key must match.
 

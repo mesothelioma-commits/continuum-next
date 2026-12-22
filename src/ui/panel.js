@@ -27,6 +27,7 @@ import { statusesOf } from '../state/bonds.js';
 import { STAGES, outletMoney } from '../state/production.js';
 import { money } from '../render.js';
 import { cyclePhase, marksOn, targetName } from '../state/body.js';
+import { bandOf } from '../state/bed.js';
 import { arrivedTexts, habitCount, openStatus, partyName } from '../state/life.js';
 import { CERTAINTY, SOURCES, staleViews } from '../state/knowledge.js';
 import { strength } from '../state/bonds.js';
@@ -228,6 +229,34 @@ function voiceBlock(s, c) {
       </div></details>`;
 }
 
+// v0.85: a sex profile (state/bed.js), shown when the In bed pack is on or a profile exists.
+function bedBlock(s, c) {
+    const p = s.bed?.profiles?.[c.id];
+    if (!s.bed?.config?.on && !p) return '';
+    const v = p ?? {}, op = { op: 'bed.profile', who: c.id };
+    const j = a => (a ?? []).join('; ');
+    const editor = `<div class="cn-grid">
+        <label>Pace (quick, average or slow) ${field(op, 'speed', v.speed ?? '')}</label>
+        <label>Comes from (acts; empty: anything can) ${field(op, 'comesFrom', j(v.comesFrom))}</label>
+        <label>Works fast on them ${field(op, 'fast', j(v.fast))}</label>
+        <label>Works slowly ${field(op, 'slow', j(v.slow))}</label>
+        <label>Wants, in order (start with warm:, worked:, close: or edge:) ${field(op, 'moves', j(v.moves), { area: true })}</label>
+        <label>Tells (same prefixes) ${field(op, 'tells', j(v.tells), { area: true })}</label>
+        <label>Likes ${field(op, 'likes', j(v.likes), { area: true })}</label>
+        <label>Never ${field(op, 'noes', j(v.noes), { area: true })}</label>
+        <label>How they talk in bed ${field(op, 'talk', v.talk ?? '')}</label>
+        <label>Minutes before going again ${field(op, 'recovery', v.recovery ?? '')}</label>
+      </div>
+      <label class="checkbox_label"><input type="checkbox" data-op="${attr(op)}" data-field="multiple" data-bool="1" ${v.multiple ? 'checked' : ''}> Can come again soon after</label>`;
+    const hide = s.bed?.config?.discover && !c.player;
+    const found = s.bed?.revealed?.[c.id] ?? [];
+    const band = typeof s.meters[c.id]?.arousal === 'number' ? (bandOf(s.meters[c.id].arousal)?.label ?? 'not aroused') : null;
+    return `<details class="cn-card"><summary><b>In bed</b> <span class="cn-small">${band ? esc(band) + ' · ' : ''}${hide ? `${found.length} found out` : p ? 'sex profile' : 'no sex profile yet'}</span></summary>
+      ${hide ? `<div class="cn-small">${found.length ? `<ul>${found.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<i>Nothing found out yet: it shows up as you play.</i>'}</div>
+        <details><summary class="cn-small">Show and edit the whole profile (spoilers)</summary>${editor} ${btn('Mark all as found out', { op: 'bed.reveal', who: c.id })}</details>` : editor}
+    </details>`;
+}
+
 function charCard(s, c, compact = false) {
     const op = { op: 'char.set', char: c.id };
     const worn = Object.values(s.items).filter(i => i.holder?.type === 'worn' && i.holder.ref === c.id);
@@ -251,6 +280,7 @@ function charCard(s, c, compact = false) {
         <label>Private notes ${field(op, 'notes', c.notes, { area: true })}</label>
       </div>
       ${c.player ? '' : voiceBlock(s, c)}
+      ${bedBlock(s, c)}
       <label class="cn-small">Picture look (for Scene Director images: age, sex, anything lasting not in their body facts) ${field(op, 'visual', c.visual ?? '')}</label>
       <div class="cn-row cn-wrap">
         <label class="checkbox_label"><input type="checkbox" data-op="${attr(op)}" data-field="player" data-bool="1" ${c.player ? 'checked' : ''}> Player character</label>

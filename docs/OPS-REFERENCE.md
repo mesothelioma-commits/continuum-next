@@ -1,6 +1,6 @@
 # Operation reference
 
-Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.81.2). Do not edit by hand: change the code or its doc comments and regenerate.
+Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.85.0). Do not edit by hand: change the code or its doc comments and regenerate.
 
 Every change to the story state is an **op**: a JSON object with an `"op"` name and fields. Campaigns, packs, buttons, hand edits and the AI tracker all send ops, and `applyOp` in `src/state/ops.js` validates each one before it changes anything. See [ARCHITECTURE.md](ARCHITECTURE.md) for how ops flow, and [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) for worked examples of most of them.
 
@@ -9,7 +9,7 @@ Columns:
 - **AI may send**: whether the tracking model may propose it. Ops marked "no" are for campaigns, packs, buttons and hand edits only; the tracker's proposals of them are refused.
 - **Guide**: whether [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) has an example.
 
-202 ops in 31 modules; 142 may be sent by the AI tracker.
+205 ops in 32 modules; 142 may be sent by the AI tracker.
 
 ## `src/state/ops.js`
 
@@ -219,6 +219,14 @@ Columns:
 | `task.do` | `task`, `by`, `who`, `item`, `outcome`, `hours`, `payFrom` | yes | yes | { task, who \| by:'shop', item?, payFrom?, hours?, outcome?:'good'\|'botched' } |
 | `timer.start` | `who` | yes | yes | A kitchen timer: { what, minutes, overAfter?, done?, over?, who? } |
 | `timer.stop` | `what` | yes | yes | A kitchen timer: { what, minutes, overAfter?, done?, over?, who? } */ 'timer.start'(s, op) { startTimer(s, { ...timerDef(op), who: op.who ? charId(s, op.who) : null }); }, /** { what } taken out, finished or called off |
+
+## `src/state/bed.js`
+
+| Op | Fields | AI may send | Guide | What it does |
+|---|---|---|---|---|
+| `bed.config` | `on`, `climax`, `discover`, `playerArousal` | no | — | { on?, climax?: mixed \| player \| body, discover?, playerArousal? } — from a switchable pack's options. |
+| `bed.profile` | `who`, `clear`, `speed`, `multiple`, `recovery`, `talk` | no | — | { who, speed?, comesFrom?[], fast?[], slow?[], multiple?, recovery?, moves?[], tells?[], likes?[], noes?[], talk?, clear? } moves and tells may start with a band: "warm:", "worked:", "close:", "edge:". Set by the campaign or by hand. |
+| `bed.reveal` | `who`, `text` | no | — | { who, text? } — mark a profile line as found out (or, with no text, all of them); for discover mode. |
 
 ## `src/state/services.js`
 
