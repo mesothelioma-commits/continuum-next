@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.98.12 (2026-12-23)
+- Delivering a fan's request closes the open threads and schedule entries for making it: ones that name the fan and that kind of work (filming, recording or sending a custom; a meetup; a call). Before, "Film the fan's custom" stayed due after the video was sent and paid for, and the story kept planning the shoot.
+
 ## 0.98.11 (2026-12-23)
 - Fan platforms are silent in the story: the notes give only how many messages and comments wait unopened, with no lock-screen previews, and say never to show a phone buzzing or a fan's message arriving. Before, the previews had a fan's message light up a phone in nearly every scene. Fans come up when someone opens the platform or the player puts a conversation in focus.
 

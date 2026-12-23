@@ -837,8 +837,27 @@ export const FAN_OPS = {
         r.status = 'delivered';
         r.paidCents = gross;
         r.deliveredAt = s.clock.now;
+        closeWorkFor(s, x.user, r.kind);
     },
 };
+
+// v0.98.12: a delivered request closes the to-dos and schedule entries for doing it ("Film marrow's
+// custom", "Record minty's message"). Before, they stayed open, and the story kept planning a shoot
+// that was already filmed, sent and paid for. Only entries that name the fan and that kind of work.
+const WORK = {
+    meet: /\b(?:meet(?:ing|up|-up)?|dinner|date)\b/i,
+    call: /\bcalls?\b/i,
+    make: /\b(?:film|record|shoot|make|send|deliver)\b[^]*\b(?:custom|video|clip|message|photos?|pics?|audio|intro|scene)\b/i,
+};
+function closeWorkFor(s, user, kind) {
+    const base = nameBase(user);
+    if (base.length < 3) return;
+    const fan = new RegExp(`\\b${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i');
+    const work = kind === 'meet' ? WORK.meet : CALL_KINDS.includes(kind) ? WORK.call : WORK.make;
+    const hit = t => fan.test(t) && work.test(t);
+    for (const t of Object.values(s.threads ?? {})) if (t.status === 'open' && hit(t.title)) t.status = 'done';
+    for (const e of Object.values(s.schedule ?? {})) if (['pending', 'due'].includes(e.status) && hit(e.title)) e.status = 'done';
+}
 export const FAN_MODEL_OPS = ['fans.read', 'fans.focus', 'fans.draft', 'fan.dm', 'fan.block', 'comment.add', 'message.add', 'comment.set', 'message.reply', 'request.offer', 'request.answer', 'request.deliver'];
 
 // ---------- reading ----------

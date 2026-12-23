@@ -66,9 +66,17 @@ test('a request: accept and deliver pays; unanswered requests expire; the tracke
     no(s, { op: 'request.deliver', request: m.id });
     ok(s, { op: 'request.answer', request: m.id, answer: 'accept' }, 'model');
     no(s, { op: 'request.answer', request: m.id, answer: 'decline' });
+    // v0.98.12: the to-do and schedule entry for making it close on delivery; others stay.
+    ok(s, { op: 'thread.add', title: `Film ${m.user}'s custom video and send it` });
+    ok(s, { op: 'thread.add', title: `Answer ${m.user} about a meetup` });
+    ok(s, { op: 'event.add', title: `Record ${m.user}'s custom: intro + scene`, at: s.clock.now.slice(0, 11) + '23:00' });
     const before = net(s);
     ok(s, { op: 'request.deliver', request: m.id }, 'model');
     assert.equal(m.req.status, 'delivered');
+    const st = Object.fromEntries(Object.values(s.threads).map(t => [t.title, t.status]));
+    assert.equal(st[`Film ${m.user}'s custom video and send it`], 'done');
+    assert.equal(st[`Answer ${m.user} about a meetup`], 'open');
+    assert.equal(Object.values(s.schedule).find(e => e.title.startsWith('Record'))?.status, 'done');
     assert.equal(net(s) - before, Math.round(m.req.priceCents * (100 - o.feePct) / 100), 'paid minus the platform fee');
     ok(s, { op: 'fans.read', what: 'inbox' }, 'model');
     assert.match(inboxLine(s), /no new messages|new:/);

@@ -104,7 +104,7 @@ Arousal builds from the act or contact the engine has recorded, so the act has t
 
 **Messages written in the story:** when a character types out a message while a fan's message or request is shown in the scene, the words are kept as a draft for that fan. Say you send it ("*I send the message*") and the draft goes out. If the reply itself shows it sent ("she hits send"), it goes out at once.
 
-**Sending a custom:** sending the finished video, photos or audio to the fan who ordered it marks their request delivered, and they pay.
+**Sending a custom:** sending the finished video, photos or audio to the fan who ordered it marks their request delivered, and they pay. Delivering also ticks off the plans and schedule entries for making it that name the fan ("Film night_owl's custom"), so the story stops planning a shoot that is done.
 
 **Messaging a fan about their request:** every open request on the fan desk's **Requests** tab has a message box. What you send is a private message to that fan (a question, "working on it"); the request itself stays as it is, so accept, decline or counter separately. The message also shows in their **Messages** conversation.
 
