@@ -86,7 +86,9 @@ async function autoSkip(chat) {
     if (!m || t?.skipChecked || (t?.ops ?? []).some(o => o.op === 'clock.advance' || o.op === 'clock.set')) return;
     const sk = playerSkip(live[idx].mes);
     if (sk) {
-        const r = await store.commitOps([{ op: 'clock.advance', minutes: sk.minutes, auto: 'skip', why: sk.why }], 'user', idx);
+        // Half an hour or more away from it sets a fan conversation on the table down.
+        const focus = Object.values(store.current()?.state?.outlets ?? {}).some(o => o.fans?.focus?.length);
+        const r = await store.commitOps([{ op: 'clock.advance', minutes: sk.minutes, auto: 'skip', why: sk.why }, ...(focus && sk.minutes >= 30 ? [{ op: 'fans.focus', clear: true }] : [])], 'user', idx);
         if (r.applied) toast('info', `Clock moved ${sk.minutes >= 60 ? `${Math.round(sk.minutes / 6) / 10} h` : `${sk.minutes} min`} for your message (${sk.why}). If that's wrong, set the time in the panel.`);
     }
     const turn = (m.turns[key] ??= { ops: [], at: Date.now(), idx });

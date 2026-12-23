@@ -1002,16 +1002,19 @@ function sinceLooked(s, o, u = unread(o)) {
         }
         if (newItems.length > 10) out.push(`  · and ${newItems.length - 10} older unread`);
     }
-    // Who they are waiting on: a message or offer of theirs with nothing back yet.
+    // Who they are waiting on: an offer, a private message or a reply of theirs with nothing back yet
+    // (newest first; an offer says so, one entry per fan).
+    const all = [...(o.inbox ?? []), ...(o.comments ?? [])];
+    const answeredSince = (user, at) => all.some(y => y.user === user && !y.outbound && !y.req?.offered && y.at > at);
+    const sent = [
+        ...(o.inbox ?? []).filter(m => m.req?.status === 'offered').map(m => ({ user: m.user, at: m.at, what: 'your offer', rank: 0 })),
+        ...(o.inbox ?? []).filter(m => m.outbound).map(m => ({ user: m.user, at: m.at, what: 'your message', rank: 1 })),
+        ...all.filter(x => x.reply && x.replyAt && !x.outbound).map(x => ({ user: x.user, at: x.replyAt, what: x.project ? 'your public reply' : 'your reply', rank: x.project ? 2 : 1 })),
+    ].filter(w => !o.fans.blocked?.[w.user] && diffMinutes(w.at, s.clock.now) < 2 * 24 * 60 && !answeredSince(w.user, w.at))
+        .sort((a, b) => a.rank - b.rank || b.at.localeCompare(a.at));
     const waiting = [];
-    for (const m of (o.inbox ?? []).filter(m => (m.outbound || m.req?.status === 'offered') && !o.fans.blocked?.[m.user])) {
-        const back = [...(o.inbox ?? []), ...(o.comments ?? [])].some(y => y.user === m.user && !y.outbound && !y.req?.offered && y.at > m.at);
-        if (!back && diffMinutes(m.at, s.clock.now) < 7 * 24 * 60) waiting.push(`${m.user} (${m.req?.offered ? 'your offer' : 'your message'})`);
-    }
-    for (const c of (o.comments ?? []).concat(o.inbox ?? []).filter(x => x.reply && x.replyAt && !x.outbound && !x.followed && diffMinutes(x.replyAt, s.clock.now) < 2 * 24 * 60)) {
-        if (!waiting.some(w => w.startsWith(`${c.user} `))) waiting.push(`${c.user} (your reply)`);
-    }
-    if (waiting.length) out.push(`  Not answered yet: ${[...new Set(waiting)].slice(0, 8).join(', ')}. Nothing from them until it shows here.`);
+    for (const w of sent) if (!waiting.some(x => x.startsWith(`${w.user} (`))) waiting.push(`${w.user} (${w.what})`);
+    if (waiting.length) out.push(`  Not answered yet: ${waiting.slice(0, 8).join(', ')}. Nothing from them until it shows here.`);
     return out;
 }
 

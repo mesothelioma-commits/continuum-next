@@ -1,7 +1,7 @@
 # Changelog
 
 ## 0.93.0 (2026-12-22)
-- Time the player's message skips counts before the reply. "Two hours later", "after half an hour", or an activity told as done (a movie, episodes, a nap, the gym, yoga, a run, a meal, a shower, shopping) moves the clock first, recorded on the player's message, so fans, texts and routines have happened by the time a character looks. A toast says how much; the tracker then leaves the time of that turn alone. Suggestions in speech ("how about a movie?") and things only started do not count. Setting: `autoSkip` (on).
+- Time the player's message skips counts before the reply. "Two hours later", "after half an hour", or an activity told as done (a movie, episodes, a nap, the gym, yoga, a run, a meal, a shower, shopping) moves the clock first, recorded on the player's message, so fans, texts and routines have happened by the time a character looks. A toast says how much; the tracker then leaves the time of that turn alone. A skip of half an hour or more also sets down a fan conversation that was on the table. Suggestions in speech ("how about a movie?") and things only started do not count. Setting: `autoSkip` (on).
 - The notes always say what anyone opening a fan platform finds: exactly what is new since they last looked, or "nothing new", and who has not answered a message, reply or offer yet. A character who checks the page on their own no longer finds made-up replies.
 - The tracker can no longer save a scene summary or a to-do saying a fan answered (the summary is dropped, the rest of the scene kept), as it already could not save one as a fact.
 
