@@ -73,6 +73,19 @@ export function describePrompt(p, text) {
     };
 }
 
+// v0.98.5: an answer to the channel takes its mood from the gist, never a price: "what do I get for
+// $50?" became "$50 works for me" in reply to a $350 custom.
+const OFFER_ANSWERS = ['offerYes', 'offerHaggle', 'offerNo'];
+const moodOnly = x => !!x.about && !OFFER_ANSWERS.includes(x.followUp);
+const MONEY = /\$\d[\d,]*(?:\.\d\d)?/g;
+const noMoney = t => String(t).replace(/\s*(?:for |of )?\$\d[\d,]*(?:\.\d\d)?/g, '').replace(/\s+([?!.,])/g, '$1');
+const usdOf = c => `$${(c / 100).toFixed(c % 100 ? 2 : 0)}`;
+/** The fan's own custom with the channel, newest first: what it is, the price, where it stands. */
+function customOf(o, user) {
+    const r = (o.inbox ?? []).filter(y => y.user === user && y.req && !y.outbound).at(-1);
+    return r ? { text: r.text, price: usdOf(r.req.priceCents), status: r.req.status } : null;
+}
+
 function facts(s, o, x, store) {
     const bits = [`id ${x.id}`, `user ${x.user}`, `kind ${x.req ? `request (${x.req.kind})` : x.kind}`];
     if (x.badge) bits.push(`badge ${x.badge}`);
@@ -92,7 +105,7 @@ function facts(s, o, x, store) {
     const pid = o.fans?.people?.[String(x.user ?? '').toLowerCase()];
     const pv = pid ? s.voices?.[pid] : null;
     if (pv?.manner) bits.push(`writes like this person: ${String(pv.manner).slice(0, 300)}`);
-    let line = `- ${bits.join('; ')}\n  gist${x.about ? ' (their mood only)' : ''}: ${x.text}`;
+    let line = `- ${bits.join('; ')}\n  gist${x.about ? ' (their mood only)' : ''}: ${moodOnly(x) ? noMoney(x.text) : x.text}`;
     if (x.about) {
         const all = [...(o.comments ?? []), ...(o.inbox ?? [])];
         const src = all.find(y => y.id === x.about);
@@ -110,6 +123,8 @@ function facts(s, o, x, store) {
         const by = String((src?.outbound ? src.by : src?.replyBy) ?? 'the channel').split(' ')[0];
         const before = src?.outbound ? all.find(y => y.id === src.about) : src;
         if (before && !before.outbound) line += `\n  their earlier ${before.kind === 'message' ? 'message' : 'comment'}: "${before.text}"`;
+        const own = customOf(o, x.user);
+        if (own) line += `\n  their custom with the channel: "${own.text}", ${own.price}, ${own.status}; any amount they mention is this one`;
         if (said) line += `\n  ${by} wrote to them${src?.outbound ? ' privately' : ''}: "${said}"\n  this item is their answer to that: reply to what ${by} said, first and directly${/\?/.test(said) ? `, and answer ${by}'s question with concrete details in the fan's own words, consistent with their earlier words` : ''}`;
     }
     return line;
@@ -151,12 +166,22 @@ export function parseWriter(raw, batch) {
         try { v = JSON.parse(t.slice(a, b + 1).replace(/,\s*}/g, '}').replace(/[“”]/g, '"')); } catch { return {}; }
     }
     const out = {};
-    for (const { x } of batch) {
+    for (const { o, x } of batch) {
         const w = typeof v?.[x.id] === 'string' ? v[x.id].trim().replace(/^"(.*)"$/s, '$1').slice(0, 600) : '';
         if (!w) continue;
-        // Numbers that matter (prices) must survive.
-        const money = (x.text.match(/\$\d+(?:\.\d\d)?/g) ?? []).map(m => m.replace(/\.00$/, ''));
+        // Numbers that matter (prices) must survive; an answer's gist is mood only (v0.98.5).
+        const money = moodOnly(x) ? [] : (x.text.match(/\$\d+(?:\.\d\d)?/g) ?? []).map(m => m.replace(/\.00$/, ''));
         if (money.some(m => !w.replace(/\.00\b/g, '').includes(m))) continue;
+        if (moodOnly(x)) {
+            // Only amounts already in the conversation: what the channel wrote, or their own custom.
+            const all = [...(o?.comments ?? []), ...(o?.inbox ?? [])];
+            const src = all.find(y => y.id === x.about);
+            const own = o ? customOf(o, x.user) : null;
+            const known = new Set([src?.text, src?.reply, own?.price].join(' ').match(MONEY) ?? []);
+            if ((w.match(MONEY) ?? []).some(m => !known.has(m) && !known.has(m.replace(/\.00$/, '')))) continue;
+            out[x.id] = w;
+            continue;
+        }
         // v0.90: and no amount the item does not have (a "$15" in a comment became a price the story used).
         if (!money.length && !x.tipCents && !x.req && /\$\s?\d|\b\d+\s*(?:bucks|dollars|usd)\b/i.test(w)) continue;
         out[x.id] = w;

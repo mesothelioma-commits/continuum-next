@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.98.5 (2026-12-23)
+- Fan writer: a fan's answer to something the channel wrote takes only the mood of its canned gist, never the gist's price. Before, the check on the writer's words required the gist's dollar amount, so "so what do I get for $50?" forced "$50" into answers about a $350 custom, and words without it were thrown away (the canned line showed instead).
+- The writer now sees the fan's own custom (what, price, status) when they answer, and an answer may only name amounts already in the conversation.
+
 ## 0.98.4 (2026-12-23)
 - A message a character types out in a reply while a fan's item is in focus is kept as a draft for that fan, and sent when the reply shows it going out. When the player then says they send it ("I send the message"), the draft is sent. Before, the tracker often missed it, because the words were in the previous reply.
 - Sending a video, photos or audio to the fan who ordered it delivers their accepted custom, and they pay.

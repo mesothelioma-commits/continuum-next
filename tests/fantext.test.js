@@ -47,3 +47,21 @@ test('recording messages: while the project records, plus the message that stops
     const rows = [{ index: 0 }, { index: 1, recording: ['a'] }, { index: 2, recording: ['a', 'b'] }, { index: 3 }, { index: 4 }];
     assert.deepEqual(recordingMessages(rows, 'a'), [1, 2, 3]);
 });
+
+test('v0.98.5: a fan answering the channel takes only the mood of the gist, never its price', () => {
+    const s = world();
+    const o = s.outlets.v;
+    o.inbox.push(
+        { id: 'r1', at: '2026-10-07T06:00', user: 'marrow', kind: 'request', text: 'An intro talking to me, then a short scene', read: true, req: { kind: 'video', priceCents: 30000, status: 'accepted' } },
+        { id: 'r1d', at: '2026-10-07T08:30', user: 'marrow', kind: 'dm', outbound: true, about: 'r1', by: 'Robin Hale', text: 'We are in for your idea, $300 as agreed.', read: true },
+        { id: 'r1dr', at: '2026-10-07T08:50', user: 'marrow', kind: 'message', about: 'r1d', followUp: 'dmCreepy', text: 'Finally 😏 so what do I get for $50?', read: false },
+    );
+    const batch = [{ o, x: o.inbox.find(x => x.id === 'r1dr') }];
+    const { prompt } = writerPrompt(s, { items: {} }, batch);
+    assert.match(prompt, /gist \(their mood only\): Finally 😏 so what do I get\?\n/);
+    assert.doesNotMatch(prompt, /\$50/);
+    assert.match(prompt, /their custom with the channel: "An intro talking to me, then a short scene", \$300, accepted/);
+    assert.deepEqual(parseWriter('{"r1dr": "finally 😏 cant wait for it"}', batch), { r1dr: 'finally 😏 cant wait for it' }, 'no $50 needed');
+    assert.deepEqual(parseWriter('{"r1dr": "finally 😏 $300 well spent"}', batch), { r1dr: 'finally 😏 $300 well spent' }, 'their own price is fine');
+    assert.deepEqual(parseWriter('{"r1dr": "ok so $50 gets me what?"}', batch), {}, 'an amount nobody named is refused');
+});
