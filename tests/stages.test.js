@@ -226,7 +226,32 @@ test('v0.96: a continuity slip the tracker noted on the last reply corrects the 
     await store.enable({ base: s, campaign: { id: 'x', title: 'X', version: '1.0.0', style: { preset: 'Balanced' } }, packs: {} });
     store.meta().turns[messageKey(chat[1])] = { ops: [{ op: 'slip.add', said: 'saving it since yesterday', truth: 'the plan to save it was made this morning', src: 'model' }], at: 1, idx: 1 };
     assert.match(buildStyle(chat).closing, /Correction: the last reply said "saving it since yesterday"; in fact the plan to save it was made this morning\./);
+    // A slip that was already repaired in the reply itself is not corrected again (v0.97).
+    store.meta().turns[messageKey(chat[1])].ops[0].fixed = true;
+    assert.doesNotMatch(buildStyle(chat).closing, /Correction: the last reply said/);
     const r = applyOp(s, { op: 'slip.add', said: 'x', truth: 'y' }, { src: 'model' });
     assert.equal(r.ok, true);
     assert.equal(s.slips.length, 1);
+});
+
+test('v0.97: replacing a reply\'s text keeps its turn, review entries and saves the chat', async () => {
+    const { s } = bed();
+    const chat = [{ is_user: true, name: 'Sam Carter', mes: 'Hi.', send_date: 'b1' }, { is_user: false, name: 'Robin Hale', mes: 'Rent is due Friday.', swipes: ['Rent is due Friday.'], swipe_id: 0, send_date: 'b2' }];
+    const md = {};
+    let saved = 0, redrawn = null;
+    globalThis.SillyTavern = { getContext: () => ({ chatMetadata: md, chat, name1: 'Sam Carter', extensionSettings: {}, saveSettingsDebounced() {}, saveMetadata: async () => {}, saveChat: async () => { saved++; }, updateMessageBlock: (i) => { redrawn = i; }, getCurrentChatId: () => 'st5' }) };
+    const store = await import('../src/store.js');
+    const { messageKey } = await import('../src/state/history.js');
+    await store.enable({ base: s, campaign: { id: 'x', title: 'X', version: '1.0.0' }, packs: {} });
+    const old = messageKey(chat[1]);
+    store.meta().turns[old] = { tracked: true, ops: [{ op: 'slip.add', said: 'due Friday', truth: 'due the 19th', src: 'model' }], at: 1, idx: 1 };
+    store.meta().review = [{ key: old, op: {}, reason: 'r' }];
+    const key = await store.replaceMessageText(1, 'Rent is due on the 19th.');
+    assert.equal(chat[1].swipes[0], 'Rent is due on the 19th.');
+    assert.notEqual(key, old);
+    assert.equal(store.meta().turns[key].ops[0].op, 'slip.add');
+    assert.equal(store.meta().turns[old], undefined);
+    assert.equal(store.meta().review[0].key, key);
+    assert.equal(saved, 1);
+    assert.equal(redrawn, 1);
 });

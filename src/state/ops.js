@@ -616,7 +616,9 @@ export const OPS = {
         const truth = text(op.truth, 'truth', { max: 240 });
         const list = (s.slips ??= []);
         if (list.some(x => x.said.toLowerCase() === said.toLowerCase())) fail('That slip is already noted');
-        list.push({ said, truth, at: s.clock.now });
+        const find = text(op.find, 'find', { max: 200, optional: true });
+        const fix = op.fix == null ? undefined : String(op.fix).slice(0, 240);
+        list.push({ said, truth, at: s.clock.now, ...(find ? { find, fix: fix ?? '', fixed: !!op.fixed } : {}) });
         if (list.length > 20) list.splice(0, list.length - 20);
     },
     'memory.remove'(s, op) {

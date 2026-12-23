@@ -1,0 +1,31 @@
+// Tests for reply repair (v0.97).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { repairReply } from '../src/repair.js';
+
+const reply = '"You were laid off eleven days ago, Sam. Eleven." *She grins.* "Rent gets paid Friday."';
+
+test('v0.97: exact, single matches are swapped for the true words', () => {
+    const r = repairReply(reply, [
+        { op: 'slip.add', find: 'laid off eleven days ago, Sam. Eleven.', fix: 'laid off three months ago, Sam. Three months.' },
+        { op: 'slip.add', find: 'Rent gets paid Friday.', fix: 'Rent gets paid before the nineteenth.' },
+    ]);
+    assert.equal(r.text, '"You were laid off three months ago, Sam. Three months." *She grins.* "Rent gets paid before the nineteenth."');
+    assert.equal(r.done.length, 2);
+});
+
+test('v0.97: missing, repeated, tiny or excess matches leave the reply alone', () => {
+    const r = repairReply('one Eleven two Eleven', [
+        { find: 'twelve', fix: 'x' }, { find: 'Eleven', fix: 'Three' }, { find: 'on', fix: 'x' },
+    ]);
+    assert.equal(r.text, 'one Eleven two Eleven');
+    assert.deepEqual(r.skipped.map(x => x.why), ['not in the reply word for word', 'appears more than once', 'too short or too long to swap safely']);
+    const many = repairReply('aaa bbb ccc ddd', [{ find: 'aaa', fix: '1' }, { find: 'bbb', fix: '2' }, { find: 'ccc', fix: '3' }, { find: 'ddd', fix: '4' }]);
+    assert.equal(many.text, '1 2 3 ddd');
+});
+
+test('v0.97: a removal tidies the spacing; slips without find are not repairs', () => {
+    const r = repairReply('She laughs , like last week at the gym , and sips.', [{ find: 'like last week at the gym ,', fix: '' }, { said: 'x', truth: 'y' }]);
+    assert.equal(r.text, 'She laughs, and sips.');
+    assert.equal(r.done.length, 1);
+});

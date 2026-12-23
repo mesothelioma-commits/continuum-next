@@ -253,6 +253,7 @@ They never decide outcomes; they only put decided things into words.
 | `src/style.js` | Reply style presets and measurement |
 | `src/tics.js` | Pet phrases a character repeats over their last 50 replies, one-word sentences included ("Right."), and gestures the narration keeps giving them over the last 30, and `untic`, which takes the one-word tics and gestures out of the copy of earlier replies the model reads (pure: text in, phrases out) |
 | `src/timeskip.js` | v0.93: the minutes the player's newest message skips ("two hours later", an activity told as done), put on the clock before the reply by the generation interceptor in `index.js` (pure: text in, minutes out) |
+| `src/repair.js` | v0.97: reply repair, swapping a slip's exact wrong words in a reply for the true ones (pure: text in, text out) |
 | `src/agency.js` | v0.94: the line that keeps the player's character the player's, and the check of the last reply for moves the story wrote for them (pure: text in, lines out) |
 | `src/weekday.js` | v0.94.1: the weekday a reply calls "today", checked against the story clock, and put right in the model's copy of earlier replies (pure: text in, text out) |
 | `src/health.js` | Long-chat health checks |

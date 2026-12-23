@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.97.0 (2026-12-23)
+- Reply repair: a continuity slip can carry the exact wrong words and the true ones (`slip.add` `find`/`fix`), and the engine swaps them in the reply itself, so the reply on screen is corrected right away. Only exact, single matches of a few words change (at most three per reply); what can't be swapped goes to the Review tab, and the next reply is corrected as before. A toast says what changed; the Review tab lists repaired replies with an Undo. A setting turns it off.
+- The tracker is asked to check every reply for slips (past events, how long ago, dates, money, accounts, who said what).
+- The player guide explains choosing a steadier model for tracking when the story model makes things up.
+
 ## 0.96.0 (2026-12-23)
 - Continuity check: the tracker may note a slip (`slip.add`: what the reply claimed, what is true) when a reply plainly contradicts the notes or the chat: a past event that never happened, a wrong time span, a fan's words or request that differ from the platform page. The next reply gets a short correction, and the panel's Review tab lists the slips. A setting turns it off.
 - Platform money in the notes now says what can be cashed out, the payout minimum (and that less than it can't be withdrawn), and when the next held sales clear and are paid out.

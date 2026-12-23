@@ -4,7 +4,8 @@ import { packText, resolveActs } from './packs.js';
 import { buildExtractionPrompt, morningSync, parseOps, partOfDaySync, screen, sendGuard, skipSync, spokenTimeOff } from './extract.js';
 import { applyOp } from './state/ops.js';
 import { clone, messageKey, offStory } from './state/history.js';
-import { chatActions, ctx, meta, settings, setTurn, stateBefore, save, invalidate, turnFor } from './store.js';
+import { chatActions, ctx, meta, settings, setTurn, stateBefore, save, invalidate, turnFor, replaceMessageText } from './store.js';
+import { repairReply } from './repair.js';
 import { actionOpsFor, dealtOpsFor, matchActions } from './actions.js';
 import { applyJob, buildJobPrompt, cleanSummary, nextJob } from './chapters.js';
 import { cutoff } from './inject.js';
@@ -67,7 +68,7 @@ export async function track(index, { force = false } = {}) {
     const chat = ctx().chat || [];
     const msg = chat[index];
     if (!m?.enabled || offStory(msg) || msg.is_user || !String(msg.mes || '').trim()) return null;
-    const key = messageKey(msg);
+    let key = messageKey(msg);
     if (inFlight.has(key)) return null;
     if (!force && turnFor(index)?.tracked) return null;
 
@@ -144,8 +145,26 @@ export async function track(index, { force = false } = {}) {
         if (spoke) review.push({ op: { op: 'clock.set', to: spoke.at.slice(0, 16) },
             reason: `The reply says "${spoke.said}", but the clock says ${formatClock(spoke.now)}. Apply moves the clock to ${formatClock(spoke.at)}; dismiss keeps the clock (then edit the reply).` });
 
-        const idxNow = (ctx().chat || []).findIndex(x => messageKey(x) === key);
+        let idxNow = (ctx().chat || []).findIndex(x => messageKey(x) === key);
         const record = { tracked: true, ops: accepted, rejectedCount: review.length };
+        // v0.97: repair the reply itself: swap the exact wrong words of each slip for the true ones.
+        let repaired = [];
+        if (idxNow >= 0 && settings().replyRepair !== false && settings().continuityCheck !== false) {
+            const target = ctx().chat[idxNow];
+            const slips = accepted.filter(o => o.op === 'slip.add' && o.find);
+            const r = repairReply(target.mes, slips);
+            for (const x of r.skipped) review.push({ op: { op: 'slip.add', find: x.find, note: 'automatic correction' }, reason: `Reply repair left "${x.find}" as it was: ${x.why}. Edit the reply by hand if it is wrong.` });
+            if (r.done.length) {
+                record.orig = target.mes;
+                record.repairs = r.done;
+                for (const o of slips) if (r.done.some(d => d.find === o.find)) o.fixed = true;
+                await replaceMessageText(idxNow, r.text);
+                if (meta() !== m) return null;
+                idxNow = (ctx().chat || []).indexOf(target);
+                key = messageKey(target);
+                repaired = r.done;
+            }
+        }
         if (idxNow >= 0) setTurn(idxNow, record);
         else m.turns[key] = { ...record, at: Date.now() };
 
@@ -164,6 +183,7 @@ export async function track(index, { force = false } = {}) {
             // v0.70.5: changes left for review wait quietly in the Review tab (its count shows there):
             // most are harmless leftovers, and a pop-up after nearly every reply was noise.
             if (parseError) toastr.warning(`Tracking failed to read the model's answer: ${parseError}`, 'Continuum Next');
+            if (repaired.length) toastr.info(repaired.map(d => `"${d.find}" → "${d.fix || '(removed)'}"`).join('\n'), `Fixed in this reply (undo in the Review tab)`, { timeOut: 8000 });
         }
         return { applied: accepted.length, review: review.length };
     } catch (e) {

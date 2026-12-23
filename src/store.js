@@ -52,7 +52,7 @@ export const DEFAULT_SETTINGS = {
     loreChars: 5000,
     promptStyle: 'tags', // v0.79: picture prompts for photos and videos: 'tags' (SDXL) or 'sentences'
     americanHistory: true, // v0.77.4: when every voice is American, earlier replies reach the model with British words put the American way
-    untic: true, toneCheck: true, autoSkip: true, playerAgency: true, dayHistory: true, continuityCheck: true, // v0.87.1: earlier replies reach the model without a character's one-word tics and repeated gestures
+    untic: true, toneCheck: true, autoSkip: true, playerAgency: true, dayHistory: true, continuityCheck: true, replyRepair: true, // v0.87.1: earlier replies reach the model without a character's one-word tics and repeated gestures
     sceneInUserTurn: true, // during sex or a close look, the scene note rides on the player's latest message
     fanWriterBatch: 8,
 };
@@ -679,6 +679,27 @@ export async function setChatStyle(style) {
     if (!m) return;
     m.style = normalizeStyle(style);
     await save();
+}
+
+/**
+ * v0.97: change a message's text in place (reply repair and its undo). Its turn moves to the new
+ * text's key so the ops stay with it, and the chat on screen and on disk follow.
+ */
+export async function replaceMessageText(index, text) {
+    const c = ctx();
+    const m = meta();
+    const msg = (c.chat || [])[index];
+    if (!m || !msg) return null;
+    const oldKey = messageKey(msg);
+    msg.mes = text;
+    if (Array.isArray(msg.swipes)) msg.swipes[msg.swipe_id ?? 0] = text;
+    const newKey = messageKey(msg);
+    if (newKey !== oldKey && m.turns[oldKey]) { m.turns[newKey] = m.turns[oldKey]; delete m.turns[oldKey]; }
+    for (const r of m.review || []) if (r.key === oldKey) r.key = newKey;
+    try { c.updateMessageBlock?.(index, msg); } catch (e) { console.warn('[Continuum Next] could not redraw the message', e); }
+    invalidate();
+    if (typeof c.saveChat === 'function') await c.saveChat();
+    return newKey;
 }
 
 export function setTurn(index, data) {

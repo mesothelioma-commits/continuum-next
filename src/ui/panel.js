@@ -957,7 +957,12 @@ function review(s, m, d) {
     const slipBlock = slips.length ? `<h4>Continuity slips</h4>
       <p class="cn-muted">Things a reply claimed that the story contradicts. The next reply was told what is true; to fix the reply itself, edit or swipe it.</p>
       ${slips.map(x => `<div class="cn-card"><div class="cn-small">${esc(x.at.replace('T', ' ').slice(0, 16))}</div><div>Said: ${esc(x.said)}</div><div>True: ${esc(x.truth)}</div></div>`).join('')}` : '';
-    return `${lostBlock}${slipBlock}
+    const fixed = chat.map((x, i) => ({ i, key: x ? store.messageKeyOf(x) : null })).filter(x => x.key && m.turns?.[x.key]?.repairs?.length).slice(-5).reverse();
+    const fixBlock = fixed.length ? `<h4>Replies repaired</h4>
+      <p class="cn-muted">Wrong words the continuity check swapped for true ones. Undo puts the reply back as the model wrote it.</p>
+      ${fixed.map(x => `<div class="cn-card"><div class="cn-small">Message #${x.i}</div>${m.turns[x.key].repairs.map(d => `<div>"${esc(d.find)}" → "${esc(d.fix || '(removed)')}"</div>`).join('')}
+        <div><button class="menu_button" data-cn="repair-undo" data-key="${esc(x.key)}">Undo</button></div></div>`).join('')}` : '';
+    return `${lostBlock}${fixBlock}${slipBlock}
       <p class="cn-muted">Changes the tracker proposed but could not apply safely. Fix the JSON if needed and apply, or dismiss.</p>
       ${q.map(r => {
         const idx = chat.findIndex(x => x && store.messageKeyOf(x) === r.key);
@@ -1333,6 +1338,20 @@ async function onClick(e) {
             if (res.rejected.length) toast('warning', `${res.applied} restored; not restored: ${res.rejected[0].reason}`);
             else toast('success', `${res.applied} restored`);
             window.dispatchEvent(new Event('cn:changed'));
+            return refresh();
+        }
+        case 'repair-undo': {
+            // v0.97: put the reply back as the model wrote it; the slip then corrects the next reply.
+            const chat = store.ctx().chat || [];
+            const i = chat.findIndex(x => x && store.messageKeyOf(x) === t.dataset.key);
+            const turn = m.turns[t.dataset.key];
+            if (i < 0 || !turn?.orig) return refresh();
+            const orig = turn.orig;
+            for (const o of turn.ops) if (o.op === 'slip.add') delete o.fixed;
+            delete turn.orig; delete turn.repairs;
+            await store.replaceMessageText(i, orig);
+            await store.save();
+            toast('success', 'Reply put back as written');
             return refresh();
         }
         case 'lost-dismiss':
