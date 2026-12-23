@@ -19,6 +19,7 @@ import { americanize, measure, renderStyle, repeatedOpener } from './style.js';
 import { chaptersOutOfView, validChapters } from './chapters.js';
 import { ticCues, ticsToStrip, toneCues, untic } from './tics.js';
 import { agencyCorrection, agencyLine, playerPronoun } from './agency.js';
+import { dayCue, fixToday, weekdayOf } from './weekday.js';
 
 export const PROMPT_KEY = 'continuum-next';
 export const STYLE_KEY = 'continuum-next-style';
@@ -151,6 +152,10 @@ export function buildStyle(chatOverride = null) {
         const fix = li >= 0 ? agencyCorrection(story[li].mes, playerName, playerPronoun(state), prev) : null;
         if (fix) agency.push(fix);
     }
+    // v0.94.1: a reply that called today another day ("on a Friday morning") is corrected.
+    const today = state ? weekdayOf(state.clock.now) : null;
+    const dc = today ? dayCue(chat.filter(x => !x.is_user && !x.is_system && !offStory(x)).slice(-3).map(x => x.mes), today) : null;
+    if (dc) agency.push(dc);
     const closing = closingNote({ style, playerName, playerMsg: lastPlayer, focus: ownLength, lengthCue: cues.find(c => c.kind === 'length'), now: state?.clock?.now ?? null, opener, reminders: state ? [...activeClosing(state), ...(settings().toneCheck !== false ? toneCues(state, chat, x => !offStory(x)) : []), ...agency] : [] });
     const text = [scene, closing].filter(Boolean).join('\n\n');
     return { text, base, upper: base, scene, closing, style, rows, cues, stage: pk?.stage ?? null, packs: pk?.on ?? [] };
@@ -171,7 +176,8 @@ export function closingNote({ style, playerName, playerMsg, focus = false, lengt
     for (const r of reminders) lines.push(r);
     if (opener) lines.push(`The last replies all opened their speech with "${opener}": do not use "${opener}" this reply; start the talking another way.`);
     // v0.77.3: the time at the very end, where the model weighs it most (a reply guessed "half eight" at 7:30 PM).
-    if (now) lines.push(`If anyone mentions the time, it is ${formatClock(now)} (say it the American way: "${spokenClock(now)}"). Never guess another.`);
+    // v0.94.1: and the day of the week, which the model guessed ("a Friday morning" on a Thursday).
+    if (now) lines.push(`If anyone mentions the day or time, it is ${weekdayOf(now)}, ${formatClock(now)} (say it the American way: "${spokenClock(now)}"). Never guess another.`);
     return lines.length ? `[Your turn]\n${lines.join('\n')}` : '';
 }
 
@@ -212,6 +218,24 @@ function attachToPlayer(chat, note) {
  * replies say British words the American way when every voice is American. A model copies its
  * own earlier replies: one "bloke" became the character's voice. The player's messages are untouched.
  */
+/**
+ * v0.94.1: in the copy of the chat the model reads (never the saved chat), a reply that called its
+ * own day another weekday ("on a Friday morning" on a Thursday) says the real one, so it is not copied.
+ * rows: the derived rows, each with the story time after that message.
+ */
+export function dayHistory(chat, rows) {
+    if (!Array.isArray(rows)) return 0;
+    const at = new Map(rows.map(r => [r.index, r.now]));
+    let n = 0;
+    for (let i = 0; i < chat.length; i++) {
+        const x = chat[i];
+        if (!x || x.is_user || x.is_system || typeof x.mes !== 'string' || !at.has(i)) continue;
+        const mes = fixToday(x.mes, weekdayOf(at.get(i)));
+        if (mes !== x.mes) { chat[i] = { ...x, mes }; n++; }
+    }
+    return n;
+}
+
 export function americanHistory(chat, state) {
     if (!state || !allAmerican(state)) return 0;
     let n = 0;
@@ -269,6 +293,7 @@ export function applyInjection(chatOverride = null) {
     const id = chatId();
     if (inUser) attachToPlayer(chatOverride, built.scene);
     if (active && chatOverride && set.americanHistory !== false) americanHistory(chatOverride, current(chatOverride)?.state);
+    if (active && chatOverride && set.dayHistory !== false) dayHistory(chatOverride, current(chatOverride)?.rows);
     if (active && chatOverride && set.untic !== false) unticHistory(chatOverride, current(chatOverride)?.state, x => !offStory(x));
     if (active && contextTokens && tokens > contextTokens * 0.35 && !warned.has(id) && set.toasts) {
         warned.add(id);

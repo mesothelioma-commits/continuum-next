@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.94.1 (2026-12-22)
+- The last line the model reads gives the day of the week with the time: "If anyone mentions the day or time, it is Thursday, 9:23 AM."
+- When one of the last three replies called today another weekday ("on a Friday morning", "it's Friday", "happy Friday"), the next reply is told "Today is Thursday, not Friday." Plans for another day ("on Friday we film") are left alone.
+- In the copy of earlier replies the model reads, a reply that called its own day another weekday says the real one, so the mistake is not copied. The saved chat is unchanged. Setting: `dayHistory` (on).
+
 ## 0.94.0 (2026-12-22)
 - The player's character is the player's. Every reply's closing notes say so: write what the others do, say and feel and how the player's message lands on them; never add the player's character's next move, words or thoughts. Setting: `playerAgency` (on).
 - A check of the last reply: when it moved the player's character past their message ("he tongues up to her clit…" after a message that stopped at the underwear), the next reply gets a correction quoting it. What the player's own message did may be retold; watching them in a video does not count; with no pronoun in the cast picks, only their name counts.

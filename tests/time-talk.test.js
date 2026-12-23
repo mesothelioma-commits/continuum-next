@@ -37,7 +37,7 @@ test('v0.77.3: "It\'s what, eight? Half eight." is caught; the closing note give
         ['seven-thirty', 'a quarter to eight', "eight o'clock", 'midnight', '9:05']);
     globalThis.SillyTavern ??= { getContext: () => ({ chat: [], chatMetadata: {}, extensionSettings: {} }) };
     const { closingNote } = await import('../src/inject.js');
-    assert.match(closingNote({ style: {}, playerName: 'Sam', playerMsg: 'Hi', now: '2026-10-05T19:30:00' }), /If anyone mentions the time, it is 7:30 PM \(say it the American way: "seven-thirty"\)\. Never guess another\./);
+    assert.match(closingNote({ style: {}, playerName: 'Sam', playerMsg: 'Hi', now: '2026-10-05T19:30:00' }), /If anyone mentions the day or time, it is Monday, 7:30 PM \(say it the American way: "seven-thirty"\)\. Never guess another\./);
 });
 
 test('v0.78.2: the prompt says when the story began and which day it is', async () => {
