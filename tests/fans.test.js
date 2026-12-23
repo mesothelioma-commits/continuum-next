@@ -50,8 +50,10 @@ test('messages, tips and requests arrive with the audience, and replay identical
     const tips = o.inbox.filter(m => m.kind === 'tip').reduce((a, m) => a + m.tipCents, 0);
     assert.ok(o.receipts.some(r => /^tip from/.test(r.memo)));
     assert.equal(o.receipts.filter(r => /^tip from/.test(r.memo)).reduce((a, r) => a + r.gross, 0), tips);
-    assert.match(fanLines(s).join('\n'), /notifications on their phones: \d+ unread messages/);
-    assert.match(fanLines(s).join('\n'), /lock-screen preview/);
+    // v0.98.11: counts only, and silent: no lock-screen previews, no buzzing phones.
+    assert.match(fanLines(s).join('\n'), /Waiting unopened on Starlight: \d+ messages/);
+    assert.match(fanLines(s).join('\n'), /Starlight is silent: never show a phone buzzing/);
+    assert.doesNotMatch(fanLines(s).join('\n'), /lock-screen preview|notifications on their phones/);
 });
 
 test('a request: accept and deliver pays; unanswered requests expire; the tracker cannot invent or deliver early', () => {

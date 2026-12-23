@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.98.11 (2026-12-23)
+- Fan platforms are silent in the story: the notes give only how many messages and comments wait unopened, with no lock-screen previews, and say never to show a phone buzzing or a fan's message arriving. Before, the previews had a fan's message light up a phone in nearly every scene. Fans come up when someone opens the platform or the player puts a conversation in focus.
+
 ## 0.98.10 (2026-12-23)
 - Continuity check: what the player wrote happened, and a wait, plan or appointment the notes still show as pending counts as done once a message shows it done. Before, "the notes are right" let a stale wait (still waiting on a salon's reply) overrule the player's message that the appointment happened, and reply repair rewrote "that was today already" into "that's still coming".
 

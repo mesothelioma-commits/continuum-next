@@ -116,6 +116,8 @@ Arousal builds from the act or contact the engine has recorded, so the act has t
 
 **Fan prices:** offers follow real creators' rates and rise as your subscribers grow. Wealthy fans (offering several times more), paid meetups and high-end clientele are switched on per chat with a `fans.config` line in the Ops box. A meetup offer is by the hour: counter it by the hour, accept it, then press **Met: get paid** with the hours you actually met; the money is paid in person, with no platform fee.
 
+Fan messages and comments arrive silently: the story never has a phone buzz with a fan's message. They come up when someone opens the platform in the story ("*I check our page*") or when you press **💬 Talk about this** on the fan desk. The dashboard still shows a pop-up when something new arrives.
+
 Views, sales, followers and fan messages come only from the simulation. A number a reply invents is not recorded; the fan platform's dashboard page shows the real ones.
 
 ## Marketing your videos

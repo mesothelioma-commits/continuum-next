@@ -1059,8 +1059,9 @@ export function fanLines(s, recentText = '') {
         lines.push(...sinceLooked(s, o, u));
         const reqs = u.inbox.filter(m => m.req).length, tips = u.inbox.filter(m => m.kind === 'tip').length;
         if (u.inbox.length || u.comments.length) {
-            lines.push(`- ${o.name} notifications on their phones: ${[u.inbox.length && `${u.inbox.length} unread message${u.inbox.length === 1 ? '' : 's'}${reqs ? ` (${reqs} request${reqs === 1 ? '' : 's'})` : ''}${tips ? ` (${tips} tip${tips === 1 ? '' : 's'})` : ''}`, u.comments.length && `${u.comments.length} new comment${u.comments.length === 1 ? '' : 's'}`].filter(Boolean).join(', ')}.`);
-            for (const m of u.inbox.slice(-3).reverse()) lines.push(`  · lock-screen preview, ${formatLong(m.at).replace(/^.*?, \d{4}, /, '')}: ${m.user}${m.named ? ' (a real name, not a handle)' : ''}: "${preview(m.kind === 'tip' ? `Sent you ${usd(m.tipCents)}: ${m.text}` : m.text)}"`);
+            // v0.98.11: fan activity is silent in the story. With lock-screen previews here, replies had
+            // a phone buzz with a fan's message in nearly every scene, even in bed or asleep.
+            lines.push(`- Waiting unopened on ${o.name}: ${[u.inbox.length && `${u.inbox.length} message${u.inbox.length === 1 ? '' : 's'}${reqs ? ` (${reqs} request${reqs === 1 ? '' : 's'})` : ''}${tips ? ` (${tips} tip${tips === 1 ? '' : 's'})` : ''}`, u.comments.length && `${u.comments.length} new comment${u.comments.length === 1 ? '' : 's'}`].filter(Boolean).join(', ')}. ${o.name} is silent: never show a phone buzzing, lighting up or showing a lock screen for it, and never have a fan's message arrive in the narration. Nobody knows what is waiting until someone in the story opens ${o.name}.`);
         }
         const open = openRequests(o).filter(m => m.read);
         for (const m of open) lines.push(`- Request: ${requestText(m, s.clock.now)}. Their words: "${m.text}"${m.reply ? ` They answered${m.replyBy ? ` (${m.replyBy})` : ''}: "${m.reply}"` : ''}`);
@@ -1071,7 +1072,7 @@ export function fanLines(s, recentText = '') {
         const comments = (o.comments ?? []).filter(c => c.read && !c.removed && !c.blocked && diffMinutes(c.at, s.clock.now) < 72 * 60).slice(-4);
         if (comments.length) lines.push(`- Comments they have read: ${comments.map(c => `${commentLine(s, c)}${c.reply ? ` (replied: "${c.reply}")` : ''}${c.pinned ? ' [pinned]' : ''}`).join('; ')}`);
     }
-    if (lines.length) lines.push('(They know a message or comment only once they have read it; previews show only on a phone they look at. Requests and calls pay only when delivered.)');
+    if (lines.length) lines.push('(They know a message or comment only once they have opened the platform and read it. Requests and calls pay only when delivered.)');
     return lines;
 }
 
@@ -1084,7 +1085,7 @@ function sinceLooked(s, o, u = unread(o)) {
         out.push(`- If anyone opens ${o.name} now, exactly this is new since they last looked (nothing else; no other replies or answers):`);
         for (const x of newItems.slice(-10)) {
             const what = x.project ? `comment on ${s.projects?.[x.project] ? videoName(s, s.projects[x.project]) : 'a video'}` : x.req ? `${REQUEST_KINDS[x.req.kind]} request` : x.about && (o.inbox ?? []).find(y => y.id === x.about)?.req?.offered ? 'answer to your offer' : x.kind === 'tip' ? `tip ${usd(x.tipCents)}` : 'private message';
-            out.push(`  · ${x.user} (${what}): "${preview(x.text)}"`);
+            out.push(`  · ${x.user}${x.named ? ' (a real name, not a handle)' : ''} (${what}): "${preview(x.text)}"`);
         }
         if (newItems.length > 10) out.push(`  · and ${newItems.length - 10} older unread`);
     }
