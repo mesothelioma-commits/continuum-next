@@ -4,7 +4,7 @@ import { buildBase, CAMPAIGN_FORMAT } from '../src/campaign.js';
 import { applyOp } from '../src/state/ops.js';
 import { renderPrompt } from '../src/render.js';
 import { voiceLines } from '../src/state/voice.js';
-import { cleanPerson, fanHistory, fanPerson, parsePerson, personOps, personPrompt } from '../src/state/fanperson.js';
+import { cleanPerson, fanHistory, fanPerson, parsePerson, personOps, personPrompt, storyMentions } from '../src/state/fanperson.js';
 import { writerPrompt } from '../src/state/fantext.js';
 import { charId } from '../src/state/model.js';
 
@@ -81,4 +81,25 @@ test('v0.89: the prompt reads the whole history with the fan; saving links the h
     assert.ok(voiceLines(s).some(l => l.includes('Mara')));
     // The tracker cannot make a fan a person.
     assert.equal(applyOp(s, { op: 'fan.person', outlet: 'Starlight', user: 'x', who: 'Robin' }, { src: 'model' }).ok, false);
+});
+
+test('v0.98.3: the draft reads how the story talks about the fan, and takes the gender the player picks', () => {
+    const texts = [
+        '"Nothing from kestrel yet," she says. "Get kestrel\'s reply if she\'s come back overnight."',
+        'kestrel_m: "okay since you asked"',
+        '*I show Robin my conversation with kestrel22 on Starlight*',
+        'Nothing about anyone here.',
+    ];
+    const lines = storyMentions(texts, 'kestrel22');
+    assert.equal(lines.length, 2);
+    assert.match(lines[0], /if she's come back overnight/);
+    assert.ok(!lines.some(l => /okay since you asked/.test(l)), 'another fan (kestrel_m) is not this one');
+    const s = world();
+    ok(s, { op: 'project.add', id: 'a', title: 'First', participants: ['Robin Hale', 'Sam Carter'] });
+    ok(s, { op: 'project.release', project: 'a', outlet: 'Starlight' });
+    applyOp(s, { op: 'comment.add', user: 'kestrel22', kind: 'praise', text: 'So good' }, { src: 'user' });
+    const { prompt } = personPrompt(s, s.outlets.starlight, 'kestrel22', { acts: ACTS, mentions: lines, gender: 'woman' });
+    assert.match(prompt, /How the story already talks about kestrel22 \(keep what these lines establish, above all whether the characters call them "she" or "he"\):\n- …/);
+    assert.match(prompt, /This person is a woman \(she\/her\)\. Make them exactly that\./);
+    assert.doesNotMatch(personPrompt(s, s.outlets.starlight, 'kestrel22', { acts: ACTS }).prompt, /This person is|How the story already/);
 });

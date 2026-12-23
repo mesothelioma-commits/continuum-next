@@ -403,21 +403,25 @@ function meetBtn(s, o, x) {
 function meetPanel() {
     const head = `<div class="cn-fd-head"><b>Meet ${esc(meet.user)}</b><span class="cn-fd-clock"></span><button class="menu_button cn-fd-x" data-fd="meet-cancel" title="Close">✕</button></div>`;
     if (meet.busy) return `${head}<div class="cn-fd-body"><p class="cn-fd-empty">Drafting the person behind ${esc(meet.user)} from everything they wrote…</p></div>`;
-    if (!meet.person) return `${head}<div class="cn-fd-body"><p class="cn-fd-empty">${esc(meet.error ?? 'No draft')}</p><div class="cn-fd-row"><button class="menu_button cn-fd-btn cn-fd-primary" data-fd="meet-redo">Try again</button><button class="menu_button cn-fd-btn" data-fd="meet-cancel">Cancel</button></div></div>`;
+    // v0.98.3: who is behind the handle; "as the story has them" reads how the chat talks about the fan.
+    const pick = `<div class="cn-fd-row"><label class="cn-fd-terms">Who is behind ${esc(meet.user)}: <select class="text_pole" data-fd-gender>${[['', 'as the story has them'], ['woman', 'a woman'], ['man', 'a man'], ['nonbinary', 'nonbinary']].map(([v, l]) => `<option value="${v}"${(meet.gender ?? '') === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>`;
+    if (!meet.person) return `${head}<div class="cn-fd-body">${pick}<p class="cn-fd-empty">${esc(meet.error ?? 'No draft')}</p><div class="cn-fd-row"><button class="menu_button cn-fd-btn cn-fd-primary" data-fd="meet-redo">Try again</button><button class="menu_button cn-fd-btn" data-fd="meet-cancel">Cancel</button></div></div>`;
     const json = JSON.stringify(meet.person, null, 2);
-    return `${head}<div class="cn-fd-body">
+    return `${head}<div class="cn-fd-body">${pick}
       <div class="cn-fd-card">${personSummary(meet.person).map(l => `<div class="cn-fd-text">${esc(l)}</div>`).join('')}</div>
       <div class="cn-fd-terms">Nothing is saved yet. Edit any field below, then save. They join the story as someone not met yet: the story knows them as ${esc(meet.user)} until they give their name.</div>
       <textarea class="text_pole cn-fd-meet-json" rows="18" data-fd-meet>${esc(meet.edited ?? json)}</textarea>
       ${meet.error ? `<div class="cn-fd-terms">⚠ ${esc(meet.error)}</div>` : ''}
-      <div class="cn-fd-row"><button class="menu_button cn-fd-btn cn-fd-primary" data-fd="meet-save">Save this person</button><button class="menu_button cn-fd-btn" data-fd="meet-redo">Regenerate</button><button class="menu_button cn-fd-btn" data-fd="meet-cancel">Cancel</button></div>
+      <div class="cn-fd-row"><button class="menu_button cn-fd-btn cn-fd-primary" data-fd="meet-save">Save this person</button><button class="menu_button cn-fd-btn" data-fd="meet-redo" title="Draft again, with the choice above">Regenerate</button><button class="menu_button cn-fd-btn" data-fd="meet-cancel">Cancel</button></div>
     </div>`;
 }
 
 async function runDraft() {
+    const g = root?.querySelector('[data-fd-gender]');
+    if (g) meet.gender = g.value || null;
     meet.busy = true; meet.error = null; meet.person = null; meet.edited = null;
     renderDesk();
-    try { Object.assign(meet, await draftPerson(meet.outlet, meet.user)); } catch (e) { meet.error = e.message; }
+    try { Object.assign(meet, await draftPerson(meet.outlet, meet.user, { gender: meet.gender ?? null })); } catch (e) { meet.error = e.message; }
     meet.busy = false;
     renderDesk();
 }

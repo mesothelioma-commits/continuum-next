@@ -5,7 +5,7 @@
 import { ctx, meta, settings, current, invalidate, save, commitOps } from './store.js';
 import { offStory } from './state/history.js';
 import { voiceLines } from './state/voice.js';
-import { fanPerson, parsePerson, personOps, personPrompt } from './state/fanperson.js';
+import { fanPerson, parsePerson, personOps, personPrompt, storyMentions } from './state/fanperson.js';
 import { catalogOf } from './packs.js';
 import { callModel } from './model.js';
 import { describePrompt, parseReplies, parseWriter, replyPicks, replyPrompt, spokenSamples, pendingFanText, recordingMessages, releasesToDescribe, sigOf, writerPrompt } from './state/fantext.js';
@@ -101,7 +101,7 @@ export async function autoReply({ n = 5 } = {}) {
  * v0.89: draft the person behind a fan (one model call). Returns { person, ops } for the review
  * screen; nothing is saved until the player confirms (savePerson).
  */
-export async function draftPerson(outletId, user) {
+export async function draftPerson(outletId, user, { gender = null } = {}) {
     const m = meta();
     if (!m?.enabled) throw new Error('Continuum Next is not on in this chat');
     if (generating()) throw new Error('Wait for the reply to finish');
@@ -111,12 +111,19 @@ export async function draftPerson(outletId, user) {
     if (fanPerson(s, o, user)) throw new Error(`${user} is already ${fanPerson(s, o, user).name}`);
     const acts = catalogOf(m.packs).acts.map(a => ({ id: a.id, label: a.label }));
     const world = Object.values(s.places ?? {}).find(p => p.kind === 'city' || p.kind === 'town')?.name ?? '';
-    const { systemPrompt, prompt } = personPrompt(s, o, user, { acts, world });
-    const raw = await callModel({ systemPrompt, prompt, maxTokens: 1800, purpose: 'fans' });
+    // v0.98.3: what the story already says about them, and the gender the player chose (if any).
+    const mentions = storyMentions((ctx().chat ?? []).filter(x => !offStory(x)).map(x => x.mes), user);
+    const { systemPrompt, prompt } = personPrompt(s, o, user, { acts, world, mentions, gender });
     const taken = [...Object.values(s.characters ?? {}), ...Object.values(s.residents ?? {})].map(c => c.name);
-    const person = parsePerson(raw, { acts, taken });
+    let person = null;
+    for (let tries = 0; tries < 2; tries++) {
+        const raw = await callModel({ systemPrompt, prompt, maxTokens: 1800, purpose: 'fans' });
+        person = parsePerson(raw, { acts, taken });
+        if (person && (!gender || person.gender.toLowerCase() === gender)) break;
+    }
     if (!person) throw new Error('The model gave no usable person; try again');
-    return { person, acts, taken };
+    const off = gender && person.gender.toLowerCase() !== gender ? `The draft came out as ${person.gender}, not ${gender}: regenerate, or edit it below.` : null;
+    return { person, acts, taken, error: off };
 }
 
 /** Save a reviewed person: their ops, as the player's, on the latest message. */

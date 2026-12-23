@@ -24,6 +24,35 @@ export function fanHistory(s, o, user) {
     return out.sort((a, b) => String(a.at).localeCompare(String(b.at)));
 }
 
+const escRe = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * v0.98.3: lines of the story that mention a fan (newest last), so the draft keeps what the story
+ * already says about them, above all whether the characters call them "she" or "he".
+ */
+export function storyMentions(texts, user, max = 8) {
+    const u = String(user ?? '').toLowerCase();
+    if (u.length < 3) return [];
+    // "atlas" for atlas_m65, but never the start of another handle (atlas_m).
+    const short = u.split(/[_.\d]/)[0];
+    const alts = [escRe(u), ...(short.length >= 4 && short !== u ? [`${escRe(short)}(?![a-z0-9_.])`] : [])];
+    const re = new RegExp(`(?<![a-z0-9_])(?:${alts.join('|')})(?![a-z0-9])`, 'gi');
+    const out = [];
+    for (let i = texts.length - 1; i >= 0 && out.length < max; i--) {
+        const t = String(texts[i] ?? '').replace(/\s+/g, ' ');
+        let last = -1000;
+        for (const m of t.matchAll(re)) {
+            if (m.index - last < 300) continue;
+            last = m.index;
+            out.push(t.slice(Math.max(0, m.index - 80), m.index + 260).trim());
+            if (out.length >= max) break;
+        }
+    }
+    return out.reverse();
+}
+
+export const GENDERS = { woman: 'a woman (she/her)', man: 'a man (he/him)', nonbinary: 'nonbinary (they/them)' };
+
 /** The character a fan became, if any. */
 export function fanPerson(s, o, user) {
     const id = o?.fans?.people?.[String(user ?? '').toLowerCase()];
@@ -31,7 +60,7 @@ export function fanPerson(s, o, user) {
 }
 
 /** The prompt that drafts the person behind a fan. acts: [{ id, label }] from the switched-on packs. */
-export function personPrompt(s, o, user, { acts = [], world = '' } = {}) {
+export function personPrompt(s, o, user, { acts = [], world = '', mentions = [], gender = null } = {}) {
     const creators = channelCreators(s, o).map(id => s.characters[id]?.name.split(' ')[0]).filter(Boolean);
     const lines = fanHistory(s, o, user).map(h => `- ${h.who}${h.private ? ' (private message)' : ''}${h.kind ? ` [${h.kind}${h.on ? ` on "${h.on}"` : ''}]` : ''}: ${h.text}`);
     const creepy = (o.comments ?? []).some(c => String(c.user).toLowerCase() === String(user).toLowerCase() && c.kind === 'creepy');
@@ -49,6 +78,8 @@ export function personPrompt(s, o, user, { acts = [], world = '' } = {}) {
         world ? `Setting: ${world}` : '',
         `The fan's handle: ${user}`,
         lines.length ? `Everything between them so far:\n${lines.join('\n')}` : 'Nothing written yet beyond the handle.',
+        mentions.length ? `How the story already talks about ${user} (keep what these lines establish, above all whether the characters call them "she" or "he"):\n${mentions.map(x => `- …${x}…`).join('\n')}` : '',
+        GENDERS[gender] ? `This person is ${GENDERS[gender]}. Make them exactly that.` : '',
         acts.length ? `Catalog (use these ids for act, comesFrom, fast and slow): ${acts.map(a => `${a.id} (${a.label})`).join(', ')}` : '',
     ].filter(Boolean).join('\n\n');
     return { systemPrompt, prompt };

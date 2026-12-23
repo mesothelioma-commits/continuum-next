@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.98.3 (2026-12-23)
+- Meet this fan: the draft reads the story's lines that mention the fan (up to eight, newest), so it keeps what the story already says about them, above all whether the characters call them "she" or "he". Before, it read only what the fan wrote, and a fan the story called "she" could come out a man.
+- The draft screen has a choice of who is behind the handle (as the story has them, a woman, a man, nonbinary); Regenerate uses it, and a draft that comes back as another gender is tried once more, then flagged.
+
 ## 0.98.2 (2026-12-23)
 - Every open request on the fan desk has a message box: a private message to that fan about it, without answering the request. Before, a fan who had only sent a request could not be messaged anywhere (the Messages tab leaves out fans with nothing but a request).
 
