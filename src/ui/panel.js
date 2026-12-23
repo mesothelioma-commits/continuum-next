@@ -862,9 +862,9 @@ function fansBlock(s) {
             const r = m.req, call = CALL_KINDS.includes(r.kind);
             const actions = r.status === 'new'
                 ? `${btn('Accept', { op: 'request.answer', request: m.id, answer: 'accept' })} ${btn('Decline', { op: 'request.answer', request: m.id, answer: 'decline' })}
-                   <form class="cn-form cn-inline" data-form="request.counter" data-request="${esc(m.id)}"><input type="number" step="0.01" min="0" class="text_pole" name="price" placeholder="${call ? 'counter $/min' : 'counter $'}" required><button class="menu_button" type="submit">Counter</button></form>`
+                   <form class="cn-form cn-inline" data-form="request.counter" data-request="${esc(m.id)}"><input type="number" step="0.01" min="0" class="text_pole" name="price" placeholder="${r.kind === 'meet' ? 'counter $/hour' : call ? 'counter $/min' : 'counter $'}" required><button class="menu_button" type="submit">Counter</button></form>`
                 : r.status === 'accepted'
-                    ? (call ? `<form class="cn-form cn-inline" data-form="request.deliver" data-request="${esc(m.id)}"><input type="number" min="1" class="text_pole" name="minutes" value="${r.minutes}"><button class="menu_button" type="submit">Call done (min)</button></form>`
+                    ? (call || r.kind === 'meet' ? `<form class="cn-form cn-inline" data-form="request.deliver" data-request="${esc(m.id)}"><input type="number" min="1" class="text_pole" name="minutes" value="${r.minutes}"><button class="menu_button" type="submit">${r.kind === 'meet' ? 'Met (minutes)' : 'Call done (min)'}</button></form>`
                         : btn('Delivered', { op: 'request.deliver', request: m.id }, 'The finished item was sent: the fan pays'))
                     : '';
             const withDraft = m.draft && r.status === 'new' ? `${btn('Accept + send draft', { op: 'request.answer', request: m.id, answer: 'accept', text: m.draft.text, by: m.draft.by })} ${btn('Decline + send draft', { op: 'request.answer', request: m.id, answer: 'decline', text: m.draft.text, by: m.draft.by })}` : '';

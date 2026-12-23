@@ -10,8 +10,10 @@ import { addMinutes, diffMinutes, formatLong, relative } from '../clock.js';
 import { hash } from './hash.js';
 import { charId, fail, lookup } from './model.js';
 
-export const REQUEST_KINDS = { video: 'personal video', photos: 'photo set', audio: 'audio clip', message: 'personal message', videoCall: 'video call', audioCall: 'audio call' };
+export const REQUEST_KINDS = { video: 'personal video', photos: 'photo set', audio: 'audio clip', message: 'personal message', videoCall: 'video call', audioCall: 'audio call', meet: 'paid meetup' };
 export const CALL_KINDS = ['videoCall', 'audioCall'];
+// v0.90: booked for a time, for a length, at a rate: calls, and meetups in person (by the hour).
+export const BOOKED_KINDS = [...CALL_KINDS, 'meet'];
 export const COMMENT_KINDS = ['praise', 'request', 'question', 'critique', 'creepy'];
 
 // Rates: comments per view; messages per subscriber / follower per day. Shares split messages.
@@ -29,6 +31,11 @@ export const FAN_DEFAULTS = {
     // Ignoring people: questions, requests and messages left unanswered past ignoreHours
     // (within two weeks) each lower follows and subscriptions by ignorePenalty, up to ignoreMax.
     ignoreHours: 48, ignorePenalty: 0.01, ignoreMax: 0.1,
+    // v0.90: prices. priceGrowth (0–1): offers rise with subscribers, as real creators' rates do
+    // (beginners ~$5–15 a custom minute, mid-tier several times that). richShare: requests from a
+    // wealthy fan offering 3–6 times as much. premium (0–1): high-end clientele only: offers ×2.5,
+    // fewer of them. meets (0/1): fans may offer to pay for a meetup in person; meetShare of messages.
+    priceGrowth: 1, richShare: 0, premium: 0, meets: 0, meetShare: 0.03,
 };
 const knob = (f, k) => f?.[k] ?? FAN_DEFAULTS[k];
 // Prices: min/max in cents and days to deliver; calls: per-minute price and length.
@@ -39,6 +46,9 @@ export const MENU_DEFAULTS = {
     message: { min: 1000, max: 2500, days: [1, 2] },
     videoCall: { perMin: [400, 800], minutes: [10, 30] },
     audioCall: { perMin: [200, 400], minutes: [10, 30] },
+    // In person, by the hour: independent companions' surveyed rates run a median of about $300 an
+    // hour (high-end $600–1,500+); an amateur couple starts a little under that. Only with meets on.
+    meet: { perHour: [18000, 42000], hours: [1, 3], optIn: true, minSubs: 10 },
 };
 // Placeholders: {name} a person in the video, {other} another, {title}, {handle},
 // {price}, {minutes}, {due}.
@@ -56,6 +66,8 @@ export const PHRASE_DEFAULTS = {
     personal: ['Could {name} record a short personal message for my birthday? {price}.', 'A short "hi" video from {name} with my name in it? {price}, by {due}.'],
     videoCall: ['Would you do a {minutes}-minute video call with {name}? I can pay {price} a minute.', 'Private video call? {minutes} minutes, {price}/min. Evenings work for me.'],
     audioCall: ['Could I call {name} for {minutes} minutes? Just to talk. {price} a minute.', 'Phone call request: {minutes} min at {price}/min, whenever suits you.'],
+    meet: ['Would you two meet me in person? {hours} hours, {price} an hour. Discreet, respectful, completely on your terms.', 'Serious offer: {price} an hour to meet up, {hours} hours. Somewhere private, your rules, I\'ll follow them.', 'I\'d love to take you both out and see where the night goes. {price}/hour for {hours} hours?'],
+    meetNight: ['I\'d like a whole night with you two. {total} for the night, somewhere nice, I\'ll handle the room.', 'Overnight, my place or a hotel of your choice. {total}. Discreet and no pressure, I mean that.'],
     accept: ['Deal 🙌 can\'t wait', 'Yes! That works for me', 'Perfect, thank you'],
     dmReply: ['Oh wow, you actually messaged me! Hi 😊', 'Hey! Didn\'t expect a DM, that\'s really sweet', 'Hi! Honestly just a big fan of what you two make', 'Thanks for reaching out 💜 hope the next one comes soon'],
     dmCreepy: ['Finally 😏 so what do I get for $50?', 'Where are you based? I\'m around Washington too', 'Send me something just for me. I\'ll make it worth it', 'Knew you\'d message. When can we meet?', 'Don\'t be shy. Show me what isn\'t in the videos'],
@@ -217,13 +229,25 @@ function menuOf(f) {
     for (const [k, def] of Object.entries(MENU_DEFAULTS)) {
         const v = f.menu?.[k];
         if (v === false || v === null) continue;
-        menu[k] = { ...def, ...(v ?? {}) };
+        if (def.optIn && !v && !(k === 'meet' && knob(f, 'meets'))) continue;
+        menu[k] = { ...def, ...(v && typeof v === 'object' ? v : {}) };
     }
     return menu;
 }
 
 function dueText(at) {
     return formatLong(at).replace(/, \d{4}/, '');
+}
+
+/**
+ * v0.90: how much fans offer, as a multiplier: more subscribers, higher offers (real creators'
+ * custom rates grow several times from beginner to mid-tier); high-end clientele pay more.
+ */
+export function priceLevel(o) {
+    const f = o.fans ?? {};
+    const subs = o.metrics?.subscribers ?? 0;
+    const grow = subs < 100 ? 1 : subs < 1000 ? 1.75 : subs < 10000 ? 3.5 : 6;
+    return (1 + (grow - 1) * Math.min(1, knob(f, 'priceGrowth'))) * (1 + 1.5 * Math.min(1, knob(f, 'premium')));
 }
 
 /** One new message: a note, a tip, or a request. */
@@ -246,20 +270,37 @@ function newMessage(s, o, at, OPS) {
         trimInbox(o);
         return;
     }
-    const shares = { call: f.callShare * lb, req: f.requestShare * lb, tip: f.tipShare * lb };
+    const fewer = 1 - 0.4 * Math.min(1, knob(f, 'premium'));
+    const shares = { call: f.callShare * lb * fewer, req: f.requestShare * lb * fewer, tip: f.tipShare * lb };
     const menu = menuOf(f);
+    const level = priceLevel(o);
+    // A wealthy fan now and then (only with richShare set): 3 to 6 times the usual offer.
+    const rich = knob(f, 'richShare') > 0 && rnd(key + 'rich') < knob(f, 'richShare');
+    const richX = rich ? 3 + 3 * rnd(key + 'richx') : 1;
+    const meetOk = menu.meet && (o.metrics?.subscribers ?? 0) >= (menu.meet.minSubs ?? 0);
     const calls = CALL_KINDS.filter(k => menu[k]);
     const works = Object.keys(menu).filter(k => !CALL_KINDS.includes(k));
     const r = rnd(key + 'k');
     const m = { id, at, user, kind: 'message', text: '', read: false, ...(isLoyal ? { regular: true } : {}) };
-    if (r < shares.call && calls.length) {
+    if (meetOk && rnd(key + 'meet') < knob(f, 'meetShare') * lb * fewer) {
+        const d = menu.meet;
+        // Overnight is a wealthy fan's offer: a longer booking at a lower hourly rate.
+        const night = rich && rnd(key + 'night') < 0.25;
+        const hours = night ? 12 : between(d.hours[0], d.hours[1], key + 'hrs');
+        const hourly = between(d.perHour[0] * Math.sqrt(level) * richX * (night ? 0.5 : 1), d.perHour[1] * Math.sqrt(level) * richX * (night ? 0.5 : 1), key + 'ph', 3000);
+        const date = addMinutes(at, (2 + Math.floor(rnd(key + 'mday') * 5)) * 1440).slice(0, 10);
+        const meetAt = `${date}T${String(19 + Math.floor(rnd(key + 'mh') * 3)).padStart(2, '0')}:00:00`;
+        m.kind = 'request';
+        m.req = { kind: 'meet', minutes: hours * 60, perMinCents: hourly / 60, priceCents: hourly * hours, callAt: meetAt, status: 'new', ...(rich ? { rich: true } : {}), ...(night ? { overnight: true } : {}) };
+        m.text = fill(phrase(f, night ? 'meetNight' : 'meet', key + 't', names), { ...vars, hours, price: usd(hourly), total: usd(hourly * hours) });
+    } else if (r < shares.call && calls.length) {
         const kind = pick(calls, key + 'c'), d = menu[kind];
         const minutes = between(d.minutes[0], d.minutes[1], key + 'min', 5);
-        const perMin = between(d.perMin[0], d.perMin[1], key + 'pm', 50);
+        const perMin = between(d.perMin[0] * Math.sqrt(level) * richX, d.perMin[1] * Math.sqrt(level) * richX, key + 'pm', 50);
         const date = addMinutes(at, (1 + Math.floor(rnd(key + 'day') * 3)) * 1440).slice(0, 10);
         const callAt = `${date}T${String(19 + Math.floor(rnd(key + 'h') * 4)).padStart(2, '0')}:00:00`;
         m.kind = 'request';
-        m.req = { kind, minutes, perMinCents: perMin, priceCents: perMin * minutes, callAt, status: 'new' };
+        m.req = { kind, minutes, perMinCents: perMin, priceCents: perMin * minutes, callAt, status: 'new', ...(rich ? { rich: true } : {}) };
         m.text = fill(phrase(f, REQ_PHRASES[kind], key + 't', names), { ...vars, minutes, price: usd(perMin) });
     } else if (r < shares.call + shares.req && works.length) {
         const wts = { video: 0.35, photos: 0.25, audio: 0.15, message: 0.25 };
@@ -267,10 +308,10 @@ function newMessage(s, o, at, OPS) {
         let x = rnd(key + 'w') * avail.reduce((a, [, v]) => a + v, 0), kind = avail[0][0];
         for (const [k, v] of avail) { if ((x -= v) < 0) { kind = k; break; } }
         const d = menu[kind];
-        const price = between(d.min, d.max, key + 'pr', 500);
+        const price = between(d.min * level * richX, d.max * level * richX, key + 'pr', 500);
         const due = addMinutes(at, between(d.days[0], d.days[1], key + 'dd') * 1440);
         m.kind = 'request';
-        m.req = { kind, priceCents: price, due, status: 'new' };
+        m.req = { kind, priceCents: price, due, status: 'new', ...(rich ? { rich: true } : {}) };
         m.text = fill(phrase(f, REQ_PHRASES[kind], key + 't', names), { ...vars, price: usd(price), due: dueText(due) });
     } else if (r < shares.call + shares.req + shares.tip) {
         const tip = between(f.tipMinCents, f.tipMaxCents, key + 'tip', 100);
@@ -339,16 +380,16 @@ function lifecycle(s, o, to) {
         else if (r.status === 'countered' && diffMinutes(r.answerAt, to) >= 0) {
             const key = `${o.id}|${m.id}|counter`;
             const flex = 0.15 + rnd(key) * 0.6;
-            const asked = CALL_KINDS.includes(r.kind) ? r.perMinCents : r.priceCents;
+            const asked = BOOKED_KINDS.includes(r.kind) ? r.perMinCents : r.priceCents;
             const yes = r.counterCents <= asked * (1 + flex);
             if (yes) {
-                if (CALL_KINDS.includes(r.kind)) { r.perMinCents = r.counterCents; r.priceCents = r.counterCents * r.minutes; } else r.priceCents = r.counterCents;
+                if (BOOKED_KINDS.includes(r.kind)) { r.perMinCents = r.counterCents; r.priceCents = Math.round(r.counterCents * r.minutes); } else r.priceCents = r.counterCents;
             }
             r.status = yes ? 'accepted' : 'refused';
             o.inbox.push({ id: nextId(s, 'm'), at: r.answerAt, user: m.user, kind: 'message', about: m.id, text: pick(phrases(f, yes ? 'accept' : 'refuse'), key + 't'), read: false });
             trimInbox(o);
         } else if (r.status === 'accepted') {
-            if (CALL_KINDS.includes(r.kind) ? diffMinutes(addMinutes(r.callAt, 120), to) > 0 : diffMinutes(r.due, to) > 0) r.status = 'missed';
+            if (BOOKED_KINDS.includes(r.kind) ? diffMinutes(addMinutes(r.callAt, 120), to) > 0 : diffMinutes(r.due, to) > 0) r.status = 'missed';
         }
     }
 }
@@ -613,10 +654,11 @@ export const FAN_OPS = {
         if (op.text) { setReply(s, find(s, 'inbox', x.id).o, x, say(op.text, 'text'), op.by); x.followed = true; }
         if (op.answer === 'accept') {
             r.status = 'accepted';
-            if (op.callAt && CALL_KINDS.includes(r.kind)) r.callAt = String(op.callAt).slice(0, 19);
+            if (op.callAt && BOOKED_KINDS.includes(r.kind)) r.callAt = String(op.callAt).slice(0, 19);
         } else if (op.answer === 'decline') r.status = 'declined';
         else if (op.answer === 'counter') {
-            r.counterCents = cents(op.priceCents, CALL_KINDS.includes(r.kind) ? 'priceCents (per minute)' : 'priceCents');
+            // A meetup is countered by the hour, a call by the minute; both are kept per minute.
+            r.counterCents = r.kind === 'meet' ? cents(op.priceCents, 'priceCents (per hour)') / 60 : cents(op.priceCents, CALL_KINDS.includes(r.kind) ? 'priceCents (per minute)' : 'priceCents');
             r.status = 'countered';
             r.answerAt = addMinutes(s.clock.now, between(120, 480, `${x.id}|wait`, 10));
         } else fail('answer must be accept, decline or counter');
@@ -627,15 +669,17 @@ export const FAN_OPS = {
         const r = x.req;
         if (r.status !== 'accepted') fail(`That request is ${r.status}; only accepted requests can be delivered`);
         let gross = r.priceCents;
-        if (CALL_KINDS.includes(r.kind)) {
+        if (BOOKED_KINDS.includes(r.kind)) {
             const early = diffMinutes(s.clock.now, r.callAt);
-            if (ctx.src === 'model' && early > 15) fail(`The call is booked for ${formatLong(r.callAt)}. Advance the clock first, or move it with request.answer before accepting`);
+            if (ctx.src === 'model' && early > 15) fail(`The ${r.kind === 'meet' ? 'meetup' : 'call'} is booked for ${formatLong(r.callAt)}. Advance the clock first, or move it with request.answer before accepting`);
             const minutes = op.minutes != null ? Math.round(Number(op.minutes)) : r.minutes;
             if (!Number.isFinite(minutes) || minutes <= 0 || minutes > r.minutes * 2) fail(`minutes must be 1–${r.minutes * 2}`);
             r.minutesDone = minutes;
-            gross = minutes * r.perMinCents;
+            gross = Math.round(minutes * r.perMinCents);
         }
-        OPS['sale.record'](s, { outlet: o.id, count: 1, priceCents: gross, memo: `${REQUEST_KINDS[r.kind]} for ${x.user}` }, { src: 'campaign' });
+        // A meetup is paid in person, not through the platform: no platform fee or hold.
+        if (r.kind === 'meet' && o.payoutAccount) OPS['money.tx'](s, { account: o.payoutAccount, cents: gross, memo: `meetup with ${x.user} (paid in person)` }, { src: 'campaign' });
+        else OPS['sale.record'](s, { outlet: o.id, count: 1, priceCents: gross, memo: `${REQUEST_KINDS[r.kind]} for ${x.user}` }, { src: 'campaign' });
         r.status = 'delivered';
         r.paidCents = gross;
         r.deliveredAt = s.clock.now;
@@ -653,14 +697,23 @@ export function unread(o) {
 export function openRequests(o) {
     return (o.inbox ?? []).filter(m => m.req && ['new', 'countered', 'accepted'].includes(m.req.status));
 }
+/** v0.90: the terms of a request: a price, minutes at a rate, or hours at an hourly rate. */
+export function bookedTerms(r) {
+    if (r.kind === 'meet') return r.overnight ? `overnight, ${usd(r.priceCents)}` : `${r.minutes / 60} h at ${usd(Math.round(r.perMinCents * 60))}/hour (${usd(r.priceCents)})${r.rich ? ', a wealthy fan' : ''}`;
+    if (CALL_KINDS.includes(r.kind)) return `${r.minutes} min at ${usd(r.perMinCents)}/min (${usd(r.priceCents)})`;
+    return usd(r.priceCents);
+}
+/** v0.90: a counter-offer as the fan sees it (a meetup's by the hour). */
+export const counterText = r => (r.kind === 'meet' ? `${usd(Math.round(r.counterCents * 60))}/hour` : `${usd(r.counterCents)}${CALL_KINDS.includes(r.kind) ? '/min' : ''}`);
+
 export function requestText(m, now = null) {
     const r = m.req;
     const what = REQUEST_KINDS[r.kind];
-    const price = CALL_KINDS.includes(r.kind) ? `${r.minutes} min at ${usd(r.perMinCents)}/min (${usd(r.priceCents)})` : usd(r.priceCents);
-    const at = CALL_KINDS.includes(r.kind) ? r.callAt : r.due;
+    const price = bookedTerms(r);
+    const at = BOOKED_KINDS.includes(r.kind) ? r.callAt : r.due;
     const soon = now && ['new', 'countered', 'accepted'].includes(r.status) ? ` (${relative(now, at)})` : '';
-    const when = `${CALL_KINDS.includes(r.kind) ? 'call' : 'due'} ${formatLong(at)}${soon}`;
-    const state = { new: 'not answered yet', countered: `they asked ${usd(r.counterCents)}${CALL_KINDS.includes(r.kind) ? '/min' : ''}, waiting for the answer`, accepted: 'accepted, still to do' }[r.status] ?? r.status;
+    const when = `${r.kind === 'meet' ? 'meet' : CALL_KINDS.includes(r.kind) ? 'call' : 'due'} ${formatLong(at)}${soon}`;
+    const state = { new: 'not answered yet', countered: `they asked ${counterText(r)}, waiting for the answer`, accepted: 'accepted, still to do' }[r.status] ?? r.status;
     return `${m.user}: ${what}, ${price}, ${when}; ${state}`;
 }
 const preview = t => (t.length > 70 ? t.slice(0, 67).trimEnd() + '…' : t);
@@ -668,7 +721,7 @@ function itemLine(s, o, m) {
     const user = m.who ? `${m.user} (${m.who})` : m.user;
     if (m.notice) return `${user} ${m.notice}: "${m.text}"`;
     if (m.kind === 'tip') return `tip ${usd(m.tipCents)} from ${user}: "${m.text}"`;
-    if (m.req) return `${REQUEST_KINDS[m.req.kind]} request from ${user} (${CALL_KINDS.includes(m.req.kind) ? `${m.req.minutes} min at ${usd(m.req.perMinCents)}/min, ${formatLong(m.req.callAt)}` : `${usd(m.req.priceCents)}, by ${formatLong(m.req.due)}`}): "${m.text}"`;
+    if (m.req) return `${REQUEST_KINDS[m.req.kind]} request from ${user} (${bookedTerms(m.req)}, ${BOOKED_KINDS.includes(m.req.kind) ? formatLong(m.req.callAt) : `by ${formatLong(m.req.due)}`}): "${m.text}"`;
     return `${user}: "${m.text}"`;
 }
 function commentLine(s, c, { plain = false } = {}) {

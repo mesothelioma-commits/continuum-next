@@ -288,3 +288,61 @@ test('v0.88.1: a fan asked something in a private message answers it; the public
     assert.match(prompt, /gist \(their mood only\)/);
     assert.match(systemPrompt, /never ignore the question or just say thanks/);
 });
+
+test('v0.90: offers rise with subscribers and for high-end clientele; wealthy fans offer several times more', async () => {
+    const { priceLevel } = await import('../src/state/fans.js');
+    const o = { fans: {}, metrics: { subscribers: 6 } };
+    assert.equal(priceLevel(o), 1);
+    o.metrics.subscribers = 500; assert.equal(priceLevel(o), 1.75);
+    o.metrics.subscribers = 20000; assert.equal(priceLevel(o), 6);
+    o.fans.premium = 1; assert.equal(priceLevel(o), 15);
+    o.fans.priceGrowth = 0; assert.equal(priceLevel(o), 2.5);
+
+    const run = (cfg, subs) => {
+        const s = world({ requestShare: 0.5, callShare: 0, tipShare: 0, ...cfg });
+        release(s, 'a');
+        s.outlets.starlight.metrics = { ...(s.outlets.starlight.metrics ?? {}), subscribers: subs };
+        for (let i = 0; i < 20; i++) { s.outlets.starlight.metrics.subscribers = subs; ok(s, { op: 'clock.advance', minutes: 24 * 60 }); }
+        return s.outlets.starlight.inbox.filter(m => m.req && m.req.kind === 'video');
+    };
+    const small = run({}, 5), big = run({}, 20000);
+    assert.ok(small.length > 3 && big.length > 3);
+    assert.ok(small.every(m => m.req.priceCents >= 6000 && m.req.priceCents <= 20000), 'beginner custom videos: $60–200');
+    assert.ok(big.every(m => m.req.priceCents >= 36000 && m.req.priceCents <= 120000), 'a big channel: six times that');
+    const rich = run({ richShare: 1 }, 5);
+    assert.ok(rich.every(m => m.req.rich && m.req.priceCents >= 18000 && m.req.priceCents <= 120000));
+});
+
+test('v0.90: paid meetups are opt-in, priced by the hour from real rates, countered by the hour and paid in person', () => {
+    const s = world({ requestShare: 0, callShare: 0, tipShare: 0, dmPerSubDay: 2, meetShare: 1 });
+    release(s, 'a');
+    days(s, 3);
+    const o = s.outlets.starlight;
+    assert.equal(o.inbox.filter(m => m.req?.kind === 'meet').length, 0, 'off by default');
+    ok(s, { op: 'fans.config', outlet: 'Starlight', meets: 1 });
+    for (let i = 0; i < 4; i++) { o.metrics.subscribers = Math.max(o.metrics.subscribers ?? 0, 20); ok(s, { op: 'clock.advance', minutes: 24 * 60 }); }
+    const meets = o.inbox.filter(m => m.req?.kind === 'meet');
+    assert.ok(meets.length > 0);
+    for (const m of meets) {
+        const hourly = m.req.perMinCents * 60;
+        assert.ok(hourly >= 18000 && hourly <= 42000 * 1.01, `hourly ${hourly}`);
+        assert.ok(m.req.minutes >= 60 && m.req.minutes <= 180);
+        assert.match(m.text, /\$\d+ an hour|\$\d+\/hour/);
+    }
+    const m = meets.filter(x => x.req.status === 'new').at(-1);
+    ok(s, { op: 'request.answer', request: m.id, answer: 'counter', priceCents: 30000 });
+    assert.equal(m.req.counterCents * 60, 30000);
+    m.req.status = 'new'; delete m.req.counterCents;
+    ok(s, { op: 'request.answer', request: m.id, answer: 'accept' });
+    const before = s.accounts.biz.cents, platform = net(s);
+    ok(s, { op: 'request.deliver', request: m.id, minutes: 120 });
+    assert.equal(s.accounts.biz.cents - before, Math.round(120 * m.req.perMinCents), 'paid in full, no platform fee');
+    assert.equal(net(s), platform, 'not a platform sale');
+});
+
+test('v0.90: the fan writer may not add a price an item does not have', async () => {
+    const { parseWriter } = await import('../src/state/fantext.js');
+    const x = { id: 'c1', text: 'Do one where you talk to the camera', kind: 'request' };
+    assert.deepEqual(parseWriter('{"c1": "talk to the camera pls, i\'d pay 15 bucks for that"}', [{ x }]), {});
+    assert.deepEqual(parseWriter('{"c1": "talk to the camera pls"}', [{ x }]), { c1: 'talk to the camera pls' });
+});

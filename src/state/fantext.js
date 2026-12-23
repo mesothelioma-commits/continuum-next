@@ -81,10 +81,12 @@ function facts(s, o, x, store) {
     if (x.req) {
         const r = x.req;
         const usd = c => `$${(c / 100).toFixed(c % 100 ? 2 : 0)}`;
-        if (r.perMinCents) bits.push(`offers ${usd(r.perMinCents)} a minute for ${r.minutes} minutes, call on ${String(r.callAt).slice(0, 16).replace('T', ' ')}`);
+        if (r.kind === 'meet') bits.push(`offers ${r.overnight ? `${usd(r.priceCents)} for a whole night` : `${usd(Math.round(r.perMinCents * 60))} an hour for ${r.minutes / 60} hours (${usd(r.priceCents)})`} to meet in person, on ${String(r.callAt).slice(0, 16).replace('T', ' ')}`);
+        else if (r.perMinCents) bits.push(`offers ${usd(r.perMinCents)} a minute for ${r.minutes} minutes, call on ${String(r.callAt).slice(0, 16).replace('T', ' ')}`);
         else if (r.priceCents) bits.push(`offers ${usd(r.priceCents)}`);
         if (r.due) bits.push(`wants it by ${r.due.replace('T', ' ')}`);
     }
+    if (x.req?.rich) bits.push('a wealthy fan: money is no object to them, and it shows in how they write');
     if (x.tipCents) bits.push(`tipped $${(x.tipCents / 100).toFixed(0)}`);
     // v0.89: a fan drafted as a person ("Meet this fan") writes in that person's voice.
     const pid = o.fans?.people?.[String(x.user ?? '').toLowerCase()];
@@ -117,6 +119,7 @@ export function writerPrompt(s, store, batch) {
 - Keep each gist's meaning and intent, and every fact in it: what is requested, the price, the minutes, the deadline. A request still asks for the same thing at the same price. A creepy or rude item stays creepy or rude. A thank-you stays a thank-you.
 - Sound like many different real people on an adult site: vary the length (a few words to three sentences), tone, spelling and punctuation; some lowercase, some emoji, slang, typos now and then; horny and explicit where it fits. Refer to specific moments of the video when the item is about one. No two items alike, and none like the recent comments.
 - An item that answers the channel replies to what the channel actually said to them. When the channel asked something (what they had in mind, how long, what they want), the fan answers it concretely, building on their earlier comment; they never ignore the question or just say thanks. Its gist only sets their mood: a creepy fan stays creepy (pushy, wants more) while still answering.
+- Money: only the amounts in an item's facts or gist. Never add a price, an offer or a dollar figure to an item that has none (a comment suggesting a video idea names no price).
 - Fans know only what is in the videos and on the channel. Never mention anything off camera.
 - Answer with JSON only: {"<id>": "<words>", ...} for every item.`;
     const prompt = [
@@ -145,6 +148,8 @@ export function parseWriter(raw, batch) {
         // Numbers that matter (prices) must survive.
         const money = (x.text.match(/\$\d+(?:\.\d\d)?/g) ?? []).map(m => m.replace(/\.00$/, ''));
         if (money.some(m => !w.replace(/\.00\b/g, '').includes(m))) continue;
+        // v0.90: and no amount the item does not have (a "$15" in a comment became a price the story used).
+        if (!money.length && !x.tipCents && !x.req && /\$\s?\d|\b\d+\s*(?:bucks|dollars|usd)\b/i.test(w)) continue;
         out[x.id] = w;
     }
     return out;

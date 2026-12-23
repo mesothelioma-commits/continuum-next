@@ -18,7 +18,7 @@ export function notifyFans(chatId, state) {
     const shown = fresh.slice(-4);
     for (const [o, m] of shown) {
         const what = m.kind === 'tip' ? `💸 Tip ${usd(m.tipCents)} from ${m.user}`
-            : m.req ? `${CALL_KINDS.includes(m.req.kind) ? '📞' : '🎬'} ${REQUEST_KINDS[m.req.kind]} request from ${m.user}: ${usd(m.req.priceCents)}`
+            : m.req ? `${m.req.kind === 'meet' ? '🤝' : CALL_KINDS.includes(m.req.kind) ? '📞' : '🎬'} ${REQUEST_KINDS[m.req.kind]} request from ${m.user}: ${usd(m.req.priceCents)}`
                 : `✉️ ${m.user}`;
         toast.info(m.text.length > 140 ? m.text.slice(0, 137) + '…' : m.text, `${o.name}: ${what}`, { timeOut: 9000 });
     }

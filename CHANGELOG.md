@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.90.0 (2026-12-22)
+- Fan prices follow the real market. The starting prices already match beginner creators' rates (custom video $60–200, photo sets $25–60, calls $4–8 a minute). Now offers rise with subscribers, as real creators' rates do: ×1.75 from 100 subscribers, ×3.5 from 1,000, ×6 from 10,000 (calls by the square root of that); `priceGrowth` (0–1) turns it down.
+- Wealthy fans: with `richShare` set (fans.config), that share of requests come from a wealthy fan offering 3 to 6 times as much, and the fan writer makes them sound like it.
+- High-end clientele: `premium` (0–1) for later in a story: offers ×2.5, and 40% fewer requests and calls.
+- Paid meetups: with `meets: 1` (fans.config), fans may offer to pay to meet in person, from 10 subscribers on (`meetShare` of messages, 3% by default). The price is by the hour, from surveyed independent companion rates (median about $300 an hour): $180–420 an hour for a new channel, 1 to 3 hours, growing with the channel; a wealthy fan offers 3 to 6 times that, sometimes for a whole night. You counter by the hour, and the money is paid in person into the payout account, with no platform fee. The fan desk and panel show hours at an hourly rate and take the hours you actually met.
+- The fan writer no longer adds a price to a fan's words when the fan's message has none (a comment suggesting a video idea had offered "15 bucks", which the story then used).
+
 ## 0.89.0 (2026-12-22)
 - Fan desk: **🤝 Meet this fan** on a comment or message drafts the person behind the handle for a meetup, in one model call, from everything the fan wrote and everything the channel wrote back. The draft has a full name, an age of 21 or older, gender, anatomy, looks, a job and life, a personality, a voice sheet, 8 to 14 stances (mostly sex acts from the switched-on catalog, with at least one hard limit) and an In bed profile. A fan who wrote creepy things is pushy in personality, with real limits. You review the draft and can edit any field or regenerate it; nothing is saved until you press Save. Saving records it as your own changes.
 - Until they turn up, the story knows them only by their handle: no name, traits or voice in the prompt, and no texting. The tracker moves the same character in when they arrive, under their handle or their name, instead of adding a new one. Their later fan messages are written in their voice. The fan desk shows their name beside the handle.

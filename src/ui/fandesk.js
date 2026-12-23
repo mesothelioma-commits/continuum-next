@@ -5,7 +5,7 @@
 import * as store from '../store.js';
 import { formatLong } from '../clock.js';
 import { money } from '../render.js';
-import { CALL_KINDS, REQUEST_KINDS, communityLine, focused, openRequests, requestText, showLine, unread } from '../state/fans.js';
+import { BOOKED_KINDS, CALL_KINDS, REQUEST_KINDS, bookedTerms, counterText, communityLine, focused, openRequests, requestText, showLine, unread } from '../state/fans.js';
 import { appendLine, registerDealt } from '../actions.js';
 import { openPerks } from '../state/business.js';
 import { autoReply, draftPerson, savePerson, writeFans } from '../fanwriter.js';
@@ -278,16 +278,18 @@ function showBtn(x, onScreen) {
 }
 
 function requestCard(s, o, m, onScreen) {
-    const r = m.req, call = CALL_KINDS.includes(r.kind);
-    const status = { new: 'not answered', countered: `you asked ${money(r.counterCents)}${call ? '/min' : ''}, waiting`, accepted: 'accepted, still to do' }[r.status] ?? r.status;
-    const terms = call ? `${r.minutes} min at ${money(r.perMinCents)}/min (${money(r.priceCents)}) · ${when(r.callAt)}` : `${money(r.priceCents)} · due ${when(r.due)}`;
+    const r = m.req, call = CALL_KINDS.includes(r.kind), meetup = r.kind === 'meet';
+    const status = { new: 'not answered', countered: `you asked ${counterText(r)}, waiting`, accepted: 'accepted, still to do' }[r.status] ?? r.status;
+    const terms = BOOKED_KINDS.includes(r.kind) ? `${bookedTerms(r)} · ${when(r.callAt)}` : `${money(r.priceCents)} · due ${when(r.due)}`;
     let actions = '';
     if (r.status === 'new') {
         const withText = (answer, label) => m.draft ? opBtn(`${label} + send draft`, { op: 'request.answer', request: m.id, answer, text: m.draft.text, by: m.draft.by }, answer === 'accept' ? 'cn-fd-primary' : '') : '';
         actions = `<div class="cn-fd-row">${withText('accept', 'Accept')}${withText('decline', 'Decline')}${opBtn('Accept', { op: 'request.answer', request: m.id, answer: 'accept' })}${opBtn('Decline', { op: 'request.answer', request: m.id, answer: 'decline' })}</div>
-          <div class="cn-fd-row"><input type="number" step="0.01" min="0" inputmode="decimal" class="text_pole cn-fd-price" data-fd-price="${esc(m.id)}" placeholder="${call ? '$ per minute' : '$'}"><button class="menu_button cn-fd-btn" data-fd="counter" data-id="${esc(m.id)}">Counter</button></div>`;
+          <div class="cn-fd-row"><input type="number" step="0.01" min="0" inputmode="decimal" class="text_pole cn-fd-price" data-fd-price="${esc(m.id)}" placeholder="${meetup ? '$ per hour' : call ? '$ per minute' : '$'}"><button class="menu_button cn-fd-btn" data-fd="counter" data-id="${esc(m.id)}">Counter</button></div>`;
     } else if (r.status === 'accepted') {
-        actions = call
+        actions = meetup
+            ? `<div class="cn-fd-row"><input type="number" min="0.5" step="0.5" class="text_pole cn-fd-price" data-fd-hrs="${esc(m.id)}" value="${r.minutes / 60}"><button class="menu_button cn-fd-btn cn-fd-primary" data-fd="met" data-id="${esc(m.id)}">Met: get paid (hours)</button></div>`
+            : call
             ? `<div class="cn-fd-row"><input type="number" min="1" class="text_pole cn-fd-price" data-fd-min="${esc(m.id)}" value="${r.minutes}"><button class="menu_button cn-fd-btn cn-fd-primary" data-fd="called" data-id="${esc(m.id)}">Call done (minutes)</button></div>`
             : `<div class="cn-fd-row">${opBtn('Delivered: get paid', { op: 'request.deliver', request: m.id }, 'cn-fd-primary')}</div>`;
     }
@@ -503,6 +505,11 @@ async function onClick(e) {
             const v = Number(field('data-fd-price', id)?.value);
             if (!(v > 0)) return toast('info', 'Enter a price');
             return commit({ op: 'request.answer', request: id, answer: 'counter', priceCents: Math.round(v * 100) });
+        }
+        case 'met': {
+            const h = Number(field('data-fd-hrs', id)?.value);
+            if (!(h > 0)) return toast('info', 'Enter the hours');
+            return commit({ op: 'request.deliver', request: id, minutes: Math.round(h * 60) });
         }
         case 'called': {
             const v = Number(field('data-fd-min', id)?.value);

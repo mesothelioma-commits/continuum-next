@@ -94,6 +94,8 @@ Arousal builds from the act or contact the engine has recorded, so the act has t
 
 **Meeting a fan:** on the fan desk, press **🤝 Meet this fan** on any of their comments or messages. The model drafts the person behind the handle from everything they wrote and everything you wrote back: name, age (21 or older), looks, personality, voice, what they will and won't do, and how they are in bed. Read it, edit anything, or regenerate; nothing is saved until you press **Save this person**. Until they turn up, the story knows them only by their handle. When they arrive ("night_owl knocks on the door"), the tracker brings in that person.
 
+**Fan prices:** offers follow real creators' rates and rise as your subscribers grow. Wealthy fans (offering several times more), paid meetups and high-end clientele are switched on per chat with a `fans.config` line in the Ops box. A meetup offer is by the hour: counter it by the hour, accept it, then press **Met: get paid** with the hours you actually met; the money is paid in person, with no platform fee.
+
 Views, sales, followers and fan messages come only from the simulation. A number a reply invents is not recorded; the fan platform's dashboard page shows the real ones.
 
 ## Marketing your videos
