@@ -252,5 +252,6 @@ They never decide outcomes; they only put decided things into words.
 | `src/chapters.js`, `src/continue.js` | Summaries; continuing in a new chat |
 | `src/style.js` | Reply style presets and measurement |
 | `src/tics.js` | Pet phrases a character repeats over their last 50 replies, one-word sentences included ("Right."), and gestures the narration keeps giving them over the last 30, and `untic`, which takes the one-word tics and gestures out of the copy of earlier replies the model reads (pure: text in, phrases out) |
+| `src/timeskip.js` | v0.93: the minutes the player's newest message skips ("two hours later", an activity told as done), put on the clock before the reply by the generation interceptor in `index.js` (pure: text in, minutes out) |
 | `src/health.js` | Long-chat health checks |
 | `src/ui/*` | The panel and its tabs, settings drawer, action bar, fan desk, pop-ups |

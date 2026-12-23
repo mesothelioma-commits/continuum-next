@@ -19,6 +19,7 @@ import { mountSettings } from './src/ui/settings.js';
 import { checkHandoff } from './src/continue.js';
 import { loadWorld, schedulePublish } from './src/worldsync.js';
 import { loadNews } from './src/newswriter.js';
+import { playerSkip } from './src/timeskip.js';
 
 const TAG = '[Continuum Next]';
 let keysByIndex = [];
@@ -56,6 +57,7 @@ globalThis.continuumNextInterceptor = async function (chat, contextSize, _abort,
         // Other stories set in the same world may have changed it (a quick check, at most every 30 s).
         if (store.isActive()) await loadWorld().catch(() => {});
         if (store.isActive()) await loadNews().catch(() => {});
+        if (store.isActive()) await autoSkip(chat).catch(e => console.warn(TAG, 'time skip', e));
         applyInjection(store.isActive() ? chat : null);
     } catch (e) {
         console.error(TAG, 'injection failed', e);
@@ -63,6 +65,34 @@ globalThis.continuumNextInterceptor = async function (chat, contextSize, _abort,
         store.ctx().setExtensionPrompt?.('continuum-next-style', '', 1, 0, false, 0);
     }
 };
+
+/**
+ * v0.93: time the player's newest message skips ("the movie is over", "two hours later") is put on
+ * the clock before the reply is written, recorded on that message, so what happened meanwhile
+ * (fans, texts, routines) exists when a character looks. Once per message: a regenerate or a swipe
+ * finds it there, and a skip removed by hand is not put back.
+ */
+async function autoSkip(chat) {
+    if (store.settings().autoSkip === false) return;
+    const last = [...chat].reverse().find(x => !x.is_system);
+    if (!last?.is_user) return;
+    const live = store.ctx().chat || [];
+    let idx = live.lastIndexOf(last);
+    if (idx < 0) { const k = messageKey(last); idx = live.map(messageKey).lastIndexOf(k); }
+    if (idx < 0) return;
+    const m = store.meta();
+    const key = messageKey(live[idx]);
+    const t = m?.turns?.[key];
+    if (!m || t?.skipChecked || (t?.ops ?? []).some(o => o.op === 'clock.advance' || o.op === 'clock.set')) return;
+    const sk = playerSkip(live[idx].mes);
+    if (sk) {
+        const r = await store.commitOps([{ op: 'clock.advance', minutes: sk.minutes, auto: 'skip', why: sk.why }], 'user', idx);
+        if (r.applied) toast('info', `Clock moved ${sk.minutes >= 60 ? `${Math.round(sk.minutes / 6) / 10} h` : `${sk.minutes} min`} for your message (${sk.why}). If that's wrong, set the time in the panel.`);
+    }
+    const turn = (m.turns[key] ??= { ops: [], at: Date.now(), idx });
+    turn.skipChecked = true;
+    await store.save();
+}
 
 function bind() {
     const c = store.ctx();

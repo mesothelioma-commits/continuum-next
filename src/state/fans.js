@@ -968,6 +968,9 @@ export function fanLines(s, recentText = '') {
         // A shared reply is news the characters would see on the dashboard.
         for (const w of (o.promos ?? []).filter(w => w.share && diffMinutes(w.at, s.clock.now) < 24 * 60).slice(-2)) lines.push(`- ${w.text} on ${o.name}; new viewers are coming in from it.`);
         const u = unread(o);
+        // v0.93: what anyone who opens the page right now finds, always: a character may check it on
+        // their own, and with nothing listed the model made news up ("she replied!").
+        lines.push(...sinceLooked(s, o, u));
         const reqs = u.inbox.filter(m => m.req).length, tips = u.inbox.filter(m => m.kind === 'tip').length;
         if (u.inbox.length || u.comments.length) {
             lines.push(`- ${o.name} notifications on their phones: ${[u.inbox.length && `${u.inbox.length} unread message${u.inbox.length === 1 ? '' : 's'}${reqs ? ` (${reqs} request${reqs === 1 ? '' : 's'})` : ''}${tips ? ` (${tips} tip${tips === 1 ? '' : 's'})` : ''}`, u.comments.length && `${u.comments.length} new comment${u.comments.length === 1 ? '' : 's'}`].filter(Boolean).join(', ')}.`);
@@ -984,6 +987,32 @@ export function fanLines(s, recentText = '') {
     }
     if (lines.length) lines.push('(They know a message or comment only once they have read it; previews show only on a phone they look at. Requests and calls pay only when delivered.)');
     return lines;
+}
+
+/** v0.93: exactly what is new on the page, and who has not answered yet. */
+function sinceLooked(s, o, u = unread(o)) {
+    const newItems = [...u.comments, ...u.inbox.filter(m => !m.outbound)].filter(x => !x.blocked && !o.fans.blocked?.[x.user]).sort((a, b) => a.at.localeCompare(b.at));
+    const out = [];
+    if (!newItems.length) out.push(`- If anyone opens ${o.name} now: nothing new since they last looked. No new comments, messages, replies or answers; it shows only what they have already read.`);
+    else {
+        out.push(`- If anyone opens ${o.name} now, exactly this is new since they last looked (nothing else; no other replies or answers):`);
+        for (const x of newItems.slice(-10)) {
+            const what = x.project ? `comment on ${s.projects?.[x.project] ? videoName(s, s.projects[x.project]) : 'a video'}` : x.req ? `${REQUEST_KINDS[x.req.kind]} request` : x.about && (o.inbox ?? []).find(y => y.id === x.about)?.req?.offered ? 'answer to your offer' : x.kind === 'tip' ? `tip ${usd(x.tipCents)}` : 'private message';
+            out.push(`  · ${x.user} (${what}): "${preview(x.text)}"`);
+        }
+        if (newItems.length > 10) out.push(`  · and ${newItems.length - 10} older unread`);
+    }
+    // Who they are waiting on: a message or offer of theirs with nothing back yet.
+    const waiting = [];
+    for (const m of (o.inbox ?? []).filter(m => (m.outbound || m.req?.status === 'offered') && !o.fans.blocked?.[m.user])) {
+        const back = [...(o.inbox ?? []), ...(o.comments ?? [])].some(y => y.user === m.user && !y.outbound && !y.req?.offered && y.at > m.at);
+        if (!back && diffMinutes(m.at, s.clock.now) < 7 * 24 * 60) waiting.push(`${m.user} (${m.req?.offered ? 'your offer' : 'your message'})`);
+    }
+    for (const c of (o.comments ?? []).concat(o.inbox ?? []).filter(x => x.reply && x.replyAt && !x.outbound && !x.followed && diffMinutes(x.replyAt, s.clock.now) < 2 * 24 * 60)) {
+        if (!waiting.some(w => w.startsWith(`${c.user} `))) waiting.push(`${c.user} (your reply)`);
+    }
+    if (waiting.length) out.push(`  Not answered yet: ${[...new Set(waiting)].slice(0, 8).join(', ')}. Nothing from them until it shows here.`);
+    return out;
 }
 
 /** For the tracker: ids of what can be answered or replied to. */

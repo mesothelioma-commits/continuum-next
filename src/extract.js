@@ -618,6 +618,9 @@ export function screen(ops, { timeAlreadySet = false, already = [], state = null
         else if (timeAlreadySet && (o.op === 'clock.advance' || o.op === 'clock.set')) dropped.push({ op: o, reason: 'Time for this turn was already set by an action' });
         else if (k && left.includes(k)) { left.splice(left.indexOf(k), 1); }
         else if (k && covered.has(k.split('|').slice(0, 2).join('|'))) dropped.push({ op: o, reason: 'A happening in the same answer already changes this meter' });
+        // v0.93: nor a summary or to-do saying a fan answered when the page has no such answer.
+        else if (o.op === 'thread.add' && state && fanClaim(state, `${o.title ?? ''} ${o.detail ?? ''}`) && !/\b(answer|reply|respond|message|send|write)\b/i.test(String(o.title ?? '').split(/\s+/)[0])) dropped.push({ op: o, reason: 'What fans write or ask lives on the platform page; this to-do described a fan message the page does not have' });
+        else if (o.op === 'scene.set' && o.summary && state && fanClaim(state, o.summary)) { const { summary, ...rest } = o; dropped.push({ op: { op: 'scene.set', summary }, reason: 'The summary described a fan message or answer; what fans send lives on the platform page' }); keep.push(rest); }
         else if (o.op === 'fact.add' && state && fanClaim(state, o.text)) dropped.push({ op: o, reason: 'What fans write, offer or ask lives on the platform page, not in facts; the story described a fan message the page does not have' });
         else keep.push(o);
     }

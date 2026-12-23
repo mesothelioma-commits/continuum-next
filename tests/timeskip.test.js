@@ -1,0 +1,23 @@
+// v0.93: time the player's message skips counts before the reply; the page says what is new.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { playerSkip } from '../src/timeskip.js';
+import { screen } from '../src/extract.js';
+
+test('the player\'s message: explicit time and activities told as done move the clock; suggestions do not', () => {
+    assert.equal(playerSkip('"explosions, sure." *we watch an action movie and have a few hits each. The movie is now over*').minutes, 120);
+    assert.equal(playerSkip('*Two hours later we get back home*').minutes, 120);
+    assert.equal(playerSkip('*after about half an hour she texts back*').minutes, 30);
+    assert.equal(playerSkip('*We finish at the gym and head back home*').minutes, 90);
+    assert.equal(playerSkip('*we watch three episodes and then the credits roll*').minutes, 135);
+    assert.equal(playerSkip('"how about the bong and a movie?"'), null, 'a suggestion in speech');
+    assert.equal(playerSkip('*I put a movie on and sit down next to her*'), null, 'started, not done');
+    assert.equal(playerSkip('*I check the time. 9:40.*'), null);
+});
+
+test('the tracker may not save a summary saying a fan answered', () => {
+    const state = { outlets: { v: { fans: {}, comments: [{ user: 'atlas_m65' }], inbox: [] } } };
+    const { keep, dropped } = screen([{ op: 'scene.set', location: 'Living room', summary: 'Movie over; atlas_m65 has replied to the offer.' }], { state });
+    assert.deepEqual(keep, [{ op: 'scene.set', location: 'Living room' }]);
+    assert.equal(dropped.length, 1);
+});

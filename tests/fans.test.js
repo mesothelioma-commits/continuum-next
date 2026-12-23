@@ -413,3 +413,18 @@ test('v0.91: a meetup can be offered for an evening: total price, hours and when
     ok(s, { op: 'clock.advance', minutes: 7 * 60 });
     assert.ok(['accepted', 'new', 'refused'].includes(m.req.status));
 });
+
+test('v0.93: the notes always say what anyone opening the page finds, and who has not answered yet', async () => {
+    const { fanLines } = await import('../src/state/fans.js');
+    const s = world({ requestShare: 0, callShare: 0, tipShare: 0 });
+    release(s, 'a');
+    days(s, 2);
+    ok(s, { op: 'fans.read', what: 'inbox' });
+    ok(s, { op: 'fans.read', what: 'comments' });
+    const o = s.outlets.starlight;
+    const c = o.comments.find(c => !c.blocked);
+    ok(s, { op: 'request.offer', user: c.user, kind: 'video', priceCents: 9000 });
+    const lines = fanLines(s, '').join('\n');
+    assert.match(lines, /If anyone opens Starlight now: nothing new since they last looked/);
+    assert.match(lines, new RegExp(`Not answered yet: ${c.user} \\(your offer\\)`));
+});
