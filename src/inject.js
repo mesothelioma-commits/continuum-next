@@ -17,7 +17,7 @@ import { measureInjection } from './model.js';
 import { ctx, current, isActive, meta, settings, chatStyle, chatId } from './store.js';
 import { americanize, measure, renderStyle, repeatedOpener } from './style.js';
 import { chaptersOutOfView, validChapters } from './chapters.js';
-import { ticCues } from './tics.js';
+import { ticCues, ticsToStrip, untic } from './tics.js';
 
 export const PROMPT_KEY = 'continuum-next';
 export const STYLE_KEY = 'continuum-next-style';
@@ -210,6 +210,27 @@ export function americanHistory(chat, state) {
     return n;
 }
 
+/**
+ * v0.87.1: in the copy of the chat the model reads (never the saved chat), a character's one-word
+ * tics ("Right.") and repeated gestures ("her eyebrows go up") come out of their earlier replies.
+ * A cue naming them lost to 45 replies that still showed them.
+ */
+export function unticHistory(chat, state, isStory = () => true) {
+    if (!state) return 0;
+    const strip = ticsToStrip(state, chat, isStory);
+    if (!strip.size) return 0;
+    let n = 0;
+    for (let i = 0; i < chat.length; i++) {
+        const x = chat[i];
+        if (!x || x.is_user || x.is_system || typeof x.mes !== 'string' || !isStory(x)) continue;
+        const t = strip.get(String(x.name ?? ''));
+        if (!t) continue;
+        const mes = untic(x.mes, t);
+        if (mes && mes !== x.mes) { chat[i] = { ...x, mes }; n++; }
+    }
+    return n;
+}
+
 /** Set or clear our prompt slots. Called before every generation and on chat change. */
 let lastMeasured = '';
 export function applyInjection(chatOverride = null) {
@@ -234,6 +255,7 @@ export function applyInjection(chatOverride = null) {
     const id = chatId();
     if (inUser) attachToPlayer(chatOverride, built.scene);
     if (active && chatOverride && set.americanHistory !== false) americanHistory(chatOverride, current(chatOverride)?.state);
+    if (active && chatOverride && set.untic !== false) unticHistory(chatOverride, current(chatOverride)?.state, x => !offStory(x));
     if (active && contextTokens && tokens > contextTokens * 0.35 && !warned.has(id) && set.toasts) {
         warned.add(id);
         globalThis.toastr?.warning(`Continuum Next notes use about ${Math.round(100 * tokens / contextTokens)}% of the ${contextTokens.toLocaleString()}-token context, leaving less room for the conversation. Lower the budget in settings or use a longer context.`, 'Continuum Next', { timeOut: 12000 });

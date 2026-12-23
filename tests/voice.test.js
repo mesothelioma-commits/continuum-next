@@ -131,3 +131,20 @@ test('v0.87: a one-word sentence said again and again ("Right.") is a tic; the s
     assert.ok(g.includes('her eyebrows go up') && g.includes('she tips her head'), g.join(', '));
     assert.deepEqual(findGestures(replies.map(r => r.replace(/\*[^*]*\*/g, '')), { names: ['Robin Hale'] }), [], 'no action lines, no gestures');
 });
+
+test('v0.87.1: untic takes one-word tics and repeated gestures out of the copy the model reads', async () => {
+    const { untic } = await import('../src/tics.js');
+    const { unticHistory } = await import('../src/inject.js');
+    const t = { words: ['right.'], gestures: ['her eyebrows go up', 'she tips her head'], name: 'Robin Hale' };
+    assert.equal(untic('*Robin sits back.*\n\n"Right. Export it, then." *Her eyebrows go up.* "And the title?"', t),
+        '*Robin sits back.*\n\n"Export it, then. And the title?"');
+    assert.equal(untic('"Right, but you missed a word." *Robin tips her head. She grins.*', t), '"But you missed a word." *She grins.*');
+    assert.equal(untic('"Right." *She tips her head.*\n\n"Righteous, all right."', t), '"Righteous, all right."');
+    const reply = n => ({ name: 'Robin Hale', mes: `"Right. Take ${n}." *Her eyebrows go up.* "Go on."` });
+    const saved = Array.from({ length: 30 }, (_, i) => reply(i));
+    const copy = saved.map(x => ({ ...x }));
+    const s = { characters: { robin: { id: 'robin', name: 'Robin Hale' }, sam: { id: 'sam', name: 'Sam Carter', player: true } }, voices: {} };
+    assert.equal(unticHistory(copy, s), 30);
+    assert.equal(copy[0].mes, '"Take 0. Go on."');
+    assert.equal(saved[0].mes, '"Right. Take 0." *Her eyebrows go up.* "Go on."');
+});

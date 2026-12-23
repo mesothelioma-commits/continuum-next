@@ -162,3 +162,56 @@ export function ticCues(s, chat, isStory) {
         return { kind: 'repetition', text: `${t.who} has ${many ? 'pet phrases' : 'a pet phrase'}: ${t.tics.slice(0, 3).map(x => `"${x.phrase}" (in ${x.count} of ${x.of} recent replies)`).join(', ')}. Leave ${many ? 'them' : 'it'} out of this reply and say it another way.` };
     })];
 }
+
+// v0.87.1: the cues name a tic, but a small model copies 45 earlier replies over one line of
+// advice. So in the copy of the chat the model reads (never the saved chat), the tics come out of
+// the character's earlier replies: no examples left to copy.
+const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** A reply with the given one-word tics ("right.") and gestures ("her eyebrows go up") taken out. */
+export function untic(text, { words = [], gestures = [], name = '' } = {}) {
+    let out = String(text ?? '');
+    const first = String(name).split(' ')[0];
+    const parts = out.split(/(["“][^"“”]*["”])/);
+    const ws = words.map(w => w.replace(/\.$/, '')).filter(Boolean);
+    const gs = gestures.map(g => new RegExp(`\\b${g.split(' ').map(w =>
+        w === 'her' || w === 'his' ? `(?:${w}${first ? `|${esc(first)}(?:'|’)s` : ''})`
+            : w === 'she' || w === 'he' ? `(?:${w}${first ? `|${esc(first)}` : ''})` : esc(w)).join('[\\s,]+')}\\b`, 'i'));
+    for (let i = 0; i < parts.length; i++) {
+        let p = parts[i];
+        if (i % 2) {
+            // Speech: the word as a sentence of its own, or opening a sentence ("Right, but…").
+            for (const w of ws) {
+                const re = new RegExp(`(^["“]|[.!?…]\\s+)${esc(w)}(?:[.!]+\\s*|\\s*[,—–]\\s*)(\\S?)`, 'gi');
+                p = p.replace(re, (m, pre, next) => `${pre}${next ? next.toUpperCase() : ''}`);
+            }
+            if (/^["“]\s*["”]$/.test(p)) p = '';
+        } else if (gs.length) {
+            // Narration: the sentence that carries the gesture.
+            p = p.replace(/[^.!?*\n]*[.!?]+/g, s => (gs.some(re => re.test(s)) ? '' : s));
+        }
+        parts[i] = p;
+    }
+    // Speech that a removed gesture split in two runs on as one line.
+    out = parts.join('').replace(/\*\s*\*/g, '').replace(/([.!?…])["”][ \t]+["“](?=\S)/g, '$1 ').replace(/(^|\s)\*[ \t]+(?=\S)/g, '$1*').replace(/[ \t]{2,}/g, ' ')
+        .replace(/[ \t]+\n/g, '\n').replace(/\n[ \t]+/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+    return out;
+}
+
+/** The one-word tics and gestures of each character, from the chat: Map name → { words, gestures }. */
+export function ticsToStrip(s, chat, isStory = () => true) {
+    const chars = Object.values(s?.characters ?? {});
+    const names = chars.map(c => c.name);
+    const out = new Map();
+    for (const [name, replies] of repliesBy(chat, isStory)) {
+        const c = chars.find(x => !x.player && x.name.toLowerCase() === name.toLowerCase());
+        if (!c) continue;
+        const v = s.voices?.[c.id] ?? {};
+        const words = findTics(replies, { names, skip: v.ticsOk ?? [], max: 8 }).map(t => t.phrase).filter(p => /^[\p{L}']+\.$/u.test(p));
+        // Banned in the voice sheet: "Right." to open a line… (a one-word entry in quotes).
+        for (const n of v.never ?? []) { const m = String(n).match(/^["“]([\p{L}']+)[.!]?["”]/u); if (m && !words.includes(`${m[1].toLowerCase()}.`)) words.push(`${m[1].toLowerCase()}.`); }
+        const gestures = findGestures(replies, { names }).map(g => g.phrase);
+        if (words.length || gestures.length) out.set(name, { words, gestures, name: c.name });
+    }
+    return out;
+}
