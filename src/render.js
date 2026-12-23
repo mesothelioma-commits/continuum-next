@@ -540,7 +540,10 @@ export function sections(s, opts = {}) {
     const TOP = 12;
     const top = facts.filter((f, n) => n < TOP || (f.fresh && n < TOP + 40));
     const rest = facts.filter(f => !top.includes(f));
-    add(2, 'Established facts', facts.length ? [...factKey, ...top.map(f => f.line)] : [], { trim: 'end' });
+    // v0.90.1: a long list of agreements read as a rulebook, and the model played the character who
+    // set them as a manager who restates and enforces them. Settled means quiet.
+    const settled = facts.length ? ['(Settled things. They show quietly in what people do: nobody recites, restates or enforces them, and none is a reason to set a new rule.)'] : [];
+    add(2, 'Established facts', facts.length ? [...settled, ...factKey, ...top.map(f => f.line)] : [], { trim: 'end' });
     add(4, 'More facts', rest.map(f => f.line), { trim: 'end' });
 
     // Memories: importance + relevance to the moment + a little recency

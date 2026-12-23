@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.90.1 (2026-12-22)
+- A character no longer turns into a manager. The tracker had written dozens of passing instructions as "<Name>'s rule…" facts ("Sam isn't to…", "read it to me first"), and the story model, reading a rulebook in that character's name, played them restating and enforcing rules. The tracker now records only what both agreed to keep, as what they agreed, never one person's rule or a plan for the next hour; and the facts section says settled things show quietly, with nobody reciting or enforcing them.
+
 ## 0.90.0 (2026-12-22)
 - Fan prices follow the real market. The starting prices already match beginner creators' rates (custom video $60–200, photo sets $25–60, calls $4–8 a minute). Now offers rise with subscribers, as real creators' rates do: ×1.75 from 100 subscribers, ×3.5 from 1,000, ×6 from 10,000 (calls by the square root of that); `priceGrowth` (0–1) turns it down.
 - Wealthy fans: with `richShare` set (fans.config), that share of requests come from a wealthy fan offering 3 to 6 times as much, and the fan writer makes them sound like it.

@@ -27,7 +27,7 @@ test('facts are ordered by relevance; trimming cuts the least relevant, not the 
     for (let i = 0; i < 30; i++) applyOp(s, { op: 'fact.add', text: `Filler fact number ${i} about an unrelated old neighbor and gardening`, knownBy: 'all' }, { src: 'user' });
     applyOp(s, { op: 'fact.add', text: 'The tripod in the closet has a broken leg', knownBy: 'all' }, { src: 'user' });
     const full = renderPrompt(s, { budget: 100000, recentText: 'Can you grab the tripod from the closet?' }).text;
-    assert.match(full, /Established facts:\n- The tripod in the closet has a broken leg/);
+    assert.match(full, /Established facts:\n\(Settled things[^\n]*\n- The tripod in the closet has a broken leg/);
     const r = renderPrompt(s, { budget: 900, recentText: 'Can you grab the tripod from the closet?' });
     assert.match(r.text, /broken leg/);
     assert.ok(r.trimmed['Established facts'] > 0);
@@ -69,4 +69,12 @@ test('facts established in play in the last two story days outrank the campaign\
     const later = renderPrompt(s, { budget: 100000, recentText: 'Grab the tripod from the closet' }).text;
     const est2 = later.slice(later.indexOf('Established facts:'), later.indexOf('\n\n', later.indexOf('Established facts:')));
     assert.doesNotMatch(est2, /Rule for the channel/);
+});
+
+test('v0.90.1: facts are framed as settled (not a rulebook), and the tracker is told a passing order is not a fact', async () => {
+    const s = world();
+    applyOp(s, { op: 'fact.add', text: 'They agreed to read the comments together', knownBy: 'all' }, { src: 'user' });
+    assert.match(renderPrompt(s, { budget: 100000 }).text, /nobody recites, restates or enforces them/);
+    const src = (await import('node:fs')).readFileSync(new URL('../src/extract.js', import.meta.url), 'utf8');
+    assert.match(src, /never as one person's rule/);
 });
