@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.98.2 (2026-12-23)
+- Every open request on the fan desk has a message box: a private message to that fan about it, without answering the request. Before, a fan who had only sent a request could not be messaged anywhere (the Messages tab leaves out fans with nothing but a request).
+
 ## 0.98.1 (2026-12-23)
 - A core fact shows even when it has keywords and none came up in the recent messages (keyed facts otherwise wait for a keyword).
 

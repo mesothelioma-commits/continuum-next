@@ -293,6 +293,15 @@ function showBtn(x, onScreen) {
     return `<button class="menu_button cn-fd-btn" data-fd="show" data-id="${esc(x.id)}" title="Adds a line to your message showing this to the others, then closes">👁 Show in chat</button>${onScreen.has(x.id) ? '<span class="cn-fd-tag">on screen</span>' : ''}`;
 }
 
+// v0.98.2: a private message to the fan about their request (a question, a "working on it"), without
+// answering the request itself; it lands in their Messages conversation too.
+function requestMessage(o, m) {
+    if (m.blocked || ['declined', 'delivered', 'expired', 'missed', 'refused'].includes(m.req?.status)) return '';
+    const key = `conv:${o.id}:${m.user}`;
+    return `<div class="cn-fd-write"><textarea class="text_pole" rows="2" data-fd-text="${esc(key)}" placeholder="Message ${esc(m.user)} about this…">${esc(typed[key] ?? '')}</textarea>
+        <button class="menu_button cn-fd-btn" data-fd="conv-send" data-id="${esc(m.id)}" data-key="${esc(key)}" data-reply="">Send</button></div>`;
+}
+
 function requestCard(s, o, m, onScreen) {
     const r = m.req, call = CALL_KINDS.includes(r.kind), meetup = r.kind === 'meet';
     const status = { offered: 'your offer, waiting for their answer', new: r.askedCents ? `they offered ${money(r.priceCents)} instead of your ${money(r.askedCents)}` : 'not answered', countered: `you asked ${counterText(r)}, waiting`, accepted: 'accepted, still to do' }[r.status] ?? r.status;
@@ -316,6 +325,7 @@ function requestCard(s, o, m, onScreen) {
       ${answerBlock(m, null, { canReply: false })}
       <div class="cn-fd-row">${showBtn(m, onScreen)}</div>
       ${actions}
+      ${requestMessage(o, m)}
     </div>`;
 }
 

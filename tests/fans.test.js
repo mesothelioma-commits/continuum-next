@@ -439,3 +439,16 @@ test('v0.94.2: with meetups on, ordinary requests never come out as a meetup wit
     assert.ok(works.length > 5);
     assert.ok(works.every(m => m.req.due));
 });
+
+test('v0.98.2: a private message about a request reaches the fan and leaves the request as it was', () => {
+    const s = world({ requestShare: 1, callShare: 0, tipShare: 0 });
+    release(s, 'a');
+    days(s, 2);
+    const o = s.outlets.starlight;
+    const [m] = openRequests(o);
+    const before = JSON.stringify(m.req);
+    ok(s, { op: 'fan.dm', to: m.id, text: 'Quick question: any name you want me to say?', by: 'Sam Carter' }, 'user');
+    const sent = o.inbox.find(x => x.outbound && x.user === m.user);
+    assert.equal(sent.text, 'Quick question: any name you want me to say?');
+    assert.equal(JSON.stringify(m.req), before);
+});
