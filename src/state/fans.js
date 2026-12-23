@@ -60,6 +60,8 @@ export const PHRASE_DEFAULTS = {
     dmReply: ['Oh wow, you actually messaged me! Hi 😊', 'Hey! Didn\'t expect a DM, that\'s really sweet', 'Hi! Honestly just a big fan of what you two make', 'Thanks for reaching out 💜 hope the next one comes soon'],
     dmCreepy: ['Finally 😏 so what do I get for $50?', 'Where are you based? I\'m around Washington too', 'Send me something just for me. I\'ll make it worth it', 'Knew you\'d message. When can we meet?', 'Don\'t be shy. Show me what isn\'t in the videos'],
     loyal: ['Me again 🙈 still thinking about "{title}"', 'Hi {name}! Regular here, just saying hi 💜', 'Back again. Any chance of another one soon?', 'You two made my week again', 'Still can\'t believe you answered me last time. Keep going!'],
+    // v0.88.1: a fan the channel asked something answers it (the fan writer fills in the details).
+    answer: ['Oh you asked! Honestly just what I said, nothing fancy. A couple of minutes is plenty 💜', 'Ok so what I had in mind: you two being yourselves, short and sweet. Whatever you\'re comfortable with', 'Happy you asked 😊 nothing scripted, just a few minutes, your call on the rest'],
     thanks: ['Omg you actually replied 😭 thank you!', '{name} replied to me?? Made my week', 'Thank you! Can\'t wait for the next one', 'Aw, you two are the best 💜', 'That\'s so kind, thank you', 'Didn\'t expect an answer, that\'s really sweet'],
     refuse: ['That\'s more than I can do, sorry', 'Too much for me, maybe another time', 'Ah, out of my budget. No worries'],
     names: ['night_owl', 'quietfan', 'jt_moon', 'blue_hour', 'samwise_k', 'lowkey_lurker', 'mika.r', 'driftwood', 'coffee_cat', 'northern_d', 'patient_one', 'rainy_sunday', 'kestrel22', 'linen.and.ink', 'slowburn', 'atlas_m', 'minty', 'harbor_light', 'second_shift', 'jules_x'],
@@ -304,18 +306,25 @@ function followUps(s, o, to) {
         const at = addMinutes(x.replyAt, between(30, 360, key + 'w', 5));
         if (diffMinutes(at, to) < 0) continue;
         x.followed = true;
-        if (f.blocked?.[x.user] || rnd(key) >= (x.outbound ? 0.85 : 0.55)) continue;
-        const name = String(x.replyBy ?? '').split(' ')[0] || (o.handle ?? o.name);
-        const list = isCreep(o, x.user) ? 'dmCreepy' : x.outbound ? 'dmReply' : 'thanks';
+        // v0.88.1: a private message about this comment carries the conversation; the comment's
+        // public reply gets no separate answer.
+        if (!x.outbound && (o.inbox ?? []).some(y => y.outbound && y.about === x.id && y.user === x.user)) continue;
+        // A fan who was asked something answers it.
+        const asked = /\?/.test(String(x.outbound ? x.text : x.reply ?? ''));
+        if (f.blocked?.[x.user] || rnd(key) >= (asked ? 1 : x.outbound ? 0.85 : 0.55)) continue;
+        const name = String(x.replyBy ?? x.by ?? '').split(' ')[0] || (o.handle ?? o.name);
+        const list = isCreep(o, x.user, x.replyAt) ? 'dmCreepy' : asked ? 'answer' : x.outbound ? 'dmReply' : 'thanks';
         // Its own id: taking the next number would renumber everything after it on replay.
-        o.inbox.push({ id: `${x.id}r`, at, user: x.user, kind: 'message', about: x.id, text: fill(pick(phrases(f, list), key + 't'), { name, handle: o.handle ?? o.name }), read: false });
+        // The text is the gist; the fan writer turns it into an answer to what the channel said.
+        o.inbox.push({ id: `${x.id}r`, at, user: x.user, kind: 'message', about: x.id, followUp: list, text: fill(pick(phrases(f, list), key + 't'), { name, handle: o.handle ?? o.name }), read: false });
         trimInbox(o);
     }
 }
 
 /** A fan who has left a creepy comment. */
-function isCreep(o, user) {
-    return (o.comments ?? []).some(c => c.user === user && c.kind === 'creepy');
+function isCreep(o, user, before = null) {
+    // v0.88.1: only what they had written by then (a later creepy comment made an earlier answer creepy).
+    return (o.comments ?? []).some(c => c.user === user && c.kind === 'creepy' && (!before || c.at <= before));
 }
 
 /** Fan answers to counter-offers, expiry of unanswered requests, missed deadlines. */

@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.88.1 (2026-12-22)
+- Fan answers: a fan's message back after a reply or a private message now answers what was said to them. It had been a canned line picked at random ("so when can we meet?" in answer to "what did you have in mind?"). A fan who was asked a question always answers it, and the fan writer gets the channel's words, the fan's earlier comment and the order to answer the question with concrete details; the canned line only sets the fan's mood. When a comment got both a public reply and a private message, only the private message gets an answer. A fan counts as creepy only for creepy comments written before they were answered (a later one had turned an earlier answer creepy). Answers already in a chat are fixed too.
+
 ## 0.88.0 (2026-12-22)
 - Fan desk: **✨ Auto-reply** on the Comments tab answers 3, 5 or 10 unanswered comments, picked at random from the newest 40, in one model call. Each reply is written as one of the channel's creators in their own voice: a character from their voice sheet, the player from lines they have said in the story. The replies are recorded as if typed on the desk, so they bring the usual regulars, kept subscribers and shares. Comments from a fan who wrote anything creepy are never picked. Replies stay public-safe: nothing off camera, no promises of videos, customs, prices or meetups.
 

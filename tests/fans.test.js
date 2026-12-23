@@ -265,3 +265,26 @@ test('v0.78.1: the story\'s notes name a released video by listing, video and re
     assert.equal(videoName(s, s.projects.b), '"Second" (their second release)');
     assert.equal(videoName(s, s.projects.c), '"Planned one"');
 });
+
+test('v0.88.1: a fan asked something in a private message answers it; the public reply gets no separate answer; a later creepy comment does not make it creepy', async () => {
+    const { writerPrompt } = await import('../src/state/fantext.js');
+    const s = world({ requestShare: 0, callShare: 0, tipShare: 0 });
+    release(s, 'a');
+    days(s, 3);
+    const o = s.outlets.starlight;
+    const c = o.comments.find(x => x.kind === 'request' || x.kind === 'praise');
+    ok(s, { op: 'comment.set', comment: c.id, reply: 'We will talk about it.', by: 'Robin' });
+    ok(s, { op: 'fan.dm', to: c.id, text: 'What are you picturing, and how long?', by: 'Sam' });
+    ok(s, { op: 'clock.advance', minutes: 10 });
+    ok(s, { op: 'comment.add', user: c.user, kind: 'creepy', text: 'Robin message me privately' });
+    ok(s, { op: 'clock.advance', minutes: 400 });
+    const answers = o.inbox.filter(m => m.user === c.user && m.about && !m.outbound);
+    assert.deepEqual(answers.map(a => a.about), [`${c.id}d`]);
+    const a = answers[0];
+    assert.equal(a.followUp, 'answer');
+    const { prompt, systemPrompt } = writerPrompt(s, null, [{ o, x: a }]);
+    assert.match(prompt, /Sam wrote to them privately: "What are you picturing, and how long\?"/);
+    assert.match(prompt, /answer Sam's question with concrete details/);
+    assert.match(prompt, /gist \(their mood only\)/);
+    assert.match(systemPrompt, /never ignore the question or just say thanks/);
+});

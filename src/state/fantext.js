@@ -86,10 +86,16 @@ function facts(s, o, x, store) {
         if (r.due) bits.push(`wants it by ${r.due.replace('T', ' ')}`);
     }
     if (x.tipCents) bits.push(`tipped $${(x.tipCents / 100).toFixed(0)}`);
-    let line = `- ${bits.join('; ')}\n  gist: ${x.text}`;
+    let line = `- ${bits.join('; ')}\n  gist${x.about ? ' (their mood only)' : ''}: ${x.text}`;
     if (x.about) {
-        const src = [...(o.comments ?? []), ...(o.inbox ?? [])].find(y => y.id === x.about);
-        if (src) line += `\n  replying to their earlier "${src.text}"${src.reply ? `, which ${src.replyBy ?? 'the channel'} answered: "${src.reply}"` : ''}${src.outbound ? ` (the channel messaged them first: "${src.text}")` : ''}`;
+        const all = [...(o.comments ?? []), ...(o.inbox ?? [])];
+        const src = all.find(y => y.id === x.about);
+        // v0.88.1: what the channel said to them, which this message answers.
+        const said = src?.outbound ? src.text : src?.reply;
+        const by = String((src?.outbound ? src.by : src?.replyBy) ?? 'the channel').split(' ')[0];
+        const before = src?.outbound ? all.find(y => y.id === src.about) : src;
+        if (before && !before.outbound) line += `\n  their earlier ${before.kind === 'message' ? 'message' : 'comment'}: "${before.text}"`;
+        if (said) line += `\n  ${by} wrote to them${src?.outbound ? ' privately' : ''}: "${said}"\n  this item is their answer to that: reply to what ${by} said, first and directly${/\?/.test(said) ? `, and answer ${by}'s question with concrete details in the fan's own words, consistent with their earlier words` : ''}`;
     }
     return line;
 }
@@ -106,6 +112,7 @@ export function writerPrompt(s, store, batch) {
     const systemPrompt = `You write what fans post on ${o.name}, an adult subscription site. Each item already has who wrote it, what kind it is and a gist; you write the actual words that person would post. Rules:
 - Keep each gist's meaning and intent, and every fact in it: what is requested, the price, the minutes, the deadline. A request still asks for the same thing at the same price. A creepy or rude item stays creepy or rude. A thank-you stays a thank-you.
 - Sound like many different real people on an adult site: vary the length (a few words to three sentences), tone, spelling and punctuation; some lowercase, some emoji, slang, typos now and then; horny and explicit where it fits. Refer to specific moments of the video when the item is about one. No two items alike, and none like the recent comments.
+- An item that answers the channel replies to what the channel actually said to them. When the channel asked something (what they had in mind, how long, what they want), the fan answers it concretely, building on their earlier comment; they never ignore the question or just say thanks. Its gist only sets their mood: a creepy fan stays creepy (pushy, wants more) while still answering.
 - Fans know only what is in the videos and on the channel. Never mention anything off camera.
 - Answer with JSON only: {"<id>": "<words>", ...} for every item.`;
     const prompt = [
