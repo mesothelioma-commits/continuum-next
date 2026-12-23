@@ -97,6 +97,15 @@ function facts(s, o, x, store) {
         const all = [...(o.comments ?? []), ...(o.inbox ?? [])];
         const src = all.find(y => y.id === x.about);
         // v0.88.1: what the channel said to them, which this message answers.
+        // v0.91: their answer to a price the channel offered.
+        if (src?.req?.offered) {
+            const usd = c => `$${(c / 100).toFixed(c % 100 ? 2 : 0)}`;
+            const by = String(src.replyBy ?? 'the channel').split(' ')[0];
+            const earlier = all.filter(y => y.user === x.user && !y.outbound && !y.req && y.at < src.at).at(-1);
+            if (earlier) line += `\n  what they had asked for: "${earlier.text}"`;
+            line += `\n  ${by} offered them: "${src.text}" for ${usd(src.req.askedCents ?? src.req.priceCents)}\n  this item is their answer to that offer (${x.followUp === 'offerYes' ? 'yes' : x.followUp === 'offerHaggle' ? `a haggle: they offer ${usd(src.req.priceCents)} instead` : 'no, too much for them'}), in their own words; keep every amount exactly as in the gist`;
+            return line;
+        }
         const said = src?.outbound ? src.text : src?.reply;
         const by = String((src?.outbound ? src.by : src?.replyBy) ?? 'the channel').split(' ')[0];
         const before = src?.outbound ? all.find(y => y.id === src.about) : src;

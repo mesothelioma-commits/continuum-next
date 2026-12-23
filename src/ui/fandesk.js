@@ -5,7 +5,7 @@
 import * as store from '../store.js';
 import { formatLong } from '../clock.js';
 import { money } from '../render.js';
-import { BOOKED_KINDS, CALL_KINDS, REQUEST_KINDS, bookedTerms, counterText, communityLine, focused, openRequests, requestText, showLine, unread } from '../state/fans.js';
+import { BOOKED_KINDS, CALL_KINDS, REQUEST_KINDS, bookedTerms, counterText, communityLine, fanThread, fanThreadItems, focused, openRequests, requestText, showLine, soloFocus, talkLine, unread } from '../state/fans.js';
 import { appendLine, registerDealt } from '../actions.js';
 import { openPerks } from '../state/business.js';
 import { autoReply, draftPerson, savePerson, writeFans } from '../fanwriter.js';
@@ -16,6 +16,7 @@ let tab = 'requests';
 let filter = 'todo'; // todo: still needs something; all
 const dmOpen = new Set(); // comments with the private-message box open
 const tagOpen = new Set(); // items with the tag-a-business box open
+const offerOpen = new Set(); // v0.91: conversations with the offer-a-price box open
 const typed = {};    // reply text being written, by item id (kept across redraws)
 let autoN = 5;       // v0.88: how many comments Auto-reply answers
 let autoBusy = false;
@@ -98,6 +99,13 @@ const CSS = `/* Fan desk: full-screen on phones, a centered window on wide scree
 .cn-fd-primary { border-color: var(--SmartThemeQuoteColor, #e8a) !important; font-weight: 600; }
 .cn-fd-price { width: 8em !important; margin: 0 !important; font-size: 16px; }
 .cn-fd-out { border-style: dashed; opacity: 0.9; }
+.cn-fd-thread { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; max-height: 50vh; overflow-y: auto; }
+.cn-fd-bubble { max-width: 85%; padding: 6px 10px; border-radius: 12px; line-height: 1.35; white-space: pre-wrap; }
+.cn-fd-bubble.fan { align-self: flex-start; background: rgba(127, 127, 127, 0.15); border-bottom-left-radius: 3px; }
+.cn-fd-bubble.us { align-self: flex-end; background: color-mix(in srgb, var(--SmartThemeQuoteColor, #e8a) 22%, transparent); border-bottom-right-radius: 3px; }
+.cn-fd-bmeta { font-size: 0.75em; opacity: 0.65; margin-bottom: 2px; }
+.cn-fd-solo { outline: 2px solid var(--SmartThemeQuoteColor, #e8a); }
+.cn-fd-offer select { flex: 1 1 8em; }
 .cn-fd-pulse { font-size: 0.85em; opacity: 0.85; margin: 0 0 6px; }
 .cn-fd-empty { opacity: 0.7; padding: 16px 0; text-align: center; }`;
 
@@ -181,11 +189,11 @@ function renderDesk() {
     const counts = { requests: 0, inbox: 0, comments: 0 };
     for (const o of list) {
         counts.requests += openRequests(o).filter(m => m.req.status === 'new').length;
-        counts.inbox += unread(o).inbox.filter(m => !m.req).length;
+        counts.inbox += new Set(unread(o).inbox.filter(m => !m.req || m.req.offered).map(m => m.user)).size;
         counts.comments += unread(o).comments.length;
     }
     const shops = Object.values(s.businesses ?? {});
-    const tabs = [['requests', 'Requests'], ['inbox', 'Inbox'], ['comments', 'Comments'], ...(shops.length ? [['shops', 'Businesses']] : [])]
+    const tabs = [['requests', 'Requests'], ['inbox', 'Messages'], ['comments', 'Comments'], ...(shops.length ? [['shops', 'Businesses']] : [])]
         .map(([k, l]) => `<button class="cn-fd-tab ${k === tab ? 'on' : ''}" data-fd="tab" data-tab="${k}">${l}${counts[k] ? ` <span class="cn-fd-badge">${counts[k]}</span>` : ''}</button>`).join('');
     const body = tab === 'shops' ? shopsSection(s) : list.map(o => section(s, o)).join('');
     const scroll = root.querySelector('.cn-fd-body')?.scrollTop ?? 0;
@@ -210,8 +218,15 @@ function section(s, o) {
         const all = (o.inbox ?? []).filter(m => m.req);
         items = (filter === 'todo' ? openRequests(o) : all).slice().reverse().slice(0, 100).map(m => requestCard(s, o, m, onScreen));
     } else if (tab === 'inbox') {
-        const all = (o.inbox ?? []).filter(m => !m.req && !m.blocked);
-        items = (filter === 'todo' ? all.filter(m => !m.read || (!m.reply && m.draft)) : all).slice().reverse().slice(0, 100).map(m => messageCard(s, o, m, onScreen));
+        // v0.91: one card per fan, the whole conversation in it.
+        const users = [...new Set((o.inbox ?? []).filter(m => !m.blocked && !(m.req && !m.req.offered)).map(m => m.user))];
+        const convs = users.map(u => ({ u, items: fanThreadItems(o, u) })).map(c => ({ ...c, last: c.items.reduce((a, x) => (x.replyAt && x.replyAt > a ? x.replyAt : x.at > a ? x.at : a), '') }))
+            .sort((a, b) => b.last.localeCompare(a.last));
+        const needs = c => {
+            const l = lastIn(c.items);
+            return soloFocus(s, o) === c.u || c.items.some(x => !x.outbound && !x.read) || (l && !l.reply && !c.items.some(x => x.outbound && x.at > l.at));
+        };
+        items = (filter === 'todo' ? convs.filter(needs) : convs).slice(0, 60).map(c => conversationCard(s, o, c.u, c.items));
     } else {
         const all = (o.comments ?? []).filter(c => !c.blocked && (filter === 'all' || !c.removed));
         items = (filter === 'todo' ? all.filter(c => !c.read || (!c.reply && c.draft)) : all).slice().reverse().slice(0, 100).map(c => commentCard(s, o, c, onScreen));
@@ -279,7 +294,7 @@ function showBtn(x, onScreen) {
 
 function requestCard(s, o, m, onScreen) {
     const r = m.req, call = CALL_KINDS.includes(r.kind), meetup = r.kind === 'meet';
-    const status = { new: 'not answered', countered: `you asked ${counterText(r)}, waiting`, accepted: 'accepted, still to do' }[r.status] ?? r.status;
+    const status = { offered: 'your offer, waiting for their answer', new: r.askedCents ? `they offered ${money(r.priceCents)} instead of your ${money(r.askedCents)}` : 'not answered', countered: `you asked ${counterText(r)}, waiting`, accepted: 'accepted, still to do' }[r.status] ?? r.status;
     const terms = BOOKED_KINDS.includes(r.kind) ? `${bookedTerms(r)} · ${when(r.callAt)}` : `${money(r.priceCents)} · due ${when(r.due)}`;
     let actions = '';
     if (r.status === 'new') {
@@ -300,6 +315,40 @@ function requestCard(s, o, m, onScreen) {
       ${answerBlock(m, null, { canReply: false })}
       <div class="cn-fd-row">${showBtn(m, onScreen)}</div>
       ${actions}
+    </div>`;
+}
+
+/** The fan's newest private message to the channel (what a reply answers). */
+const lastIn = items => [...items].reverse().find(x => !x.outbound && !x.project && !x.req && x.kind !== 'tip') ?? null;
+
+/** v0.91: one fan, the whole conversation, a reply box, and what can be done next. */
+function conversationCard(s, o, user, items) {
+    const thread = fanThread(s, o, user).slice(-14);
+    const unreadAny = items.some(x => !x.read && !x.outbound);
+    const solo = soloFocus(s, o) === user;
+    const latest = lastIn(items);
+    const answered = latest && (latest.reply || items.some(x => x.outbound && x.at > latest.at));
+    const anchor = latest ?? items[items.length - 1];
+    const bubbles = thread.map(e => `<div class="cn-fd-bubble ${e.us ? 'us' : 'fan'}"><div class="cn-fd-bmeta">${e.us ? (e.by ? first(e.by) : 'You') : esc(user)} · ${esc(e.kind)} · ${when(e.at)}</div>${esc(e.text)}</div>`).join('');
+    const open = items.filter(m => m.req && ['offered', 'new', 'countered', 'accepted'].includes(m.req.status));
+    const reqLine = open.map(m => `<div class="cn-fd-terms">💲 ${esc(requestText(m, s.clock.now).replace(/^[^:]*: /, ''))}${m.req.status !== 'offered' ? ' · see Requests' : ''}</div>`).join('');
+    const draft = latest?.draft && !latest.reply ? answerBlock(latest, (text, by) => ({ op: 'message.reply', message: latest.id, text, by }), { canReply: false }) : '';
+    const key = `conv:${o.id}:${user}`;
+    const write = `<div class="cn-fd-write"><textarea class="text_pole" rows="2" data-fd-text="${esc(key)}" placeholder="${answered || !latest ? `Message ${esc(user)}…` : `Reply to ${esc(user)}…`}">${esc(typed[key] ?? '')}</textarea>
+        <button class="menu_button cn-fd-btn cn-fd-primary" data-fd="conv-send" data-id="${esc(anchor.id)}" data-key="${esc(key)}" data-reply="${latest && !answered ? esc(latest.id) : ''}">Send</button></div>`;
+    const kinds = Object.entries(REQUEST_KINDS).filter(([k]) => !BOOKED_KINDS.includes(k));
+    const offer = offerOpen.has(key) ? `<div class="cn-fd-row cn-fd-offer"><select class="text_pole" data-fd-okind="${esc(key)}">${kinds.map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select>
+        <input type="number" step="1" min="1" inputmode="decimal" class="text_pole cn-fd-price" data-fd-oprice="${esc(key)}" placeholder="$">
+        <input type="number" step="1" min="1" max="30" class="text_pole cn-fd-price" data-fd-odays="${esc(key)}" value="5" title="Days to deliver">
+        <button class="menu_button cn-fd-btn cn-fd-primary" data-fd="offer-send" data-id="${esc(anchor.id)}" data-key="${esc(key)}" data-user="${esc(user)}" data-outlet="${esc(o.id)}">Send offer</button></div>
+        <div class="cn-fd-terms">Your price for what they asked for (days to deliver). They answer in a while: yes, a haggle, or no. Then it is a request like any other.</div>` : '';
+    return `<div class="cn-fd-card${unreadAny ? ' cn-fd-unread' : ''}${solo ? ' cn-fd-solo' : ''}">
+      <div class="cn-fd-meta"><b>${esc(user)}</b>${solo ? ' <span class="cn-fd-tag">💬 on the table</span>' : ''}${latest && !answered ? ' <span class="cn-fd-tag">waiting for you</span>' : ''}<span class="cn-fd-time">${items.length} item${items.length === 1 ? '' : 's'}</span></div>
+      <div class="cn-fd-thread">${bubbles}</div>
+      ${reqLine}${draft}${write}
+      <div class="cn-fd-row">${solo ? opBtn('✓ Done with this one', { op: 'fans.focus', clear: true }) : `<button class="menu_button cn-fd-btn" data-fd="talk" data-id="${esc(anchor.id)}" title="Puts only this conversation in front of everyone in the scene; the rest wait">💬 Talk about this</button>`}
+        <button class="menu_button cn-fd-btn" data-fd="offer-open" data-key="${esc(key)}" title="Name your price for a custom they asked for">💲 Offer a price</button>${meetBtn(s, o, anchor)}${blockBtn(anchor)}</div>
+      ${offer}
     </div>`;
 }
 
@@ -449,6 +498,43 @@ async function onClick(e) {
                 ta.focus();
             } catch (err) { toast('warning', err.message); }
             return;
+        }
+        case 'talk': {
+            const s = store.current()?.state;
+            const ta = document.getElementById('send_textarea');
+            if (!s || !ta) return;
+            try {
+                const { line, op } = talkLine(s, id);
+                registerDealt(line, op);
+                ta.value = appendLine(ta.value, line);
+                ta.dispatchEvent(new Event('input', { bubbles: true }));
+                await commit(op);
+                if (embed?.onShow) embed.onShow();
+                else closeDesk();
+                ta.focus();
+            } catch (err) { toast('warning', err.message); }
+            return;
+        }
+        case 'conv-send': {
+            const key = t.dataset.key;
+            const text = (typed[key] ?? '').trim();
+            if (!text) return toast('info', 'Write the message first');
+            delete typed[key];
+            const by = playerName();
+            const reply = t.dataset.reply;
+            return commit(reply ? { op: 'message.reply', message: reply, text, by } : { op: 'fan.dm', to: id, text, by });
+        }
+        case 'offer-open': {
+            const key = t.dataset.key;
+            if (offerOpen.has(key)) offerOpen.delete(key); else offerOpen.add(key);
+            return renderDesk();
+        }
+        case 'offer-send': {
+            const key = t.dataset.key;
+            const v = Number(field('data-fd-oprice', key)?.value);
+            if (!(v > 0)) return toast('info', 'Enter a price');
+            offerOpen.delete(key);
+            return commit({ op: 'request.offer', outlet: t.dataset.outlet, user: t.dataset.user, kind: field('data-fd-okind', key)?.value ?? 'video', priceCents: Math.round(v * 100), days: Number(field('data-fd-odays', key)?.value) || 5, by: playerName() });
         }
         case 'send': {
             const text = (typed[id] ?? '').trim();

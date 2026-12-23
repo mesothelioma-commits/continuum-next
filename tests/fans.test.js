@@ -346,3 +346,55 @@ test('v0.90: the fan writer may not add a price an item does not have', async ()
     assert.deepEqual(parseWriter('{"c1": "talk to the camera pls, i\'d pay 15 bucks for that"}', [{ x }]), {});
     assert.deepEqual(parseWriter('{"c1": "talk to the camera pls"}', [{ x }]), { c1: 'talk to the camera pls' });
 });
+
+test('v0.91: a price offered to a fan becomes a request; the fan answers yes, haggles or says no', async () => {
+    const { fanThread } = await import('../src/state/fans.js');
+    const outcomes = new Set();
+    for (const price of [8000, 30000, 200000]) {
+        for (let k = 0; k < 6; k++) {
+            const s = world({ requestShare: 0, callShare: 0, tipShare: 0 });
+            release(s, 'a');
+            days(s, 2 + k);
+            const o = s.outlets.starlight;
+            const c = o.comments.find(c => !c.blocked);
+            ok(s, { op: 'comment.set', comment: c.id, reply: 'Love that idea, want a custom?', by: 'Robin Hale' });
+            const { id } = ok(s, { op: 'request.offer', user: c.user, kind: 'video', priceCents: price, days: 4, text: 'Intro talking to you, then a short scene', by: 'Robin Hale' });
+            const m = o.inbox.find(x => x.id === id);
+            assert.equal(m.req.status, 'offered');
+            assert.match(no(s, { op: 'request.offer', user: c.user, kind: 'video', priceCents: 5000 }, 'user').reason, /already has an open/);
+            ok(s, { op: 'clock.advance', minutes: 7 * 60 });
+            assert.ok(['accepted', 'new', 'refused'].includes(m.req.status), m.req.status);
+            if (m.req.status === 'new') assert.ok(m.req.priceCents < price && m.req.askedCents === price, 'a haggle is lower');
+            outcomes.add(m.req.status);
+            const answer = o.inbox.find(x => x.id === `${id}a`);
+            assert.ok(answer && answer.about === id && /offer/.test(answer.followUp));
+            assert.ok(!o.inbox.some(x => x.id === `${c.id}r`), 'no separate thank-you for the comment reply');
+            const t = fanThread(s, o, c.user);
+            const oi = t.findIndex(e => e.us && /^offer: /.test(e.kind));
+            assert.ok(oi > 0 && t[oi - 1].us && t[oi - 1].text === 'Love that idea, want a custom?', 'the reply, then the offer');
+            assert.ok(t.slice(oi + 1).some(e => !e.us && e.id === `${id}a`), 'then their answer');
+        }
+    }
+    assert.ok(outcomes.has('accepted') && outcomes.size >= 2, [...outcomes].join());
+});
+
+test('v0.91: "Talk about this" puts one fan\'s whole conversation on the table and holds the rest back', async () => {
+    const { pageNote, fanLines, talkLine } = await import('../src/state/fans.js');
+    const s = world({ requestShare: 0, callShare: 0, tipShare: 0 });
+    release(s, 'a');
+    days(s, 3);
+    const o = s.outlets.starlight;
+    const [c, other] = o.comments.filter(c => !c.blocked && c.user !== o.comments[0].user || c === o.comments[0]);
+    ok(s, { op: 'fan.dm', to: c.id, text: 'What did you have in mind?', by: 'Robin Hale' });
+    const { line, op } = talkLine(s, c.id);
+    assert.match(line, new RegExp(`conversation with ${c.user}`));
+    ok(s, op);
+    const note = pageNote(s, '');
+    assert.match(note, new RegExp(`whole conversation with ${c.user}`));
+    assert.match(note, /What did you have in mind\?/);
+    assert.ok(!note.includes(`"${other.text}"`) || other.user === c.user, 'other fans are not listed');
+    assert.match(note, /wait for later/);
+    assert.match(fanLines(s, 'the comments').join('\n'), /only thing on the table/);
+    ok(s, { op: 'fans.focus', clear: true });
+    assert.doesNotMatch(pageNote(s, 'the comments') ?? '', /only thing on the table/);
+});

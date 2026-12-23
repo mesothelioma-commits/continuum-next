@@ -74,6 +74,10 @@ export const PHRASE_DEFAULTS = {
     loyal: ['Me again 🙈 still thinking about "{title}"', 'Hi {name}! Regular here, just saying hi 💜', 'Back again. Any chance of another one soon?', 'You two made my week again', 'Still can\'t believe you answered me last time. Keep going!'],
     // v0.88.1: a fan the channel asked something answers it (the fan writer fills in the details).
     answer: ['Oh you asked! Honestly just what I said, nothing fancy. A couple of minutes is plenty 💜', 'Ok so what I had in mind: you two being yourselves, short and sweet. Whatever you\'re comfortable with', 'Happy you asked 😊 nothing scripted, just a few minutes, your call on the rest'],
+    // v0.91: answers to a price the channel offered them (the fan writer puts it in their words).
+    offerYes: ['Yes!! {price} is totally fine, I\'m so excited 🙈', 'Deal. {price} works, take your time with it', 'Omg yes. {price}, done. Can\'t wait'],
+    offerHaggle: ['That\'s a bit more than I can do… could you do {price}?', 'I really want this but I\'m at about {price}. Is that ok?', 'Would {price} work instead? I\'m not made of money 😅'],
+    offerNo: ['Ah that\'s more than I can manage right now. Thank you for even considering it though 💜', 'Too steep for me sadly, no hard feelings', 'I can\'t swing that one, sorry. Still a fan!'],
     thanks: ['Omg you actually replied 😭 thank you!', '{name} replied to me?? Made my week', 'Thank you! Can\'t wait for the next one', 'Aw, you two are the best 💜', 'That\'s so kind, thank you', 'Didn\'t expect an answer, that\'s really sweet'],
     refuse: ['That\'s more than I can do, sorry', 'Too much for me, maybe another time', 'Ah, out of my budget. No worries'],
     names: ['night_owl', 'quietfan', 'jt_moon', 'blue_hour', 'samwise_k', 'lowkey_lurker', 'mika.r', 'driftwood', 'coffee_cat', 'northern_d', 'patient_one', 'rainy_sunday', 'kestrel22', 'linen.and.ink', 'slowburn', 'atlas_m', 'minty', 'harbor_light', 'second_shift', 'jules_x'],
@@ -328,7 +332,7 @@ function newMessage(s, o, at, OPS) {
 
 function trimInbox(o) {
     if (o.inbox.length <= 150) return;
-    const open = x => x.req && ['new', 'countered', 'accepted'].includes(x.req.status);
+    const open = x => x.req && ['offered', 'new', 'countered', 'accepted'].includes(x.req.status);
     while (o.inbox.length > 150) {
         const i = o.inbox.findIndex(x => !open(x) && x.read);
         o.inbox.splice(i >= 0 ? i : o.inbox.findIndex(x => !open(x)), 1);
@@ -350,6 +354,8 @@ function followUps(s, o, to) {
         // v0.88.1: a private message about this comment carries the conversation; the comment's
         // public reply gets no separate answer.
         if (!x.outbound && (o.inbox ?? []).some(y => y.outbound && y.about === x.id && y.user === x.user)) continue;
+        // v0.91: a price offered to them is the answer they give (lifecycle), not a thank-you.
+        if ((o.inbox ?? []).some(y => y.req?.offered && y.user === x.user && y.at >= x.replyAt)) continue;
         // A fan who was asked something answers it.
         const asked = /\?/.test(String(x.outbound ? x.text : x.reply ?? ''));
         if (f.blocked?.[x.user] || rnd(key) >= (asked ? 1 : x.outbound ? 0.85 : 0.55)) continue;
@@ -376,7 +382,8 @@ function lifecycle(s, o, to) {
     for (const m of o.inbox ?? []) {
         const r = m.req;
         if (!r) continue;
-        if (r.status === 'new' && diffMinutes(m.at, to) > f.answerHours * 60) r.status = 'expired';
+        if (r.status === 'offered' && diffMinutes(r.answerAt, to) >= 0) answerOffer(s, o, m);
+        else if (r.status === 'new' && diffMinutes(r.haggledAt ?? m.at, to) > f.answerHours * 60) r.status = 'expired';
         else if (r.status === 'countered' && diffMinutes(r.answerAt, to) >= 0) {
             const key = `${o.id}|${m.id}|counter`;
             const flex = 0.15 + rnd(key) * 0.6;
@@ -392,6 +399,28 @@ function lifecycle(s, o, to) {
             if (BOOKED_KINDS.includes(r.kind) ? diffMinutes(addMinutes(r.callAt, 120), to) > 0 : diffMinutes(r.due, to) > 0) r.status = 'missed';
         }
     }
+}
+
+/**
+ * v0.91: a fan answers the price the channel offered: yes, a haggle (a lower price you then
+ * accept, decline or counter), or no. Fair prices for the channel's size mostly get a yes.
+ */
+function answerOffer(s, o, m) {
+    const f = o.fans, r = m.req, key = `${o.id}|${m.id}|offer`;
+    const d = menuOf(f)[r.kind] ?? MENU_DEFAULTS[r.kind];
+    const ratio = d?.max ? r.priceCents / (d.max * priceLevel(o)) : 1;
+    const [yes, haggle] = ratio <= 1 ? [0.75, 0.2] : ratio <= 2 ? [0.45, 0.4] : [0.2, 0.45];
+    const roll = rnd(key);
+    let list;
+    if (roll < yes) { r.status = 'accepted'; list = 'offerYes'; }
+    else if (roll < yes + haggle) {
+        r.askedCents = r.priceCents;
+        r.priceCents = Math.max(500, Math.round(r.priceCents * (0.7 + 0.2 * rnd(key + 'h')) / 500) * 500);
+        r.status = 'new'; r.haggledAt = r.answerAt; list = 'offerHaggle';
+    } else { r.status = 'refused'; list = 'offerNo'; }
+    m.read = false;
+    o.inbox.push({ id: `${m.id}a`, at: r.answerAt, user: m.user, kind: 'message', about: m.id, followUp: list, text: fill(pick(phrases(f, list), key + 't'), { price: usd(r.priceCents) }), read: false });
+    trimInbox(o);
 }
 
 /** Story time passes: messages, tips and requests arrive in proportion to the audience. */
@@ -575,7 +604,14 @@ export const FAN_OPS = {
         if (op.clear) { for (const o of list) delete o.fans.focus; return; }
         const { o, x } = findAny(s, op.item);
         x.read = true;
-        o.fans.focus = [{ id: x.id, at: s.clock.now }, ...(o.fans.focus ?? []).filter(f => f.id !== x.id)].slice(0, 3);
+        // v0.91: one conversation on the table: everything else waits until it is done.
+        if (op.solo) {
+            for (const other of list) delete other.fans.focus;
+            for (const y of fanThreadItems(o, x.user)) if (!y.outbound) y.read = true;
+            o.fans.focus = [{ id: x.id, at: s.clock.now, solo: true, user: x.user }];
+            return x.id;
+        }
+        o.fans.focus = [{ id: x.id, at: s.clock.now }, ...(o.fans.focus ?? []).filter(f => f.id !== x.id && !f.solo)].slice(0, 3);
         return x.id;
     },
     /** Someone messages a fan privately (a commenter, or anyone who wrote in). They answer later. */
@@ -645,6 +681,32 @@ export const FAN_OPS = {
         return x.id;
     },
     /** Answer a custom request or call: accept, decline, or counter with a price. */
+    /**
+     * v0.91: the channel names a price for something a fan wants (a custom worked out in messages).
+     * It becomes a request; the fan answers it a while later.
+     */
+    'request.offer'(s, op) {
+        const o = outletFor(s, op.outlet);
+        const user = String(op.user ?? op.to ?? '').trim().replace(/^@/, '');
+        if (!user) fail('Say which fan (user)');
+        const known = [...(o.inbox ?? []), ...(o.comments ?? [])].find(x => x.user.toLowerCase() === user.toLowerCase());
+        if (!known) fail(`No fan "${user}" on ${o.name}`);
+        if (o.fans.blocked?.[known.user]) fail(`${known.user} is blocked`);
+        const kind = op.kind ?? 'video';
+        if (!REQUEST_KINDS[kind] || BOOKED_KINDS.includes(kind)) fail(`kind must be one of: ${Object.keys(REQUEST_KINDS).filter(k => !BOOKED_KINDS.includes(k)).join(', ')}`);
+        if ((o.inbox ?? []).some(m => m.user === known.user && m.req?.kind === kind && ['offered', 'new', 'countered', 'accepted'].includes(m.req.status))) fail(`${known.user} already has an open ${REQUEST_KINDS[kind]} request`);
+        const price = cents(op.priceCents, 'priceCents');
+        const days = Math.max(1, Math.min(30, Math.round(Number(op.days ?? 5)) || 5));
+        const id = nextId(s, 'm');
+        o.inbox.push({ id, at: s.clock.now, user: known.user, kind: 'request', offered: true, read: true,
+            text: op.text ? say(op.text, 'text') : `${REQUEST_KINDS[kind]} for ${usd(price)}`,
+            ...(op.by ? { replyBy: byName(s, op.by) } : {}),
+            req: { kind, priceCents: price, due: addMinutes(s.clock.now, days * 1440), status: 'offered', offered: true, answerAt: addMinutes(s.clock.now, between(30, 360, `${id}|offer|w`, 5)) } });
+        // What they said before this is answered by the offer, not by a separate thank-you.
+        for (const x of [...(o.inbox ?? []), ...(o.comments ?? [])]) if (x.user === known.user && (x.reply || x.outbound)) x.followed = true;
+        trimInbox(o);
+        return id;
+    },
     'request.answer'(s, op) {
         const { x } = find(s, 'inbox', op.request, m => m.req);
         const r = x.req;
@@ -685,7 +747,7 @@ export const FAN_OPS = {
         r.deliveredAt = s.clock.now;
     },
 };
-export const FAN_MODEL_OPS = ['fans.read', 'fans.focus', 'fans.draft', 'fan.dm', 'fan.block', 'comment.add', 'message.add', 'comment.set', 'message.reply', 'request.answer', 'request.deliver'];
+export const FAN_MODEL_OPS = ['fans.read', 'fans.focus', 'fans.draft', 'fan.dm', 'fan.block', 'comment.add', 'message.add', 'comment.set', 'message.reply', 'request.offer', 'request.answer', 'request.deliver'];
 
 // ---------- reading ----------
 export function unread(o) {
@@ -695,7 +757,7 @@ export function unread(o) {
     };
 }
 export function openRequests(o) {
-    return (o.inbox ?? []).filter(m => m.req && ['new', 'countered', 'accepted'].includes(m.req.status));
+    return (o.inbox ?? []).filter(m => m.req && ['offered', 'new', 'countered', 'accepted'].includes(m.req.status));
 }
 /** v0.90: the terms of a request: a price, minutes at a rate, or hours at an hourly rate. */
 export function bookedTerms(r) {
@@ -713,7 +775,7 @@ export function requestText(m, now = null) {
     const at = BOOKED_KINDS.includes(r.kind) ? r.callAt : r.due;
     const soon = now && ['new', 'countered', 'accepted'].includes(r.status) ? ` (${relative(now, at)})` : '';
     const when = `${r.kind === 'meet' ? 'meet' : CALL_KINDS.includes(r.kind) ? 'call' : 'due'} ${formatLong(at)}${soon}`;
-    const state = { new: 'not answered yet', countered: `they asked ${counterText(r)}, waiting for the answer`, accepted: 'accepted, still to do' }[r.status] ?? r.status;
+    const state = { offered: `your offer, waiting for ${m.user} to answer`, new: r.askedCents ? `they offered ${usd(r.priceCents)} instead of your ${usd(r.askedCents)}; not answered yet` : 'not answered yet', countered: `they asked ${counterText(r)}, waiting for the answer`, accepted: 'accepted, still to do' }[r.status] ?? r.status;
     return `${m.user}: ${what}, ${price}, ${when}; ${state}`;
 }
 const preview = t => (t.length > 70 ? t.slice(0, 67).trimEnd() + '…' : t);
@@ -775,6 +837,15 @@ export function showLine(s, id) {
     return { line: `*I ${to} ${what}*`, op: { op: 'fans.focus', item: x.id, outlet: o.id } };
 }
 
+/** v0.91: "Talk about this": the whole conversation with one fan goes on the table, alone. */
+export function talkLine(s, id) {
+    const { o, x } = findAny(s, id);
+    const player = Object.values(s.characters).find(c => c.player);
+    const others = Object.values(s.characters).filter(c => !c.player && c.location && c.location === (player?.location ?? s.scene?.location)).map(c => c.name.split(' ')[0]);
+    const line = others.length ? `*I show ${others.join(' and ')} my conversation with ${x.user} on ${o.name}*` : `*I open my conversation with ${x.user} on ${o.name}*`;
+    return { line, op: { op: 'fans.focus', item: x.id, outlet: o.id, solo: true } };
+}
+
 /** For the stats line: new comments and a few of them. */
 export function commentSummary(s, o) {
     if (!o.fans) return '';
@@ -784,6 +855,47 @@ export function commentSummary(s, o) {
 }
 
 const FOCUS_HOURS = 3;
+
+/** v0.91: everything between the channel and one fan: comments, messages both ways, requests. */
+export function fanThreadItems(o, user) {
+    const u = String(user ?? '').toLowerCase();
+    return [...(o.comments ?? []), ...(o.inbox ?? [])].filter(x => x.user?.toLowerCase() === u && !x.removed).sort((a, b) => a.at.localeCompare(b.at));
+}
+/** The conversation with one fan, oldest first, as entries: who said what, when. */
+export function fanThread(s, o, user) {
+    const out = [];
+    const by = x => (x.replyBy ?? x.by ?? null);
+    for (const x of fanThreadItems(o, user)) {
+        if (x.outbound) out.push({ at: x.at, us: true, by: by(x), text: x.text, kind: 'private message', id: x.id });
+        else if (x.req?.offered) out.push({ at: x.at, us: true, by: by(x), text: x.text, kind: `offer: ${bookedTerms(x.req)}`, id: x.id, req: x });
+        else {
+            const kind = x.project ? `comment on ${s.projects?.[x.project] ? videoName(s, s.projects[x.project]) : 'a video'}` : x.req ? `${REQUEST_KINDS[x.req.kind]} request (${bookedTerms(x.req)})` : x.kind === 'tip' ? `tip ${usd(x.tipCents)}` : 'private message';
+            out.push({ at: x.at, us: false, text: x.text, kind, id: x.id, req: x.req ? x : null });
+        }
+        if (x.reply && !x.outbound) out.push({ at: x.replyAt ?? x.at, us: true, by: x.replyBy ?? null, text: x.reply, kind: x.project ? 'public reply' : 'reply', id: x.id });
+    }
+    return out.sort((a, b) => a.at.localeCompare(b.at));
+}
+/** The fan whose conversation is on the table now (solo focus), if any. */
+export function soloFocus(s, o) {
+    const f = (o.fans?.focus ?? []).find(f => f.solo && diffMinutes(f.at, s.clock.now) < FOCUS_HOURS * 60);
+    return f?.user ?? null;
+}
+function threadLines(s, o, user) {
+    const lines = fanThread(s, o, user).map(e => `  · ${formatLong(e.at).replace(/, \d{4},/, ',')}: ${e.us ? `${e.by ? e.by.split(' ')[0] : 'They'} (${e.kind})` : `${user} (${e.kind})`}: "${e.text}"`);
+    for (const m of fanThreadItems(o, user).filter(m => m.req && ['offered', 'new', 'countered', 'accepted'].includes(m.req.status))) lines.push(`  · Now: ${requestText(m, s.clock.now)}`);
+    return lines;
+}
+function othersWaiting(s, o, user) {
+    const u = user.toLowerCase();
+    return [...(o.comments ?? []).filter(c => !c.removed && !c.blocked && !c.reply), ...(o.inbox ?? []).filter(m => !m.blocked && !m.outbound && !m.reply && !m.req)].filter(x => x.user.toLowerCase() !== u).length;
+}
+function soloNote(s, o, user) {
+    const n = othersWaiting(s, o, user);
+    return [`On ${o.name}, open on the screen: the whole conversation with ${user}, oldest first. This is the only thing on the table:`,
+        ...threadLines(s, o, user),
+        `Talk about ${user} only: what they want, whether and how to answer, the actual words to send. ${n ? `${n} other comment${n === 1 ? '' : 's'} and message${n === 1 ? '' : 's'} wait for later; nobody reads, mentions or answers any of them now.` : ''} Never invent anything ${user} said that is not above.`].join('\n');
+}
 /** The items someone brought into the scene in the last few hours, newest first. */
 export function focused(s, o) {
     return (o.fans?.focus ?? []).filter(f => diffMinutes(f.at, s.clock.now) < FOCUS_HOURS * 60)
@@ -810,6 +922,7 @@ export function pageNote(s, recentText = '') {
     const low = String(recentText).toLowerCase();
     const onPage = /\b(comments?|inbox|dms?|scroll\w*|the page|dashboard|notifications?)\b/.test(low) || names.some(n => low.includes(n));
     if (!list.some(o => o.fans.focus?.length) && !onPage) return null;
+    for (const o of list) { const u = soloFocus(s, o); if (u) return soloNote(s, o, u); }
     const lines = [];
     for (const o of list) {
         const waiting = [...(o.comments ?? []).filter(c => !c.removed && !c.blocked && !c.reply), ...(o.inbox ?? []).filter(m => !m.blocked && !m.outbound && !m.reply && (m.kind !== 'tip' || !m.read) && (!m.req || m.req.status === 'new'))]
@@ -824,6 +937,11 @@ const PAGE_TALK = /\b(comments?|inbox|messages?|dms?|scroll\w*|the page|dashboar
 export function fanLines(s, recentText = '') {
     const lines = [];
     for (const o of fanOutlets(s)) {
+        const solo = soloFocus(s, o);
+        if (solo) {
+            lines.push(`- ${soloNote(s, o, solo)}`);
+            continue;
+        }
         if (o.fans.focus?.length || PAGE_TALK.test(recentText)) {
             // Reading the page: these are the comments and messages there are. Nothing else is on it.
             const waiting = [...(o.comments ?? []).filter(c => !c.removed && !c.blocked && !c.reply), ...(o.inbox ?? []).filter(m => !m.req && !m.blocked && !m.outbound && !m.reply && m.kind !== 'tip')]
