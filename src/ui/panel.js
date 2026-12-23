@@ -952,7 +952,12 @@ function review(s, m, d) {
         <code class="cn-small">${esc(e.ops.map(o => JSON.stringify(o)).join('\n'))}</code>
         <div><button class="menu_button" data-cn="lost-restore" data-i="${i}">Restore</button>
         <button class="menu_button" data-cn="lost-dismiss" data-i="${i}">Dismiss</button></div></div>`).join('')}` : '';
-    return `${lostBlock}
+    // v0.96: continuity slips the tracker noticed in replies (the next reply was corrected).
+    const slips = (s.slips ?? []).slice(-10).reverse();
+    const slipBlock = slips.length ? `<h4>Continuity slips</h4>
+      <p class="cn-muted">Things a reply claimed that the story contradicts. The next reply was told what is true; to fix the reply itself, edit or swipe it.</p>
+      ${slips.map(x => `<div class="cn-card"><div class="cn-small">${esc(x.at.replace('T', ' ').slice(0, 16))}</div><div>Said: ${esc(x.said)}</div><div>True: ${esc(x.truth)}</div></div>`).join('')}` : '';
+    return `${lostBlock}${slipBlock}
       <p class="cn-muted">Changes the tracker proposed but could not apply safely. Fix the JSON if needed and apply, or dismiss.</p>
       ${q.map(r => {
         const idx = chat.findIndex(x => x && store.messageKeyOf(x) === r.key);

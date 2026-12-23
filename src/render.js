@@ -430,7 +430,10 @@ export function sections(s, opts = {}) {
         if (!o.registered) return `- ${o.name}${kind}: not registered`;
         const m = outletMoney(o, now);
         const metrics = Object.entries(o.metrics).map(([k, v]) => `${v.toLocaleString('en-US')} ${k}`).join(', ');
-        const cash = m.gross ? `; earned ${money(m.gross)} gross, ${money(m.holding)} still on hold, ${money(m.cleared)} cleared awaiting payout, ${money(m.paid)} paid out` : '';
+        // v0.96: what can be cashed out now, from what minimum, and when more clears.
+        const short = m.cleared && m.min && m.cleared < m.min ? ` (${o.name} pays out from ${money(m.min)}, so none of it can be withdrawn yet)` : m.cleared ? ' (can be cashed out now)' : '';
+        const next = m.nextAt ? `; the next held sales clear ${formatLong(m.nextAt).replace(/, \d{4}/, '')}${o.settleHour != null ? `, paid out automatically at the daily ${formatClock(`2000-01-01T${String(o.settleHour).padStart(2, '0')}:00:00`)} payout once ${money(m.min || 0)} has cleared` : ''}` : '';
+        const cash = m.gross ? `; earned ${money(m.gross)} gross (after ${o.name}'s ${o.feePct}% cut: ${money(m.cleared + m.holding + m.paid)}), ${money(m.holding)} still on hold, ${money(m.cleared)} cleared and ready${short}, ${money(m.paid)} paid out${next}` : '';
         const posted = projects.filter(p => p.release?.outlet === o.id).length;
         const empty = posted ? '' : '; nothing posted there yet: the page has no videos, so nobody can watch, view or buy anything on it';
         return `- ${o.name}${kind}${o.handle ? ` (${o.handle})` : ''}: ${metrics || 'no audience yet'}${empty}${cash}`;

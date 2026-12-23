@@ -3,7 +3,7 @@
 
 import { formatClock, spokenClock } from './clock.js';
 import { allAmerican, neverPhrases, voiceLines, wantsAmerican } from './state/voice.js';
-import { offStory } from './state/history.js';
+import { messageKey, offStory } from './state/history.js';
 import { scriptNote } from './state/production.js';
 import { shootFocus } from './state/shoot.js';
 import { pageNote } from './state/fans.js';
@@ -156,6 +156,12 @@ export function buildStyle(chatOverride = null) {
     const today = state ? weekdayOf(state.clock.now) : null;
     const dc = today ? dayCue(chat.filter(x => !x.is_user && !x.is_system && !offStory(x)).slice(-3).map(x => x.mes), today) : null;
     if (dc) agency.push(dc);
+    // v0.96: continuity slips the tracker noticed in the last reply (claims the notes contradict).
+    if (state && settings().continuityCheck !== false) {
+        const lastReply = [...chat].reverse().find(x => !x.is_user && !x.is_system && !offStory(x));
+        const slips = lastReply ? (meta()?.turns?.[messageKey(lastReply)]?.ops ?? []).filter(o => o.op === 'slip.add' && o.said && o.truth).slice(0, 2) : [];
+        for (const x of slips) agency.push(`Correction: the last reply said "${String(x.said).slice(0, 160)}"; in fact ${String(x.truth).slice(0, 200)}. This reply goes by what is true, without drawing attention to the mix-up.`);
+    }
     const closing = closingNote({ style, playerName, playerMsg: lastPlayer, focus: ownLength, lengthCue: cues.find(c => c.kind === 'length'), now: state?.clock?.now ?? null, opener, reminders: state ? [...activeClosing(state), ...(settings().toneCheck !== false ? toneCues(state, chat, x => !offStory(x)) : []), ...agency] : [] });
     const text = [scene, closing].filter(Boolean).join('\n\n');
     return { text, base, upper: base, scene, closing, style, rows, cues, stage: pk?.stage ?? null, packs: pk?.on ?? [] };

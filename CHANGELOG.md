@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.96.0 (2026-12-23)
+- Continuity check: the tracker may note a slip (`slip.add`: what the reply claimed, what is true) when a reply plainly contradicts the notes or the chat: a past event that never happened, a wrong time span, a fan's words or request that differ from the platform page. The next reply gets a short correction, and the panel's Review tab lists the slips. A setting turns it off.
+- Platform money in the notes now says what can be cashed out, the payout minimum (and that less than it can't be withdrawn), and when the next held sales clear and are paid out.
+
 ## 0.95.0 (2026-12-23)
 - Cash out: the dashboard's Fans page has an Earnings card (ready to cash out, on hold, paid out) with a "Cash out $X" button, and the platform page's Earnings has the same button. It sends what has cleared to the payout account now, from the platform's minimum; held sales stay held, and the card says when the next ones clear. The automatic daily payouts are unchanged.
 - `outlet.payout` takes only cleared money (before, it paid out held sales too), says when the next sales clear when nothing has, and may come from the tracker when someone cashes out in the story ("I hit withdraw"). The side panel's button is now "Cash out $X", cleared money only.

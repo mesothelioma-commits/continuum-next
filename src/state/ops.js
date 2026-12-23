@@ -609,6 +609,16 @@ export const OPS = {
         s.memories.push({ id: `m${s.memories.length + 1}-${fnv(`${s.clock.now}|${t}`)}`, at: s.clock.now, text: t, weight: op.weight != null ? num(op.weight, 'weight', { min: 1, max: 5, int: true }) : 2 });
         if (s.memories.length > 500) s.memories.splice(0, s.memories.length - 500);
     },
+    // v0.96: a continuity slip the tracker noticed in a reply: what it claimed and what is true. It
+    // changes nothing else; the next reply is corrected, and the panel's Review tab lists them.
+    'slip.add'(s, op) {
+        const said = text(op.said, 'said', { max: 200 });
+        const truth = text(op.truth, 'truth', { max: 240 });
+        const list = (s.slips ??= []);
+        if (list.some(x => x.said.toLowerCase() === said.toLowerCase())) fail('That slip is already noted');
+        list.push({ said, truth, at: s.clock.now });
+        if (list.length > 20) list.splice(0, list.length - 20);
+    },
     'memory.remove'(s, op) {
         let i = s.memories.findIndex(m => m.id === op.memory);
         // Before v0.39 the id ended in the time it was recorded, so a replay gave a different one:
@@ -795,7 +805,7 @@ export const MODEL_OPS = new Set([
     'meter.add', 'meter.set',
     'money.tx', 'debt.set',
     'rel.set', 'rel.add',
-    'fact.add', 'fact.reveal',
+    'fact.add', 'fact.reveal', 'slip.add',
     'thread.add', 'thread.set',
     'event.add', 'event.set',
     'memory.add',

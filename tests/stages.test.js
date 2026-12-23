@@ -210,3 +210,23 @@ test('v0.94: in a chat, the closing notes say the player\'s character is the pla
     assert.match(c, /Sam is the player's\./);
     assert.match(c, /Correction: the last reply moved Sam \("He kisses down her neck\.", "His hands slide over her hips\."\)/);
 });
+
+test('v0.96: a continuity slip the tracker noted on the last reply corrects the next one', async () => {
+    const { s } = bed();
+    const chat = [
+        { is_user: true, name: 'Sam Carter', mes: 'Morning.', send_date: 'a1' },
+        { is_user: false, name: 'Robin Hale', mes: '"You have been saving it since yesterday."', send_date: 'a2' },
+        { is_user: true, name: 'Sam Carter', mes: 'Ha.', send_date: 'a3' },
+    ];
+    const md = {};
+    globalThis.SillyTavern = { getContext: () => ({ chatMetadata: md, chat, name1: 'Sam Carter', extensionSettings: {}, saveSettingsDebounced() {}, saveMetadata: async () => {}, getCurrentChatId: () => 'st4' }) };
+    const store = await import('../src/store.js');
+    const { buildStyle } = await import('../src/inject.js');
+    const { messageKey } = await import('../src/state/history.js');
+    await store.enable({ base: s, campaign: { id: 'x', title: 'X', version: '1.0.0', style: { preset: 'Balanced' } }, packs: {} });
+    store.meta().turns[messageKey(chat[1])] = { ops: [{ op: 'slip.add', said: 'saving it since yesterday', truth: 'the plan to save it was made this morning', src: 'model' }], at: 1, idx: 1 };
+    assert.match(buildStyle(chat).closing, /Correction: the last reply said "saving it since yesterday"; in fact the plan to save it was made this morning\./);
+    const r = applyOp(s, { op: 'slip.add', said: 'x', truth: 'y' }, { src: 'model' });
+    assert.equal(r.ok, true);
+    assert.equal(s.slips.length, 1);
+});

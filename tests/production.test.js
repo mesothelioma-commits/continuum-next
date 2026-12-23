@@ -78,7 +78,7 @@ test('sales net the fee, hold 48h, then pay out at 9 AM once the minimum is met'
     ok(s, { op: 'clock.advance', minutes: 2 });
     assert.equal(s.accounts['robin-checking'].cents, 25000 + 3 * 1039);
     assert.equal(s.ledger.at(-1).at, '2026-10-11T09:00:00');
-    assert.match(renderPrompt(s).text, /Starlight: 0 followers, 0 subscribers; earned \$38\.97 gross, \$0 still on hold, \$0 cleared awaiting payout, \$31\.17 paid out/);
+    assert.match(renderPrompt(s).text, /Starlight: 0 followers, 0 subscribers; earned \$38\.97 gross \(after Starlight's 20% cut: \$31\.17\), \$0 still on hold, \$0 cleared and ready, \$31\.17 paid out/);
 });
 
 test('metrics need registration; payouts follow swipes (replay)', () => {
@@ -161,4 +161,15 @@ test('v0.95: cashing out takes only what has cleared, from the minimum; the stor
     assert.equal(outletMoney(o, s.clock.now).holding, 4000);
     assert.equal(outletMoney(o, s.clock.now).nextAt, '2026-10-07T08:30:00');
     no(s, { op: 'outlet.payout', outlet: 'Starlight' }, /Nothing has cleared yet; the next sales clear Wednesday, October 7, 2026, 8:30 AM/, 'user');
+});
+
+test('v0.96: the notes say what can be cashed out, the minimum, and when more clears', () => {
+    const s = base();
+    const o = s.outlets.starlight;
+    o.registered = true; o.grossCents = 7000;
+    o.receipts.push({ project: null, count: 1, gross: 2000, net: 1600, at: '2026-10-03T09:00:00', maturesAt: '2026-10-05T08:00:00', paid: false, memo: '' });
+    o.receipts.push({ project: null, count: 1, gross: 5000, net: 4000, at: '2026-10-05T08:30:00', maturesAt: '2026-10-07T08:30:00', paid: false, memo: '' });
+    const t = renderPrompt(s).text;
+    assert.match(t, /\$16 cleared and ready \(Starlight pays out from \$25, so none of it can be withdrawn yet\)/);
+    assert.match(t, /the next held sales clear Wednesday, October 7, 8:30 AM, paid out automatically at the daily 9:00 AM payout once \$25 has cleared/);
 });
