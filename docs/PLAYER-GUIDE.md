@@ -102,6 +102,10 @@ Arousal builds from the act or contact the engine has recorded, so the act has t
 
 **Conversations with fans:** the fan desk's **Messages** tab has one card per fan with everything between you in order: their comments, your replies, private messages both ways, offers and requests. Reply in the box under it. Press **💬 Talk about this** to put that one conversation in front of the others in the scene: they only see and talk about that fan, and everything else waits until you press **✓ Done with this one**.
 
+**Messages written in the story:** when a character types out a message while a fan's message or request is shown in the scene, the words are kept as a draft for that fan. Say you send it ("*I send the message*") and the draft goes out. If the reply itself shows it sent ("she hits send"), it goes out at once.
+
+**Sending a custom:** sending the finished video, photos or audio to the fan who ordered it marks their request delivered, and they pay.
+
 **Messaging a fan about their request:** every open request on the fan desk's **Requests** tab has a message box. What you send is a private message to that fan (a question, "working on it"); the request itself stays as it is, so accept, decline or counter separately. The message also shows in their **Messages** conversation.
 
 **Offering a price for a custom:** when a fan asks for something in messages, press **💲 Offer a price** on their conversation, choose what it is, the price and the days to deliver, and send. The fan answers a while later in story time: yes, a lower offer you can accept, decline or counter, or no. Once they say yes it is a request like any other: deliver it to get paid. Sending the price in the story also works, when the story shows it sent.

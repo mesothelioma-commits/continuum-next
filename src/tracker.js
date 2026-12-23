@@ -7,6 +7,7 @@ import { clone, messageKey, offStory } from './state/history.js';
 import { chatActions, ctx, meta, settings, setTurn, stateBefore, save, invalidate, turnFor, replaceMessageText } from './store.js';
 import { CHECK_SYSTEM, allFactLines, buildCheckPrompt, parseCheck, repairReply } from './repair.js';
 import { fanQuoteSlips, refileComment } from './fanquote.js';
+import { composedDrafts, sendDrafts } from './fansend.js';
 import { renderPrompt } from './render.js';
 import { actionOpsFor, dealtOpsFor, matchActions } from './actions.js';
 import { applyJob, buildJobPrompt, cleanSummary, nextJob } from './chapters.js';
@@ -144,6 +145,15 @@ export async function track(index, { force = false } = {}) {
             const r = applyOp(scratch, use, { src: 'model', limits });
             if (r.ok) accepted.push({ ...use, src: 'model' });
             else review.push({ op: use, reason: r.reason });
+        }
+
+        // v0.98.4: "I send it" sends the draft a character wrote earlier; words typed out for a fan
+        // in this reply become a draft (or are sent, when the reply shows them going out).
+        const sends = [...sendDrafts(scratch, userMsgs.map(x => x.mes).join('\n'), accepted)];
+        for (const op of sends) { const r = applyOp(scratch, op, { src: 'model', limits }); if (r.ok) accepted.push({ ...op, src: 'model' }); }
+        if (!msg.is_user) for (const op of composedDrafts(scratch, msg.mes, msg.name, accepted)) {
+            const r = applyOp(scratch, op, { src: 'model', limits });
+            if (r.ok) accepted.push({ ...op, src: 'model' });
         }
 
         // v0.98: slips the engine finds itself (fan quotes) and the separate continuity check's.

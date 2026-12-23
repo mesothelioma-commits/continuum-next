@@ -43,6 +43,22 @@ export function party(s, v) {
     return r ? r.name : t.slice(0, 80);
 }
 
+/** v0.98.4: the oldest accepted custom of this kind a fan ordered and has not had yet. */
+function fanOrder(s, to, kind) {
+    const want = { video: 'video', photo: 'photos', audio: 'audio' }[kind];
+    if (!want) return null;
+    const who = String(to ?? '').toLowerCase();
+    const hits = [];
+    for (const o of Object.values(s.outlets ?? {}).filter(o => o.fans)) {
+        for (const x of o.inbox ?? []) {
+            if (x.req?.kind !== want || x.req.status !== 'accepted' || x.blocked) continue;
+            const u = String(x.user).toLowerCase();
+            if (u === who || o.fans.people?.[u] === to) hits.push(x);
+        }
+    }
+    return hits.sort((a, b) => String(a.at).localeCompare(String(b.at)))[0] ?? null;
+}
+
 /** Who someone is, for lists: in this story, one of the world's people, or from outside it. */
 export function holderKind(s, h) {
     if (!h) return 'shared';
@@ -181,8 +197,10 @@ export const GALLERY_OPS = {
         const from = op.from ? party(s, op.from) : (m.copies.find(c => c.holder && s.characters?.[c.holder])?.holder ?? null);
         if (!from) fail('Say who sends it');
         if (from === to) fail('Nobody sends a copy to themselves');
-        if (!m.copies.some(c => c.holder === from || (!c.holder && c.item && s.items?.[c.item] && !s.items[c.item].owner)))
+        // v0.98.4: a copy nobody holds ("the camera it was shot on") can be sent by anyone in the story.
+        if (!m.copies.some(c => c.holder === from || (!c.holder && (!c.item || (s.items?.[c.item] && !s.items[c.item].owner)))))
             fail(`${nameOf(s, from)} has no copy of "${m.title}" to send`);
+        const order = fanOrder(s, to, m.kind);
         const d = deviceOf(s, `${nameOf(s, to)}'s phone`, to);
         d.holder = to;
         if (via === 'email') { d.where = `${nameOf(s, to)}'s email`; d.item = null; }
@@ -194,6 +212,8 @@ export const GALLERY_OPS = {
         if (!already) addCopy(s, m, d, { via, from });
         log(m, s.clock.now, `Sent by ${first(s, from)} to ${first(s, to)} (${via})${already ? '; they already had it' : ''}`);
         if (via === 'text') OPS['text.add'](s, { from, to, text: label }, ctx);
+        // v0.98.4: sent to the fan who ordered it, it is their custom delivered: they pay.
+        if (order) OPS['request.deliver'](s, { request: order.id }, ctx);
     },
     /** { media, to, public? } uploaded to a site, a cloud folder or a server. Posting for sale is project.release. */
     'media.upload'(s, op) {

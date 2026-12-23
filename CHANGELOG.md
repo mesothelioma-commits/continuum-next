@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.98.4 (2026-12-23)
+- A message a character types out in a reply while a fan's item is in focus is kept as a draft for that fan, and sent when the reply shows it going out. When the player then says they send it ("I send the message"), the draft is sent. Before, the tracker often missed it, because the words were in the previous reply.
+- Sending a video, photos or audio to the fan who ordered it delivers their accepted custom, and they pay.
+- A take on a camera nobody holds ("the camera it was shot on") can be sent by anyone in the story; before, nobody could send it.
+
 ## 0.98.3 (2026-12-23)
 - Meet this fan: the draft reads the story's lines that mention the fan (up to eight, newest), so it keeps what the story already says about them, above all whether the characters call them "she" or "he". Before, it read only what the fan wrote, and a fan the story called "she" could come out a man.
 - The draft screen has a choice of who is behind the handle (as the story has them, a woman, a man, nonbinary); Regenerate uses it, and a draft that comes back as another gender is tried once more, then flagged.

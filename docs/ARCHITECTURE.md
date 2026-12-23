@@ -253,6 +253,7 @@ They never decide outcomes; they only put decided things into words.
 | `src/style.js` | Reply style presets and measurement |
 | `src/tics.js` | Pet phrases a character repeats over their last 50 replies, one-word sentences included ("Right."), and gestures the narration keeps giving them over the last 30, and `untic`, which takes the one-word tics and gestures out of the copy of earlier replies the model reads (pure: text in, phrases out) |
 | `src/timeskip.js` | v0.93: the minutes the player's newest message skips ("two hours later", an activity told as done), put on the clock before the reply by the generation interceptor in `index.js` (pure: text in, minutes out) |
+| `src/fansend.js` | v0.98.4: words a character types out for the fan in focus become a draft (or are sent, when the reply shows them going out), and the player saying they send it sends the draft (pure) |
 | `src/fanquote.js` | v0.98: fan quote check (a quote checked against what the fan wrote) and filing a comment answer under the fan the reply names (pure) |
 | `src/repair.js` | v0.97: reply repair, swapping a slip's exact wrong words in a reply for the true ones; v0.98: the separate continuity check's prompt and answer (pure: text in, text out) |
 | `src/agency.js` | v0.94: the line that keeps the player's character the player's, and the check of the last reply for moves the story wrote for them (pure: text in, lines out) |
