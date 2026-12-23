@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.94.0 (2026-12-22)
+- The player's character is the player's. Every reply's closing notes say so: write what the others do, say and feel and how the player's message lands on them; never add the player's character's next move, words or thoughts. Setting: `playerAgency` (on).
+- A check of the last reply: when it moved the player's character past their message ("he tongues up to her clit…" after a message that stopped at the underwear), the next reply gets a correction quoting it. What the player's own message did may be retold; watching them in a video does not count; with no pronoun in the cast picks, only their name counts.
+- Intimate narration pack 1.2.0: the foreplay, sex and oral notes say the player's character does only what the player's message says, told through how it feels to the other.
+- Fix: the pet-phrase reminders (0.86) never fired in a chat, for the same reason as the tone check: they were handed the off-story filter.
+
 ## 0.93.2 (2026-12-22)
 - Fix: the tone check (0.92's "flatter than they really are" and 0.93.1's "leaned on giggling") never fired in a chat. It was handed the filter for off-story messages, so it read none of the story replies. It now reads them.
 

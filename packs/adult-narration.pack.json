@@ -2,7 +2,7 @@
   "format": "continuum-next/pack@1",
   "id": "adult-narration",
   "title": "Intimate narration",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "kind": "narration",
   "adult": true,
   "describe": "Explicit, well-paced sex scenes in any campaign: tone, explicitness, pace and dirty talk to choose, guidance that follows the scene from flirting to afterglow, a catalog of sex acts, positions and places that the tracker follows and the narration describes, a ban on euphemisms, and modules to switch on (oral, anal, rougher sex, praise, degradation, being watched, fluids).",
@@ -325,7 +325,7 @@
       },
       "place": "scene",
       "replaceIntimate": true,
-      "note": "Foreplay: undress as it happens, one garment at a time, and show each body as it is revealed. Hands and mouths explore; bodies answer in detail (getting wet or hard, nipples tightening, hips moving, sounds)."
+      "note": "Foreplay: undress as it happens, one garment at a time, and show each body as it is revealed. Hands and mouths explore; bodies answer in detail (getting wet or hard, nipples tightening, hips moving, sounds). The player’s character does only what the player’s message says, shown through how it feels to the other."
     },
     {
       "id": "sex",
@@ -334,7 +334,7 @@
       },
       "place": "scene",
       "replaceIntimate": true,
-      "note": "Sex: keep the position, who is where and what is inside whom continuous from the notes. Give rhythm, depth, friction and how it feels for each body, the sounds, and the reactions that build."
+      "note": "Sex: keep the position, who is where and what is inside whom continuous from the notes. Give rhythm, depth, friction and how it feels for each body, the sounds, and the reactions that build. The player’s character moves only as the player’s message says."
     },
     {
       "id": "close",
@@ -547,7 +547,7 @@
         ]
       },
       "place": "scene",
-      "note": "Oral, when mouths are on bodies: technique (tongue, lips, suction, depth, pace), taste and smell, spit, sounds, and every reaction of the one receiving it."
+      "note": "Oral, when mouths are on bodies: technique (tongue, lips, suction, depth, pace), taste and smell, spit, sounds, and every reaction of the one receiving it. When the player’s character is the one doing it, only what the player’s message says, told through how it feels to the one receiving it."
     },
     {
       "id": "anal",

@@ -192,3 +192,21 @@ test('v0.93.2: in a chat, the tone check reads the story replies (it was given t
     await store.enable({ base: s, campaign: { id: 'x', title: 'X', version: '1.0.0', style: { preset: 'Balanced' } }, packs: {} });
     assert.match(buildStyle(chat).closing, /Robin's last replies have leaned on giggling/);
 });
+
+test('v0.94: in a chat, the closing notes say the player\'s character is the player\'s and correct a reply that moved them', async () => {
+    const { s, go } = bed();
+    s.cast = { picks: { player: 'lead' }, values: { 'lead.pronouns': 'he' } };
+    const chat = [
+        { is_user: true, name: 'Sam Carter', mes: '*I pull her shirt off.*' },
+        { is_user: false, name: 'Robin Hale', mes: '*He kisses down her neck. His hands slide over her hips.* "Sam—"' },
+        { is_user: true, name: 'Sam Carter', mes: '*I kiss her.*' },
+    ];
+    const md = {};
+    globalThis.SillyTavern = { getContext: () => ({ chatMetadata: md, chat, name1: 'Sam Carter', extensionSettings: {}, saveSettingsDebounced() {}, saveMetadata: async () => {}, getCurrentChatId: () => 'st3' }) };
+    const store = await import('../src/store.js');
+    const { buildStyle } = await import('../src/inject.js');
+    await store.enable({ base: s, campaign: { id: 'x', title: 'X', version: '1.0.0', style: { preset: 'Balanced' } }, packs: {} });
+    const c = buildStyle(chat).closing;
+    assert.match(c, /Sam is the player's\./);
+    assert.match(c, /Correction: the last reply moved Sam \("He kisses down her neck\.", "His hands slide over her hips\."\)/);
+});

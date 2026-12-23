@@ -47,8 +47,8 @@ const rules = [
     // ---- by stage, in the scene note after the player's message ----
     { id: 'flirting', when: when('flirting'), place: 'scene', note: 'The heat is building: charged looks, close bodies, touches that linger, what each one notices and wants. Show arousal in the body (breath, flush, nipples, getting hard or wet). Nobody strips or goes further unless the player\u2019s message does.' },
     { id: 'flirting-slow', when: when('flirting', { pace: 'slow' }), place: 'scene', note: 'Slow burn: draw the tension out; let wanting carry this reply.' },
-    { id: 'foreplay', when: when('foreplay'), place: 'scene', replaceIntimate: true, note: 'Foreplay: undress as it happens, one garment at a time, and show each body as it is revealed. Hands and mouths explore; bodies answer in detail (getting wet or hard, nipples tightening, hips moving, sounds).' },
-    { id: 'sex', when: when('sex'), place: 'scene', replaceIntimate: true, note: 'Sex: keep the position, who is where and what is inside whom continuous from the notes. Give rhythm, depth, friction and how it feels for each body, the sounds, and the reactions that build.' },
+    { id: 'foreplay', when: when('foreplay'), place: 'scene', replaceIntimate: true, note: 'Foreplay: undress as it happens, one garment at a time, and show each body as it is revealed. Hands and mouths explore; bodies answer in detail (getting wet or hard, nipples tightening, hips moving, sounds). The player\u2019s character does only what the player\u2019s message says, shown through how it feels to the other.' },
+    { id: 'sex', when: when('sex'), place: 'scene', replaceIntimate: true, note: 'Sex: keep the position, who is where and what is inside whom continuous from the notes. Give rhythm, depth, friction and how it feels for each body, the sounds, and the reactions that build. The player\u2019s character moves only as the player\u2019s message says.' },
     { id: 'close', when: when('close'), place: 'scene', replaceIntimate: true, note: 'Someone is close: show the signs building (breathing, trembling, tightening, the pace changing, words breaking). Do not reach the orgasm in this reply unless the player\u2019s message does; ride the edge.' },
     { id: 'climax', when: when('climax'), place: 'scene', replaceIntimate: true, note: 'Orgasm: write it in full: the moment it hits, how the body moves and clenches, the sounds, what comes out and where it lands (use the amounts under Physical reality), then the first seconds after.' },
     { id: 'afterglow', when: when('afterglow', { aftercare: true }), place: 'scene', note: 'Afterglow: stay in the moment: breathing slowing, sweat, the mess and where it is, tenderness or jokes in character, cleaning up, what they say to each other. Do not skip ahead in time.' },
@@ -67,7 +67,7 @@ const rules = [
     { id: 'senses', when: when([...IN_BED, 'flirting'], { senses: true }), place: 'scene', note: 'Senses: lead this reply with a different sense than the last one did (touch, sound, smell, taste), and use at least two besides sight.' },
 
     // ---- modules ----
-    { id: 'oral', when: when(IN_BED, { oral: true }), place: 'scene', note: 'Oral, when mouths are on bodies: technique (tongue, lips, suction, depth, pace), taste and smell, spit, sounds, and every reaction of the one receiving it.' },
+    { id: 'oral', when: when(IN_BED, { oral: true }), place: 'scene', note: 'Oral, when mouths are on bodies: technique (tongue, lips, suction, depth, pace), taste and smell, spit, sounds, and every reaction of the one receiving it. When the player\u2019s character is the one doing it, only what the player\u2019s message says, told through how it feels to the one receiving it.' },
     { id: 'anal', when: when(IN_BED, { anal: true }), place: 'scene', note: 'Anal is on the table when they want it: build up to it with fingers or a tongue and lube, enter slowly, show the stretch, the pressure and how it changes into pleasure. Never sprung on someone unless the player\u2019s message does it.' },
     { id: 'rough', when: when(IN_BED, { rough: true }), place: 'scene', note: 'Rougher sex: firm grips, pinning, hair pulling, spanking, being taken hard; show the force and the marks it leaves. It stays inside the limits in the notes; a check-in or safeword in character is part of it, not a break.' },
     { id: 'praise', when: when(IN_BED, { praise: true }), place: 'scene', note: 'Praise: the characters tell each other how good they are, how well they take it, how beautiful or hot they look; let the praise visibly land.' },
@@ -79,7 +79,7 @@ const rules = [
 
 const pack = {
     format: 'continuum-next/pack@1',
-    id: 'adult-narration', title: 'Intimate narration', version: '1.1.1', kind: 'narration', adult: true,
+    id: 'adult-narration', title: 'Intimate narration', version: '1.2.0', kind: 'narration', adult: true,
     describe: 'Explicit, well-paced sex scenes in any campaign: tone, explicitness, pace and dirty talk to choose, guidance that follows the scene from flirting to afterglow, a catalog of sex acts, positions and places that the tracker follows and the narration describes, a ban on euphemisms, and modules to switch on (oral, anal, rougher sex, praise, degradation, being watched, fluids).',
     options,
     rules,
