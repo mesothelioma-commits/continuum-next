@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.98.10 (2026-12-23)
+- Continuity check: what the player wrote happened, and a wait, plan or appointment the notes still show as pending counts as done once a message shows it done. Before, "the notes are right" let a stale wait (still waiting on a salon's reply) overrule the player's message that the appointment happened, and reply repair rewrote "that was today already" into "that's still coming".
+
 ## 0.98.9 (2026-12-23)
 - Continuity check: the message right before the reply is read whole (up to 8000 characters), and older messages keep their end instead of their start. Before, a long reply was cut at 1500 characters, so "she sinks onto his cock" at its end was unseen, and the check "fixed" the next reply back to the earlier position.
 - Continuity check: never lists where people are, their positions, clothes or what their bodies are doing right now; those change from message to message.

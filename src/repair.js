@@ -54,7 +54,7 @@ export const CHECK_SYSTEM = 'You proofread one reply of an ongoing story for con
  * The prompt for the separate continuity check: the notes, the messages before the reply, the reply,
  * and one job. `earlier` is [{ name, text }], oldest first.
  */
-export function buildCheckPrompt(notes, earlier, reply, replyName = 'the reply') {
+export function buildCheckPrompt(notes, earlier, reply, replyName = 'the reply', playerName = '') {
     // v0.98.9: the message right before the reply is whole (its end is where the reply picks up:
     // "she sinks onto his cock" was past a 1500-character cut); older ones keep their last part.
     const list = earlier ?? [];
@@ -68,7 +68,7 @@ ${msgs || '(none)'}
 THE REPLY TO CHECK (${replyName}):
 ${reply}
 
-Earlier messages can contain mistakes too: where one disagrees with the notes, the notes are right.
+Earlier messages can contain mistakes too: where one disagrees with the notes, the notes are right. Two exceptions: ${playerName ? `what ${playerName} (the player) wrote happened` : 'what the player wrote happened'}; and a wait, plan or appointment the notes still show as coming or pending may have happened since: when a message shows it done, it is done.
 
 Find statements in THE REPLY that are wrong about what is already true:
 - a past event, agreement, promise or conversation it presents as having happened, which the notes or messages contradict or give no sign of (who agreed to what, who said or wrote what, what they did before)

@@ -63,6 +63,8 @@ test('v0.98: the check sees every fact, core ones first; core facts are shown in
     const st = { facts: { a: { text: 'Old thing', at: '2026-10-01T00:00:00', tags: [] }, b: { text: 'Sam lost his job three months ago', at: '2026-09-01T00:00:00', tags: ['core'] } } };
     assert.equal(allFactLines(st), '- Sam lost his job three months ago\n- Old thing');
     assert.match(buildCheckPrompt('n', [], 'r'), /where one disagrees with the notes, the notes are right/);
+    // v0.98.10: the player's own messages, and pending things a message shows done, outrank the notes.
+    assert.match(buildCheckPrompt('n', [], 'r', 'Robin', 'Sam Carter'), /what Sam Carter \(the player\) wrote happened; and a wait, plan or appointment the notes still show as coming or pending may have happened since/);
     // v0.98.9: the last message is whole, older ones keep their end; positions are never checked.
     const long = 'x'.repeat(3000) + ' She sinks onto his cock.';
     const q = buildCheckPrompt('n', [{ name: 'A', text: long }, { name: 'B', text: long }], 'r');
