@@ -37,7 +37,9 @@ export function cutoff() {
 export function budgetChars() {
     const set = settings();
     if (set.autoBudget && contextTokens) {
-        return Math.max(2000, Math.min(24000, Math.round(contextTokens * CHARS_PER_TOKEN * (set.budgetPct || 15) / 100)));
+        // v0.87.2: up to 64,000 characters (was 24,000): a long story's notes (marketing, releases,
+        // prices, older facts) passed 24,000 and were cut even when the context had room.
+        return Math.max(2000, Math.min(64000, Math.round(contextTokens * CHARS_PER_TOKEN * (set.budgetPct || 15) / 100)));
     }
     return Number(set.budget) || 4000;
 }

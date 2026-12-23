@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.87.2 (2026-12-22)
+- Notes size: when the notes are sized from the model's context, they may now take up to 64,000 characters (was 24,000). A long story's notes (marketing, releases, prices, older facts) had passed 24,000 and were cut even when the context had room for them. With a 65,536-token context and the share at 20%, about 46,000 characters fit.
+
 ## 0.87.1 (2026-12-22)
 - Habits: the model kept writing "Right." and "her eyebrows go up" while the prompt told it not to, because nearly every earlier reply it reread still had them. Now, in the copy of the chat the model reads, a character's one-word tics (said as a sentence, or opening one: "Right, but…") and repeated gestures are taken out of their earlier replies, along with one-word lines their voice sheet bans. Your saved chat is not changed. A setting turns it off.
 
