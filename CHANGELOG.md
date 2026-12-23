@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.88.0 (2026-12-22)
+- Fan desk: **✨ Auto-reply** on the Comments tab answers 3, 5 or 10 unanswered comments, picked at random from the newest 40, in one model call. Each reply is written as one of the channel's creators in their own voice: a character from their voice sheet, the player from lines they have said in the story. The replies are recorded as if typed on the desk, so they bring the usual regulars, kept subscribers and shares. Comments from a fan who wrote anything creepy are never picked. Replies stay public-safe: nothing off camera, no promises of videos, customs, prices or meetups.
+
 ## 0.87.2 (2026-12-22)
 - Notes size: when the notes are sized from the model's context, they may now take up to 64,000 characters (was 24,000). A long story's notes (marketing, releases, prices, older facts) had passed 24,000 and were cut even when the context had room for them. With a 65,536-token context and the share at 20%, about 46,000 characters fit.
 

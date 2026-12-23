@@ -8,7 +8,7 @@ import { money } from '../render.js';
 import { CALL_KINDS, REQUEST_KINDS, communityLine, focused, openRequests, requestText, showLine, unread } from '../state/fans.js';
 import { appendLine, registerDealt } from '../actions.js';
 import { openPerks } from '../state/business.js';
-import { writeFans } from '../fanwriter.js';
+import { autoReply, writeFans } from '../fanwriter.js';
 
 let root = null;
 let tab = 'requests';
@@ -16,6 +16,8 @@ let filter = 'todo'; // todo: still needs something; all
 const dmOpen = new Set(); // comments with the private-message box open
 const tagOpen = new Set(); // items with the tag-a-business box open
 const typed = {};    // reply text being written, by item id (kept across redraws)
+let autoN = 5;       // v0.88: how many comments Auto-reply answers
+let autoBusy = false;
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const attr = o => esc(JSON.stringify(o));
@@ -71,6 +73,8 @@ const CSS = `/* Fan desk: full-screen on phones, a centered window on wide scree
 .cn-fd-badge { display: inline-block; min-width: 1.4em; padding: 0 5px; border-radius: 10px; background: var(--SmartThemeQuoteColor, #e8a); color: #000; font-size: 0.8em; font-weight: 600; }
 .cn-fd-filter { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px; }
 .cn-fd-chip { background: none; border: 1px solid var(--SmartThemeBorderColor, #555); color: inherit; border-radius: 16px; padding: 6px 12px; font-size: 0.9em; cursor: pointer; }
+.cn-fd-auto { display: inline-flex; gap: 4px; align-items: center; }
+.cn-fd-auto-n { width: auto !important; min-width: 3.5em; margin: 0 !important; padding: 4px !important; }
 .cn-fd-chip.on { background: rgba(255, 255, 255, 0.1); border-color: var(--SmartThemeQuoteColor, #e8a); }
 .cn-fd-body { flex: 1; overflow-y: auto; padding: 4px 12px 40px; padding-bottom: max(40px, env(safe-area-inset-bottom)); -webkit-overflow-scrolling: touch; }
 .cn-fd-outlet { margin: 10px 0 4px; font-size: 0.85em; opacity: 0.7; text-transform: uppercase; letter-spacing: 0.05em; }
@@ -114,6 +118,7 @@ function ensureRoot() {
     document.body.appendChild(root);
     root.addEventListener('click', onClick);
     root.addEventListener('input', e => { if (e.target.dataset.fdText) typed[e.target.dataset.fdText] = e.target.value; });
+    root.addEventListener('change', e => { if (e.target.dataset.fdAuto !== undefined) autoN = Number(e.target.value) || autoN; });
 }
 
 export function openDesk(which) {
@@ -186,6 +191,7 @@ function renderDesk() {
       <div class="cn-fd-filter">
         <button class="cn-fd-chip ${filter === 'todo' ? 'on' : ''}" data-fd="filter" data-v="todo">Needs attention</button>
         <button class="cn-fd-chip ${filter === 'all' ? 'on' : ''}" data-fd="filter" data-v="all">All</button>
+        ${tab === 'comments' ? `<span class="cn-fd-auto"><select class="text_pole cn-fd-auto-n" data-fd-auto title="How many comments to answer">${[3, 5, 10].map(n => `<option value="${n}" ${n === autoN ? 'selected' : ''}>${n}</option>`).join('')}</select><button class="cn-fd-chip" data-fd="autoreply" ${autoBusy ? 'disabled' : ''} title="Picks unanswered comments at random and answers them in your and the other creators' voices (one model call). Creepy fans are left for you.">${autoBusy ? 'Writing replies…' : '✨ Auto-reply'}</button></span>` : ''}
         ${counts.inbox || counts.comments ? `<button class="cn-fd-chip" data-fd="op" data-op="${attr({ op: 'fans.read', what: tab === 'comments' ? 'comments' : 'inbox' })}" title="Marks these as read in the story too">Mark ${tab === 'comments' ? 'comments' : 'messages'} read</button>` : ''}
       </div>
       <div class="cn-fd-body">${body}</div>`;
@@ -354,6 +360,23 @@ async function onClick(e) {
         case 'tab': tab = t.dataset.tab; return renderDesk();
         case 'filter': filter = t.dataset.v; return renderDesk();
         case 'op': return commit(JSON.parse(t.dataset.op));
+        case 'autoreply': {
+            if (autoBusy) return;
+            autoN = Number(root.querySelector('[data-fd-auto]')?.value) || autoN;
+            autoBusy = true;
+            renderDesk();
+            try {
+                const r = await autoReply({ n: autoN });
+                if (!r.done) toast('info', r.reason ?? 'No replies written');
+                else toast('success', `${r.by?.join(' and ') ?? 'You'} answered ${r.done} comment${r.done === 1 ? '' : 's'}${r.rejected ? ` (${r.rejected} could not be saved)` : ''}`);
+            } catch (err) {
+                toast('error', `Auto-reply failed: ${err.message}`);
+            } finally {
+                autoBusy = false;
+                renderDesk();
+            }
+            return;
+        }
         case 'show': {
             const s = store.current()?.state;
             const ta = document.getElementById('send_textarea');

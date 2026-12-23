@@ -90,6 +90,8 @@ Arousal builds from the act or contact the engine has recorded, so the act has t
 | A habit (gym, run) | Doing it in the story | Planning it |
 | Give a standing permission | "You can film me any time you want, no need to ask", one thing per permission | A vague "do whatever" |
 
+**Auto-reply to fans:** on the fan desk's Comments tab, pick 3, 5 or 10 and press **✨ Auto-reply**. That many unanswered comments are picked at random from the newest 40, and the model answers each one as you or a co-creator, in your own voices (yours is taken from lines you have said in the story). The replies count as if you had typed them on the desk: fans who got one come back more and sometimes share it. Comments from creepy fans are never picked; those stay for you.
+
 Views, sales, followers and fan messages come only from the simulation. A number a reply invents is not recorded; the fan platform's dashboard page shows the real ones.
 
 ## Marketing your videos

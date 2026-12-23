@@ -2,9 +2,11 @@
 // from their gists into real words (see state/fantext.js). One call per batch, plus one per
 // video the first time fans talk about it (what viewers saw). Never blocks the story.
 
-import { ctx, meta, settings, current, invalidate, save } from './store.js';
+import { ctx, meta, settings, current, invalidate, save, commitOps } from './store.js';
+import { offStory } from './state/history.js';
+import { voiceLines } from './state/voice.js';
 import { callModel } from './model.js';
-import { describePrompt, parseWriter, pendingFanText, recordingMessages, releasesToDescribe, sigOf, writerPrompt } from './state/fantext.js';
+import { describePrompt, parseReplies, parseWriter, replyPicks, replyPrompt, spokenSamples, pendingFanText, recordingMessages, releasesToDescribe, sigOf, writerPrompt } from './state/fantext.js';
 
 let busy = false;
 const generating = () => { const sp = ctx().streamingProcessor; return !!(sp && !sp.isFinished); };
@@ -60,4 +62,35 @@ async function describe(m, d, pid) {
     const { systemPrompt, prompt } = describePrompt(p, text);
     const raw = await callModel({ systemPrompt, prompt, maxTokens: 400, purpose: 'fans' });
     m.fanText.releases[pid] = { text: String(raw ?? '').trim().slice(0, 1200) };
+}
+
+/**
+ * v0.88: answer n randomly picked comments as the channel's creators, in their own voices
+ * (one model call). The replies are recorded like ones typed on the fan desk.
+ * Returns { done, asked } or { done: 0, reason }.
+ */
+let replying = false;
+export async function autoReply({ n = 5 } = {}) {
+    const m = meta();
+    if (!m?.enabled) return { done: 0, reason: 'Continuum Next is not on in this chat' };
+    if (replying) return { done: 0, reason: 'Already writing replies' };
+    if (generating()) return { done: 0, reason: 'Wait for the reply to finish' };
+    const s = current()?.state;
+    const picks = s ? replyPicks(s, { n }) : [];
+    if (!picks.length) return { done: 0, reason: 'No unanswered comments to reply to' };
+    replying = true;
+    try {
+        const chat = (ctx().chat || []).filter(x => !offStory(x));
+        const playerLines = spokenSamples(chat.filter(x => x.is_user).slice(-60).map(x => x.mes));
+        const { systemPrompt, prompt } = replyPrompt(s, picks[0].o, picks, { store: m.fanText, voices: voiceLines(s, { max: 6 }), playerLines });
+        const raw = await callModel({ systemPrompt, prompt, maxTokens: 200 + 130 * picks.length, purpose: 'fans' });
+        if (meta() !== m) return { done: 0, reason: 'The chat changed' };
+        const replies = parseReplies(raw, picks, s);
+        if (!replies.length) return { done: 0, reason: 'The model gave no usable replies; try again' };
+        const { applied, rejected } = await commitOps(replies.map(r => ({ op: 'comment.set', comment: r.x.id, reply: r.reply, by: r.by })), 'user');
+        window.dispatchEvent(new Event('cn:changed'));
+        return { done: applied, asked: picks.length, rejected: rejected.length, by: [...new Set(replies.map(r => r.by.split(' ')[0]))] };
+    } finally {
+        replying = false;
+    }
 }

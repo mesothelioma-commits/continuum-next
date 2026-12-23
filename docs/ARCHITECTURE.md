@@ -186,7 +186,7 @@ The tests and the regression check depend on this. Replaying a recorded chat mus
 ## Background writers
 
 After tracking, optional quiet calls write prose the simulation has already decided on:
-- `src/fanwriter.js`: fan comments and messages from their gists
+- `src/fanwriter.js`: fan comments and messages from their gists, and auto-replies to comments in the creators' voices
 - `src/newswriter.js`: local news articles from headlines
 - `src/chapters.js`: story-so-far summaries before messages leave the context
 
@@ -213,7 +213,7 @@ They never decide outcomes; they only put decided things into words.
 | `fluids.js` | Body fluids with amounts |
 | `production.js` | Outlets, projects, recording, releases, sales, payouts |
 | `media.js` | Audience simulation, cameras, framing, privacy |
-| `fans.js`, `fantext.js` | Comments, inbox, tips, requests, calls; model-written fan text |
+| `fans.js`, `fantext.js` | Comments, inbox, tips, requests, calls; model-written fan text and auto-reply prompts |
 | `marketing.js` | Promotion sites and ads |
 | `business.js`, `services.js` | Businesses with loyalty tiers; services found across stories |
 | `economy.js` | Venue offers, prices, jobs and shifts, payroll |

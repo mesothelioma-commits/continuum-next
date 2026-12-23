@@ -138,3 +138,109 @@ export function parseWriter(raw, batch) {
     }
     return out;
 }
+
+// v0.88: auto-reply. The creators answer a few fans' comments in their own voices, written by
+// the model; the replies are recorded as if typed on the fan desk.
+
+/** The channel's creators: everyone in a video released there (character ids). */
+export function channelCreators(s, o) {
+    const ids = new Set();
+    for (const p of Object.values(s.projects ?? {})) if (p.release?.outlet === o.id) for (const c of p.participants ?? []) if (s.characters?.[c]) ids.add(c);
+    return [...ids];
+}
+
+/**
+ * Up to n unanswered comments, picked at random from the 40 newest. Never a creepy one, or one
+ * by someone who wrote a creepy one: those stay for the player.
+ */
+export function replyPicks(s, { n = 5, outlet = null, rand = Math.random } = {}) {
+    const pool = [];
+    for (const o of Object.values(s.outlets ?? {})) {
+        if (!o.fans || (outlet && o.id !== outlet) || !channelCreators(s, o).length) continue;
+        const creeps = new Set((o.comments ?? []).filter(c => c.kind === 'creepy').map(c => c.user));
+        for (const x of o.comments ?? []) {
+            if (x.reply || x.removed || x.blocked || x.kind === 'creepy' || creeps.has(x.user) || x.at > s.clock.now) continue;
+            pool.push({ o, x });
+        }
+    }
+    const recent = pool.sort((a, b) => b.x.at.localeCompare(a.x.at)).slice(0, 40);
+    for (let i = recent.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [recent[i], recent[j]] = [recent[j], recent[i]]; }
+    // One channel a batch: the voices and videos are that channel's.
+    const o0 = recent[0]?.o;
+    return recent.filter(r => r.o === o0).slice(0, n);
+}
+
+/** Lines the player has said in the story (their voice, for replies written as them). */
+export function spokenSamples(messages, { max = 10 } = {}) {
+    const out = [];
+    for (const t of [...messages].reverse()) {
+        for (const m of String(t ?? '').matchAll(/["“]([^"“”]{12,220})["”]/g)) {
+            const q = m[1].trim();
+            if (!out.includes(q)) out.push(q);
+            if (out.length >= max) return out;
+        }
+    }
+    return out;
+}
+
+/** The prompt for auto-replies. voices: voice-sheet lines ("- Robin: …"); playerLines: the player's own spoken lines. */
+export function replyPrompt(s, o, picks, { store = null, voices = [], playerLines = [] } = {}) {
+    const creators = channelCreators(s, o).map(id => s.characters[id]);
+    const firsts = creators.map(c => c.name.split(' ')[0]);
+    const who = firsts.length > 1 ? `${firsts.slice(0, -1).join(', ')} and ${firsts.at(-1)}` : firsts[0];
+    const voiceOf = c => {
+        const first = c.name.split(' ')[0];
+        const sheet = voices.find(v => v.replace(/^- /, '').startsWith(first));
+        if (sheet) return sheet.replace(/^- /, '').replace(/ Now that [^:]+ has come up: .*$/, '');
+        // Only the personality: a description's later sentences carry jobs and history, which replies must not.
+        const word = String(s.traits?.[c.id]?.Personality?.['in a word']?.value ?? String(c.description ?? '').split(/(?<=[.!?])\s/)[0] ?? '').replace(/[.!?]+$/, '');
+        const lines = c.player ? playerLines : [];
+        return `${first}: ${word ? `${word}. ` : ''}${lines.length ? `Things ${first} has said in private (match how they talk, not what about): ${lines.map(l => `"${l}"`).join(' ')}` : ''}`.trim();
+    };
+    const releases = Object.values(s.projects ?? {}).filter(p => p.release?.outlet === o.id).sort((a, b) => a.release.at.localeCompare(b.release.at));
+    const earlier = [...(o.comments ?? []), ...(o.inbox ?? [])].filter(x => x.reply).sort((a, b) => (a.replyAt ?? '').localeCompare(b.replyAt ?? '')).slice(-6)
+        .map(x => `- ${x.replyBy ? x.replyBy.split(' ')[0] : 'The channel'} to ${x.user}: ${x.reply}`);
+    const line = ({ x }) => {
+        const bits = [`id ${x.id}`, `user ${x.user}`, `kind ${x.kind}`];
+        if (x.badge) bits.push(`badge ${x.badge}`);
+        if (x.regular) bits.push('a regular they have answered before');
+        if (x.project) bits.push(`on "${s.projects?.[x.project]?.release?.title ?? s.projects?.[x.project]?.title}"`);
+        return `- ${bits.join('; ')}\n  comment: ${x.text}`;
+    };
+    const systemPrompt = `You write replies to fans' comments on ${o.name}, an adult subscription site. ${who} run the channel ${o.handle ?? ''} together and answer comments themselves. Rules:
+- Each reply is from one of them, in that person's own voice as described below. Pick whoever fits the comment${firsts.length > 1 ? ', and share the batch between them' : ''}. No signature.
+- Answer what that fan actually said: thank them, tease, flirt, joke, answer the question. Explicit talk is fine. One to three sentences, under 280 characters. Vary the length and wording; no two replies alike, and none like the earlier replies.
+- Public replies: only what is in the videos and on the channel. Never mention where they live, their jobs, money, family, real places or plans that are not posted.
+- Never promise a new video, a custom, a price, a date or meeting up. A fan asking for something gets a playful answer and, if it fits, a nudge to send it as a request.
+- A critique gets a good-natured answer, never a defensive one.
+- Answer with JSON only: {"<id>": {"by": "<first name>", "reply": "<words>"}, ...} for every comment.`;
+    const prompt = [
+        `Voices:\n${creators.map(c => `- ${voiceOf(c)}`).join('\n')}`,
+        releases.length ? 'Videos:\n' + releases.map(p => `- "${p.release.title ?? p.title}"${store?.releases?.[p.id]?.text ? `: ${store.releases[p.id].text}` : ''}`).join('\n') : '',
+        earlier.length ? 'Earlier replies (do not repeat these):\n' + earlier.join('\n') : '',
+        'Reply to these comments:\n' + picks.map(line).join('\n'),
+    ].filter(Boolean).join('\n\n');
+    return { systemPrompt, prompt };
+}
+
+/** The model's replies: [{ o, x, by (full name), reply }], for the comments it answered. */
+export function parseReplies(raw, picks, s) {
+    const t = String(raw ?? '').trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '');
+    const a = t.indexOf('{'), b = t.lastIndexOf('}');
+    if (a < 0 || b <= a) return [];
+    let v;
+    try { v = JSON.parse(t.slice(a, b + 1)); } catch {
+        try { v = JSON.parse(t.slice(a, b + 1).replace(/,\s*}/g, '}').replace(/[“”]/g, '"')); } catch { return []; }
+    }
+    const out = [];
+    let turn = 0;
+    for (const { o, x } of picks) {
+        const e = v?.[x.id];
+        const reply = String(typeof e === 'string' ? e : e?.reply ?? '').trim().replace(/^"(.*)"$/s, '$1').slice(0, 300);
+        if (!reply) continue;
+        const creators = channelCreators(s, o).map(id => s.characters[id].name);
+        const by = creators.find(n => n.split(' ')[0].toLowerCase() === String(e?.by ?? '').trim().split(' ')[0].toLowerCase()) ?? creators[turn++ % creators.length];
+        out.push({ o, x, by, reply });
+    }
+    return out;
+}
