@@ -8,6 +8,7 @@ import { chatActions, ctx, meta, settings, setTurn, stateBefore, save, invalidat
 import { CHECK_SYSTEM, allFactLines, buildCheckPrompt, parseCheck, repairReply } from './repair.js';
 import { fanQuoteSlips, refileComment } from './fanquote.js';
 import { composedDrafts, sendDrafts } from './fansend.js';
+import { AGENCY_SYSTEM, agencyFixPrompt, movesToFix, parseAgencyFix, playerPronoun } from './agency.js';
 import { renderPrompt } from './render.js';
 import { actionOpsFor, dealtOpsFor, matchActions } from './actions.js';
 import { applyJob, buildJobPrompt, cleanSummary, nextJob } from './chapters.js';
@@ -203,6 +204,34 @@ export async function track(index, { force = false } = {}) {
                 idxNow = (ctx().chat || []).indexOf(target);
                 key = messageKey(target);
                 repaired = r.done;
+            }
+        }
+        // v0.98.8: a reply that moved the player's character beyond their message is rewritten there,
+        // not only corrected next time (a model can ignore the standing line once and keep going).
+        if (!msg.is_user && idxNow >= 0 && settings().replyRepair !== false && settings().playerAgency !== false && settings().continuityCall !== false) {
+            const target = ctx().chat[idxNow];
+            const pl = Object.values(scratch.characters ?? {}).find(c => c.player);
+            const pname = pl?.name || ctx().name1 || '';
+            const said = userMsgs.map(x => x.mes).join('\n');
+            const moves = pname ? movesToFix(target.mes, pname, playerPronoun(scratch), said) : [];
+            if (moves.length) {
+                try {
+                    const raw = await callModel({ systemPrompt: AGENCY_SYSTEM, prompt: agencyFixPrompt(target.mes, pname, said, moves), maxTokens: Math.max(4000, settings().responseLength || 0), purpose: 'check' });
+                    if (meta() !== m) return null;
+                    const r = repairReply(target.mes, parseAgencyFix(raw));
+                    for (const x of r.skipped) review.push({ op: { op: 'slip.add', find: x.find, note: 'automatic correction' }, reason: `Keeping your character yours left "${x.find}" as it was: ${x.why}. Edit the reply by hand if it moves your character.` });
+                    if (r.done.length) {
+                        record.orig ??= target.mes;
+                        record.repairs = [...(record.repairs ?? []), ...r.done];
+                        await replaceMessageText(idxNow, r.text);
+                        if (meta() !== m) return null;
+                        idxNow = (ctx().chat || []).indexOf(target);
+                        key = messageKey(target);
+                        repaired = [...repaired, ...r.done];
+                    }
+                } catch (e) {
+                    console.warn('[Continuum Next] agency repair failed', e);
+                }
             }
         }
         if (idxNow >= 0) setTurn(idxNow, record);

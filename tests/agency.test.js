@@ -1,7 +1,8 @@
 // v0.94: the player's character is the player's: the standing line, and a correction when a reply moves them.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { agencyCorrection, agencyLine, playerMoves, playerPronoun } from '../src/agency.js';
+import { agencyCorrection, agencyFixPrompt, agencyLine, movesToFix, parseAgencyFix, playerMoves, playerPronoun } from '../src/agency.js';
+import { repairReply } from '../src/repair.js';
 
 const reply = '*She feels his breath first, hot against her thigh where he plants a kiss.* "Oh—" *It takes almost nothing: he tongues up to her clit and circles it once.* *She arches, gasping.*';
 
@@ -24,4 +25,25 @@ test('the standing line, and the pronoun from the cast picks', () => {
     assert.match(agencyLine('Sam Carter'), /^Sam is the player's\. .*Never add Sam's next move, words or thoughts/);
     assert.equal(playerPronoun({ cast: { picks: { player: 'lead' }, values: { 'lead.pronouns': 'she' } } }), 'she');
     assert.equal(playerPronoun({}), null);
+});
+
+// v0.98.8: the reply itself is fixed, not only the next one.
+test('agency repair: one move beyond the player\'s message is enough; what the message did is not', () => {
+    const r = '*His phone buzzes. He glances at the lock screen and grins.* *She leans in to look.*';
+    assert.deepEqual(movesToFix(r, 'Sam Carter', 'he', '"Show me."'), ['He glances at the lock screen and grins.']);
+    assert.deepEqual(movesToFix(r, 'Sam Carter', 'he', '*I glance at my phone*'), []);
+    assert.deepEqual(movesToFix(r, 'Sam Carter', null, ''), []);
+});
+
+test('agency repair: the prompt lists the sentences, and the answer becomes exact swaps', () => {
+    const r = '*She lowers herself onto him and gasps at the first drag of his tongue through her folds.* "Yes."';
+    const moves = movesToFix(r, 'Sam Carter', 'he', '"Have your way with me."');
+    assert.equal(moves.length, 1);
+    const p = agencyFixPrompt(r, 'Sam Carter', '"Have your way with me."', moves);
+    assert.match(p, /THE PLAYER'S MESSAGE[^]*Have your way with me/);
+    assert.match(p, /SENTENCES THAT MAY MOVE SAM:\n- She lowers herself/);
+    const fixes = parseAgencyFix('ok: [{"find":"gasps at the first drag of his tongue through her folds","fix":"gasps as she settles onto his mouth"},{"find":"x","fix":"x"},{"bad":1}]');
+    assert.deepEqual(fixes, [{ find: 'gasps at the first drag of his tongue through her folds', fix: 'gasps as she settles onto his mouth' }]);
+    assert.equal(repairReply(r, fixes).text, '*She lowers herself onto him and gasps as she settles onto his mouth.* "Yes."');
+    assert.deepEqual(parseAgencyFix('no json'), []);
 });

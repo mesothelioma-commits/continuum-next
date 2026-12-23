@@ -61,4 +61,56 @@ export function agencyCorrection(lastReply, playerName, pronoun, playerMsg = '')
     return `Correction: the last reply moved ${p} (${ex}). This reply: only what ${p}'s message says ${p} does; the rest is the others.`;
 }
 
+// ---------- agency repair (v0.98.8) ----------
+// A model that ignores the standing line moves the player anyway; the correction only reaches the
+// next reply. So the reply itself is fixed: the check model rewrites just the sentences that moved
+// the player, and reply repair swaps them in (undo in the Review tab).
+
+/** The reply's sentences that move the player beyond what the player's own message did. */
+export function movesToFix(reply, playerName, pronoun, playerMsg = '') {
+    const own = String(playerMsg ?? '').toLowerCase();
+    return movesWithVerbs(reply, playerName, pronoun).filter(m => {
+        const stem = m.verb.replace(/(?:ies|es|ed|s)$/, '').slice(0, 5);
+        return !(stem.length >= 3 && new RegExp(`\\b${esc(stem)}`, 'i').test(own));
+    }).map(m => m.text);
+}
+
+export const AGENCY_SYSTEM = 'You edit one reply of a story so the player\'s character does only what the player wrote. You change as few words as you can, keep the voice and the explicitness, and answer only with a JSON array.';
+
+/** The prompt that asks for the smallest rewrite of the sentences that moved the player. */
+export function agencyFixPrompt(reply, playerName, playerMsg, moves) {
+    const p = String(playerName ?? '').split(' ')[0] || 'The player';
+    return `${p} is the player's character. Only the player decides what ${p} does, says or thinks.
+
+THE PLAYER'S MESSAGE (everything ${p} does this turn):
+${String(playerMsg ?? '').slice(0, 2000)}
+
+THE REPLY:
+${reply}
+
+SENTENCES THAT MAY MOVE ${p.toUpperCase()}:
+${moves.map(m => `- ${m}`).join('\n')}
+
+For each listed sentence: if ${p} does something there that the player's message did not say (a move, an action, words, a decision), rewrite it so the others act and ${p} does not. What the others do to ${p}, and ${p}'s body reacting without choosing (getting hard, breathing, shivering), is fine and stays. Where a character uses ${p}'s body (his mouth, his hands), write it as that character's move ("she settles onto his mouth"), not as ${p} acting ("the drag of his tongue"). Keep everything else, the same voice and the same explicit words.
+
+Give each change as:
+"find": words copied EXACTLY from the reply, 3 to 30 words, appearing there once
+"fix": the words to put in their place (may be empty to drop a clause that only moves ${p})
+
+Answer with a JSON array of at most 3 changes, or [] if nothing moves ${p}. Example:
+[{"find":"He glances at the lock screen:","fix":"The lock screen lights up:"}]`;
+}
+
+/** The rewrite's answer as { find, fix } pairs (unreadable answers give none). */
+export function parseAgencyFix(raw) {
+    const t = String(raw ?? '');
+    const a = t.indexOf('['), b = t.lastIndexOf(']');
+    if (a < 0 || b <= a) return [];
+    let list;
+    try { list = JSON.parse(t.slice(a, b + 1)); } catch { return []; }
+    if (!Array.isArray(list)) return [];
+    return list.slice(0, 3).filter(x => x && typeof x.find === 'string' && x.find.trim() && typeof x.fix === 'string' && x.find !== x.fix)
+        .map(x => ({ find: x.find, fix: x.fix }));
+}
+
 const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

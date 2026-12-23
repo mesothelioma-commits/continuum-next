@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.98.8 (2026-12-23)
+- A reply that writes the player's character's moves beyond the player's message ("He glances at the lock screen", "the first drag of his tongue") is fixed in place: the check model rewrites just those words so the others act instead, and reply repair swaps them in (undo in the Review tab). Before, the reply stayed as written and only the next reply was told. Runs with "Keep the player's character the player's", reply repair and the continuity call on; only when the engine spots such a sentence.
+
 ## 0.98.7 (2026-12-23)
 - New op `fan.rename` (by hand only): rename a fan, or merge them into another fan by renaming to that fan's handle. Their comments, messages, regular status, block and linked person move with them; each item keeps the handle it was written under, so the fan writer's words for it stay.
 
