@@ -388,7 +388,8 @@ export function outletMoney(o, now) {
     const unpaid = o.receipts.filter(r => !r.paid);
     const cleared = unpaid.filter(r => diffMinutes(r.maturesAt, now) >= 0).reduce((a, r) => a + r.net, 0);
     const holding = unpaid.reduce((a, r) => a + r.net, 0) - cleared;
-    return { cleared, holding, paid: o.paidCents, gross: o.grossCents, nextAt: nextClear(o, now), min: o.minPayoutCents || 0 };
+    const held = unpaid.filter(r => diffMinutes(r.maturesAt, now) < 0).map(r => r.maturesAt).sort();
+    return { cleared, holding, paid: o.paidCents, gross: o.grossCents, nextAt: held[0] ?? null, lastAt: held.at(-1) ?? null, min: o.minPayoutCents || 0 };
 }
 
 /**

@@ -173,3 +173,12 @@ test('v0.96: the notes say what can be cashed out, the minimum, and when more cl
     assert.match(t, /\$16 cleared and ready \(Starlight pays out from \$25, so none of it can be withdrawn yet\)/);
     assert.match(t, /the next held sales clear Wednesday, October 7, 8:30 AM, paid out automatically at the daily 9:00 AM payout once \$25 has cleared/);
 });
+
+test('v0.98: the notes say when all the held money has cleared', () => {
+    const s = base();
+    const o = s.outlets.starlight;
+    o.registered = true; o.grossCents = 9000;
+    o.receipts.push({ project: null, count: 1, gross: 5000, net: 4000, at: '2026-10-05T08:30:00', maturesAt: '2026-10-07T08:30:00', paid: false, memo: '' });
+    o.receipts.push({ project: null, count: 1, gross: 4000, net: 3200, at: '2026-10-05T08:50:00', maturesAt: '2026-10-07T18:15:00', paid: false, memo: '' });
+    assert.match(renderPrompt(s).text, /the next held sales clear Wednesday, October 7, 8:30 AM and all \$72 on hold has cleared by Wednesday, October 7, 6:15 PM/);
+});

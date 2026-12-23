@@ -524,7 +524,7 @@ export const OPS = {
             }
         }
         const id = op.id && !s.facts[op.id] ? String(op.id) : newId(s.facts, t.slice(0, 40));
-        s.facts[id] = { id, text: t, knownBy: kb, at: s.clock.now, tags: Array.isArray(op.tags) ? op.tags.slice(0, 8).map(String) : [], keys: keyList(op.keys) };
+        s.facts[id] = { id, text: t, knownBy: kb, at: s.clock.now, tags: Array.isArray(op.tags) ? op.tags.slice(0, 8).map(String).filter(t => !(t === 'core' && ctx.src === 'model')) : [], keys: keyList(op.keys) };
         // v0.57.1: established in play (by the tracker or by hand), not part of the campaign's start.
         if (ctx.src === 'model' || ctx.src === 'user') s.facts[id].played = true;
         if (op.about) s.facts[id].about = charId(s, op.about);
@@ -541,8 +541,11 @@ export const OPS = {
         for (const who of knownBy(s, op.to)) if (!f.knownBy.includes(who)) f.knownBy.push(who);
         if (f.knownBy.includes('all')) f.knownBy = ['all'];
     },
-    'fact.set'(s, op) {
+    'fact.set'(s, op, ctx) {
         const id = lookup(s.facts, op.fact) ?? fail(`Unknown fact "${op.fact}"`);
+        // v0.98: tags (such as "core", always shown) are the campaign's or the player's to set.
+        if (op.tags !== undefined && ctx?.src === 'model') fail('Tags are set by the campaign or by hand');
+        if (op.tags !== undefined) s.facts[id].tags = Array.isArray(op.tags) ? op.tags.slice(0, 8).map(String) : [];
         if (op.text !== undefined) s.facts[id].text = text(op.text, 'text', { max: 1500 });
         if (op.knownBy !== undefined) s.facts[id].knownBy = knownBy(s, op.knownBy);
         if (op.keys !== undefined) s.facts[id].keys = keyList(op.keys);

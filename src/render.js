@@ -432,7 +432,7 @@ export function sections(s, opts = {}) {
         const metrics = Object.entries(o.metrics).map(([k, v]) => `${v.toLocaleString('en-US')} ${k}`).join(', ');
         // v0.96: what can be cashed out now, from what minimum, and when more clears.
         const short = m.cleared && m.min && m.cleared < m.min ? ` (${o.name} pays out from ${money(m.min)}, so none of it can be withdrawn yet)` : m.cleared ? ' (can be cashed out now)' : '';
-        const next = m.nextAt ? `; the next held sales clear ${formatLong(m.nextAt).replace(/, \d{4}/, '')}${o.settleHour != null ? `, paid out automatically at the daily ${formatClock(`2000-01-01T${String(o.settleHour).padStart(2, '0')}:00:00`)} payout once ${money(m.min || 0)} has cleared` : ''}` : '';
+        const next = m.nextAt ? `; the next held sales clear ${formatLong(m.nextAt).replace(/, \d{4}/, '')}${m.lastAt && m.lastAt !== m.nextAt ? ` and all ${money(m.holding)} on hold has cleared by ${formatLong(m.lastAt).replace(/, \d{4}/, '')}` : ''}${o.settleHour != null ? `, paid out automatically at the daily ${formatClock(`2000-01-01T${String(o.settleHour).padStart(2, '0')}:00:00`)} payout once ${money(m.min || 0)} has cleared` : ''}` : '';
         const cash = m.gross ? `; earned ${money(m.gross)} gross (after ${o.name}'s ${o.feePct}% cut: ${money(m.cleared + m.holding + m.paid)}), ${money(m.holding)} still on hold, ${money(m.cleared)} cleared and ready${short}, ${money(m.paid)} paid out${next}` : '';
         const posted = projects.filter(p => p.release?.outlet === o.id).length;
         const empty = posted ? '' : '; nothing posted there yet: the page has no videos, so nobody can watch, view or buy anything on it';
@@ -544,7 +544,9 @@ export function sections(s, opts = {}) {
         const hours = f.at ? Math.max(0, (toMs(s.clock.now) - toMs(f.at)) / 36e5) : 1e4;
         // v0.57.1: what the story established in play in the last two story days is this session's
         // continuity; it outranks the campaign's background facts.
-        const fresh = !!f.played && hours <= 48;
+        // v0.98: "core" facts (the backstory a reply leans on: when they lost their jobs, how long
+        // they've known each other) are always shown; long notes used to trim them off the end.
+        const fresh = (!!f.played && hours <= 48) || !!f.tags?.includes('core');
         return { line, i, fresh, score: relevance(f.text, focus) + Math.min(1.5, 0.75 * keyHits(f)) + 1 / (1 + hours / 24) + (fresh ? 2 : 0) };
     }).filter(Boolean).sort((a, b) => b.score - a.score || b.i - a.i);
     const factKey = secrets ? [`(* = only ${s.characters[aiIds[0]]?.name?.split(' ')[0]} knows; ${playerFirst} does not)`] : [];

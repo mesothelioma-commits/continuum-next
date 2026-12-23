@@ -5,7 +5,9 @@ import { buildExtractionPrompt, morningSync, parseOps, partOfDaySync, screen, se
 import { applyOp } from './state/ops.js';
 import { clone, messageKey, offStory } from './state/history.js';
 import { chatActions, ctx, meta, settings, setTurn, stateBefore, save, invalidate, turnFor, replaceMessageText } from './store.js';
-import { repairReply } from './repair.js';
+import { CHECK_SYSTEM, allFactLines, buildCheckPrompt, parseCheck, repairReply } from './repair.js';
+import { fanQuoteSlips, refileComment } from './fanquote.js';
+import { renderPrompt } from './render.js';
 import { actionOpsFor, dealtOpsFor, matchActions } from './actions.js';
 import { applyJob, buildJobPrompt, cleanSummary, nextJob } from './chapters.js';
 import { cutoff } from './inject.js';
@@ -135,9 +137,37 @@ export async function track(index, { force = false } = {}) {
                 review.push({ op, reason: `${clash.campaign || 'Another story'} in ${before.campaign?.world?.title ?? 'this world'} already has "${clash.text}" on ${formatLong(clash.at)}. This may contradict it: accept it by hand if it fits.` });
                 continue;
             }
-            const r = applyOp(scratch, op, { src: 'model', limits });
-            if (r.ok) accepted.push({ ...op, src: 'model' });
-            else review.push({ op, reason: r.reason });
+            // v0.98: a reply to a comment goes under the fan the reply names.
+            const moved = msg.is_user ? null : refileComment(scratch, op, msg.mes);
+            const use = moved ? moved.op : op;
+            if (moved) review.push({ op: { op: 'comment.set', note: 'automatic correction' }, reason: moved.note });
+            const r = applyOp(scratch, use, { src: 'model', limits });
+            if (r.ok) accepted.push({ ...use, src: 'model' });
+            else review.push({ op: use, reason: r.reason });
+        }
+
+        // v0.98: slips the engine finds itself (fan quotes) and the separate continuity check's.
+        if (!msg.is_user && settings().continuityCheck !== false) {
+            const found = [...fanQuoteSlips(scratch, msg.mes)];
+            if (settings().continuityCall !== false) {
+                try {
+                    const idx = chat.indexOf(msg);
+                    const earlier = chat.slice(0, idx < 0 ? index : idx).filter(x => !offStory(x)).slice(-8).map(x => ({ name: x.name ?? (x.is_user ? 'Player' : 'Story'), text: x.mes }));
+                    const notes = `${renderPrompt(before, { budget: 16000, latestText: msg.mes, header: '' }).text.trim()}\n\nAll facts (backstory and everything established):\n${allFactLines(before)}`;
+                    // Reasoning models think before answering: leave room for it.
+                    const raw = await callModel({ systemPrompt: CHECK_SYSTEM, prompt: buildCheckPrompt(notes, earlier, msg.mes, msg.name), maxTokens: Math.max(4000, settings().responseLength || 0), purpose: 'check' });
+                    if (meta() !== m) return null;
+                    found.push(...parseCheck(raw));
+                } catch (e) {
+                    console.warn('[Continuum Next] continuity check failed', e);
+                }
+            }
+            const have = accepted.filter(o => o.op === 'slip.add');
+            for (const op of found) {
+                if (have.some(h => h.said.toLowerCase() === op.said.toLowerCase() || (h.find && op.find && (h.find.includes(op.find) || op.find.includes(h.find))))) continue;
+                const r = applyOp(scratch, op, { src: 'model', limits });
+                if (r.ok) { const o = { ...op, src: 'model' }; accepted.push(o); have.push(o); }
+            }
         }
 
         // v0.77.1: the reply says a time of day the clock does not show.

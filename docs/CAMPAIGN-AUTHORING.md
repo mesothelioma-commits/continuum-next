@@ -259,6 +259,8 @@ Relationships are directional, so A → B and B → A can differ.
 
 Pick keys from the fact's **topic** ("hands", "cuddling", "tattoo"), never from its answer ("favorite", "high", "loves") or from everyday words ("back", "together", "time"). The engine ignores generic words and any key carried by more than 4% of the keyed facts, because hitting one says nothing about the scene.
 
+**Core facts**: a fact tagged `core` (`"tags":["core"]`) is always in the notes, however long they get. Use it for the backstory replies lean on and a model would otherwise guess: when someone lost a job, how long two people have known each other, where they live. Keep it to a handful; only the campaign or the player can tag one.
+
 **Standing permissions**: a fact tagged `permission` (`"tags":["permission"]`) is a lasting permission one person gave another, such as "Sam may photograph Robin whenever he likes". These are never cut for space. They appear in their own section, which tells the AI that the holder may act on one unprompted, within its terms. The tracker tags new ones itself. Untagged facts that say "standing permission", "blanket permission" or "permission to … anytime/whenever" count too.
 
 Facts without keys can still be cut when the state block runs over its budget; the least relevant and oldest go first.

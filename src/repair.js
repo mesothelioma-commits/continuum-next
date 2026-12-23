@@ -28,3 +28,72 @@ export function repairReply(text, slips) {
     if (done.some(d => !d.fix.trim())) out = out.replace(/ {2,}/g, ' ').replace(/ ([,.!?])/g, '$1');
     return { text: out, done, skipped };
 }
+
+// ---------- the focused continuity check (v0.98) ----------
+
+/** Every fact as a line for the check (it needs the backstory the story notes trim): core first, then newest. */
+export function allFactLines(state, max = 30000) {
+    const facts = Object.values(state?.facts ?? {}).sort((a, b) => (b.tags?.includes('core') - a.tags?.includes('core')) || String(b.at ?? '').localeCompare(String(a.at ?? '')));
+    const out = [];
+    let n = 0;
+    for (const f of facts) {
+        const line = `- ${f.text}`;
+        if (n + line.length > max) break;
+        out.push(line);
+        n += line.length + 1;
+    }
+    return out.join('\n');
+}
+
+export const CHECK_SYSTEM = 'You proofread one reply of an ongoing story for continuity mistakes against the story notes and the earlier messages. You never rewrite style. You answer only with a JSON array.';
+
+/**
+ * The prompt for the separate continuity check: the notes, the messages before the reply, the reply,
+ * and one job. `earlier` is [{ name, text }], oldest first.
+ */
+export function buildCheckPrompt(notes, earlier, reply, replyName = 'the reply') {
+    const msgs = (earlier ?? []).map(x => `${x.name}: ${String(x.text).slice(0, 1500)}`).join('\n\n');
+    return `STORY NOTES (these are true):
+${notes}
+
+EARLIER MESSAGES (oldest first):
+${msgs || '(none)'}
+
+THE REPLY TO CHECK (${replyName}):
+${reply}
+
+Earlier messages can contain mistakes too: where one disagrees with the notes, the notes are right.
+
+Find statements in THE REPLY that are wrong about what is already true:
+- a past event, agreement, promise or conversation it presents as having happened, which the notes or messages contradict or give no sign of (who agreed to what, who said or wrote what, what they did before)
+- how long ago something happened, a date, a day of the week, a time
+- money, prices, payouts, accounts, bills, due dates
+- a fan, comment, message or text quoted or described differently from the notes, or one that does not exist
+- someone's job, history, family, home or body contradicting the notes
+Do NOT list: style, new things happening in this reply, plans, feelings, jokes, or details the notes simply don't cover.
+
+For each mistake give:
+"said": the wrong claim, briefly
+"truth": what the notes or messages show
+"find": the wrong words copied EXACTLY from the reply, a short phrase (3 to 20 words) that appears there once
+"fix": words to put in their place so the sentence is true and still reads naturally (same voice; may be empty to drop a clause)
+
+Answer with a JSON array of at most 3 items, most important first, or [] if nothing is wrong. Example:
+[{"said":"they met last week","truth":"they met three years ago","find":"since we met last week","fix":"since we met three years ago"}]`;
+}
+
+/** The check's answer as slip.add ops (unreadable or empty answers give none). */
+export function parseCheck(raw) {
+    const t = String(raw ?? '');
+    const a = t.indexOf('['), b = t.lastIndexOf(']');
+    if (a < 0 || b <= a) return [];
+    let list;
+    try { list = JSON.parse(t.slice(a, b + 1)); } catch { return []; }
+    if (!Array.isArray(list)) return [];
+    const str = v => typeof v === 'string' ? v.trim() : '';
+    return list.slice(0, 3).filter(x => x && str(x.said) && str(x.truth)).map(x => ({
+        op: 'slip.add', said: str(x.said).slice(0, 200), truth: str(x.truth).slice(0, 240),
+        ...(typeof x.find === 'string' && x.find.trim() ? { find: x.find, fix: typeof x.fix === 'string' ? x.fix : '' } : {}),
+        engine: 'check',
+    }));
+}

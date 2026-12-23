@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.98.0 (2026-12-23)
+- Fan quote check: when a reply puts a fan's name next to a quote, the engine compares it with what that fan really wrote. A misquote is swapped for the fan's real words (or noted, when the words were another fan's or the fan wrote nothing), and the next reply is told.
+- A reply to a comment is filed under the fan the reply names: when the tracker picks the same words from another fan (two "Short for the price" comments), the answer moves to the right fan's comment.
+- Separate continuity check: one extra call to the tracking model after each reply, with one job: list what the reply got wrong against the notes, every fact and the recent messages (where earlier messages disagree with the notes, the notes win), with the exact words and the fix. Its findings go through reply repair. A setting turns it off.
+- "core" facts: a fact tagged `core` (by the campaign or by hand; `fact.set` can now set tags, never from the tracker) is always in the notes. Long notes used to trim backstory such as when the characters lost their jobs.
+- Platform money in the notes also says when all the held money will have cleared.
+
 ## 0.97.0 (2026-12-23)
 - Reply repair: a continuity slip can carry the exact wrong words and the true ones (`slip.add` `find`/`fix`), and the engine swaps them in the reply itself, so the reply on screen is corrected right away. Only exact, single matches of a few words change (at most three per reply); what can't be swapped goes to the Review tab, and the next reply is corrected as before. A toast says what changed; the Review tab lists repaired replies with an Undo. A setting turns it off.
 - The tracker is asked to check every reply for slips (past events, how long ago, dates, money, accounts, who said what).
