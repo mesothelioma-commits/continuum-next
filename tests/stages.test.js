@@ -179,3 +179,16 @@ test('the afterglow ends after 20 minutes unless someone is still bare (0.70.2)'
     s.bodies = {};
     assert.equal(stage(s), null, 'dressed, or clothing never tracked: they have moved on');
 });
+
+test('v0.93.2: in a chat, the tone check reads the story replies (it was given the off-story filter and never fired)', async () => {
+    const { s, go } = bed();
+    go({ op: 'voice.set', who: 'Robin', home: 'bubbly', tone: { signs: ['giggl', 'laugh'], drift: ['we said'] } });
+    const gig = { is_user: false, name: 'Robin Hale', mes: '*She giggles.* "Arms." *She burrows in, giggling.*' };
+    const chat = [gig, gig, gig, gig].flatMap(r => [{ is_user: true, name: 'Sam Carter', mes: 'ok' }, r]).concat([{ is_user: true, name: 'Sam Carter', mes: 'Night.' }]);
+    const md = {};
+    globalThis.SillyTavern = { getContext: () => ({ chatMetadata: md, chat, name1: 'Sam Carter', extensionSettings: {}, saveSettingsDebounced() {}, saveMetadata: async () => {}, getCurrentChatId: () => 'st2' }) };
+    const store = await import('../src/store.js');
+    const { buildStyle } = await import('../src/inject.js');
+    await store.enable({ base: s, campaign: { id: 'x', title: 'X', version: '1.0.0', style: { preset: 'Balanced' } }, packs: {} });
+    assert.match(buildStyle(chat).closing, /Robin's last replies have leaned on giggling/);
+});
