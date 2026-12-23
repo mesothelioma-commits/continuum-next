@@ -506,7 +506,8 @@ export function sections(s, opts = {}) {
     const useful = usefulKeys(Object.values(s.facts));
     // A keyed fact whose keys are all too general is treated as unkeyed: relevance decides.
     const keyHits = f => (f.keys ?? []).filter(k => useful(k) && keyHit(recent, String(k).toLowerCase())).length;
-    const triggered = f => !f.keys?.length || !f.keys.some(useful) || keyHits(f) > 0;
+    // v0.98.1: a core fact needs no keyword to show.
+    const triggered = f => f.tags?.includes('core') || !f.keys?.length || !f.keys.some(useful) || keyHits(f) > 0;
     // Most relevant first, so trimming removes the least relevant.
     // v0.48: standing permissions are rules between people, not background. They are never cut,
     // and the holder may act on them unprompted. Older chats saved them untagged, so wording counts too.

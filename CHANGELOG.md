@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.98.1 (2026-12-23)
+- A core fact shows even when it has keywords and none came up in the recent messages (keyed facts otherwise wait for a keyword).
+
 ## 0.98.0 (2026-12-23)
 - Fan quote check: when a reply puts a fan's name next to a quote, the engine compares it with what that fan really wrote. A misquote is swapped for the fan's real words (or noted, when the words were another fan's or the fan wrote nothing), and the next reply is told.
 - A reply to a comment is filed under the fan the reply names: when the tracker picks the same words from another fan (two "Short for the price" comments), the answer moves to the right fan's comment.

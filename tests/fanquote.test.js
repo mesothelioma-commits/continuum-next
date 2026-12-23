@@ -71,7 +71,7 @@ test('v0.98: a core fact is always in the notes, however many facts crowd it; th
     const { renderPrompt } = await import('../src/render.js');
     const ops = [{ op: 'place.add', name: 'Home' }, { op: 'char.add', name: 'Sam Carter', player: true, location: 'Home' }, { op: 'char.add', name: 'Robin Hale', location: 'Home' }];
     for (let i = 0; i < 80; i++) ops.push({ op: 'fact.add', text: `Background detail number ${i} about the harbor and the weather and the old pier.` });
-    ops.push({ op: 'fact.add', text: 'Sam lost his warehouse job three months ago.', tags: ['core'] });
+    ops.push({ op: 'fact.add', text: 'Sam lost his warehouse job three months ago.', tags: ['core'], keys: ['warehouse', 'layoff'] });
     const s = buildBase({ format: CAMPAIGN_FORMAT, id: 'core-test', title: 'C', version: '1.0.0', start: { time: '2026-10-05T09:00', ops } });
     assert.match(renderPrompt(s, { budget: 3000 }).text, /Sam lost his warehouse job three months ago/);
     const r = applyOp(s, { op: 'fact.add', text: 'Robin pinned this.', tags: ['core'] }, { src: 'model' });
