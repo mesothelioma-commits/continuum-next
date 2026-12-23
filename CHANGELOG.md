@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.98.9 (2026-12-23)
+- Continuity check: the message right before the reply is read whole (up to 8000 characters), and older messages keep their end instead of their start. Before, a long reply was cut at 1500 characters, so "she sinks onto his cock" at its end was unseen, and the check "fixed" the next reply back to the earlier position.
+- Continuity check: never lists where people are, their positions, clothes or what their bodies are doing right now; those change from message to message.
+
 ## 0.98.8 (2026-12-23)
 - A reply that writes the player's character's moves beyond the player's message ("He glances at the lock screen", "the first drag of his tongue") is fixed in place: the check model rewrites just those words so the others act instead, and reply repair swaps them in (undo in the Review tab). Before, the reply stayed as written and only the next reply was told. Runs with "Keep the player's character the player's", reply repair and the continuity call on; only when the engine spots such a sentence.
 

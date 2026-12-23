@@ -45,6 +45,9 @@ export function allFactLines(state, max = 30000) {
     return out.join('\n');
 }
 
+/** A message's last `max` characters (the end is where the next message picks up). */
+const clip = (t, max) => { const s = String(t ?? ''); return s.length > max ? `…${s.slice(-max)}` : s; };
+
 export const CHECK_SYSTEM = 'You proofread one reply of an ongoing story for continuity mistakes against the story notes and the earlier messages. You never rewrite style. You answer only with a JSON array.';
 
 /**
@@ -52,7 +55,10 @@ export const CHECK_SYSTEM = 'You proofread one reply of an ongoing story for con
  * and one job. `earlier` is [{ name, text }], oldest first.
  */
 export function buildCheckPrompt(notes, earlier, reply, replyName = 'the reply') {
-    const msgs = (earlier ?? []).map(x => `${x.name}: ${String(x.text).slice(0, 1500)}`).join('\n\n');
+    // v0.98.9: the message right before the reply is whole (its end is where the reply picks up:
+    // "she sinks onto his cock" was past a 1500-character cut); older ones keep their last part.
+    const list = earlier ?? [];
+    const msgs = list.map((x, i) => `${x.name}: ${clip(x.text, i === list.length - 1 ? 8000 : 1500)}`).join('\n\n');
     return `STORY NOTES (these are true):
 ${notes}
 
@@ -70,7 +76,7 @@ Find statements in THE REPLY that are wrong about what is already true:
 - money, prices, payouts, accounts, bills, due dates
 - a fan, comment, message or text quoted or described differently from the notes, or one that does not exist
 - someone's job, history, family, home or body contradicting the notes
-Do NOT list: style, new things happening in this reply, plans, feelings, jokes, or details the notes simply don't cover.
+Do NOT list: style, new things happening in this reply, plans, feelings, jokes, or details the notes simply don't cover. Never list where people are, their positions, what they are wearing or what their bodies are doing right now (who is on top, mouth or cock, sitting or lying): that changes from message to message, and the reply goes on from the last message.
 
 For each mistake give:
 "said": the wrong claim, briefly
