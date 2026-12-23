@@ -176,15 +176,24 @@ export function toneCues(s, chat, isStory = () => true) {
         const v = c && s.voices?.[c.id];
         if (!v?.tone?.signs?.length || replies.length < 4) continue;
         const last = replies.slice(-4);
+        const who = c.name.split(' ')[0];
+        // v0.93.1: the other way too. A model that follows the notes closely overdoes them: the same
+        // sign (a giggle) in three of the last four replies turns into filler.
+        const over = v.tone.signs.filter(w => w !== '!' && last.filter(r => new RegExp(`(^|[^\\p{L}])${esc(w)}`, 'iu').test(r)).length >= 3);
+        if (over.length) {
+            const said = over.map(w => SIGN_WORD[w] ?? w).slice(0, 2).join(' and ');
+            out.push(`${who}'s last replies have leaned on ${said}. This reply, none of it in the narration: ${who}'s fun comes from what ${who} says and notices, and a quiet or tender beat is ${who} too.`);
+            continue;
+        }
         const inTone = last.filter(r => { const t = toneScore(r, v.tone); return t.signs >= 2 && t.signs > t.drift; }).length;
         if (inTone > 1) continue;
-        const who = c.name.split(' ')[0];
         const ex = v.examples?.length ? v.examples[replies.length % v.examples.length] : '';
         const manner = String(v.manner ?? '').split(/(?<=[.!?])\s/)[0];
         out.push(`${who}'s last replies have been flatter than ${who} really is${v.home ? ` (usually ${v.home})` : ''}. This reply, write ${who} as ${who}: ${manner}${ex ? ` Like: "${ex}"` : ''}`);
     }
     return out;
 }
+const SIGN_WORD = { giggl: 'giggling', laugh: 'laughing', grin: 'grinning', squeal: 'squealing', snort: 'snorting', bounc: 'bouncing', wiggle: 'wiggling', tease: 'teasing', teasing: 'teasing' };
 /** How many tone signs and drift signs a reply shows ("!" counts exclamations in the speech). */
 export function toneScore(text, tone) {
     const t = String(text ?? '');
@@ -199,7 +208,7 @@ export function toneScore(text, tone) {
 const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** A reply with the given one-word tics ("right.") and gestures ("her eyebrows go up") taken out. */
-export function untic(text, { words = [], gestures = [], name = '', address = [], beats = false } = {}) {
+export function untic(text, { words = [], gestures = [], name = '', address = [], beats = false, laughs = false } = {}) {
     let out = String(text ?? '');
     const first = String(name).split(' ')[0];
     const parts = out.split(/(["“][^"“”]*["”])/);
@@ -221,9 +230,9 @@ export function untic(text, { words = [], gestures = [], name = '', address = []
                 p = p.replace(re, (m, pre, next) => `${pre}${next ? next.toUpperCase() : ''}`);
             }
             if (/^["“]\s*["”]$/.test(p)) p = '';
-        } else if (gs.length || beats) {
+        } else if (gs.length || beats || laughs) {
             // Narration: the sentence that carries the gesture (and, v0.91.1, the filler beat "A pause while she…").
-            p = p.replace(/[^.!?*\n]*[.!?]+/g, s => (gs.some(re => re.test(s)) || (beats && BEAT.test(s)) ? '' : s));
+            p = p.replace(/[^.!?*\n]*[.!?]+/g, s => (gs.some(re => re.test(s)) || (beats && BEAT.test(s)) || (laughs && LAUGH(first).test(s)) ? '' : s));
         }
         parts[i] = p;
     }
@@ -234,6 +243,8 @@ export function untic(text, { words = [], gestures = [], name = '', address = []
 }
 
 const BEAT = /^\s*a (?:short |long |little )?(?:pause|beat)\b/i;
+// v0.93.1: a laugh as a sentence of its own, filler ("She giggles." "Sam laughs into his shoulder.").
+const LAUGH = (first) => new RegExp(`^\\s*(?:she|he|they${first ? `|${esc(first)}` : ''})\\s+(?:giggles|laughs|snorts|cackles|cracks up)(?:\\s+[\\p{L}'’]+){0,4}\\s*[.!]+\\s*$`, 'iu');
 const ADDRESS = (n) => new RegExp(`(?:^|["“]|[.!?…]\\s+)(?:And|So|But|Oh,? and)\\s+${esc(n)}\\s*[—–-]`);
 
 /** The one-word tics and gestures of each character, from the chat: Map name → { words, gestures }. */
@@ -256,7 +267,9 @@ export function ticsToStrip(s, chat, isStory = () => true) {
         const address = chars.filter(x => x.id !== c.id).map(x => x.name.split(' ')[0]).filter(n => often(ADDRESS(n)));
         // A stage beat as its own line ("A pause while she works through it.") in a third of the replies.
         const beats = last.length >= 10 && last.filter(r => /(^|\n)\s*\*\s*a (?:short |long |little )?(?:pause|beat)\b/i.test(r)).length >= last.length / 3;
-        if (words.length || gestures.length || address.length || beats) out.set(name, { words, gestures, name: c.name, address, beats });
+        const first = c.name.split(' ')[0];
+        const laughs = last.length >= 4 && last.slice(-10).filter(r => r.split(/[*\n]/).some(x => x.split(/(?<=[.!?])\s+/).some(y => LAUGH(first).test(y)))).length >= 3;
+        if (words.length || gestures.length || address.length || beats || laughs) out.set(name, { words, gestures, name: c.name, address, beats, laughs });
     }
     return out;
 }

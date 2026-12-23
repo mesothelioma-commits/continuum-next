@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.93.1 (2026-12-22)
+- The tone check works both ways. When one of a character's tone signs (a giggle, a laugh) shows in three of their last four replies, the next reply is told it has turned into filler: none of it in the narration, the fun comes from what they say, and a quiet or tender beat is them too. A model that follows the notes closely no longer piles up giggles.
+- In the copy of earlier replies the model reads, a laugh as a sentence of its own ("She giggles.") comes out when it shows in three of the last ten replies, like other repeated gestures. The saved chat is unchanged.
+
 ## 0.93.0 (2026-12-22)
 - Time the player's message skips counts before the reply. "Two hours later", "after half an hour", or an activity told as done (a movie, episodes, a nap, the gym, yoga, a run, a meal, a shower, shopping) moves the clock first, recorded on the player's message, so fans, texts and routines have happened by the time a character looks. A toast says how much; the tracker then leaves the time of that turn alone. A skip of half an hour or more also sets down a fan conversation that was on the table. Suggestions in speech ("how about a movie?") and things only started do not count. Setting: `autoSkip` (on).
 - The notes always say what anyone opening a fan platform finds: exactly what is new since they last looked, or "nothing new", and who has not answered a message, reply or offer yet. A character who checks the page on their own no longer finds made-up replies.

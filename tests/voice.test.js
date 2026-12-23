@@ -175,3 +175,20 @@ test('v0.92: a home mood shows beside a passing one; the tone check reminds who 
     const better = [{ name: 'Robin Hale', mes: 'hi' }, ...[flat, fun, flat, fun].flatMap(r => [{ is_user: true, name: 'Sam', mes: 'ok' }, r])];
     assert.deepEqual(toneCues(s, better), []);
 });
+
+test('v0.93.1: the tone check also says when a sign turns into filler, and bare laughs leave the model\'s copy', async () => {
+    const { toneCues, ticsToStrip, untic } = await import('../src/tics.js');
+    const s = cast();
+    applyOp(s, { op: 'voice.set', who: 'Robin', manner: 'Bubbly first.', home: 'bubbly', tone: { signs: ['laugh', 'giggl', 'grin', '!'], drift: ['we said'] } }, { src: 'campaign' });
+    const gig = { name: 'Robin Hale', mes: '*She giggles.* "Arms. Now." *She burrows into him, giggling.*' };
+    const quiet = { name: 'Robin Hale', mes: '*She goes still, then presses her face into his chest.* "More of them."' };
+    const chat = [{ name: 'Robin Hale', mes: 'hi' }, ...[gig, gig, quiet, gig].flatMap(r => [{ is_user: true, name: 'Sam', mes: 'ok' }, r])];
+    const cue = toneCues(s, chat);
+    assert.equal(cue.length, 1);
+    assert.match(cue[0], /Robin's last replies have leaned on giggling\. This reply, none of it in the narration/);
+    const t = ticsToStrip(s, chat).get('Robin Hale');
+    assert.equal(t.laughs, true);
+    assert.equal(untic(gig.mes, t), '"Arms. Now." *She burrows into him, giggling.*');
+    const mixed = [{ name: 'Robin Hale', mes: 'hi' }, ...[gig, quiet, quiet, gig].flatMap(r => [{ is_user: true, name: 'Sam', mes: 'ok' }, r])];
+    assert.deepEqual(toneCues(s, mixed).filter(c => /leaned on/.test(c)), []);
+});
