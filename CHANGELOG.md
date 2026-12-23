@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.98.6 (2026-12-23)
+- `fans.config` `variety`: every new fan gets a name of their own (never another fan's with different digits, like "pinecone" and "pinecone98"; made-up names from word lists share no word with recent fans), and canned comment and message lines skip the last 60 used. Off unless set, so existing chats replay exactly as before.
+- Fan writer: sees the last 25 comments and 15 fan messages (was 12 comments) and is told each item needs its own angle and opening, with spent stock openers named.
+
 ## 0.98.5 (2026-12-23)
 - Fan writer: a fan's answer to something the channel wrote takes only the mood of its canned gist, never the gist's price. Before, the check on the writer's words required the gist's dollar amount, so "so what do I get for $50?" forced "$50" into answers about a $350 custom, and words without it were thrown away (the canned line showed instead).
 - The writer now sees the fan's own custom (what, price, status) when they answer, and an answer may only name amounts already in the conversation.

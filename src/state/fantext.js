@@ -137,11 +137,14 @@ export function writerPrompt(s, store, batch) {
     for (const p of Object.values(s.projects ?? {})) if (p.release?.outlet === o.id) for (const c of p.participants ?? []) creators.add(s.characters[c]?.name.split(' ')[0] ?? c);
     const releases = Object.values(s.projects ?? {}).filter(p => p.release?.outlet === o.id).sort((a, b) => a.release.at.localeCompare(b.release.at));
     const mine = new Set(batch.map(b => b.x.id));
-    const recent = (o.comments ?? []).filter(c => c.at <= s.clock.now && !c.blocked && !mine.has(c.id)).slice(-12).map(c => `- ${c.user}: ${c.text}`);
+    // v0.98.6: more of what fans already wrote, comments and messages, so new words do not echo it.
+    const recent = (o.comments ?? []).filter(c => c.at <= s.clock.now && !c.blocked && !mine.has(c.id)).slice(-25).map(c => `- ${c.user}: ${c.text}`);
+    const recentDms = (o.inbox ?? []).filter(m => m.at <= s.clock.now && !m.blocked && !m.outbound && !m.req && !mine.has(m.id)).slice(-15).map(m => `- ${m.user}: ${m.text}`);
     const replies = [...(o.comments ?? []), ...(o.inbox ?? [])].filter(x => x.reply).sort((a, b) => (a.replyAt ?? '').localeCompare(b.replyAt ?? '')).slice(-5).map(x => `- to ${x.user}: ${x.reply}`);
     const systemPrompt = `You write what fans post on ${o.name}, an adult subscription site. Each item already has who wrote it, what kind it is and a gist; you write the actual words that person would post. Rules:
 - Keep each gist's meaning and intent, and every fact in it: what is requested, the price, the minutes, the deadline. A request still asks for the same thing at the same price. A creepy or rude item stays creepy or rude. A thank-you stays a thank-you.
-- Sound like many different real people on an adult site: vary the length (a few words to three sentences), tone, spelling and punctuation; some lowercase, some emoji, slang, typos now and then; horny and explicit where it fits. Refer to specific moments of the video when the item is about one. No two items alike, and none like the recent comments.
+- Sound like many different real people on an adult site: vary the length (a few words to three sentences), tone, spelling and punctuation; some lowercase, some emoji, slang, typos now and then; horny and explicit where it fits. Refer to specific moments of the video when the item is about one. No two items alike, and none like the recent comments or messages.
+- A gist is only a topic, and several fans can share one: give each its own angle, details and wording. Never open two items the same way, and never reuse an opening from the recent ones (stock openers such as "omg you actually replied", "that's so kind", "can't wait for the next one", "no regrets" once used are spent).
 - An item that answers the channel replies to what the channel actually said to them. When the channel asked something (what they had in mind, how long, what they want), the fan answers it concretely, building on their earlier comment; they never ignore the question or just say thanks. Its gist only sets their mood: a creepy fan stays creepy (pushy, wants more) while still answering.
 - Money: only the amounts in an item's facts or gist. Never add a price, an offer or a dollar figure to an item that has none (a comment suggesting a video idea names no price).
 - Fans know only what is in the videos and on the channel. Never mention anything off camera.
@@ -150,6 +153,7 @@ export function writerPrompt(s, store, batch) {
         `Channel: ${o.handle ?? o.name}${creators.size ? `, run by ${[...creators].join(' and ')}` : ''}.`,
         releases.length ? 'Videos:\n' + releases.map(p => `- "${p.release.title ?? p.title}" (${p.release.access === 'subscribers' ? 'for subscribers' : 'pay-per-view'})${store?.releases?.[p.id]?.text ? `: ${store.releases[p.id].text}` : ''}`).join('\n') : '',
         recent.length ? 'Recent comments (do not repeat these):\n' + recent.join('\n') : '',
+        recentDms.length ? 'Recent messages from fans (do not repeat these either):\n' + recentDms.join('\n') : '',
         replies.length ? 'How the channel answers fans:\n' + replies.join('\n') : '',
         'Write these:\n' + batch.map(({ o: oo, x }) => facts(s, oo, x, store)).join('\n'),
     ].filter(Boolean).join('\n\n');

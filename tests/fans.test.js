@@ -452,3 +452,31 @@ test('v0.98.2: a private message about a request reaches the fan and leaves the 
     assert.equal(sent.text, 'Quick question: any name you want me to say?');
     assert.equal(JSON.stringify(m.req), before);
 });
+
+test('v0.98.6: with variety on, every new fan has their own name (digits aside) and canned lines repeat far less', () => {
+    const run = variety => {
+        const s = world({ dmPerSubDay: 2 });
+        if (variety) ok(s, { op: 'fans.config', outlet: 'Starlight', variety: true });
+        release(s, 'a');
+        release(s, 'b');
+        days(s, 6);
+        return s.outlets.starlight;
+    };
+    const base = n => n.toLowerCase().replace(/[\d_.-]+$/, '');
+    const on = run(true), off = run(false);
+    const users = o => [...new Set([...o.comments, ...o.inbox].map(x => x.user))];
+    const clash = us => us.filter((u, i) => us.some((v, j) => j < i && base(v) === base(u) && v !== u));
+    assert.ok(clash(users(off)).length > 0, 'without it, names collide (the old behaviour, kept for old chats)');
+    assert.deepEqual(clash(users(on)), [], 'with it, no two fans share a name');
+    const made = users(on).map(base).filter(u => /[_.]/.test(u));
+    const pool = /^(night_owl|jt_moon|blue_hour|samwise_k|lowkey_lurker|mika\.r|coffee_cat|northern_d|patient_one|rainy_sunday|linen\.and\.ink|harbor_light|second_shift|jules_x)$/;
+    const mine = made.filter(u => !pool.test(u));
+    mine.forEach((u, i) => {
+        const near = mine.slice(Math.max(0, i - 20), i).flatMap(v => v.split(/[_.]+/));
+        assert.ok(!u.split(/[_.]+/).some(w => near.includes(w)), `${u} shares a word with one of the fans just before it`);
+    });
+    assert.ok(users(on).length > 25, `plenty of fans, got ${users(on).length}`);
+    const repeats = o => o.comments.length - new Set(o.comments.map(c => c.text)).size;
+    assert.ok(repeats(on) < repeats(off), `fewer repeated lines: ${repeats(on)} vs ${repeats(off)}`);
+
+});

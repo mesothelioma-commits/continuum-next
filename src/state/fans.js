@@ -108,8 +108,34 @@ function people(s, o, p) {
 function phrase(f, kind, key, names) {
     const list = phrases(f, kind);
     const usable = names.length ? list : list.filter(t => !/\{(name|other)\}/.test(t));
-    return pick(usable.length ? usable : list, key);
+    return fresh(f, usable.length ? usable : list, key);
 }
+
+/**
+ * v0.98.6: with fans.config variety on, a canned line is not one of the last ones used (the seeded
+ * pick moves on to the next unused one). Off, it is the plain seeded pick, so older chats replay as they were.
+ */
+function fresh(f, list, key) {
+    if (!f.variety || list.length < 2) return pick(list, key);
+    const recent = (f.recentLines ??= []);
+    const start = Math.floor(rnd(key) * list.length) % list.length;
+    let t = list[start];
+    for (let i = 0; i < list.length; i++) {
+        const c = list[(start + i) % list.length];
+        if (!recent.includes(c)) { t = c; break; }
+    }
+    recent.push(t);
+    if (recent.length > 60) recent.shift();
+    return t;
+}
+
+/** "pinecone98" and "pinecone" are the same name to a reader: the handle without trailing digits. */
+const nameBase = n => String(n ?? '').toLowerCase().replace(/[\d_.\-]+$/, '');
+// v0.98.6: parts for fresh handles once the campaign's own names are taken.
+const HANDLE_A = ['quiet', 'late', 'salt', 'paper', 'copper', 'north', 'slow', 'lucky', 'misty', 'amber', 'silver', 'hollow', 'cedar', 'satin', 'static', 'winter', 'golden', 'dusty', 'lazy', 'neon', 'tiny', 'odd', 'sleepy', 'stormy', 'wild', 'gentle', 'midnight', 'rusty', 'mossy', 'foggy',
+    'velour', 'crimson', 'pale', 'bright', 'hazy', 'soft', 'brave', 'idle', 'sly', 'humble', 'cosmic', 'frosty', 'sunlit', 'shady', 'lunar', 'solar', 'mellow', 'restless', 'crooked', 'secret', 'fuzzy', 'clever', 'weary', 'sweet', 'bitter', 'early', 'distant', 'river', 'prairie', 'coastal'];
+const HANDLE_B = ['fox', 'owl', 'moth', 'reader', 'heron', 'wren', 'lark', 'otter', 'echo', 'spark', 'comet', 'fern', 'rook', 'finch', 'badger', 'kettle', 'lantern', 'pilot', 'sparrow', 'thistle', 'radio', 'marble', 'tortoise', 'biscuit', 'pebble', 'ghost', 'plum', 'bramble', 'anchor', 'clover',
+    'raven', 'willow', 'hare', 'beetle', 'teacup', 'violin', 'compass', 'meadow', 'canyon', 'glacier', 'quill', 'saddle', 'magpie', 'puffin', 'walrus', 'cricket', 'juniper', 'acorn', 'falcon', 'gecko', 'mango', 'pretzel', 'nomad', 'drifter', 'sailor', 'baker', 'poet', 'tinker', 'ranger', 'wanderer'];
 
 function fill(t, vars) {
     return String(t).replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m);
@@ -122,6 +148,27 @@ function fanName(s, o, key) {
     if (regulars.length && rnd(key + 'reg') < 0.3) return pick(regulars, key + 'who');
     const names = phrases(f, 'names');
     let n = pick(names, key + 'n');
+    if (f.variety) {
+        // v0.98.6: a new fan never shares a name with another fan, digits aside.
+        const used = new Set([...(o.inbox ?? []), ...(o.comments ?? [])].map(x => nameBase(x.user)).concat(regulars.map(nameBase), Object.keys(f.people ?? {}).map(nameBase)));
+        const free = names.filter(x => !used.has(nameBase(x)));
+        n = free.length ? pick(free, key + 'n') : null;
+        // Made-up names share no word with the last fans a reader has seen ("moth.amber" after "moth.golden").
+        const seen = [...(o.inbox ?? []), ...(o.comments ?? [])].slice(-80).map(x => nameBase(x.user)).concat(regulars.slice(-40).map(nameBase));
+        const words = new Set(seen.flatMap(u => u.split(/[_.\-]+/)).filter(w => w.length > 2));
+        const freeA = HANDLE_A.filter(w => !words.has(w)), freeB = HANDLE_B.filter(w => !words.has(w));
+        const A = freeA.length ? freeA : HANDLE_A, B = freeB.length ? freeB : HANDLE_B;
+        for (let i = 0; !n && i < 120; i++) {
+            const a = pick(A, `${key}a${i}`), b = pick(B, `${key}b${i}`);
+            const c = rnd(`${key}f${i}`) < 0.5 ? `${a}_${b}` : `${b}.${a}`;
+            if (!used.has(nameBase(c))) n = c;
+        }
+        for (let i = 0; !n && i < 120; i++) {
+            const c = `${pick(A, `${key}c${i}`)}_${pick(HANDLE_A, `${key}d${i}`)}_${pick(B, `${key}e${i}`)}`;
+            if (!used.has(nameBase(c))) n = c;
+        }
+        n ??= `${pick(HANDLE_B, key + 'g')}${Math.floor(rnd(key + 'x') * 9e5 + 1e5)}x`;
+    }
     if (rnd(key + 'num') < 0.5) n += Math.floor(rnd(key + 'd') * 90 + 10);
     regulars.push(n);
     if (regulars.length > 40) regulars.shift();
@@ -364,7 +411,7 @@ function followUps(s, o, to) {
         const list = isCreep(o, x.user, x.replyAt) ? 'dmCreepy' : asked ? 'answer' : x.outbound ? 'dmReply' : 'thanks';
         // Its own id: taking the next number would renumber everything after it on replay.
         // The text is the gist; the fan writer turns it into an answer to what the channel said.
-        o.inbox.push({ id: `${x.id}r`, at, user: x.user, kind: 'message', about: x.id, followUp: list, text: fill(pick(phrases(f, list), key + 't'), { name, handle: o.handle ?? o.name }), read: false });
+        o.inbox.push({ id: `${x.id}r`, at, user: x.user, kind: 'message', about: x.id, followUp: list, text: fill(fresh(f, phrases(f, list), key + 't'), { name, handle: o.handle ?? o.name }), read: false });
         trimInbox(o);
     }
 }
@@ -394,7 +441,7 @@ function lifecycle(s, o, to) {
                 if (BOOKED_KINDS.includes(r.kind)) { r.perMinCents = r.counterCents; r.priceCents = Math.round(r.counterCents * r.minutes); } else r.priceCents = r.counterCents;
             }
             r.status = yes ? 'accepted' : 'refused';
-            o.inbox.push({ id: nextId(s, 'm'), at: r.answerAt, user: m.user, kind: 'message', about: m.id, text: pick(phrases(f, yes ? 'accept' : 'refuse'), key + 't'), read: false });
+            o.inbox.push({ id: nextId(s, 'm'), at: r.answerAt, user: m.user, kind: 'message', about: m.id, text: fresh(f, phrases(f, yes ? 'accept' : 'refuse'), key + 't'), read: false });
             trimInbox(o);
         } else if (r.status === 'accepted') {
             if (BOOKED_KINDS.includes(r.kind) ? diffMinutes(addMinutes(r.callAt, 120), to) > 0 : diffMinutes(r.due, to) > 0) r.status = 'missed';
@@ -422,7 +469,7 @@ function answerOffer(s, o, m) {
         r.status = 'new'; r.haggledAt = r.answerAt; list = 'offerHaggle';
     } else { r.status = 'refused'; list = 'offerNo'; }
     m.read = false;
-    o.inbox.push({ id: `${m.id}a`, at: r.answerAt, user: m.user, kind: 'message', about: m.id, followUp: list, text: fill(pick(phrases(f, list), key + 't'), { price: usd(r.priceCents) }), read: false });
+    o.inbox.push({ id: `${m.id}a`, at: r.answerAt, user: m.user, kind: 'message', about: m.id, followUp: list, text: fill(fresh(f, phrases(f, list), key + 't'), { price: usd(r.priceCents) }), read: false });
     trimInbox(o);
 }
 
@@ -551,6 +598,8 @@ export const FAN_OPS = {
             if (!Number.isFinite(v) || v < 0) fail(`${k} must be a number ≥ 0`);
             f[k] = v;
         }
+        // v0.98.6: unique names and fewer repeated lines for what is generated from now on.
+        if (op.variety !== undefined) f.variety = !!op.variety;
         if (op.menu !== undefined) {
             if (op.menu && typeof op.menu !== 'object') fail('menu must be an object');
             for (const k of Object.keys(op.menu ?? {})) if (!MENU_DEFAULTS[k]) fail(`Unknown request kind "${k}"`);

@@ -1,6 +1,6 @@
 # Operation reference
 
-Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.98.0). Do not edit by hand: change the code or its doc comments and regenerate.
+Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.98.6). Do not edit by hand: change the code or its doc comments and regenerate.
 
 Every change to the story state is an **op**: a JSON object with an `"op"` name and fields. Campaigns, packs, buttons, hand edits and the AI tracker all send ops, and `applyOp` in `src/state/ops.js` validates each one before it changes anything. See [ARCHITECTURE.md](ARCHITECTURE.md) for how ops flow, and [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) for worked examples of most of them.
 
@@ -356,7 +356,7 @@ Columns:
 
 | Op | Fields | AI may send | Guide | What it does |
 |---|---|---|---|---|
-| `fans.config` | `outlet`, `off`, `menu`, `phrases` | no | yes | Campaign or hand: a platform's fan simulation. |
+| `fans.config` | `outlet`, `off`, `variety`, `menu`, `phrases` | no | yes | Campaign or hand: a platform's fan simulation. |
 | `fans.read` | `what`, `outlet` | yes | yes | The characters open the inbox or the comments (marks them read). |
 | `comment.add` | `outlet`, `project`, `id`, `user`, `kind`, `text`, `reply`, `by` | yes | yes | A comment the story quotes that the simulation has not produced. |
 | `message.add` | `outlet`, `user`, `text`, `reply`, `by` | yes | — | A message the story reads out that is not in the inbox (and, optionally, the answer). |
