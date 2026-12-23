@@ -116,3 +116,18 @@ test('v0.86: a habit reaches the prompt only when its topic comes up', () => {
     assert.ok(applyOp(s, { op: 'voice.set', who: 'Robin Hale', habits: '' }, U).ok);
     assert.equal(Object.values(s.voices).some(v => v.habits), false);
 });
+
+test('v0.87: a one-word sentence said again and again ("Right.") is a tic; the same gesture in the narration is named too', async () => {
+    const { findTics, findGestures } = await import('../src/tics.js');
+    const lines = ['the coffee is on', 'we should go to the pier', 'that light is good', 'my back hurts a bit', 'the rain is loud tonight', 'you look tired', 'that was fun', 'I want pancakes', 'the cat next door is back', 'we need milk'];
+    const replies = lines.map((l, i) => i % 5 === 4
+        ? `*Robin stretches.* "Yeah. ${l}."`
+        : `*Robin's eyebrows go up.* "Right. ${l}." *She tips her head at him.*`);
+    replies.push(...replies.slice(0, 10));
+    const tics = findTics(replies, { names: ['Robin Hale', 'Sam Carter'] }).map(t => t.phrase);
+    assert.ok(tics.includes('right.'), tics.join(', '));
+    assert.ok(!tics.includes('yeah.'), 'said now and then is not a tic');
+    const g = findGestures(replies, { names: ['Robin Hale', 'Sam Carter'] }).map(t => t.phrase);
+    assert.ok(g.includes('her eyebrows go up') && g.includes('she tips her head'), g.join(', '));
+    assert.deepEqual(findGestures(replies.map(r => r.replace(/\*[^*]*\*/g, '')), { names: ['Robin Hale'] }), [], 'no action lines, no gestures');
+});

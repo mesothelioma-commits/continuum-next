@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.87.0 (2026-12-22)
+- Pet phrases: a word said as a whole sentence again and again ("Right." opening most replies) now counts as a pet phrase. It needs twice the usual share, so an everyday "Yeah." now and then does not.
+- Repeated gestures: when the narration keeps giving a character the same gesture ("her eyebrows go up", "she tips her head") in a fifth or more of their last 30 replies, the reply is told to leave it out and show their reactions another way. It is a reminder only, with nothing to ban.
+
 ## 0.86.8 (2026-12-22)
 - Marketing: promotion sites have only the rules the campaign gives them (such as posting limits). The prompt says so, and the tracker no longer records rules a character "reads" on a site (a required consent statement, no editing), which had become facts the story then kept to.
 

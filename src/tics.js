@@ -45,6 +45,9 @@ export function findTics(replies, { window = 50, min = 5, share = 0.1, skip = []
         const seen = new Set();
         for (const w of sentences(r)) {
             for (const x of w) { const f = FORMS[x] ?? x; if (FILLER.has(f)) seen.add(f); }
+            // v0.87: a word said as a whole sentence, again and again ("Right."), is a tic of its own;
+            // it needs twice the usual share, so an everyday "Yeah." or "Okay." now and then is not one.
+            if (w.length === 1 && !nameSet.has(w[0]) && !FILLER.has(FORMS[w[0]] ?? w[0])) seen.add(`${w[0]}.`);
             for (let n = 3; n <= 6; n++) for (let i = 0; i + n <= w.length; i++) {
                 const g = w.slice(i, i + n);
                 // Names are not tics; a filler word is counted on its own ("proper", not "do it properly").
@@ -64,12 +67,51 @@ export function findTics(replies, { window = 50, min = 5, share = 0.1, skip = []
         for (const k of seen) count.set(k, (count.get(k) ?? 0) + 1);
     }
     const skipN = skip.map(x => norm(x).replace(/^["“]|["”]$/g, '').trim()).filter(Boolean);
-    let hits = [...count].filter(([k, n]) => n >= need && !skipN.some(s => inside(s, k) || inside(k, s)))
+    let hits = [...count].filter(([k, n]) => n >= (k.endsWith('.') ? need * 2 : need) && !skipN.some(s => inside(s, k) || inside(k, s)))
         .sort((a, b) => b[0].split(' ').length - a[0].split(' ').length || b[1] - a[1]);
     // A shorter phrase inside a longer one that is said nearly as often is the same tic.
     const kept = [];
     for (const [k, n] of hits) if (!kept.some(([K, N]) => inside(k, K) && N >= n * 0.7)) kept.push([k, n]);
     // A longer phrase that only sometimes carries a shorter, much commoner one: keep the shorter.
+    const out = kept.filter(([k, n]) => !kept.some(([K, N]) => K !== k && inside(K, k) && N >= n * 1.5));
+    return out.sort((a, b) => b[1] - a[1]).slice(0, max).map(([phrase, n]) => ({ phrase, count: n, of: last.length }));
+}
+
+// v0.87: gestures the narration keeps giving someone ("her eyebrows go up", "tips her head"):
+// the same copying, in the action lines. Only phrases about a part of the body or face.
+const BODY = new Set('eyebrow eyebrows brow brows head jaw chin face lip lips mouth eyes eye nose shoulder shoulders nod nods shrug shrugs'.split(' '));
+const SMALL = new Set('a an the her his their my your its at to of and with on in up out down over into from'.split(' '));
+
+/** Action lines of a reply (outside quotes), as runs of lowercase words. */
+function actions(text) {
+    const t = String(text ?? '').replace(/[‘’]/g, "'").replace(QUOTE, ' | ');
+    return t.split(/[.!?;:|—–()*"]+|,/).map(x => norm(x).match(WORD) ?? []).filter(w => w.length > 1);
+}
+
+/** replies: one character's replies, oldest first. Returns [{ phrase, count, of }] of repeated gestures. */
+export function findGestures(replies, { window = 30, min = 5, share = 0.2, names = [], max = 3 } = {}) {
+    const last = replies.slice(-window);
+    if (last.length < 10) return [];
+    const need = Math.max(min, Math.ceil(share * last.length));
+    const nameSet = new Set(names.map(norm).flatMap(n => n.match(WORD) ?? []));
+    const count = new Map();
+    for (const r of last) {
+        const seen = new Set();
+        for (const w0 of actions(r)) {
+            // "Robin's eyebrows" and "her eyebrows" are the same gesture; a bare name drops out.
+            const w = w0.map(x => (nameSet.has(x.replace(/'s$/, '')) ? (x.endsWith("'s") ? 'her' : '') : x)).filter(Boolean);
+            for (let n = 2; n <= 4; n++) for (let i = 0; i + n <= w.length; i++) {
+                const g = w.slice(i, i + n);
+                if (!g.some(x => BODY.has(x)) || (SMALL.has(g.at(-1)) && !/^(up|down|out|over)$/.test(g.at(-1)))) continue;
+                if ((SMALL.has(g[0]) && g[0] !== 'her' && g[0] !== 'his') || g.filter(x => !SMALL.has(x)).length < 2) continue;
+                seen.add(g.join(' '));
+            }
+        }
+        for (const k of seen) count.set(k, (count.get(k) ?? 0) + 1);
+    }
+    const hits = [...count].filter(([, n]) => n >= need).sort((a, b) => b[0].split(' ').length - a[0].split(' ').length || b[1] - a[1]);
+    const kept = [];
+    for (const [k, n] of hits) if (!kept.some(([K, N]) => inside(k, K) && N >= n * 0.7)) kept.push([k, n]);
     const out = kept.filter(([k, n]) => !kept.some(([K, N]) => K !== k && inside(K, k) && N >= n * 1.5));
     return out.sort((a, b) => b[1] - a[1]).slice(0, max).map(([phrase, n]) => ({ phrase, count: n, of: last.length }));
 }
@@ -106,8 +148,17 @@ export function chatTics(s, chat, isStory = () => true) {
 
 /** Style cues for the reply prompt: a phrase a character keeps saying, named so it stops. */
 export function ticCues(s, chat, isStory) {
-    return chatTics(s, chat, isStory).map(t => {
+    const chars = Object.values(s.characters ?? {});
+    const names = chars.map(c => c.name);
+    const gest = [];
+    for (const [name, replies] of repliesBy(chat, isStory)) {
+        const c = chars.find(x => !x.player && x.name.toLowerCase() === name.toLowerCase());
+        const g = c ? findGestures(replies, { names }) : [];
+        const who = c?.name.split(' ')[0];
+        if (g.length) gest.push({ kind: 'repetition', text: `The narration keeps giving ${who} the same ${g.length > 1 ? 'gestures' : 'gesture'}: ${g.map(x => `"${x.phrase}" (in ${x.count} of ${x.of} recent replies)`).join(', ')}. Leave ${g.length > 1 ? 'them' : 'it'} out of this reply: show ${who}'s reactions some other way, or not at all.` });
+    }
+    return [...gest, ...chatTics(s, chat, isStory).map(t => {
         const many = t.tics.length > 1;
         return { kind: 'repetition', text: `${t.who} has ${many ? 'pet phrases' : 'a pet phrase'}: ${t.tics.slice(0, 3).map(x => `"${x.phrase}" (in ${x.count} of ${x.of} recent replies)`).join(', ')}. Leave ${many ? 'them' : 'it'} out of this reply and say it another way.` };
-    });
+    })];
 }
