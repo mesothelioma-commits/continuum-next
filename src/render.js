@@ -5,6 +5,8 @@
 
 import { diffMinutes, formatClock, formatLong, partOfDay, relative, toMs } from './clock.js';
 import { placePath } from './state/model.js';
+
+const RELATIVE_DAY = /\b(tonight|tomorrow|today|this (?:morning|afternoon|evening)|yesterday|later today)\b/i;
 import { activeNotes } from './rules.js';
 import { dealStatus, factLive } from './state/ops.js';
 import { outletMoney, outletFigures } from './state/production.js';
@@ -532,6 +534,8 @@ export function sections(s, opts = {}) {
             else if (solo && !playerKnows) { line = `- * ${text}`; secrets++; }
             else line = `- (${knowers.map(id => s.characters[id]?.name?.split(' ')[0]).join(', ')}${playerKnows ? '' : `; not ${playerFirst}`}) ${text}`;
         }
+        // v0.94.2: "tonight" in a fact from yesterday read as tonight: such a fact says when it was said.
+        if (f.at && RELATIVE_DAY.test(f.text) && String(f.at).slice(0, 10) !== String(s.clock.now).slice(0, 10)) line += ` (said ${formatLong(f.at).split(', ').slice(0, 2).join(', ')})`;
         // Recent facts matter most: a day old adds 0.5, a week old about 0.1 (v0.32.2; before,
         // ties kept the oldest and the newest things the story established were cut first).
         const hours = f.at ? Math.max(0, (toMs(s.clock.now) - toMs(f.at)) / 36e5) : 1e4;
@@ -549,7 +553,7 @@ export function sections(s, opts = {}) {
     const rest = facts.filter(f => !top.includes(f));
     // v0.90.1: a long list of agreements read as a rulebook, and the model played the character who
     // set them as a manager who restates and enforces them. Settled means quiet.
-    const settled = facts.length ? ['(Settled things. They show quietly in what people do: nobody recites, restates or enforces them, and none is a reason to set a new rule.)'] : [];
+    const settled = facts.length ? ['(Settled things. They show quietly in what people do: nobody recites, restates or enforces them, and none is a reason to set a new rule. What happened before is only what these notes and the chat show: never invent a past event ("yesterday I…").)'] : [];
     add(2, 'Established facts', facts.length ? [...settled, ...factKey, ...top.map(f => f.line)] : [], { trim: 'end' });
     add(4, 'More facts', rest.map(f => f.line), { trim: 'end' });
 

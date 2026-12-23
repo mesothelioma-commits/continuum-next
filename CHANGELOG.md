@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.94.2 (2026-12-23)
+- Fans never text a phone. The tracker can no longer record a text or an awaited reply between someone and a fan username (a reply on the platform had been logged as a phone text to another fan, and the model then invented that fan's answers).
+- The fan-news filter knows a fan by their short name too ("marrow" is marrow58), so a fact like "marrow confirmed… and asked for…" that the platform does not have is no longer saved.
+- A fact that says "tonight", "tomorrow", "today" or "this morning" shows the day it was said once that day is over ("(said Wednesday, October 7)"), so yesterday's "tonight" no longer reads as today.
+- The facts note adds: what happened before is only what the notes and the chat show; never invent a past event ("yesterday I…").
+
 ## 0.94.1 (2026-12-22)
 - The last line the model reads gives the day of the week with the time: "If anyone mentions the day or time, it is Thursday, 9:23 AM."
 - When one of the last three replies called today another weekday ("on a Friday morning", "it's Friday", "happy Friday"), the next reply is told "Today is Thursday, not Friday." Plans for another day ("on Friday we film") are left alone.

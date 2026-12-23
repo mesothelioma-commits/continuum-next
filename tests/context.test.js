@@ -78,3 +78,15 @@ test('v0.90.1: facts are framed as settled (not a rulebook), and the tracker is 
     const src = (await import('node:fs')).readFileSync(new URL('../src/extract.js', import.meta.url), 'utf8');
     assert.match(src, /never as one person's rule/);
 });
+
+test('v0.94.2: a fact that says "tonight" shows the day it was said once that day is over', async () => {
+    const { renderPrompt } = await import('../src/render.js');
+    const s = emptyState();
+    applyOp(s, { op: 'clock.set', time: '2026-10-07T20:00' }, { src: 'user' });
+    applyOp(s, { op: 'fact.add', text: 'Tonight: a movie and no phones.' }, { src: 'user' });
+    assert.doesNotMatch(renderPrompt(s, { budget: 100000 }).text, /\(said Wednesday/);
+    applyOp(s, { op: 'clock.set', time: '2026-10-08T09:00' }, { src: 'user' });
+    const text = renderPrompt(s, { budget: 100000 }).text;
+    assert.match(text, /Tonight: a movie and no phones\. \(said Wednesday, October 7\)/);
+    assert.match(text, /never invent a past event/);
+});

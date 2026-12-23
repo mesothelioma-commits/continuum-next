@@ -587,11 +587,36 @@ export function parseOps(raw) {
  * with a price ("harbor_fan9 wrote back… fifty dollars") and the tracker saved it as a fact, so the
  * made-up offer became canon. Fans' words come only from the platform's own page.
  */
+/** Fan usernames on the platforms, with their short forms ("marrow58" → "marrow"); none that is a person's name. */
+export function fanNames(state) {
+    const out = new Set();
+    const people = new Set(Object.values(state.characters ?? {}).flatMap(c => String(c.name ?? '').toLowerCase().split(/\s+/)));
+    for (const o of Object.values(state.outlets ?? {}).filter(o => o.fans)) {
+        for (const x of [...(o.comments ?? []), ...(o.inbox ?? [])]) {
+            const u = String(x.user ?? '').toLowerCase();
+            if (u.length < 3) continue;
+            out.add(u);
+            const short = u.replace(/[\d_.]+$/, '');
+            if (short.length >= 4 && !people.has(short)) out.add(short);
+        }
+    }
+    return out;
+}
+
+/** A text or awaited reply that puts a fan on someone's phone (fans reach them only on the platform). */
+function fanPhone(state, o) {
+    const fans = new Set([...fanNames(state)].filter(u => /\d|_|\./.test(u)));
+    if (!fans.size) return false;
+    const known = p => Object.values(state.characters ?? {}).some(c => c.name?.toLowerCase() === p || c.id === p) || Object.values(state.contacts ?? {}).some(c => String(c.name ?? '').toLowerCase() === p);
+    return [o.from, o.to, o.who].some(p => { const v = String(p ?? '').toLowerCase().replace(/^@/, ''); return v && fans.has(v) && !known(v); });
+}
+
 export function fanClaim(state, text) {
     const outlets = Object.values(state.outlets ?? {}).filter(o => o.fans);
     if (!outlets.length) return false;
     const t = String(text ?? '');
-    const users = new Set(outlets.flatMap(o => [...(o.comments ?? []), ...(o.inbox ?? [])].map(x => String(x.user ?? '').toLowerCase())).filter(u => u.length > 2));
+    // v0.94.2: "marrow" is marrow58 too.
+    const users = fanNames(state);
     const who = /\b(a|the|one|another|some) (fan|viewer|subscriber|buyer|follower|commenter|poster)s?\b|\bfans?\b/i.test(t)
         || [...t.toLowerCase().matchAll(/[a-z0-9_.]{3,}/g)].some(m => users.has(m[0]));
     return who && /\b(offer(ed|s)?|wrote( back)?|writes|messag(ed|es)|replied|repl(y|ies) from|asked|asks|request(ed|s)?|commented|tipped|will pay|would pay|pays)\b/i.test(t);
@@ -618,6 +643,8 @@ export function screen(ops, { timeAlreadySet = false, already = [], state = null
         else if (timeAlreadySet && (o.op === 'clock.advance' || o.op === 'clock.set')) dropped.push({ op: o, reason: 'Time for this turn was already set by an action' });
         else if (k && left.includes(k)) { left.splice(left.indexOf(k), 1); }
         else if (k && covered.has(k.split('|').slice(0, 2).join('|'))) dropped.push({ op: o, reason: 'A happening in the same answer already changes this meter' });
+        // v0.94.2: a fan never texts a phone: they write on the platform ("jules_x56" texting Sam's phone).
+        else if ((o.op === 'text.add' || o.op === 'await.add') && state && fanPhone(state, o)) dropped.push({ op: o, reason: 'Fans write on the platform, never to a phone; what they send lives on the platform page' });
         // v0.93: nor a summary or to-do saying a fan answered when the page has no such answer.
         else if (o.op === 'thread.add' && state && fanClaim(state, `${o.title ?? ''} ${o.detail ?? ''}`) && !/\b(answer|reply|respond|message|send|write)\b/i.test(String(o.title ?? '').split(/\s+/)[0])) dropped.push({ op: o, reason: 'What fans write or ask lives on the platform page; this to-do described a fan message the page does not have' });
         else if (o.op === 'scene.set' && o.summary && state && fanClaim(state, o.summary)) { const { summary, ...rest } = o; dropped.push({ op: { op: 'scene.set', summary }, reason: 'The summary described a fan message or answer; what fans send lives on the platform page' }); keep.push(rest); }

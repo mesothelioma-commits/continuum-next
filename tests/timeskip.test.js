@@ -21,3 +21,15 @@ test('the tracker may not save a summary saying a fan answered', () => {
     assert.deepEqual(keep, [{ op: 'scene.set', location: 'Living room' }]);
     assert.equal(dropped.length, 1);
 });
+
+test('v0.94.2: a fan never texts a phone, and a short fan name ("marrow" for marrow58) still counts as fan news', () => {
+    const state = { characters: { sam: { id: 'sam', name: 'Sam Carter' } }, outlets: { v: { fans: {}, comments: [{ user: 'marrow58' }, { user: 'jules_x56' }], inbox: [] } } };
+    const { keep, dropped } = screen([
+        { op: 'text.add', from: 'jules_x56', to: 'Sam Carter', text: 'ok ok here is what i was thinking' },
+        { op: 'await.add', who: 'Sam Carter', from: 'jules_x56', about: 'her ideas' },
+        { op: 'fact.add', text: 'marrow confirmed $300 and asked that Robin wear something bright.' },
+        { op: 'text.add', from: 'Robin Hale', to: 'Sam Carter', text: 'Coffee?' },
+    ], { state });
+    assert.equal(dropped.length, 3);
+    assert.deepEqual(keep.map(o => o.text), ['Coffee?']);
+});
