@@ -1,7 +1,7 @@
 // Productions & business: outlets (platforms), projects (videos, photo sets…),
 // recording, releases, sales and payouts. Merged into OPS by ops.js.
 
-import { addMinutes, diffMinutes, toMs, fromMs } from '../clock.js';
+import { addMinutes, diffMinutes, formatLong, toMs, fromMs } from '../clock.js';
 import { addMedia, GALLERY_OPS } from './gallery.js';
 import { charId, fail, lookup, newId } from './model.js';
 import { ACCESS, SIMULATED, captureNow, capturedText, startPromo, startWave } from './media.js';
@@ -347,19 +347,25 @@ export const PRODUCTION_OPS = {
         o.grossCents += gross;
         if (p) { p.sales += count; p.grossCents += gross; }
     },
-    'outlet.payout'(s, op, ctx) {
-        if (ctx.src === 'model') fail('Payouts happen on schedule');
+    // v0.95: cashing out takes what has cleared, like a real creator site's "Withdraw"; held sales
+    // stay held. The story may do it too ("I hit withdraw"). Before, it paid out held money as well.
+    'outlet.payout'(s, op) {
         const o = outletOf(s, op.outlet);
-        const due = o.receipts.filter(r => !r.paid);
+        const due = o.receipts.filter(r => !r.paid && diffMinutes(r.maturesAt, s.clock.now) >= 0);
         const total = due.reduce((a, r) => a + r.net, 0);
-        if (!total) fail('Nothing pending');
-        if (!credit(s, o.payoutAccount, total, `${o.name} payout (manual)`)) fail('Set a payout account first');
+        if (!total) {
+            const next = nextClear(o, s.clock.now);
+            fail(`Nothing has cleared yet${next ? `; the next sales clear ${formatLong(next)}` : ''}`);
+        }
+        if (o.minPayoutCents && total < o.minPayoutCents) fail(`Only $${(total / 100).toFixed(2)} has cleared; ${o.name} pays out from $${(o.minPayoutCents / 100).toFixed(2)}`);
+        if (!s.accounts?.[o.payoutAccount]) fail('Set a payout account first');
+        credit(s, o.payoutAccount, total, `${o.name} cash-out`);
         for (const r of due) r.paid = s.clock.now;
         o.paidCents += total;
     },
 };
 
-export const PRODUCTION_MODEL_OPS = ['outlet.set', 'outlet.metric', 'project.add', 'project.set', 'project.record', 'project.asset', 'project.release', 'promo.run', 'sale.record'];
+export const PRODUCTION_MODEL_OPS = ['outlet.set', 'outlet.metric', 'outlet.payout', 'project.add', 'project.set', 'project.record', 'project.asset', 'project.release', 'promo.run', 'sale.record'];
 
 /** Summary numbers for display. */
 /**
@@ -373,11 +379,16 @@ export function scriptNote(s) {
     return on.map(p => `On camera: "${p.title}" is being filmed, and everyone is acting the plan they agreed. Keep each character in their role and keep to it, including how it ends, until the player steps out of it or changes it. The plan:\n${p.script}`).join('\n');
 }
 
+/** When the next held sale clears, or null. */
+export function nextClear(o, now) {
+    return o.receipts.filter(r => !r.paid && diffMinutes(r.maturesAt, now) < 0).map(r => r.maturesAt).sort()[0] ?? null;
+}
+
 export function outletMoney(o, now) {
     const unpaid = o.receipts.filter(r => !r.paid);
     const cleared = unpaid.filter(r => diffMinutes(r.maturesAt, now) >= 0).reduce((a, r) => a + r.net, 0);
     const holding = unpaid.reduce((a, r) => a + r.net, 0) - cleared;
-    return { cleared, holding, paid: o.paidCents, gross: o.grossCents };
+    return { cleared, holding, paid: o.paidCents, gross: o.grossCents, nextAt: nextClear(o, now), min: o.minPayoutCents || 0 };
 }
 
 /**

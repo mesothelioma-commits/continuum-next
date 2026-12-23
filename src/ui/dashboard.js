@@ -688,7 +688,7 @@ function tile(id, m) {
                 <div class="cn-stats"><div><b>${num(x.followers)}</b><span>followers</span></div><div><b>${num(x.subscribers)}</b><span>subscribers</span></div><div><b>${num(x.views)}</b><span>views</span></div></div>
                 <div class="cn-dmuted">Earned ${esc(dollars(x.gross))}${x.holding ? ` · ${esc(dollars(x.holding))} on hold` : ''}${x.cleared ? ` · ${esc(dollars(x.cleared))} cleared` : ''}${x.paid ? ` · ${esc(dollars(x.paid))} paid out` : ''}</div>
                 ${waiting.length ? `<div class="cn-waiting">Waiting: ${esc(waiting.join(' · '))}</div>` : ''}`;
-            if (view === 'fans') return `<section class="cn-tile cn-studio"${bg(x.art, 'linear-gradient(90deg,#1c0a12f2 0%,#1c0a12b8 55%,#1c0a1250 100%)')}>${inner}</section>${pricesTile(x)}`;
+            if (view === 'fans') return `<section class="cn-tile cn-studio"${bg(x.art, 'linear-gradient(90deg,#1c0a12f2 0%,#1c0a12b8 55%,#1c0a1250 100%)')}>${inner}</section>${cashTile(x)}${pricesTile(x)}`;
             return `<button class="cn-tile cn-studio" data-d="fans"${bg(x.art, 'linear-gradient(90deg,#1c0a12f2 0%,#1c0a12b8 55%,#1c0a1250 100%)')}>${inner}
                 <span class="cn-gold" style="align-self:flex-start">${icon('fans', 18)}Fan desk${n ? ` <span class="cn-badge">${n}</span>` : ''}</span></button>`;
         }
@@ -864,6 +864,7 @@ function onClick(e) {
     if (d === 'portraits') { view = 'edit'; render(); return root.querySelector('#cn-d-portraits')?.scrollIntoView({ block: 'start' }); }
     if (d === 'portrait-reset') return resetPortrait(b.dataset.id);
     if (d === 'prices-set' || d === 'prices-undecided') return priceAction(d);
+    if (d === 'cashout') return cashOut(b.dataset.id);
     if (d === 'thread-back') { form.thread = null; form.textBody = ''; form.error = {}; return render(); }
     if (d === 'send-text' || d === 'await-add' || d === 'await-done') return textAction(d, b);
     if (d === 'panel') { closeDash(); return togglePanel(true); }
@@ -904,6 +905,7 @@ function channelView(s) {
         <div class="cn-drow"><span>On hold</span><b>${money(x.holding)}</b></div>
         <div class="cn-drow"><span>Ready to pay out</span><b>${money(x.ready)}</b></div>
         <div class="cn-drow"><span>Paid out</span><b>${money(x.paid)}</b></div>
+        ${cashButton({ id: x.id, name: x.name, cleared: x.ready, minPayout: x.minPayout, nextClear: x.nextClear, payoutTo: x.payoutTo })}
         <div class="cn-dmuted">${[x.feePct ? `${x.name} keeps ${x.feePct}%` : '', x.holdHours ? `sales are held ${x.holdHours} h` : '', x.minPayout ? `pays out once ${money(x.minPayout)} is ready` : '', x.payoutTo ? `to ${esc(x.payoutTo)}` : ''].filter(Boolean).join(' · ')}</div></section>`;
     const prices = `<section class="cn-tile"><div class="cn-kicker">Prices</div>
         <div class="cn-drow"><span>Video (pay per view)</span><b>${x.prices.open.includes('video price') || !x.prices.video ? 'not chosen yet' : money(x.prices.video)}</b></div>
@@ -1360,6 +1362,40 @@ async function mediaAction(kind, b) {
 }
 
 // ---------- platform prices (v0.58.1) ----------
+// v0.95: cash out what has cleared, like a creator site's "Withdraw"; held sales stay held.
+function cashButton(x) {
+    const when = x.nextClear ? new Date(toMs(x.nextClear)).toLocaleString('en-US', { weekday: 'long', hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }) : '';
+    const err = form.error.cash ? `<div class="cn-err" role="alert">${esc(form.error.cash)}</div>` : '';
+    const short = x.minPayout && x.cleared < x.minPayout;
+    const why = !x.cleared ? `Nothing has cleared yet${when ? `; the next sales clear ${when}` : ''}.`
+        : short ? `${x.name} pays out from ${dollars(x.minPayout)}${when ? `; more clears ${when}` : ''}.` : `Goes to ${x.payoutTo || 'the payout account'} now${when ? `; more clears ${when}` : ''}.`;
+    return `${err}<button class="cn-gold" data-d="cashout" data-id="${esc(x.id)}" ${!x.cleared || short || form.busy ? 'disabled' : ''} style="align-self:flex-start">Cash out ${esc(dollars(x.cleared))}</button>
+        <div class="cn-dmuted">${esc(why)}</div>`;
+}
+
+function cashTile(x) {
+    return `<section class="cn-tile"><div class="cn-kicker">Earnings</div>
+        <dl class="cn-mfacts"><dt>Ready to cash out</dt><dd><b>${esc(dollars(x.cleared))}</b></dd><dt>On hold</dt><dd>${esc(dollars(x.holding))}</dd><dt>Paid out</dt><dd>${esc(dollars(x.paid))}</dd></dl>
+        ${cashButton(x)}</section>`;
+}
+
+async function cashOut(id) {
+    form.error = {};
+    form.busy = true;
+    render();
+    try {
+        const before = studioModel(store.current().state)?.cleared ?? 0;
+        const { rejected } = await store.commitOps([{ op: 'outlet.payout', outlet: id }], 'user');
+        if (rejected.length) form.error.cash = rejected.map(x => x.reason).join(' ');
+        else globalThis.toastr?.success(`Cashed out ${dollars(before)}`, '', { timeOut: 2500 });
+    } catch (e) {
+        form.error.cash = String(e?.message ?? e);
+    } finally {
+        form.busy = false;
+        render();
+    }
+}
+
 function pricesTile(x) {
     const p = x.prices;
     if (!p) return '';

@@ -90,6 +90,8 @@ Arousal builds from the act or contact the engine has recorded, so the act has t
 | A habit (gym, run) | Doing it in the story | Planning it |
 | Give a standing permission | "You can film me any time you want, no need to ask", one thing per permission | A vague "do whatever" |
 
+**Cashing out:** each sale is held for a while (a creator site might hold it 48 hours), then it clears. Cleared money is paid out to the payout account every day at the platform's payout hour once it reaches the minimum. To take it sooner, press **Cash out** on the dashboard (Fans page, Earnings card, or the platform's page), or say it in the story ("*I hit withdraw on the site*"). Only cleared money moves; the card shows what is on hold and when it clears.
+
 **Your character is yours:** replies write only what the others do and say, and how your message lands on them; your character moves only as your message says. If a reply writes your character's moves anyway, the next one is told so, with a quote. To let the story move your character too, turn off "Keep the player's character the player's" (setting `playerAgency`).
 
 **Skipping time in your message:** write it in the narration and the clock moves before the reply: "*Two hours later…*", "*after half an hour…*", or something told as done ("*the movie is over*", "*we finish at the gym and head home*", a nap, a meal, a shower, episodes). Whatever happened meanwhile (fan messages, texts) is there when anyone looks. A toast says how much time was added. A suggestion in speech ("how about a movie?") or something only started ("*I put a movie on*") does not skip.

@@ -132,7 +132,8 @@ A reply goes only on the item whose words the story shows (match the words, not 
 {"op":"ads.set","outlet":"id","on":true,"auto":["ad id"]}   they decide to start (on:true) or stop (on:false) paid ads, or choose which ads run on every release
 {"op":"ad.run","outlet":"id","ad":"ad id","project":"id"}   they actually buy one ad now (paid ads must be on)
 {"op":"outlet.set","outlet":"id","registered":true,"handle":"..."}   {"op":"outlet.metric","outlet":"id","key":"followers","value":N}   only numbers the story states
-{"op":"sale.record","project":"id","count":N}   sales the story states`;
+{"op":"sale.record","project":"id","count":N}   sales the story states
+{"op":"outlet.payout","outlet":"id"}   someone cashes out / withdraws the platform money in the story (only what has cleared moves; held sales stay held)`;
 
 const RULES = `Rules:
 - Record only what the messages actually establish as having happened. Plans, wishes, questions, hypotheticals, refusals, lies and things that "almost" happen are NOT changes.

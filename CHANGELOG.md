@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.95.0 (2026-12-23)
+- Cash out: the dashboard's Fans page has an Earnings card (ready to cash out, on hold, paid out) with a "Cash out $X" button, and the platform page's Earnings has the same button. It sends what has cleared to the payout account now, from the platform's minimum; held sales stay held, and the card says when the next ones clear. The automatic daily payouts are unchanged.
+- `outlet.payout` takes only cleared money (before, it paid out held sales too), says when the next sales clear when nothing has, and may come from the tracker when someone cashes out in the story ("I hit withdraw"). The side panel's button is now "Cash out $X", cleared money only.
+
 ## 0.94.4 (2026-12-23)
 - Dashboard, Fans on a phone: the studio card took most of the screen and the fan desk got the sliver left over, its list scrolling inside a few lines. Now the page scrolls past the card and the desk is as tall as the screen between the header and the menu.
 

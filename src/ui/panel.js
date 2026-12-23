@@ -774,7 +774,7 @@ function biz(s) {
           <div class="cn-grid">${Object.entries(o.metrics).map(([k, v]) => `<label>${esc(k)} <input type="number" class="text_pole cn-in" data-cn-metric="${esc(o.id)}" data-k="${esc(k)}" value="${v}" ${o.registered ? '' : 'disabled'}></label>`).join('')}</div>
           ${o.audience ? `<div class="cn-small">${audienceSummary(s, o)} Views, followers and subscribers are computed, not typed by the tracker. ${btn('turn off', { op: 'audience.config', outlet: o.id, off: true })}</div>` : `<div class="cn-small">${btn('Simulate audience growth', { op: 'audience.config', outlet: o.id }, 'Default rates; change them in the campaign file')}</div>`}
           <div class="cn-small">Gross ${money(m.gross)} · on hold ${money(m.holding)} · cleared ${money(m.cleared)} · paid out ${money(m.paid)}${o.settleHour != null ? ` · settles daily at ${o.settleHour}:00` : ''}${o.minPayoutCents ? `, minimum ${money(o.minPayoutCents)}` : ''}</div>
-          <div class="cn-row cn-wrap">${btn(o.registered ? 'Mark unregistered' : 'Mark registered', { op: 'outlet.set', outlet: o.id, registered: !o.registered })}${m.cleared + m.holding ? btn('Pay out now', { op: 'outlet.payout', outlet: o.id }) : ''}</div>
+          <div class="cn-row cn-wrap">${btn(o.registered ? 'Mark unregistered' : 'Mark registered', { op: 'outlet.set', outlet: o.id, registered: !o.registered })}${m.cleared ? btn(`Cash out ${money(m.cleared)}`, { op: 'outlet.payout', outlet: o.id }, 'What has cleared goes to the payout account now; held sales stay held') : ''}</div>
         </div>`;
     };
     const projectCard = p => {

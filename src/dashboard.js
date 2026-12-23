@@ -270,6 +270,7 @@ export function studioModel(s, cfg = {}) {
         id: o.id, name: o.name, handle: o.handle ?? '', live: !!o.registered, art: typeof v === 'string' ? url(cfg.art, v) : null,
         followers: m.followers ?? 0, subscribers: m.subscribers ?? 0, views: m.views ?? 0,
         gross: cash.gross ?? 0, holding: cash.holding ?? 0, cleared: cash.cleared ?? 0, paid: cash.paid ?? 0,
+        nextClear: cash.nextAt ?? null, minPayout: cash.min ?? 0, payoutTo: s.accounts?.[o.payoutAccount]?.name ?? '',
         waiting: { requests: openRequests(o).filter(x => x.req?.status === 'new').length, inbox: u.inbox.filter(x => !x.req).length, comments: u.comments.length },
         recording: mine.find(p => p.recording)?.title ?? null,
         releases: released.length,
@@ -891,7 +892,7 @@ export function channelModel(s, about = {}) {
     return {
         id: o.id, name: o.name, handle: o.handle ?? '', live: !!o.registered,
         followers: m.followers ?? 0, subscribers: m.subscribers ?? 0, views: m.views ?? 0,
-        earned: (cash.cleared ?? 0) + (cash.holding ?? 0) + (cash.paid ?? 0), holding: cash.holding ?? 0, ready: cash.cleared ?? 0, paid: cash.paid ?? 0,
+        earned: (cash.cleared ?? 0) + (cash.holding ?? 0) + (cash.paid ?? 0), holding: cash.holding ?? 0, ready: cash.cleared ?? 0, paid: cash.paid ?? 0, nextClear: cash.nextAt ?? null, id: o.id,
         feePct: o.feePct ?? 0, holdHours: o.holdHours ?? 0, minPayout: o.minPayoutCents ?? 0,
         payoutTo: s.accounts?.[o.payoutAccount]?.name ?? '',
         prices: { video: o.priceCents ?? 0, sub: o.audience ? o.audience.subPriceCents ?? 0 : null, open: unchosenPrices(o) },

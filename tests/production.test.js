@@ -145,3 +145,20 @@ test('a channel with a video gets its real numbers at the top when the talk turn
     const quiet = renderPrompt(s, { budget: 20000, recentText: 'They make tea.' }).text;
     assert.doesNotMatch(quiet, /shows exactly this right now/);
 });
+
+test('v0.95: cashing out takes only what has cleared, from the minimum; the story may do it too', () => {
+    const s = base();
+    s.outlets.starlight.settleHour = null; s.outlets.starlight.registered = true;
+    // Drop the automatic settling so only the cash-out moves money in this test.
+    const o = s.outlets.starlight;
+    o.receipts.push({ project: null, count: 1, gross: 2000, net: 1600, at: '2026-10-03T09:00:00', maturesAt: '2026-10-05T08:00:00', paid: false, memo: '' });
+    o.receipts.push({ project: null, count: 1, gross: 5000, net: 4000, at: '2026-10-05T08:30:00', maturesAt: '2026-10-07T08:30:00', paid: false, memo: '' });
+    const before = s.accounts['robin-checking'].cents;
+    no(s, { op: 'outlet.payout', outlet: 'Starlight' }, /Only \$16\.00 has cleared; Starlight pays out from \$25\.00/, 'user');
+    o.receipts[0].net = 3000;
+    ok(s, { op: 'outlet.payout', outlet: 'Starlight' }, 'model');
+    assert.equal(s.accounts['robin-checking'].cents - before, 3000, 'only the cleared sale');
+    assert.equal(outletMoney(o, s.clock.now).holding, 4000);
+    assert.equal(outletMoney(o, s.clock.now).nextAt, '2026-10-07T08:30:00');
+    no(s, { op: 'outlet.payout', outlet: 'Starlight' }, /Nothing has cleared yet; the next sales clear Wednesday, October 7, 2026, 8:30 AM/, 'user');
+});
