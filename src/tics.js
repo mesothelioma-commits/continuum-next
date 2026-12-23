@@ -169,7 +169,7 @@ export function ticCues(s, chat, isStory) {
 const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** A reply with the given one-word tics ("right.") and gestures ("her eyebrows go up") taken out. */
-export function untic(text, { words = [], gestures = [], name = '' } = {}) {
+export function untic(text, { words = [], gestures = [], name = '', address = [], beats = false } = {}) {
     let out = String(text ?? '');
     const first = String(name).split(' ')[0];
     const parts = out.split(/(["“][^"“”]*["”])/);
@@ -185,10 +185,15 @@ export function untic(text, { words = [], gestures = [], name = '' } = {}) {
                 const re = new RegExp(`(^["“]|[.!?…]\\s+)${esc(w)}(?:[.!]+\\s*|\\s*[,—–]\\s*)(\\S?)`, 'gi');
                 p = p.replace(re, (m, pre, next) => `${pre}${next ? next.toUpperCase() : ''}`);
             }
+            // v0.91.1: "And Sam — before you…": a habit of turning to the other to give a direction.
+            for (const a of address) {
+                const re = new RegExp(`(^["“]|[.!?…]\\s+)(?:And|So|But|Oh,? and)\\s+${esc(a)}\\s*[—–-]+\\s*(\\S?)`, 'g');
+                p = p.replace(re, (m, pre, next) => `${pre}${next ? next.toUpperCase() : ''}`);
+            }
             if (/^["“]\s*["”]$/.test(p)) p = '';
-        } else if (gs.length) {
-            // Narration: the sentence that carries the gesture.
-            p = p.replace(/[^.!?*\n]*[.!?]+/g, s => (gs.some(re => re.test(s)) ? '' : s));
+        } else if (gs.length || beats) {
+            // Narration: the sentence that carries the gesture (and, v0.91.1, the filler beat "A pause while she…").
+            p = p.replace(/[^.!?*\n]*[.!?]+/g, s => (gs.some(re => re.test(s)) || (beats && BEAT.test(s)) ? '' : s));
         }
         parts[i] = p;
     }
@@ -197,6 +202,9 @@ export function untic(text, { words = [], gestures = [], name = '' } = {}) {
         .replace(/[ \t]+\n/g, '\n').replace(/\n[ \t]+/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
     return out;
 }
+
+const BEAT = /^\s*a (?:short |long |little )?(?:pause|beat)\b/i;
+const ADDRESS = (n) => new RegExp(`(?:^|["“]|[.!?…]\\s+)(?:And|So|But|Oh,? and)\\s+${esc(n)}\\s*[—–-]`);
 
 /** The one-word tics and gestures of each character, from the chat: Map name → { words, gestures }. */
 export function ticsToStrip(s, chat, isStory = () => true) {
@@ -210,8 +218,15 @@ export function ticsToStrip(s, chat, isStory = () => true) {
         const words = findTics(replies, { names, skip: v.ticsOk ?? [], max: 8 }).map(t => t.phrase).filter(p => /^[\p{L}']+\.$/u.test(p));
         // Banned in the voice sheet: "Right." to open a line… (a one-word entry in quotes).
         for (const n of v.never ?? []) { const m = String(n).match(/^["“]([\p{L}']+)[.!]?["”]/u); if (m && !words.includes(`${m[1].toLowerCase()}.`)) words.push(`${m[1].toLowerCase()}.`); }
-        const gestures = findGestures(replies, { names }).map(g => g.phrase);
-        if (words.length || gestures.length) out.set(name, { words, gestures, name: c.name });
+        // v0.91.1: for the model's copy a lower bar than the cues (one reply in seven, not five).
+        const gestures = findGestures(replies, { names, share: 0.15, max: 5 }).map(g => g.phrase);
+        const last = replies.slice(-30);
+        const often = re => last.length >= 10 && last.filter(r => re.test(r)).length >= Math.max(3, Math.ceil(last.length * 0.1));
+        // Turning to someone by name to give a direction ("And Sam — before you…").
+        const address = chars.filter(x => x.id !== c.id).map(x => x.name.split(' ')[0]).filter(n => often(ADDRESS(n)));
+        // A stage beat as its own line ("A pause while she works through it.") in a third of the replies.
+        const beats = last.length >= 10 && last.filter(r => /(^|\n)\s*\*\s*a (?:short |long |little )?(?:pause|beat)\b/i.test(r)).length >= last.length / 3;
+        if (words.length || gestures.length || address.length || beats) out.set(name, { words, gestures, name: c.name, address, beats });
     }
     return out;
 }

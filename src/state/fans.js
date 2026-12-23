@@ -699,7 +699,8 @@ export const FAN_OPS = {
         if ((o.inbox ?? []).some(m => m.user === known.user && m.req?.kind === kind && ['offered', 'new', 'countered', 'accepted'].includes(m.req.status))) fail(`${known.user} already has an open ${REQUEST_KINDS[kind]} request`);
         const price = cents(op.priceCents, 'priceCents');
         const days = Math.max(1, Math.min(30, Math.round(Number(op.days ?? 5)) || 5));
-        const id = nextId(s, 'm');
+        // A given id (an offer recorded later by hand, at the turn it was sent) leaves the numbering of what followed alone.
+        const id = op.id && ![...(o.inbox ?? [])].some(m => m.id === String(op.id)) ? String(op.id).slice(0, 40) : nextId(s, 'm');
         // A meetup is priced for the whole evening: hours, and when (default: 3 days out, 7 PM).
         const hours = kind === 'meet' ? Math.max(0.5, Math.min(24, Number(op.hours ?? 3) || 3)) : null;
         const meetAt = kind === 'meet' ? (op.at ? String(op.at).slice(0, 19) : `${addMinutes(s.clock.now, 3 * 1440).slice(0, 10)}T19:00:00`) : null;

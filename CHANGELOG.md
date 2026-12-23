@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.91.1 (2026-12-22)
+- The model's copy of earlier replies also loses a character's habit of turning to someone by name to give a direction ("And Sam — read it to me first" becomes "Read it to me first") once it shows in one reply in ten, stage-beat filler lines ("A pause while she works through it.") once they fill a third of the replies, and repeated gestures from one reply in seven (was one in five). The chat itself is unchanged.
+
 ## 0.91.0 (2026-12-22)
 - Fan desk: the Inbox tab is now **Messages**, one card per fan with the whole conversation in order (their comments, your public replies, private messages both ways, offers and requests), a reply box under it and a "waiting for you" mark when they wrote last.
 - **💬 Talk about this** on a conversation puts only that fan's whole conversation in front of the characters; everything else on the page is held back ("N others wait for later") until **✓ Done with this one** or another conversation is opened. The story model sees one thing at a time.

@@ -148,3 +148,10 @@ test('v0.87.1: untic takes one-word tics and repeated gestures out of the copy t
     assert.equal(copy[0].mes, '"Take 0. Go on."');
     assert.equal(saved[0].mes, '"Right. Take 0." *Her eyebrows go up.* "Go on."');
 });
+
+test('v0.91.1: the model\'s copy loses "And Sam —" directions and "A pause while…" filler beats', async () => {
+    const { untic } = await import('../src/tics.js');
+    const t = '"Fine." *A pause while she works through it.* "And Sam — read it to me first. So Sam — no rush."';
+    assert.equal(untic(t, { name: 'Robin Hale', address: ['Sam'], beats: true }), '"Fine. Read it to me first. No rush."');
+    assert.equal(untic(t, { name: 'Robin Hale' }), t, 'nothing changes without them');
+});
