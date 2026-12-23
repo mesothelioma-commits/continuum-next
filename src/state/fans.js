@@ -637,6 +637,42 @@ export const FAN_OPS = {
         if (op.reply) setReply(s, o, x, say(op.reply, 'reply', 300), op.by);
         return id;
     },
+    /**
+     * v0.98.7: by hand: rename a fan, or merge them into another fan ({ user, to, outlet? }). Every
+     * comment and message they wrote moves to the new handle; the old one is kept on each item
+     * (was), so words the fan writer already wrote for it stay.
+     */
+    'fan.rename'(s, op, ctx) {
+        if (ctx.src === 'model') fail('Fans are renamed or merged by hand');
+        const from = String(op.user ?? '').trim().toLowerCase();
+        const to = String(op.to ?? '').replace(/\s+/g, ' ').trim().slice(0, 40);
+        if (!from) fail('user: the fan to rename');
+        if (to.length < 2) fail('to: the new handle (at least 2 characters)');
+        if (to.toLowerCase() === from) fail('That is already their handle');
+        const list = op.outlet ? [outletFor(s, op.outlet)] : fanOutlets(s);
+        const hits = list.filter(o => [...(o.inbox ?? []), ...(o.comments ?? [])].some(x => String(x.user).toLowerCase() === from));
+        if (!hits.length) fail(`No fan called "${op.user}"`);
+        for (const o of hits) {
+            const p = o.fans.people ?? {};
+            if (p[from] && p[to.toLowerCase()] && p[from] !== p[to.toLowerCase()]) fail(`${op.user} and ${to} are two different people in the story`);
+        }
+        for (const o of hits) {
+            const f = o.fans;
+            const same = u => String(u ?? '').toLowerCase() === from;
+            // An existing fan keeps their own spelling of the handle.
+            const into = [...(o.inbox ?? []), ...(o.comments ?? [])].find(x => String(x.user).toLowerCase() === to.toLowerCase())?.user ?? to;
+            for (const x of [...(o.inbox ?? []), ...(o.comments ?? [])]) if (same(x.user)) { x.was ??= x.user; x.user = into; }
+            if (f.loyal) for (const k of Object.keys(f.loyal)) if (same(k)) { f.loyal[into] = (f.loyal[into] ?? 0) + f.loyal[k]; delete f.loyal[k]; }
+            if (f.regulars) f.regulars = [...new Set(f.regulars.map(u => (same(u) ? into : u)))];
+            if (f.blocked) for (const k of Object.keys(f.blocked)) if (same(k)) { f.blocked[into] ??= f.blocked[k]; delete f.blocked[k]; }
+            if (f.people?.[from]) {
+                const id = f.people[from];
+                delete f.people[from];
+                f.people[into.toLowerCase()] = id;
+                if (s.characters?.[id]?.fan) s.characters[id].fan.user = into;
+            }
+        }
+    },
     /** A message the story reads out that is not in the inbox (and, optionally, the answer). */
     'message.add'(s, op) {
         const o = outletFor(s, op.outlet);

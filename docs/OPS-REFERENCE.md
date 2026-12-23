@@ -1,6 +1,6 @@
 # Operation reference
 
-Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.98.6). Do not edit by hand: change the code or its doc comments and regenerate.
+Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.98.7). Do not edit by hand: change the code or its doc comments and regenerate.
 
 Every change to the story state is an **op**: a JSON object with an `"op"` name and fields. Campaigns, packs, buttons, hand edits and the AI tracker all send ops, and `applyOp` in `src/state/ops.js` validates each one before it changes anything. See [ARCHITECTURE.md](ARCHITECTURE.md) for how ops flow, and [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) for worked examples of most of them.
 
@@ -9,7 +9,7 @@ Columns:
 - **AI may send**: whether the tracking model may propose it. Ops marked "no" are for campaigns, packs, buttons and hand edits only; the tracker's proposals of them are refused.
 - **Guide**: whether [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) has an example.
 
-209 ops in 32 modules; 145 may be sent by the AI tracker.
+210 ops in 32 modules; 145 may be sent by the AI tracker.
 
 ## `src/state/ops.js`
 
@@ -359,6 +359,7 @@ Columns:
 | `fans.config` | `outlet`, `off`, `variety`, `menu`, `phrases` | no | yes | Campaign or hand: a platform's fan simulation. |
 | `fans.read` | `what`, `outlet` | yes | yes | The characters open the inbox or the comments (marks them read). |
 | `comment.add` | `outlet`, `project`, `id`, `user`, `kind`, `text`, `reply`, `by` | yes | yes | A comment the story quotes that the simulation has not produced. |
+| `fan.rename` | `user`, `to`, `outlet` | no | yes | v0.98.7: by hand: rename a fan, or merge them into another fan ({ user, to, outlet? }). Every comment and message they wrote moves to the new handle; the old one is kept on each item (was), so words the fan writer already wrote for it stay. |
 | `message.add` | `outlet`, `user`, `text`, `reply`, `by` | yes | — | A message the story reads out that is not in the inbox (and, optionally, the answer). |
 | `fans.focus` | `clear`, `item`, `solo` | yes | yes | Someone brings a comment, message or request into the scene (shows it on a phone, reads it out): its full text goes to the story until they are done with it. |
 | `fan.dm` | `to`, `user`, `text`, `by` | yes | yes | Someone messages a fan privately (a commenter, or anyone who wrote in). They answer later. |

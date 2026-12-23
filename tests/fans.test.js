@@ -480,3 +480,30 @@ test('v0.98.6: with variety on, every new fan has their own name (digits aside) 
     assert.ok(repeats(on) < repeats(off), `fewer repeated lines: ${repeats(on)} vs ${repeats(off)}`);
 
 });
+
+test('v0.98.7: fan.rename merges a lookalike into a fan, or gives a fan a new handle; by hand only', async () => {
+    const { sigOf, applyFanText } = await import('../src/state/fantext.js');
+    const s = world();
+    const a = ok(s, { op: 'message.add', outlet: 'Starlight', user: 'pinecone', text: 'Loved it' }).id;
+    const b = ok(s, { op: 'message.add', outlet: 'Starlight', user: 'pinecone98', text: 'Sound was quiet' }).id;
+    const c = ok(s, { op: 'message.add', outlet: 'Starlight', user: 'Starlight commenter', text: 'Hi' }).id;
+    const o = s.outlets.starlight;
+    const x = id => o.inbox.find(m => m.id === id);
+    o.fans.loyal = { pinecone: 2, pinecone98: 1 };
+    o.fans.people = { pinecone98: 'robin-hale' };
+    s.characters['robin-hale'].fan = { outlet: 'starlight', user: 'pinecone98' };
+    const store = { items: { [b]: { sig: sigOf(x(b)), text: 'the sound was SO quiet lol' } } };
+    assert.equal(applyOp(s, { op: 'fan.rename', user: 'pinecone98', to: 'pinecone' }, { src: 'model' }).ok, false);
+    ok(s, { op: 'fan.rename', user: 'PINECONE98', to: 'pinecone' });
+    assert.equal(x(b).user, 'pinecone');
+    assert.equal(x(b).was, 'pinecone98');
+    assert.deepEqual(o.fans.loyal, { pinecone: 3 });
+    assert.deepEqual(o.fans.people, { pinecone: 'robin-hale' });
+    assert.equal(s.characters['robin-hale'].fan.user, 'pinecone');
+    applyFanText(s, store);
+    assert.equal(x(b).text, 'the sound was SO quiet lol', 'the written words survive the rename');
+    ok(s, { op: 'fan.rename', user: 'Starlight commenter', to: 'plum_lantern' });
+    assert.equal(x(c).user, 'plum_lantern');
+    assert.equal(x(a).user, 'pinecone');
+    assert.match(applyOp(s, { op: 'fan.rename', user: 'nobody', to: 'x1' }, { src: 'user' }).reason, /No fan called/);
+});

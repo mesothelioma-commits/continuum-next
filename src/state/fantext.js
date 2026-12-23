@@ -7,7 +7,8 @@
 
 import { hash } from './hash.js';
 
-export const sigOf = x => hash(`${x.user}|${x.kind}|${x.at}|${x.text}`);
+// v0.98.7: a renamed fan's items keep the handle they were written under (was), so their words stay.
+export const sigOf = x => hash(`${x.was ?? x.user}|${x.kind}|${x.at}|${x.text}`);
 
 /** Lay written words over the state's comments and messages, in place. */
 export function applyFanText(s, store) {

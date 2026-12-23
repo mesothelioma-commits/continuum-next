@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.98.7 (2026-12-23)
+- New op `fan.rename` (by hand only): rename a fan, or merge them into another fan by renaming to that fan's handle. Their comments, messages, regular status, block and linked person move with them; each item keeps the handle it was written under, so the fan writer's words for it stay.
+
 ## 0.98.6 (2026-12-23)
 - `fans.config` `variety`: every new fan gets a name of their own (never another fan's with different digits, like "pinecone" and "pinecone98"; made-up names from word lists share no word with recent fans), and canned comment and message lines skip the last 60 used. Off unless set, so existing chats replay exactly as before.
 - Fan writer: sees the last 25 comments and 15 fan messages (was 12 comments) and is told each item needs its own angle and opening, with spent stock openers named.
