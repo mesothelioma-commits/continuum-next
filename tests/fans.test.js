@@ -398,3 +398,18 @@ test('v0.91: "Talk about this" puts one fan\'s whole conversation on the table a
     ok(s, { op: 'fans.focus', clear: true });
     assert.doesNotMatch(pageNote(s, 'the comments') ?? '', /only thing on the table/);
 });
+
+test('v0.91: a meetup can be offered for an evening: total price, hours and when', () => {
+    const s = world({ requestShare: 0, callShare: 0, tipShare: 0 });
+    release(s, 'a');
+    days(s, 3);
+    const o = s.outlets.starlight;
+    const c = o.comments.find(c => !c.blocked);
+    const { id } = ok(s, { op: 'request.offer', user: c.user, kind: 'meet', priceCents: 100000, hours: 4, text: 'Dinner somewhere quiet, then see where the night goes', by: 'Robin Hale' });
+    const m = o.inbox.find(x => x.id === id);
+    assert.equal(m.req.minutes, 240);
+    assert.equal(Math.round(m.req.perMinCents * 60), 25000);
+    assert.match(m.req.callAt, /T19:00:00$/);
+    ok(s, { op: 'clock.advance', minutes: 7 * 60 });
+    assert.ok(['accepted', 'new', 'refused'].includes(m.req.status));
+});

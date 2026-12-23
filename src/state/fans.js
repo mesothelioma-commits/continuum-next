@@ -408,7 +408,8 @@ function lifecycle(s, o, to) {
 function answerOffer(s, o, m) {
     const f = o.fans, r = m.req, key = `${o.id}|${m.id}|offer`;
     const d = menuOf(f)[r.kind] ?? MENU_DEFAULTS[r.kind];
-    const ratio = d?.max ? r.priceCents / (d.max * priceLevel(o)) : 1;
+    const ratio = r.kind === 'meet' ? (r.perMinCents * 60) / (d.perHour[1] * Math.sqrt(priceLevel(o)))
+        : d?.max ? r.priceCents / (d.max * priceLevel(o)) : 1;
     const [yes, haggle] = ratio <= 1 ? [0.75, 0.2] : ratio <= 2 ? [0.45, 0.4] : [0.2, 0.45];
     const roll = rnd(key);
     let list;
@@ -416,6 +417,7 @@ function answerOffer(s, o, m) {
     else if (roll < yes + haggle) {
         r.askedCents = r.priceCents;
         r.priceCents = Math.max(500, Math.round(r.priceCents * (0.7 + 0.2 * rnd(key + 'h')) / 500) * 500);
+        if (r.minutes) r.perMinCents = r.priceCents / r.minutes;
         r.status = 'new'; r.haggledAt = r.answerAt; list = 'offerHaggle';
     } else { r.status = 'refused'; list = 'offerNo'; }
     m.read = false;
@@ -693,15 +695,18 @@ export const FAN_OPS = {
         if (!known) fail(`No fan "${user}" on ${o.name}`);
         if (o.fans.blocked?.[known.user]) fail(`${known.user} is blocked`);
         const kind = op.kind ?? 'video';
-        if (!REQUEST_KINDS[kind] || BOOKED_KINDS.includes(kind)) fail(`kind must be one of: ${Object.keys(REQUEST_KINDS).filter(k => !BOOKED_KINDS.includes(k)).join(', ')}`);
+        if (!REQUEST_KINDS[kind] || CALL_KINDS.includes(kind)) fail(`kind must be one of: ${Object.keys(REQUEST_KINDS).filter(k => !CALL_KINDS.includes(k)).join(', ')}`);
         if ((o.inbox ?? []).some(m => m.user === known.user && m.req?.kind === kind && ['offered', 'new', 'countered', 'accepted'].includes(m.req.status))) fail(`${known.user} already has an open ${REQUEST_KINDS[kind]} request`);
         const price = cents(op.priceCents, 'priceCents');
         const days = Math.max(1, Math.min(30, Math.round(Number(op.days ?? 5)) || 5));
         const id = nextId(s, 'm');
+        // A meetup is priced for the whole evening: hours, and when (default: 3 days out, 7 PM).
+        const hours = kind === 'meet' ? Math.max(0.5, Math.min(24, Number(op.hours ?? 3) || 3)) : null;
+        const meetAt = kind === 'meet' ? (op.at ? String(op.at).slice(0, 19) : `${addMinutes(s.clock.now, 3 * 1440).slice(0, 10)}T19:00:00`) : null;
         o.inbox.push({ id, at: s.clock.now, user: known.user, kind: 'request', offered: true, read: true,
             text: op.text ? say(op.text, 'text') : `${REQUEST_KINDS[kind]} for ${usd(price)}`,
             ...(op.by ? { replyBy: byName(s, op.by) } : {}),
-            req: { kind, priceCents: price, due: addMinutes(s.clock.now, days * 1440), status: 'offered', offered: true, answerAt: addMinutes(s.clock.now, between(30, 360, `${id}|offer|w`, 5)) } });
+            req: { kind, priceCents: price, ...(hours ? { minutes: Math.round(hours * 60), perMinCents: price / Math.round(hours * 60), callAt: meetAt } : { due: addMinutes(s.clock.now, days * 1440) }), status: 'offered', offered: true, answerAt: addMinutes(s.clock.now, between(30, 360, `${id}|offer|w`, 5)) } });
         // What they said before this is answered by the offer, not by a separate thank-you.
         for (const x of [...(o.inbox ?? []), ...(o.comments ?? [])]) if (x.user === known.user && (x.reply || x.outbound)) x.followed = true;
         trimInbox(o);

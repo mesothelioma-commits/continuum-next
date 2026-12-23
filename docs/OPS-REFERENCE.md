@@ -366,7 +366,7 @@ Columns:
 | `fans.draft` | `item`, `clear`, `text`, `by` | yes | yes | Exact words someone proposes for a reply, not sent yet. |
 | `comment.set` | `comment`, `reply`, `replace`, `by`, `pinned`, `removed`, `read` | yes | yes |  |
 | `message.reply` | `message`, `text`, `reply`, `replace`, `by` | yes | yes |  |
-| `request.offer` | `outlet`, `user`, `to`, `kind`, `priceCents`, `days`, `text`, `by` | yes | — | Answer a custom request or call: accept, decline, or counter with a price. */ /** v0.91: the channel names a price for something a fan wants (a custom worked out in messages). It becomes a request; the fan answers it a while later. |
+| `request.offer` | `outlet`, `user`, `to`, `kind`, `priceCents`, `days`, `hours`, `at`, `text`, `by` | yes | — | Answer a custom request or call: accept, decline, or counter with a price. */ /** v0.91: the channel names a price for something a fan wants (a custom worked out in messages). It becomes a request; the fan answers it a while later. |
 | `request.answer` | `request`, `text`, `by`, `answer`, `callAt`, `priceCents` | yes | yes |  |
 | `request.deliver` | `request`, `minutes` | yes | yes | The finished item is sent, or the call took place: the fan pays. |
 

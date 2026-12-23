@@ -3,7 +3,8 @@
 // "Show in chat" puts a line into the message box and closes the desk.
 
 import * as store from '../store.js';
-import { formatLong } from '../clock.js';
+import { addMinutes, formatLong } from '../clock.js';
+const formatISODate = (now, days) => addMinutes(now, days * 1440).slice(0, 10);
 import { money } from '../render.js';
 import { BOOKED_KINDS, CALL_KINDS, REQUEST_KINDS, bookedTerms, counterText, communityLine, fanThread, fanThreadItems, focused, openRequests, requestText, showLine, soloFocus, talkLine, unread } from '../state/fans.js';
 import { appendLine, registerDealt } from '../actions.js';
@@ -336,12 +337,13 @@ function conversationCard(s, o, user, items) {
     const key = `conv:${o.id}:${user}`;
     const write = `<div class="cn-fd-write"><textarea class="text_pole" rows="2" data-fd-text="${esc(key)}" placeholder="${answered || !latest ? `Message ${esc(user)}…` : `Reply to ${esc(user)}…`}">${esc(typed[key] ?? '')}</textarea>
         <button class="menu_button cn-fd-btn cn-fd-primary" data-fd="conv-send" data-id="${esc(anchor.id)}" data-key="${esc(key)}" data-reply="${latest && !answered ? esc(latest.id) : ''}">Send</button></div>`;
-    const kinds = Object.entries(REQUEST_KINDS).filter(([k]) => !BOOKED_KINDS.includes(k));
+    const kinds = Object.entries(REQUEST_KINDS).filter(([k]) => !CALL_KINDS.includes(k));
     const offer = offerOpen.has(key) ? `<div class="cn-fd-row cn-fd-offer"><select class="text_pole" data-fd-okind="${esc(key)}">${kinds.map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select>
         <input type="number" step="1" min="1" inputmode="decimal" class="text_pole cn-fd-price" data-fd-oprice="${esc(key)}" placeholder="$">
-        <input type="number" step="1" min="1" max="30" class="text_pole cn-fd-price" data-fd-odays="${esc(key)}" value="5" title="Days to deliver">
+        <input type="number" step="1" min="1" max="30" class="text_pole cn-fd-price" data-fd-odays="${esc(key)}" value="5" title="Days to deliver (a meetup: days until it)">
+        <input type="number" step="0.5" min="0.5" max="24" class="text_pole cn-fd-price" data-fd-ohrs="${esc(key)}" value="3" title="Hours (a paid meetup only)">
         <button class="menu_button cn-fd-btn cn-fd-primary" data-fd="offer-send" data-id="${esc(anchor.id)}" data-key="${esc(key)}" data-user="${esc(user)}" data-outlet="${esc(o.id)}">Send offer</button></div>
-        <div class="cn-fd-terms">Your price for what they asked for (days to deliver). They answer in a while: yes, a haggle, or no. Then it is a request like any other.</div>` : '';
+        <div class="cn-fd-terms">Your price for what they asked for: the total, days (to deliver, or until a meetup) and hours (a meetup only). They answer in a while: yes, a haggle, or no. Then it is a request like any other.</div>` : '';
     return `<div class="cn-fd-card${unreadAny ? ' cn-fd-unread' : ''}${solo ? ' cn-fd-solo' : ''}">
       <div class="cn-fd-meta"><b>${esc(user)}</b>${solo ? ' <span class="cn-fd-tag">💬 on the table</span>' : ''}${latest && !answered ? ' <span class="cn-fd-tag">waiting for you</span>' : ''}<span class="cn-fd-time">${items.length} item${items.length === 1 ? '' : 's'}</span></div>
       <div class="cn-fd-thread">${bubbles}</div>
@@ -534,7 +536,11 @@ async function onClick(e) {
             const v = Number(field('data-fd-oprice', key)?.value);
             if (!(v > 0)) return toast('info', 'Enter a price');
             offerOpen.delete(key);
-            return commit({ op: 'request.offer', outlet: t.dataset.outlet, user: t.dataset.user, kind: field('data-fd-okind', key)?.value ?? 'video', priceCents: Math.round(v * 100), days: Number(field('data-fd-odays', key)?.value) || 5, by: playerName() });
+            const kind = field('data-fd-okind', key)?.value ?? 'video';
+            const d = Number(field('data-fd-odays', key)?.value) || 5;
+            const s = store.current()?.state;
+            const at = kind === 'meet' && s ? `${formatISODate(s.clock.now, d)}T19:00:00` : undefined;
+            return commit({ op: 'request.offer', outlet: t.dataset.outlet, user: t.dataset.user, kind, priceCents: Math.round(v * 100), days: d, ...(kind === 'meet' ? { hours: Number(field('data-fd-ohrs', key)?.value) || 3, at } : {}), by: playerName() });
         }
         case 'send': {
             const text = (typed[id] ?? '').trim();
