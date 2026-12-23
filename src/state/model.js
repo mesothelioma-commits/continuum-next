@@ -99,7 +99,12 @@ export function lookup(table, ref, { firstName = false, filter = null } = {}) {
 }
 
 export function charId(state, ref, { required = true } = {}) {
-    const id = lookup(state.characters, ref, { firstName: true });
+    let id = lookup(state.characters, ref, { firstName: true });
+    // v0.89: a fan who became a person answers to their handle too ("marrow58", "@marrow58").
+    if (!id && ref) {
+        const h = String(ref).trim().replace(/^@/, '').toLowerCase();
+        id = Object.values(state.characters ?? {}).find(c => c.fan && String(c.fan.user).toLowerCase() === h)?.id ?? null;
+    }
     if (!id && required) fail(`Unknown character "${ref}"`);
     return id;
 }

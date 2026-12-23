@@ -8,7 +8,8 @@ import { money } from '../render.js';
 import { CALL_KINDS, REQUEST_KINDS, communityLine, focused, openRequests, requestText, showLine, unread } from '../state/fans.js';
 import { appendLine, registerDealt } from '../actions.js';
 import { openPerks } from '../state/business.js';
-import { autoReply, writeFans } from '../fanwriter.js';
+import { autoReply, draftPerson, savePerson, writeFans } from '../fanwriter.js';
+import { cleanPerson, fanPerson, personSummary } from '../state/fanperson.js';
 
 let root = null;
 let tab = 'requests';
@@ -18,6 +19,7 @@ const tagOpen = new Set(); // items with the tag-a-business box open
 const typed = {};    // reply text being written, by item id (kept across redraws)
 let autoN = 5;       // v0.88: how many comments Auto-reply answers
 let autoBusy = false;
+let meet = null;      // v0.89: { outlet, user, person?, acts, taken, busy, error } while drafting a fan's person
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const attr = o => esc(JSON.stringify(o));
@@ -73,6 +75,7 @@ const CSS = `/* Fan desk: full-screen on phones, a centered window on wide scree
 .cn-fd-badge { display: inline-block; min-width: 1.4em; padding: 0 5px; border-radius: 10px; background: var(--SmartThemeQuoteColor, #e8a); color: #000; font-size: 0.8em; font-weight: 600; }
 .cn-fd-filter { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px; }
 .cn-fd-chip { background: none; border: 1px solid var(--SmartThemeBorderColor, #555); color: inherit; border-radius: 16px; padding: 6px 12px; font-size: 0.9em; cursor: pointer; }
+.cn-fd-meet-json { width: 100%; box-sizing: border-box; font-family: monospace; font-size: 0.85em; }
 .cn-fd-auto { display: inline-flex; gap: 4px; align-items: center; }
 .cn-fd-auto-n { width: auto !important; min-width: 3.5em; margin: 0 !important; padding: 4px !important; }
 .cn-fd-chip.on { background: rgba(255, 255, 255, 0.1); border-color: var(--SmartThemeQuoteColor, #e8a); }
@@ -117,7 +120,7 @@ function ensureRoot() {
     Object.assign(root.style, { position: 'fixed', zIndex: '30000', background: '#2b2b2e' });
     document.body.appendChild(root);
     root.addEventListener('click', onClick);
-    root.addEventListener('input', e => { if (e.target.dataset.fdText) typed[e.target.dataset.fdText] = e.target.value; });
+    root.addEventListener('input', e => { if (e.target.dataset.fdText) typed[e.target.dataset.fdText] = e.target.value; if (meet && e.target.dataset.fdMeet !== undefined) meet.edited = e.target.value; });
     root.addEventListener('change', e => { if (e.target.dataset.fdAuto !== undefined) autoN = Number(e.target.value) || autoN; });
 }
 
@@ -174,6 +177,7 @@ function renderDesk() {
         root.innerHTML = `<div class="cn-fd-head"><b>Fans</b><button class="menu_button cn-fd-x" data-fd="close">✕</button></div><p class="cn-fd-empty">No platform with fans in this chat.</p>`;
         return;
     }
+    if (meet) { root.innerHTML = meetPanel(); return; }
     const counts = { requests: 0, inbox: 0, comments: 0 };
     for (const o of list) {
         counts.requests += openRequests(o).filter(m => m.req.status === 'new').length;
@@ -305,7 +309,7 @@ function messageCard(s, o, m, onScreen) {
       ${about?.outbound ? `<div class="cn-fd-terms">answering your private message: "${esc(about.text)}"</div>` : about?.reply ? `<div class="cn-fd-terms">answering: "${esc(about.reply)}"</div>` : ''}
       <div class="cn-fd-text">"${esc(m.text)}"</div>
       ${answerBlock(m, (text, by) => ({ op: 'message.reply', message: m.id, text, by }))}
-      <div class="cn-fd-row">${showBtn(m, onScreen)}${tagBtn(s, m)}${blockBtn(m)}</div>
+      <div class="cn-fd-row">${showBtn(m, onScreen)}${tagBtn(s, m)}${meetBtn(s, o, m)}${blockBtn(m)}</div>
       ${tagBox(s, m)}
     </div>`;
 }
@@ -318,10 +322,41 @@ function commentCard(s, o, c, onScreen) {
       <div class="cn-fd-terms">on “${esc(title)}”</div>
       <div class="cn-fd-text">${c.removed ? '<s>' : ''}"${esc(c.text)}"${c.removed ? '</s>' : ''}</div>
       ${c.removed ? '' : answerBlock(c, (text, by) => ({ op: 'comment.set', comment: c.id, reply: text, by }))}
-      ${c.removed ? '' : `<div class="cn-fd-row">${showBtn(c, onScreen)}${tagBtn(s, c)}<button class="menu_button cn-fd-btn" data-fd="dm-open" data-id="${esc(c.id)}" title="Send ${esc(c.user)} a private message">✉ Message</button>${opBtn(c.pinned ? 'Unpin' : '📌 Pin', { op: 'comment.set', comment: c.id, pinned: !c.pinned })}${opBtn('Delete', { op: 'comment.set', comment: c.id, removed: true })}${blockBtn(c)}</div>`}
+      ${c.removed ? '' : `<div class="cn-fd-row">${showBtn(c, onScreen)}${tagBtn(s, c)}<button class="menu_button cn-fd-btn" data-fd="dm-open" data-id="${esc(c.id)}" title="Send ${esc(c.user)} a private message">✉ Message</button>${opBtn(c.pinned ? 'Unpin' : '📌 Pin', { op: 'comment.set', comment: c.id, pinned: !c.pinned })}${opBtn('Delete', { op: 'comment.set', comment: c.id, removed: true })}${meetBtn(s, o, c)}${blockBtn(c)}</div>`}
       ${tagBox(s, c)}
       ${dmOpen.has(c.id) ? `<div class="cn-fd-write"><textarea class="text_pole" rows="2" data-fd-text="dm:${esc(c.id)}" placeholder="Private message to ${esc(c.user)}…">${esc(typed[`dm:${c.id}`] ?? '')}</textarea><button class="menu_button cn-fd-btn cn-fd-primary" data-fd="dm-send" data-id="${esc(c.id)}">Send</button></div>` : ''}
     </div>`;
+}
+
+/** v0.89: draft the person behind a fan, or show who they are. */
+function meetBtn(s, o, x) {
+    if (!x.user || x.user === 'anonymous') return '';
+    const p = fanPerson(s, o, x.user);
+    if (p) return `<span class="cn-fd-tag" title="This fan is a person in the story">👤 ${esc(p.name)}</span>`;
+    return `<button class="menu_button cn-fd-btn" data-fd="meet" data-outlet="${esc(o.id)}" data-user="${esc(x.user)}" title="Draft the person behind ${esc(x.user)} (name, looks, personality, voice, stances, In bed profile) for a meetup; you review it before it is saved">🤝 Meet this fan</button>`;
+}
+
+/** v0.89: the review screen for a drafted person. */
+function meetPanel() {
+    const head = `<div class="cn-fd-head"><b>Meet ${esc(meet.user)}</b><span class="cn-fd-clock"></span><button class="menu_button cn-fd-x" data-fd="meet-cancel" title="Close">✕</button></div>`;
+    if (meet.busy) return `${head}<div class="cn-fd-body"><p class="cn-fd-empty">Drafting the person behind ${esc(meet.user)} from everything they wrote…</p></div>`;
+    if (!meet.person) return `${head}<div class="cn-fd-body"><p class="cn-fd-empty">${esc(meet.error ?? 'No draft')}</p><div class="cn-fd-row"><button class="menu_button cn-fd-btn cn-fd-primary" data-fd="meet-redo">Try again</button><button class="menu_button cn-fd-btn" data-fd="meet-cancel">Cancel</button></div></div>`;
+    const json = JSON.stringify(meet.person, null, 2);
+    return `${head}<div class="cn-fd-body">
+      <div class="cn-fd-card">${personSummary(meet.person).map(l => `<div class="cn-fd-text">${esc(l)}</div>`).join('')}</div>
+      <div class="cn-fd-terms">Nothing is saved yet. Edit any field below, then save. They join the story as someone not met yet: the story knows them as ${esc(meet.user)} until they give their name.</div>
+      <textarea class="text_pole cn-fd-meet-json" rows="18" data-fd-meet>${esc(meet.edited ?? json)}</textarea>
+      ${meet.error ? `<div class="cn-fd-terms">⚠ ${esc(meet.error)}</div>` : ''}
+      <div class="cn-fd-row"><button class="menu_button cn-fd-btn cn-fd-primary" data-fd="meet-save">Save this person</button><button class="menu_button cn-fd-btn" data-fd="meet-redo">Regenerate</button><button class="menu_button cn-fd-btn" data-fd="meet-cancel">Cancel</button></div>
+    </div>`;
+}
+
+async function runDraft() {
+    meet.busy = true; meet.error = null; meet.person = null; meet.edited = null;
+    renderDesk();
+    try { Object.assign(meet, await draftPerson(meet.outlet, meet.user)); } catch (e) { meet.error = e.message; }
+    meet.busy = false;
+    renderDesk();
 }
 
 function blockBtn(x) {
@@ -360,6 +395,27 @@ async function onClick(e) {
         case 'tab': tab = t.dataset.tab; return renderDesk();
         case 'filter': filter = t.dataset.v; return renderDesk();
         case 'op': return commit(JSON.parse(t.dataset.op));
+        case 'meet': {
+            meet = { outlet: t.dataset.outlet, user: t.dataset.user };
+            return runDraft();
+        }
+        case 'meet-redo': return meet ? runDraft() : undefined;
+        case 'meet-cancel': meet = null; return renderDesk();
+        case 'meet-save': {
+            if (!meet?.person) return;
+            let p = meet.person;
+            if (meet.edited != null) {
+                try { p = cleanPerson(JSON.parse(meet.edited), { acts: meet.acts, taken: meet.taken }); } catch { p = null; }
+                if (!p) { meet.error = 'The edited text is not valid: keep the JSON shape (quotes, commas, brackets) and a first and last name.'; return renderDesk(); }
+            }
+            try {
+                const { applied, rejected } = await savePerson(meet.outlet, meet.user, p);
+                if (rejected.length) toast('warning', `${p.name} saved, but some parts were refused:\n${rejected.map(r => r.reason).join('\n')}`);
+                else toast('success', `${meet.user} is now ${p.name} (${applied} details saved)`);
+                meet = null;
+            } catch (e) { meet.error = e.message; }
+            return renderDesk();
+        }
         case 'autoreply': {
             if (autoBusy) return;
             autoN = Number(root.querySelector('[data-fd-auto]')?.value) || autoN;

@@ -5,6 +5,8 @@
 import { ctx, meta, settings, current, invalidate, save, commitOps } from './store.js';
 import { offStory } from './state/history.js';
 import { voiceLines } from './state/voice.js';
+import { fanPerson, parsePerson, personOps, personPrompt } from './state/fanperson.js';
+import { catalogOf } from './packs.js';
 import { callModel } from './model.js';
 import { describePrompt, parseReplies, parseWriter, replyPicks, replyPrompt, spokenSamples, pendingFanText, recordingMessages, releasesToDescribe, sigOf, writerPrompt } from './state/fantext.js';
 
@@ -76,7 +78,7 @@ export async function autoReply({ n = 5 } = {}) {
     if (replying) return { done: 0, reason: 'Already writing replies' };
     if (generating()) return { done: 0, reason: 'Wait for the reply to finish' };
     const s = current()?.state;
-    const picks = s ? replyPicks(s, { n }) : [];
+    const picks = s ? replyPicks(s, { n, rand: Math.random }) : [];
     if (!picks.length) return { done: 0, reason: 'No unanswered comments to reply to' };
     replying = true;
     try {
@@ -93,4 +95,34 @@ export async function autoReply({ n = 5 } = {}) {
     } finally {
         replying = false;
     }
+}
+
+/**
+ * v0.89: draft the person behind a fan (one model call). Returns { person, ops } for the review
+ * screen; nothing is saved until the player confirms (savePerson).
+ */
+export async function draftPerson(outletId, user) {
+    const m = meta();
+    if (!m?.enabled) throw new Error('Continuum Next is not on in this chat');
+    if (generating()) throw new Error('Wait for the reply to finish');
+    const s = current()?.state;
+    const o = s?.outlets?.[outletId];
+    if (!o?.fans) throw new Error('No fan platform');
+    if (fanPerson(s, o, user)) throw new Error(`${user} is already ${fanPerson(s, o, user).name}`);
+    const acts = catalogOf(m.packs).acts.map(a => ({ id: a.id, label: a.label }));
+    const world = Object.values(s.places ?? {}).find(p => p.kind === 'city' || p.kind === 'town')?.name ?? '';
+    const { systemPrompt, prompt } = personPrompt(s, o, user, { acts, world });
+    const raw = await callModel({ systemPrompt, prompt, maxTokens: 1800, purpose: 'fans' });
+    const taken = [...Object.values(s.characters ?? {}), ...Object.values(s.residents ?? {})].map(c => c.name);
+    const person = parsePerson(raw, { acts, taken });
+    if (!person) throw new Error('The model gave no usable person; try again');
+    return { person, acts, taken };
+}
+
+/** Save a reviewed person: their ops, as the player's, on the latest message. */
+export async function savePerson(outletId, user, person) {
+    const ops = personOps({ id: outletId }, user, person);
+    const r = await commitOps(ops, 'user');
+    window.dispatchEvent(new Event('cn:changed'));
+    return r;
 }

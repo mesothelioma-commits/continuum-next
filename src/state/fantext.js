@@ -86,6 +86,10 @@ function facts(s, o, x, store) {
         if (r.due) bits.push(`wants it by ${r.due.replace('T', ' ')}`);
     }
     if (x.tipCents) bits.push(`tipped $${(x.tipCents / 100).toFixed(0)}`);
+    // v0.89: a fan drafted as a person ("Meet this fan") writes in that person's voice.
+    const pid = o.fans?.people?.[String(x.user ?? '').toLowerCase()];
+    const pv = pid ? s.voices?.[pid] : null;
+    if (pv?.manner) bits.push(`writes like this person: ${String(pv.manner).slice(0, 300)}`);
     let line = `- ${bits.join('; ')}\n  gist${x.about ? ' (their mood only)' : ''}: ${x.text}`;
     if (x.about) {
         const all = [...(o.comments ?? []), ...(o.inbox ?? [])];
@@ -160,7 +164,9 @@ export function channelCreators(s, o) {
  * Up to n unanswered comments, picked at random from the 40 newest. Never a creepy one, or one
  * by someone who wrote a creepy one: those stay for the player.
  */
-export function replyPicks(s, { n = 5, outlet = null, rand = Math.random } = {}) {
+export function replyPicks(s, { n = 5, outlet = null, rand } = {}) {
+    // The caller brings the randomness (a button press): state modules never roll their own.
+    if (typeof rand !== 'function') throw new Error('replyPicks needs rand');
     const pool = [];
     for (const o of Object.values(s.outlets ?? {})) {
         if (!o.fans || (outlet && o.id !== outlet) || !channelCreators(s, o).length) continue;

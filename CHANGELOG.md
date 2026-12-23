@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.89.0 (2026-12-22)
+- Fan desk: **🤝 Meet this fan** on a comment or message drafts the person behind the handle for a meetup, in one model call, from everything the fan wrote and everything the channel wrote back. The draft has a full name, an age of 21 or older, gender, anatomy, looks, a job and life, a personality, a voice sheet, 8 to 14 stances (mostly sex acts from the switched-on catalog, with at least one hard limit) and an In bed profile. A fan who wrote creepy things is pushy in personality, with real limits. You review the draft and can edit any field or regenerate it; nothing is saved until you press Save. Saving records it as your own changes.
+- Until they turn up, the story knows them only by their handle: no name, traits or voice in the prompt, and no texting. The tracker moves the same character in when they arrive, under their handle or their name, instead of adding a new one. Their later fan messages are written in their voice. The fan desk shows their name beside the handle.
+- Auto-reply (0.88.0) no longer picks its comments with randomness inside the engine's state code; the button press brings it, as the engine's rules require.
+
 ## 0.88.1 (2026-12-22)
 - Fan answers: a fan's message back after a reply or a private message now answers what was said to them. It had been a canned line picked at random ("so when can we meet?" in answer to "what did you have in mind?"). A fan who was asked a question always answers it, and the fan writer gets the channel's words, the fan's earlier comment and the order to answer the question with concrete details; the canned line only sets the fan's mood. When a comment got both a public reply and a private message, only the private message gets an answer. A fan counts as creepy only for creepy comments written before they were answered (a later one had turned an earlier answer creepy). Answers already in a chat are fixed too.
 

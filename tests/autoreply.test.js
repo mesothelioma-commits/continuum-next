@@ -22,7 +22,8 @@ const state = () => ({
 test('v0.88: auto-reply picks unanswered comments, never creepy fans or ones not posted yet', () => {
     const picks = replyPicks(state(), { n: 10, rand: () => 0.5 });
     assert.deepEqual(picks.map(p => p.x.id).sort(), ['c1', 'c4']);
-    assert.equal(replyPicks(state(), { n: 1 }).length, 1);
+    assert.equal(replyPicks(state(), { n: 1, rand: () => 0.3 }).length, 1);
+    assert.throws(() => replyPicks(state(), { n: 1 }));
 });
 
 test('v0.88: the prompt carries both voices, the player\'s own lines and no job', () => {

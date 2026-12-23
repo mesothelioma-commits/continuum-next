@@ -98,7 +98,8 @@ export const VOICE_OPS = {
 /** The voice sheets of the characters the model writes for (never the player's), present ones first. */
 export function voiceLines(s, { max = 3, talk = '' } = {}) {
     const here = s.scene?.location;
-    const chars = Object.values(s.characters ?? {}).filter(c => !c.player && FIELDS.some(k => s.voices?.[c.id]?.[k] != null))
+    // v0.89: a fan not met yet is not in the story's voices (the fan writer uses theirs).
+    const chars = Object.values(s.characters ?? {}).filter(c => !c.player && !(c.fan && !c.location) && FIELDS.some(k => s.voices?.[c.id]?.[k] != null))
         .sort((a, b) => (b.location === here) - (a.location === here)).slice(0, max);
     return chars.map(c => {
         const v = s.voices[c.id], first = c.name.split(' ')[0];

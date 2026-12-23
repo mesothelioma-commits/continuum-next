@@ -564,6 +564,22 @@ export const FAN_OPS = {
         if (o.fans.focus) o.fans.focus = o.fans.focus.filter(f => [...o.inbox, ...o.comments].find(x => x.id === f.id)?.user !== user);
         delete o.fans.loyal?.[user];
     },
+    /**
+     * v0.89: by hand ("Meet this fan"): the character a fan's handle belongs to. { outlet, user, who }
+     * Their later fan messages are written in that person's voice, and the story knows them by the
+     * handle until they give their name.
+     */
+    'fan.person'(s, op, ctx) {
+        if (ctx?.src === 'model') fail('A fan becomes a person by hand ("Meet this fan")');
+        const o = outletFor(s, op.outlet);
+        const user = String(op.user ?? '').trim().replace(/^@/, '');
+        if (!user) fail('user: the fan\'s handle');
+        const id = charId(s, op.who);
+        if (s.characters[id].player) fail('The player is not a fan');
+        (o.fans.people ??= {})[user.toLowerCase()] = id;
+        s.characters[id].fan = { outlet: o.id, user };
+        return id;
+    },
     /** Exact words someone proposes for a reply, not sent yet. */
     'fans.draft'(s, op) {
         const { x } = findAny(s, op.item);

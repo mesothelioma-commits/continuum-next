@@ -214,6 +214,7 @@ They never decide outcomes; they only put decided things into words.
 | `production.js` | Outlets, projects, recording, releases, sales, payouts |
 | `media.js` | Audience simulation, cameras, framing, privacy |
 | `fans.js`, `fantext.js` | Comments, inbox, tips, requests, calls; model-written fan text and auto-reply prompts |
+| `fanperson.js` | "Meet this fan": the prompt that drafts the person behind a fan handle, cleaning the draft, and the ops that bring them in |
 | `marketing.js` | Promotion sites and ads |
 | `business.js`, `services.js` | Businesses with loyalty tiers; services found across stories |
 | `economy.js` | Venue offers, prices, jobs and shifts, payroll |

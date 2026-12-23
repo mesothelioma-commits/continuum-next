@@ -92,6 +92,8 @@ Arousal builds from the act or contact the engine has recorded, so the act has t
 
 **Auto-reply to fans:** on the fan desk's Comments tab, pick 3, 5 or 10 and press **✨ Auto-reply**. That many unanswered comments are picked at random from the newest 40, and the model answers each one as you or a co-creator, in your own voices (yours is taken from lines you have said in the story). The replies count as if you had typed them on the desk: fans who got one come back more and sometimes share it. Comments from creepy fans are never picked; those stay for you.
 
+**Meeting a fan:** on the fan desk, press **🤝 Meet this fan** on any of their comments or messages. The model drafts the person behind the handle from everything they wrote and everything you wrote back: name, age (21 or older), looks, personality, voice, what they will and won't do, and how they are in bed. Read it, edit anything, or regenerate; nothing is saved until you press **Save this person**. Until they turn up, the story knows them only by their handle. When they arrive ("night_owl knocks on the door"), the tracker brings in that person.
+
 Views, sales, followers and fan messages come only from the simulation. A number a reply invents is not recorded; the fan platform's dashboard page shows the real ones.
 
 ## Marketing your videos

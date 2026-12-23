@@ -1,6 +1,6 @@
 # Operation reference
 
-Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.86.0). Do not edit by hand: change the code or its doc comments and regenerate.
+Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.89.0). Do not edit by hand: change the code or its doc comments and regenerate.
 
 Every change to the story state is an **op**: a JSON object with an `"op"` name and fields. Campaigns, packs, buttons, hand edits and the AI tracker all send ops, and `applyOp` in `src/state/ops.js` validates each one before it changes anything. See [ARCHITECTURE.md](ARCHITECTURE.md) for how ops flow, and [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) for worked examples of most of them.
 
@@ -9,7 +9,7 @@ Columns:
 - **AI may send**: whether the tracking model may propose it. Ops marked "no" are for campaigns, packs, buttons and hand edits only; the tracker's proposals of them are refused.
 - **Guide**: whether [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) has an example.
 
-206 ops in 32 modules; 142 may be sent by the AI tracker.
+207 ops in 32 modules; 142 may be sent by the AI tracker.
 
 ## `src/state/ops.js`
 
@@ -362,6 +362,7 @@ Columns:
 | `fans.focus` | `clear`, `item` | yes | yes | Someone brings a comment, message or request into the scene (shows it on a phone, reads it out): its full text goes to the story until they are done with it. |
 | `fan.dm` | `to`, `user`, `text`, `by` | yes | yes | Someone messages a fan privately (a commenter, or anyone who wrote in). They answer later. |
 | `fan.block` | `user`, `item`, `undo` | yes | yes | Block a fan: their comments and messages are hidden from now on. |
+| `fan.person` | `outlet`, `user`, `who` | no | — | v0.89: by hand ("Meet this fan"): the character a fan's handle belongs to. { outlet, user, who } Their later fan messages are written in that person's voice, and the story knows them by the handle until they give their name. |
 | `fans.draft` | `item`, `clear`, `text`, `by` | yes | yes | Exact words someone proposes for a reply, not sent yet. |
 | `comment.set` | `comment`, `reply`, `replace`, `by`, `pinned`, `removed`, `read` | yes | yes |  |
 | `message.reply` | `message`, `text`, `reply`, `replace`, `by` | yes | yes |  |

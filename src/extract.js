@@ -261,6 +261,8 @@ function compactState(s, msgText = '', groups = null) {
             const ms = Object.entries(s.meters[c.id] ?? {}).filter(([k]) => s.meterDefs[k] && !s.meterDefs[k].hidden).map(([k, v]) => `${k}=${Math.round(v)}`);
             const p = c.position ?? {};
             const pos = [p.pose, p.legs && `legs ${p.legs}`, p.to && `${p.facing ?? 'facing'} ${s.characters[p.to]?.name}`, p.distance].filter(Boolean).join(', ');
+            // v0.89: a fan drafted for a meetup: the same person, whatever the story calls them at first.
+            if (c.fan && !c.location) { lines.push(`  ${c.name} [${c.id}]: the fan "${c.fan.user}", not met yet. When they turn up (by handle, first name or "the fan"), char.move this character; never char.add them again.`); continue; }
             lines.push(`  ${c.name} [${c.id}]${c.player ? ' (player)' : ''} at ${s.places[c.location]?.name ?? '?'}; posture: ${c.posture || '?'}${pos ? `; position: ${pos}` : ''}; wearing: ${worn.join(', ') || 'nothing recorded'}${ms.length ? `; meters: ${ms.join(', ')}` : ''}${marks.length ? `; marks: ${marks.join(', ')}` : ''}`);
         }
     }

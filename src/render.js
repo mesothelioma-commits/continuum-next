@@ -240,6 +240,8 @@ export function sections(s, opts = {}) {
     const home = loc && s.places[loc]?.kind === 'room' ? s.places[loc].parent : null;
     add(home ? 1 : 4, 'Elsewhere', away.map(c => {
         const same = home && c.location && s.places[c.location]?.parent === home;
+        // v0.89: a fan drafted for a meetup has no place until they turn up.
+        if (c.fan && !c.location) return `- ${c.name}: the fan "${c.fan.user}" on ${s.outlets?.[c.fan.outlet]?.name ?? 'the fan site'}, not met in person yet. They know this person only by that handle until ${c.name.split(' ')[0]} gives their name.`;
         return `- ${c.name}: ${c.location ? placePath(s, c.location)[0] : 'location unknown'}${same ? ' (same home, another room: can be heard or called, cannot see in here)' : ''}${c.activity ? ` (${c.activity})` : ''}`;
     }), { trim: 'end' });
 
@@ -574,7 +576,8 @@ export function sections(s, opts = {}) {
     const traitLines = [];
     for (const [who, groups] of Object.entries(s.traits ?? {})) {
         const c = s.characters[who];
-        if (!c) continue;
+        // v0.89: a fan not met yet stays a handle until they turn up.
+        if (!c || (c.fan && !c.location)) continue;
         for (const [group, vals] of Object.entries(groups)) {
             // keyed traits (like keyed facts) appear only when their trigger words come up
             const shown = Object.entries(vals).filter(([, v]) => (!c.player || v.shared) && (!v.keys?.length || v.keys.some(k => keyHit(recent, k))));
@@ -684,7 +687,8 @@ function phoneLines(s, here, player) {
     // Who could text: characters who are elsewhere, and the world's residents tied to someone here
     // (friends, family, a building manager, a work contact), with how they know them.
     const hereNames = new Set([...here].map(id => s.characters[id]?.name).filter(Boolean));
-    const away = Object.values(s.characters).filter(c => !here.has(c.id) && c.id !== player).map(c => c.name);
+    // A fan not met yet has no number to text from (they write on the fan site).
+    const away = Object.values(s.characters).filter(c => !here.has(c.id) && c.id !== player && !(c.fan && !c.location)).map(c => c.name);
     for (const r of Object.values(s.residents ?? {})) {
         if (hereNames.has(r.name) || away.includes(r.name) || s.characters[lookupName(s, r.name)]) continue;
         const ties = (r.ties ?? []).filter(t => hereNames.has(t.to));
