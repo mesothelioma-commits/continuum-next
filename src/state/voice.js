@@ -21,7 +21,7 @@ const list = (v, n, len, cut, k, split = /\s*[;\n]\s*/) => {
     return all.slice(0, n).map(x => x.slice(0, len));
 };
 export const LIMITS = { phrases: 10, never: 16, examples: 4, habits: 8 };
-const FIELDS = ['dialect', 'manner', 'names', 'upset', 'phrases', 'never', 'examples', 'habits'];
+const FIELDS = ['dialect', 'manner', 'names', 'upset', 'phrases', 'never', 'examples', 'habits', 'home', 'tone'];
 
 /**
  * v0.86: a habit is what someone does when a topic comes up, written "keys: what they do"
@@ -43,7 +43,7 @@ export const habitLines = v => (v?.habits ?? []).map(habitText);
 const said = (text, key) => new RegExp(`(^|[^\\p{L}])${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(s|es)?($|[^\\p{L}])`, 'iu').test(text);
 
 export const VOICE_OPS = {
-    /** { who, dialect?, manner?, names?, upset?, phrases?[], never?[], examples?[], clear? } */
+    /** { who, dialect?, manner?, names?, upset?, phrases?[], never?[], examples?[], habits?[], home?, tone?: { signs[], drift?[] }, clear? } */
     'voice.set'(s, op) {
         const id = charId(s, op.who);
         s.voices ??= {};
@@ -59,6 +59,13 @@ export const VOICE_OPS = {
         if (op.phrases != null) v.phrases = list(op.phrases, LIMITS.phrases, 80, cut, 'phrases');
         if (op.never != null) v.never = list(op.never, LIMITS.never, 80, cut, 'never');
         if (op.examples != null) v.examples = list(op.examples, LIMITS.examples, 200, cut, 'examples');
+        // v0.92: the mood they come back to, and what shows their personality in a reply (or its drift).
+        if (op.home != null) v.home = str(op.home, 60, cut, 'home');
+        if (op.tone != null) {
+            if (typeof op.tone !== 'object' || Array.isArray(op.tone)) fail('tone is { signs: [...], drift: [...] }');
+            const signs = list(op.tone.signs ?? [], 20, 40, cut, 'tone signs'), drift = list(op.tone.drift ?? [], 20, 40, cut, 'tone drift');
+            v.tone = signs.length ? { signs, ...(drift.length ? { drift } : {}) } : '';
+        }
         if (habits) {
             if (habits.length > LIMITS.habits) cut.habits = `Habits: full at ${LIMITS.habits}: ${habits.length - LIMITS.habits} more dropped (${habits.slice(LIMITS.habits).map(h => `"${h.when[0]}"`).join(', ')})`;
             v.habits = habits.slice(0, LIMITS.habits);

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.92.0 (2026-12-22)
+- Personality that holds. A voice can now give a character a **home mood** (`home`: the mood they come back to) and **tone signs** (`tone: { signs, drift }`: words that show their personality in a reply, such as laughs, teasing or "!", and words that show it slipping).
+- The story notes show a passing mood beside the home one ("mood: dry, calm (usually bubbly; back to it once this passes)"), and the tracker is told a passing mood goes back to the usual one, so one flat reply no longer sets the next.
+- Tone check: when at most one of a character's last four replies shows their tone signs, the last lines before the reply remind the model who they are, with one of their example lines. It stops by itself once they are back. Setting: `toneCheck` (on).
+
 ## 0.91.1 (2026-12-22)
 - The model's copy of earlier replies also loses a character's habit of turning to someone by name to give a direction ("And Sam — read it to me first" becomes "Read it to me first") once it shows in one reply in ten, stage-beat filler lines ("A pause while she works through it.") once they fill a third of the replies, and repeated gestures from one reply in seven (was one in five). The chat itself is unchanged.
 

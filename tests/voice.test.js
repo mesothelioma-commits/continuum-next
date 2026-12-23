@@ -155,3 +155,23 @@ test('v0.91.1: the model\'s copy loses "And Sam —" directions and "A pause whi
     assert.equal(untic(t, { name: 'Robin Hale', address: ['Sam'], beats: true }), '"Fine. Read it to me first. No rush."');
     assert.equal(untic(t, { name: 'Robin Hale' }), t, 'nothing changes without them');
 });
+
+test('v0.92: a home mood shows beside a passing one; the tone check reminds who someone is when replies go flat', async () => {
+    const { toneCues, toneScore } = await import('../src/tics.js');
+    const { renderPrompt } = await import('../src/render.js');
+    const s = cast();
+    applyOp(s, { op: 'voice.set', who: 'Robin', manner: 'Bubbly first: warm and giggly. Funny underneath.', home: 'bubbly', examples: ['Ow. Worth it.'], tone: { signs: ['laugh', 'giggl', 'grin', 'tease', '!'], drift: ['works her jaw', 'we said'] } }, { src: 'campaign' });
+    applyOp(s, { op: 'char.set', char: 'Robin', mood: 'dry, calm' }, { src: 'user' });
+    assert.match(renderPrompt(s, { budget: 100000 }).text, /mood: dry, calm \(usually bubbly; back to it once this passes\)/);
+    applyOp(s, { op: 'char.set', char: 'Robin', mood: 'bubbly, giddy' }, { src: 'user' });
+    assert.match(renderPrompt(s, { budget: 100000 }).text, /mood: bubbly, giddy[;,\n]/);
+    assert.deepEqual(toneScore('*She laughs.* "No way! Stop!" *She grins.*', Object.values(s.voices).find(v => v.tone).tone), { signs: 4, drift: 0 });
+    const flat = { name: 'Robin Hale', mes: '*She works her jaw.* "We said before, nothing tonight."' };
+    const fun = { name: 'Robin Hale', mes: '*She giggles.* "Oh my god, yes!" *She grins at him.*' };
+    const chat = [{ name: 'Robin Hale', mes: 'hi' }, ...[flat, flat, flat, fun].flatMap(r => [{ is_user: true, name: 'Sam', mes: 'ok' }, r])];
+    const cue = toneCues(s, chat);
+    assert.equal(cue.length, 1);
+    assert.match(cue[0], /Robin's last replies have been flatter.*usually bubbly.*Bubbly first: warm and giggly\. Like: "Ow\. Worth it\."/);
+    const better = [{ name: 'Robin Hale', mes: 'hi' }, ...[flat, fun, flat, fun].flatMap(r => [{ is_user: true, name: 'Sam', mes: 'ok' }, r])];
+    assert.deepEqual(toneCues(s, better), []);
+});

@@ -1,6 +1,6 @@
 # Operation reference
 
-Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.91.0). Do not edit by hand: change the code or its doc comments and regenerate.
+Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.92.0). Do not edit by hand: change the code or its doc comments and regenerate.
 
 Every change to the story state is an **op**: a JSON object with an `"op"` name and fields. Campaigns, packs, buttons, hand edits and the AI tracker all send ops, and `applyOp` in `src/state/ops.js` validates each one before it changes anything. See [ARCHITECTURE.md](ARCHITECTURE.md) for how ops flow, and [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) for worked examples of most of them.
 
@@ -199,7 +199,7 @@ Columns:
 
 | Op | Fields | AI may send | Guide | What it does |
 |---|---|---|---|---|
-| `voice.set` | `who`, `clear`, `habits`, `dialect`, `manner`, `names`, `upset`, `phrases`, `never`, `examples` | no | yes | { who, dialect?, manner?, names?, upset?, phrases?[], never?[], examples?[], clear? } |
+| `voice.set` | `who`, `clear`, `habits`, `dialect`, `manner`, `names`, `upset`, `phrases`, `never`, `examples`, `home`, `tone` | no | yes | { who, dialect?, manner?, names?, upset?, phrases?[], never?[], examples?[], habits?[], home?, tone?: { signs[], drift?[] }, clear? } |
 | `voice.tic` | `who`, `phrase`, `ban`, `forms` | no | — | v0.86: { who, phrase, ban: true\|false } From the tic tracker: ban a phrase (it joins the Never list, quoted, so replies are checked for it) or mark it fine (it is not flagged again). |
 
 ## `src/state/gear.js`
@@ -366,7 +366,7 @@ Columns:
 | `fans.draft` | `item`, `clear`, `text`, `by` | yes | yes | Exact words someone proposes for a reply, not sent yet. |
 | `comment.set` | `comment`, `reply`, `replace`, `by`, `pinned`, `removed`, `read` | yes | yes |  |
 | `message.reply` | `message`, `text`, `reply`, `replace`, `by` | yes | yes |  |
-| `request.offer` | `outlet`, `user`, `to`, `kind`, `priceCents`, `days`, `hours`, `at`, `text`, `by` | yes | — | Answer a custom request or call: accept, decline, or counter with a price. */ /** v0.91: the channel names a price for something a fan wants (a custom worked out in messages). It becomes a request; the fan answers it a while later. |
+| `request.offer` | `outlet`, `user`, `to`, `kind`, `priceCents`, `days`, `id`, `hours`, `at`, `text`, `by` | yes | — | Answer a custom request or call: accept, decline, or counter with a price. */ /** v0.91: the channel names a price for something a fan wants (a custom worked out in messages). It becomes a request; the fan answers it a while later. |
 | `request.answer` | `request`, `text`, `by`, `answer`, `callAt`, `priceCents` | yes | yes |  |
 | `request.deliver` | `request`, `minutes` | yes | yes | The finished item is sent, or the call took place: the fan pays. |
 

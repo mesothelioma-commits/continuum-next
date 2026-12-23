@@ -52,7 +52,7 @@ export const DEFAULT_SETTINGS = {
     loreChars: 5000,
     promptStyle: 'tags', // v0.79: picture prompts for photos and videos: 'tags' (SDXL) or 'sentences'
     americanHistory: true, // v0.77.4: when every voice is American, earlier replies reach the model with British words put the American way
-    untic: true, // v0.87.1: earlier replies reach the model without a character's one-word tics and repeated gestures
+    untic: true, toneCheck: true, // v0.87.1: earlier replies reach the model without a character's one-word tics and repeated gestures
     sceneInUserTurn: true, // during sex or a close look, the scene note rides on the player's latest message
     fanWriterBatch: 8,
 };

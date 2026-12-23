@@ -224,7 +224,14 @@ export function sections(s, opts = {}) {
                 const old = c.doingAt && diffMinutes(c.doingAt, now) >= 6 ? ` (as of ${formatClock(c.doingAt)}; may have changed since)` : '';
                 return [c.posture && `posture: ${c.posture}${c.activity ? '' : old}`, c.activity && `doing: ${c.activity}${old}`];
             })(),
-            c.mood && `mood: ${c.mood}`,
+            // v0.92: a passing mood is shown next to the one they come back to, so a flat spell is not kept.
+            (() => {
+                const home = s.voices?.[c.id]?.home;
+                if (!home) return c.mood && `mood: ${c.mood}`;
+                if (!c.mood) return `mood: ${home} (usual)`;
+                const key = home.toLowerCase().split(/[\s,]+/)[0];
+                return `mood: ${c.mood}${c.mood.toLowerCase().includes(key) ? '' : ` (usually ${home}; back to it once this passes)`}`;
+            })(),
             c.appearance && (!c.appearanceAt || diffMinutes(c.appearanceAt, now) <= 120) && `looks: ${c.appearance}`,
             // v0.84.2: known to have nothing on is said plainly, so a stray fact about underwear can't win.
             worn.length ? `wearing: ${worn.join(', ')}` : exposure(s, c.id) ? 'wearing: nothing (naked)' : 'wearing: (nothing recorded)',

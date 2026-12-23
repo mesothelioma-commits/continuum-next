@@ -17,7 +17,7 @@ import { measureInjection } from './model.js';
 import { ctx, current, isActive, meta, settings, chatStyle, chatId } from './store.js';
 import { americanize, measure, renderStyle, repeatedOpener } from './style.js';
 import { chaptersOutOfView, validChapters } from './chapters.js';
-import { ticCues, ticsToStrip, untic } from './tics.js';
+import { ticCues, ticsToStrip, toneCues, untic } from './tics.js';
 
 export const PROMPT_KEY = 'continuum-next';
 export const STYLE_KEY = 'continuum-next-style';
@@ -139,7 +139,7 @@ export function buildStyle(chatOverride = null) {
     if (ownLength) base = base.split('\n').filter(l => !/^(Length|Dialogue):/.test(l)).join('\n');
     const lastPlayer = [...chat].reverse().find(x => x.is_user && !offStory(x))?.mes ?? '';
     const opener = repeatedOpener(chat.filter(x => !x.is_user && !x.is_system && !offStory(x)).map(x => x.mes));
-    const closing = closingNote({ style, playerName, playerMsg: lastPlayer, focus: ownLength, lengthCue: cues.find(c => c.kind === 'length'), now: state?.clock?.now ?? null, opener, reminders: state ? activeClosing(state) : [] });
+    const closing = closingNote({ style, playerName, playerMsg: lastPlayer, focus: ownLength, lengthCue: cues.find(c => c.kind === 'length'), now: state?.clock?.now ?? null, opener, reminders: state ? [...activeClosing(state), ...(settings().toneCheck !== false ? toneCues(state, chat, offStory) : [])] : [] });
     const text = [scene, closing].filter(Boolean).join('\n\n');
     return { text, base, upper: base, scene, closing, style, rows, cues, stage: pk?.stage ?? null, packs: pk?.on ?? [] };
 }

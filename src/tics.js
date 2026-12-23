@@ -163,6 +163,36 @@ export function ticCues(s, chat, isStory) {
     })];
 }
 
+/**
+ * v0.92: a character whose voice lists tone signs (what their personality looks like in a reply:
+ * laughs, teasing, exclamations) is checked over their last four replies. When at most one of them
+ * shows it, the closing lines remind the model who they are, with one of their example lines.
+ */
+export function toneCues(s, chat, isStory = () => true) {
+    const out = [];
+    const chars = Object.values(s.characters ?? {});
+    for (const [name, replies] of repliesBy(chat, isStory)) {
+        const c = chars.find(x => !x.player && x.name.toLowerCase() === name.toLowerCase());
+        const v = c && s.voices?.[c.id];
+        if (!v?.tone?.signs?.length || replies.length < 4) continue;
+        const last = replies.slice(-4);
+        const inTone = last.filter(r => { const t = toneScore(r, v.tone); return t.signs >= 2 && t.signs > t.drift; }).length;
+        if (inTone > 1) continue;
+        const who = c.name.split(' ')[0];
+        const ex = v.examples?.length ? v.examples[replies.length % v.examples.length] : '';
+        const manner = String(v.manner ?? '').split(/(?<=[.!?])\s/)[0];
+        out.push(`${who}'s last replies have been flatter than ${who} really is${v.home ? ` (usually ${v.home})` : ''}. This reply, write ${who} as ${who}: ${manner}${ex ? ` Like: "${ex}"` : ''}`);
+    }
+    return out;
+}
+/** How many tone signs and drift signs a reply shows ("!" counts exclamations in the speech). */
+export function toneScore(text, tone) {
+    const t = String(text ?? '');
+    const speech = (t.match(/["“][^"”]*["”]/g) ?? []).join(' ');
+    const hits = list => (list ?? []).reduce((n, w) => n + (w === '!' ? Math.min(2, (speech.match(/!/g) ?? []).length) : new RegExp(`(^|[^\\p{L}])${esc(w)}`, 'iu').test(t) ? 1 : 0), 0);
+    return { signs: hits(tone.signs), drift: hits(tone.drift) };
+}
+
 // v0.87.1: the cues name a tic, but a small model copies 45 earlier replies over one line of
 // advice. So in the copy of the chat the model reads (never the saved chat), the tics come out of
 // the character's earlier replies: no examples left to copy.
