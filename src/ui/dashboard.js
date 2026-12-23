@@ -171,6 +171,11 @@ button.cn-more-b { display: flex; align-items: center; gap: 14px; min-height: 56
 .cn-waiting { font-size: 13px; font-weight: 700; color: #FFD58A; }
 .cn-fans-col { display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; flex: 1; height: 100%; }
 .cn-fans-top .cn-studio { min-height: 0; }
+/* v0.94.4: on a phone the studio card took the screen and the desk got the sliver left over, its list
+   scrolling inside a few lines. There the page scrolls instead, and the desk is a full screen tall. */
+.cn-dash-front.cn-chatmode[data-view*=":fans:"] .cn-dash-body { display: block; overflow-y: auto; padding: 4px 6px 6px; }
+.cn-dash-front[data-view*=":fans:"] .cn-fans-col { height: auto; flex: none; }
+.cn-dash-front[data-view*=":fans:"] .cn-fans-col > .cn-fandesk.cn-fd-embedded { flex: none !important; height: var(--cn-desk-h, 78vh) !important; }
 .cn-dash-front .cn-fans-top .cn-stats, .cn-dash-front .cn-fans-top .cn-dmuted { display: none; }
 .cn-dash .cn-fans-grid { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
 
@@ -495,6 +500,9 @@ function render() {
             onShow: () => { if (layout === 'front') { view = 'chat'; render(); } },
         });
         deskAnchor.replaceWith(deskEl);
+        // On a phone the desk is as tall as the space between the header and the menu.
+        const b = root.querySelector('.cn-dash-body');
+        if (layout === 'front' && b?.clientHeight) root.style.setProperty('--cn-desk-h', `${Math.max(320, b.clientHeight - 10)}px`);
     } else if (deskEl) { unmountDesk(); deskEl = null; }
 }
 

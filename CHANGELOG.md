@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.94.4 (2026-12-23)
+- Dashboard, Fans on a phone: the studio card took most of the screen and the fan desk got the sliver left over, its list scrolling inside a few lines. Now the page scrolls past the card and the desk is as tall as the screen between the header and the menu.
+
 ## 0.94.3 (2026-12-23)
 - Fix: with paid meetups on (0.90), a fan's ordinary request could come out as a meetup with no due date, which threw an error and made the whole clock move fail. Time then did not pass at all (a two-hour skip was dropped). Meetups now come only from their own branch.
 
