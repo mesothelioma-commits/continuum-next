@@ -363,7 +363,7 @@ export function resolveActs(ops, chatPacks) {
 
 // ---------- the player's message (v0.68 step 2) ----------
 // Questions are proposals, not actions; a negation just before a phrase cancels it.
-const INTIMATE = ['kiss', 'lap', 'hand-breast', 'hand-penis', 'oral', 'intercourse'];
+const INTIMATE = ['kiss', 'lap', 'hand-breast', 'hand-penis', 'hand-pussy', 'oral', 'intercourse'];
 export const QUESTION = /[^.!?*"\n]*\?/g;
 export const NOT_BEFORE = /\b(?:not|never|no|don'?t|doesn'?t|didn'?t|won'?t|can'?t|stop(?:s|ped|ping)?|instead of) (?:\w+ ){0,2}$/i;
 const esc = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

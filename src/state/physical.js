@@ -82,10 +82,10 @@ const UPRIGHT = new Set(['standing', 'walking']);
 // a = the one doing it: whose hand it is, who sits on the lap, who starts the hug.
 export const CONTACT_KINDS = {
     hug: 5, kiss: 3, 'hold-hands': 20, 'hand-waist': 15, 'hand-breast': 10, 'hand-penis': 15,
-    lap: 60, 'side-by-side': 120, cuddle: 90, touch: 10, oral: 10, intercourse: 15,
+    lap: 60, 'side-by-side': 120, cuddle: 90, touch: 10, oral: 10, intercourse: 15, 'hand-pussy': 10,
 };
 // Only hands (and a lap) learn by touch; a hug through clothes teaches nothing new.
-const TOUCH_ZONES = { 'hand-penis': ['hips'], 'hand-breast': ['chest'], 'hand-waist': ['waist'], lap: ['legs'], oral: ['hips'], intercourse: ['hips'] };
+const TOUCH_ZONES = { 'hand-penis': ['hips'], 'hand-pussy': ['hips'], 'hand-breast': ['chest'], 'hand-waist': ['waist'], lap: ['legs'], oral: ['hips'], intercourse: ['hips'] };
 const VISUAL_ONLY = /pigment|colou?r|tattoo|artwork|freckle|skin tone|areola|eye/i;
 const contactKey = (a, b, kind) => `${[a, b].sort().join('+')}:${kind}`;
 
@@ -164,8 +164,16 @@ export function factZone(text) {
 }
 
 export function lightAt(s, place) {
-    for (let p = place; p; p = s.places[p]?.parent) if (s.places[p]?.light) return s.places[p].light;
+    // v0.98.13: a light the story turned on or off (lightNow) holds for that visit; the campaign's (light) always.
+    for (let p = place; p; p = s.places[p]?.parent) { const l = s.places[p]?.lightNow ?? s.places[p]?.light; if (l) return l; }
     return 'lit';
+}
+
+/** The scene moved: lights switched during visits to rooms it left go back to each room's own. */
+export function resetVisitLights(s, to) {
+    const keep = new Set();
+    for (let p = to; p && !keep.has(p); p = s.places[p]?.parent) keep.add(p);
+    for (const [id, p] of Object.entries(s.places ?? {})) if (p.lightNow && !keep.has(id)) delete p.lightNow;
 }
 
 /** Can `viewer` see `target`'s `zone` ('any' = whenever they share a room that is not dark)? */
@@ -331,7 +339,7 @@ function detailBits(s, t, zones) {
     return bits.sort((a, b) => ORDER.indexOf(a.z) - ORDER.indexOf(b.z));
 }
 
-export function inViewLines(s) {
+export function inViewLines(s, extra = []) {
     const loc = s.scene.location;
     if (!loc) return [];
     const here = Object.values(s.characters).filter(c => c.location === loc);
@@ -341,7 +349,8 @@ export function inViewLines(s) {
         const others = here.filter(v => v.id !== t.id);
         if (!others.length) continue;
         const zones = new Set(['chest', 'waist', 'hips', 'back', 'legs'].filter(z => others.some(v => canSee(s, v.id, t.id, z))));
-        for (const c of Object.values(s.contacts ?? {})) if (c.b === t.id && ids.has(c.a)) for (const z of TOUCH_ZONES[c.kind] ?? []) zones.add(z);
+        // v0.98.13: and touches the player's newest message is making (anticipated, this reply only).
+        for (const c of [...Object.values(s.contacts ?? {}), ...extra]) if (c.b === t.id && ids.has(c.a)) for (const z of TOUCH_ZONES[c.kind] ?? []) zones.add(z);
         if (!zones.size) continue;
         // The most intimate first, so a long list loses the least telling details.
         const bits = detailBits(s, t, zones);
@@ -506,7 +515,7 @@ export function contactNotes(s, c) {
 
 export const CONTACT_TEXT = {
     hug: 'is hugging', kiss: 'is kissing', 'hold-hands': 'is holding hands with', 'hand-waist': 'has hands on the waist of', 'hand-breast': 'has a hand on the breast of',
-    'hand-penis': 'has a hand around the penis of', oral: 'is going down on', intercourse: 'is having sex with', lap: 'is sitting on the lap of', 'side-by-side': 'is sitting pressed beside', cuddle: 'is cuddled up with', touch: 'is touching',
+    'hand-penis': 'has a hand around the penis of', 'hand-pussy': 'has fingers on the pussy of', oral: 'is going down on', intercourse: 'is having sex with', lap: 'is sitting on the lap of', 'side-by-side': 'is sitting pressed beside', cuddle: 'is cuddled up with', touch: 'is touching',
 };
 
 /**
@@ -577,7 +586,7 @@ export function physicalLines(s, { extra = [] } = {}) {
         const list = items.join('; ');
         return `${nm(s, n.who)} ${n.how === 'feels' ? 'feels' : 'sees'} for the first time (${nm(s, s.facts[n.fact].about)}): ${list.length > 400 ? `${list.slice(0, 400)}…` : list}`;
     });
-    const intimate = cand.some(c => ['oral', 'intercourse', 'hand-penis', 'hand-breast'].includes(c.kind));
+    const intimate = cand.some(c => ['oral', 'intercourse', 'hand-penis', 'hand-pussy', 'hand-breast'].includes(c.kind));
     // v0.52.2: sex is starting: someone is touched while their hips are bare (or legs spread with only
     // thin fabric over them), or the player's message is plainly heading there. The explicit-writing note
     // then reaches the reply that starts it, not the one after.
@@ -592,7 +601,7 @@ export function physicalLines(s, { extra = [] } = {}) {
         .map(m => `${m.on.type === 'char' ? nm(s, m.on.ref) : m.on.type === 'item' ? s.items[m.on.ref]?.name : s.places[m.on.ref]?.name}: ${m.what}${m.where ? ` (${m.where})` : ''}${m.drops ? ` — ${wetText(s, m)}` : ''}`);
     // Amounts: what each person close to it would release now, and what just came out (from their profiles).
     const fluids = [...(intimate || heading ? fluidNotes(s, ids) : []), ...justReleased(s, ids)];
-    return { presence, notes: [...new Set([...fluids, ...notes])].slice(0, 10), just, view: inViewLines(s), intimate: intimate || heading || fresh.length > 0, heading, aftermath: !intimate && !heading && fresh.length > 0, fresh,
+    return { presence, notes: [...new Set([...fluids, ...notes])].slice(0, 10), just, view: inViewLines(s, extra), intimate: intimate || heading || fresh.length > 0, heading, aftermath: !intimate && !heading && fresh.length > 0, fresh,
         kinds: [...new Set(cand.map(c => c.kind))], ids: [...ids], released: justReleased(s, ids).length > 0, acts };
 }
 
@@ -788,6 +797,8 @@ const CUES = [
     ['hand-waist', /\bhands? (?:on|around|at|to) (?:her|his|my|their) (?:waist|hips)\b/],
     ['hand-breast', /\b(?:cup\w*|squeez\w*|grab\w*|fondl\w*|touch\w*|palm\w*|hold\w*|knead\w*)\b[^.!?*]{0,40}\b(?:breasts?|boobs?|tits?)\b/],
     ['hand-penis', /\b(?:grab\w*|grip\w*|strok\w*|wrap\w*|hold\w*|guid\w*|touch\w*|tak\w*|squeez\w*|jerk\w*)\b[^.!?*]{0,50}\b(?:cock|dick|penis|shaft|erection)\b/],
+    // v0.98.13: fingers on someone's pussy, so what is there (piercings, grooming) reaches the reply that starts it.
+    ['hand-pussy', /\b(?:finger\w*|touch\w*|strok\w*|rub\w*|teas\w*|spread\w*|explor\w*|reach\w*|cup\w*|play\w* with)\b[^.!?*]{0,50}\b(?:pussy|clit|clitoris|labia|folds|cunt)\b|\b(?:pussy|clit)\b[^.!?*]{0,40}\bfingers?\b/],
     ['lap', /\b(?:lap|straddl\w*)\b/],
     ['side-by-side', /\b(?:sits?|sitting|plops?|drops?|settles?|squeezes?) (?:back )?(?:down )?(?:right )?(?:next to|beside)\b|\bscoot\w* (?:over|closer)\b/],
     ['cuddle', /\b(?:cuddl\w*|snuggl\w*|spoon\w*)\b/],
@@ -818,6 +829,8 @@ export function anticipate(s, text) {
         let a = p, b = o;
         if (kind === 'hand-penis') {
             if (bodyOf(s, p).erectLength && !bodyOf(s, o).erectLength) [a, b] = [o, p];
+        } else if (kind === 'hand-pussy') {
+            if (/\bmy (?:pussy|clit|clitoris|labia|folds|cunt)\b/.test(t)) [a, b] = [o, p];
         } else if (kind === 'hand-breast') {
             if ((bustDepth(bodyOf(s, p)) ?? 0) > (bustDepth(bodyOf(s, o)) ?? 0)) [a, b] = [o, p];
         } else if (kind === 'lap') {
@@ -955,7 +968,9 @@ export const PHYSICAL_OPS = {
         const ref = op.place ?? s.scene.location;
         if (!ref) fail('No place to light');
         if (!['lit', 'dim', 'dark'].includes(op.light)) fail('light must be lit, dim or dark');
-        s.places[placeId(s, ref)].light = op.light;
+        const p = s.places[placeId(s, ref)];
+        if (op._src === 'campaign') p.light = op.light;
+        else p.lightNow = op.light;
     },
 };
 

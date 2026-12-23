@@ -289,3 +289,27 @@ test('v0.84.4: a mark under clothes says it cannot be seen', () => {
     ok(s, { op: 'item.move', item: 'Charcoal T-shirt', at: 'Living room' });
     assert.doesNotMatch(line(), /not visible/);
 });
+
+test('a light switched in the story lasts for that visit; the campaign\'s stays', () => {
+    const s = base();
+    ok(s, { op: 'light.set', light: 'dark' });
+    assert.match(all(s), /Light: dark/);
+    ok(s, { op: 'scene.set', location: 'Kitchen' });
+    ok(s, { op: 'scene.set', location: 'Living room' });
+    assert.doesNotMatch(all(s), /Light:/);                              // the lamp is back on next visit
+    ok(s, { op: 'light.set', place: 'Kitchen', light: 'dim' }, 'campaign');
+    ok(s, { op: 'scene.set', location: 'Kitchen' });
+    ok(s, { op: 'scene.set', location: 'Living room' });
+    ok(s, { op: 'scene.set', location: 'Kitchen' });
+    assert.match(all(s), /Light: dim/);                                 // the room's own light holds
+});
+
+test('fingers on her pussy: what is there reaches the reply that starts it, even in the dark', () => {
+    const s = base();
+    ok(s, { op: 'fact.add', text: 'Robin — Intimate jewelry site: Christina barbell at the top of her pussy (not her navel)', knownBy: ['Robin'], tags: ['body'], about: 'Robin', zone: 'hips' }, 'campaign');
+    ok(s, { op: 'light.set', light: 'dark' });
+    const a = anticipate(s, '*I reach her pussy and explore it with my fingers, then tease her clit.*');
+    assert.ok(a.some(c => c.kind === 'hand-pussy' && c.a === 'sam-carter' && c.b === 'robin-hale'));
+    assert.ok(physicalLines(s, { extra: a }).view.some(l => /Christina barbell/.test(l)));
+    assert.equal(physicalLines(s).view.length, 0);
+});

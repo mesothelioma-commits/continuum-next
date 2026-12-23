@@ -10,7 +10,7 @@ import { PRODUCTION_MODEL_OPS, PRODUCTION_OPS, settleOutlets } from './productio
 import { BODY_MODEL_OPS, BODY_OPS, UPKEEP_OPS, expireMarks, offscreenUpkeep } from './body.js';
 import { GAME_OPS } from './games.js';
 import { fill } from '../rules.js';
-import { PHYSICAL_MODEL_OPS, PHYSICAL_OPS, ZONES, coverage, dressOver, expireContacts, poseOf, undressIfNaked } from './physical.js';
+import { PHYSICAL_MODEL_OPS, PHYSICAL_OPS, ZONES, coverage, dressOver, expireContacts, poseOf, resetVisitLights, undressIfNaked } from './physical.js';
 import { LIFE_MODEL_OPS, LIFE_OPS, checkHours, runBills, runDeliveries, skipHabits } from './life.js';
 import { KNOWLEDGE_MODEL_OPS, KNOWLEDGE_OPS } from './knowledge.js';
 import { BOND_MODEL_OPS, BOND_OPS, growDrives } from './bonds.js';
@@ -300,7 +300,11 @@ export const OPS = {
         delete s.places[id];
     },
     'scene.set'(s, op) {
-        if (op.location !== undefined) s.scene.location = op.location ? ensurePlace(s, op.location, op._src) : null;
+        if (op.location !== undefined) {
+            const was = s.scene.location;
+            s.scene.location = op.location ? ensurePlace(s, op.location, op._src) : null;
+            if (s.scene.location !== was) resetVisitLights(s, s.scene.location);
+        }
         if (op.summary !== undefined) { s.scene.summary = text(op.summary, 'summary', { optional: true }) ?? ''; s.scene.summaryAt = s.clock.now; }
         if (op._src === 'model' && op.summary) undressIfNaked(s, op.summary);
     },

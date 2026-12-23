@@ -14,6 +14,7 @@ import { sigWords } from './state/words.js';
 import { statusText } from './state/bonds.js';
 import { fanStateLine } from './state/fans.js';
 import { charId, playerId } from './state/model.js';
+import { lightAt } from './state/physical.js';
 import { offerText } from './state/economy.js';
 import { shootTrackerLine } from './state/shoot.js';
 import { stashGuide, substanceGuide } from './state/substances.js';
@@ -75,7 +76,7 @@ const OP_GUIDE = `Allowed operations (use names or ids exactly as listed in STAT
 {"op":"fluid.release","who":"Name","kind":"semen|squirt|...","on":"Name|item|place","where":"spot","ml":N}   a body fluid with a profile comes out (prefer the campaign's happening when there is one); ml only when the text states an amount, otherwise the engine works it out
 {"op":"mark.clear","on":"Name|item|place","by":"wash","what":"..."}   cleaned off / washed / changed
 {"op":"pos.set","who":"Name","pose":"standing|walking|seated|seated upright|reclining|lying down|kneeling|crouching|leaning forward|on all fours|straddling","legs":"crossed|uncrossed|tucked|spread","to":"Name","facing":"toward|away|side-on","distance":"touching|close|near|apart|across the room"}   where someone ends up, relative to another person
-{"op":"contact.set","a":"Name","b":"Name","kind":"hug|kiss|hold-hands|hand-waist|hand-breast|hand-penis|oral|intercourse|lap|side-by-side|cuddle|touch","minutes":N}   physical contact still going on; a = whose hand it is / who sits on whose lap / who starts the hug
+{"op":"contact.set","a":"Name","b":"Name","kind":"hug|kiss|hold-hands|hand-waist|hand-breast|hand-penis|hand-pussy|oral|intercourse|lap|side-by-side|cuddle|touch","minutes":N}   physical contact still going on; a = whose hand it is / who sits on whose lap / who starts the hug
 {"op":"contact.end","a":"Name","b":"Name","kind":"..."}   that contact stops
 {"op":"wear.set","item":"Item","open":true|false}   a robe, shirt or jacket opened or closed ("sheer":true for see-through fabric)
 {"op":"wear.set","item":"Item","covers":["waist","hips"]}   what a wrap covers when it is not obvious: a towel around the waist covers waist and hips; wrapped under the arms it covers chest, waist, hips and back
@@ -272,7 +273,7 @@ function compactState(s, msgText = '', groups = null) {
     }
     const contacts = Object.values(s.contacts ?? {});
     if (contacts.length) lines.push('Contact now: ' + contacts.map(c => `${s.characters[c.a]?.name} ${c.kind} ${s.characters[c.b]?.name}`).join('; '));
-    if (s.scene.location && s.places[s.scene.location]?.light) lines.push(`Light here: ${s.places[s.scene.location].light}`);
+    if (s.scene.location && lightAt(s, s.scene.location) !== 'lit') lines.push(`Light here: ${lightAt(s, s.scene.location)}`);
     const loc = s.scene.location;
     const nearby = Object.values(s.items).filter(i =>
         (i.holder?.type === 'carried') ||

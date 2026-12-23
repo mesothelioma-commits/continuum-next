@@ -26,7 +26,7 @@ const FAMILY_RATE = {
 };
 // Contacts with no act recorded (the tracker set only a contact).
 const CONTACT_RATE = {
-    intercourse: [2, 1.8], oral: [0.6, 2.6], 'hand-penis': [0.4, 2.2], 'hand-breast': [0.5, 1.2],
+    intercourse: [2, 1.8], oral: [0.6, 2.6], 'hand-penis': [0.4, 2.2], 'hand-pussy': [0.4, 2.2], 'hand-breast': [0.5, 1.2],
     kiss: [0.6, 0.6], lap: [0.6, 0.6], touch: [0.4, 0.4],
 };
 const SPEED = { quick: 1.35, average: 1, slow: 0.7 };
@@ -179,7 +179,7 @@ function nextMove(s, id) {
 
 /** Is this person in a sex scene right now (an act or sexual contact, or well worked up)? */
 function inScene(s, id) {
-    if (doingNow(s, id).some(x => x.family || ['intercourse', 'oral', 'hand-penis', 'hand-breast'].includes(x.contact))) return true;
+    if (doingNow(s, id).some(x => x.family || ['intercourse', 'oral', 'hand-penis', 'hand-pussy', 'hand-breast'].includes(x.contact))) return true;
     return (s.meters[id]?.arousal ?? 0) >= 60;
 }
 

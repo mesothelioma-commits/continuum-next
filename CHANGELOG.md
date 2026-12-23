@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.98.13 (2026-12-23)
+- A light the story turns off or dims ("she kills the lamp") now lasts for that visit only. When the scene moves to another room, it goes back to the room's own light. Before, a bedroom stayed dark for days, so the reply was told "nobody can see details" and got none of the body details there: a model then confused a pussy piercing with a navel ring.
+- Fingers on someone's pussy in the player's message ("tease her clit", "explore it with my fingers") count as touching their hips for that reply, so piercings and grooming there reach the reply that starts it, even in the dark. The tracker can record it as the contact kind hand-pussy.
+
 ## 0.98.12 (2026-12-23)
 - Delivering a fan's request closes the open threads and schedule entries for making it: ones that name the fan and that kind of work (filming, recording or sending a custom; a meetup; a call). Before, "Film the fan's custom" stayed due after the video was sent and paid for, and the story kept planning the shoot.
 
