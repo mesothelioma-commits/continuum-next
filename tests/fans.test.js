@@ -428,3 +428,14 @@ test('v0.93: the notes always say what anyone opening the page finds, and who ha
     assert.match(lines, /If anyone opens Starlight now: nothing new since they last looked/);
     assert.match(lines, new RegExp(`Not answered yet: ${c.user} \\(your offer\\)`));
 });
+
+test('v0.94.2: with meetups on, ordinary requests never come out as a meetup without days (it crashed the clock move)', () => {
+    const s = world({ requestShare: 1, callShare: 0, tipShare: 0, dmPerSubDay: 3, meetShare: 0 });
+    release(s, 'a');
+    ok(s, { op: 'fans.config', outlet: 'Starlight', meets: 1 });
+    const o = s.outlets.starlight;
+    for (let i = 0; i < 6; i++) { o.metrics.subscribers = Math.max(o.metrics.subscribers ?? 0, 40); ok(s, { op: 'clock.advance', minutes: 24 * 60 }); }
+    const works = o.inbox.filter(m => m.req && !['videoCall', 'audioCall', 'meet'].includes(m.req.kind));
+    assert.ok(works.length > 5);
+    assert.ok(works.every(m => m.req.due));
+});

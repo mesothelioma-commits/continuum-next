@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.94.3 (2026-12-23)
+- Fix: with paid meetups on (0.90), a fan's ordinary request could come out as a meetup with no due date, which threw an error and made the whole clock move fail. Time then did not pass at all (a two-hour skip was dropped). Meetups now come only from their own branch.
+
 ## 0.94.2 (2026-12-23)
 - Fans never text a phone. The tracker can no longer record a text or an awaited reply between someone and a fan username (a reply on the platform had been logged as a phone text to another fan, and the model then invented that fan's answers).
 - The fan-news filter knows a fan by their short name too ("marrow" is marrow58), so a fact like "marrow confirmed… and asked for…" that the platform does not have is no longer saved.

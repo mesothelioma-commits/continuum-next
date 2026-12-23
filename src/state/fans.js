@@ -283,7 +283,8 @@ function newMessage(s, o, at, OPS) {
     const richX = rich ? 3 + 3 * rnd(key + 'richx') : 1;
     const meetOk = menu.meet && (o.metrics?.subscribers ?? 0) >= (menu.meet.minSubs ?? 0);
     const calls = CALL_KINDS.filter(k => menu[k]);
-    const works = Object.keys(menu).filter(k => !CALL_KINDS.includes(k));
+    // v0.94.2: a meetup has its own branch above; as a "work" it had no days and crashed the whole clock move.
+    const works = Object.keys(menu).filter(k => !BOOKED_KINDS.includes(k));
     const r = rnd(key + 'k');
     const m = { id, at, user, kind: 'message', text: '', read: false, ...(isLoyal ? { regular: true } : {}) };
     if (meetOk && rnd(key + 'meet') < knob(f, 'meetShare') * lb * fewer) {
