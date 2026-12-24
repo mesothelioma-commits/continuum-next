@@ -179,9 +179,11 @@ export function economyLines(s, recentText = '') {
     return { work, going, prices };
 }
 
-/** Prices known at a venue, for its line in the prompt. */
-export function offerText(p) {
+/** Prices known at a venue, for its line in the prompt: the first `max` (v0.99.46: all of them, with notes, where the player is). */
+export const HERE_OFFERS = 80;
+export function offerText(p, max = 8) {
     const o = Object.values(p.offers ?? {});
-    const parts = [p.priceLevel ? `price level ${p.priceLevel}` : '', o.length ? o.slice(0, 8).map(x => `${x.item} ${dollars(x.cents)}`).join(', ') : ''].filter(Boolean);
+    const full = max > 8;
+    const parts = [p.priceLevel ? `price level ${p.priceLevel}` : '', o.length ? o.slice(0, max).map(x => `${x.item} ${dollars(x.cents)}${full && x.note ? ` (${x.note})` : ''}`).join(', ') : ''].filter(Boolean);
     return parts.join('; ');
 }

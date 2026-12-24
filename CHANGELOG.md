@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.99.46
+
+- Where the player is, the story now sees the venue's whole price list (up to 80 items, with notes such as "from" or "per hour"), not just the first eight, so a shop with a large inventory can be priced in full.
+
 ## 0.99.45
 
 - **Income split** (Continuum app, Bank → Income split…; op `money.split`, by hand only): money landing in a shared account (a channel's payouts, cash from a paid meetup, a cash-out) first keeps back what the bills need (bills already arrived and unpaid, plus each bill due within 31 days by default), then moves each set percentage to its account; the rest stays as the account's own share and is never split again. Spending from the account comes out of that share first. Setting it splits what is there now.

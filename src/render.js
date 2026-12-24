@@ -41,7 +41,7 @@ import { cityLifeLines } from './state/citylife.js';
 import { gearLines, skillLines, taskLines, timerLines, tripLines } from './state/gear.js';
 import { wetText } from './state/fluids.js';
 import { residentLines } from './state/residents.js';
-import { economyLines, offerText } from './state/economy.js';
+import { economyLines, HERE_OFFERS, offerText } from './state/economy.js';
 import { serviceLines } from './state/services.js';
 import { calendarLines } from './state/calendar.js';
 import { marketingLines } from './state/marketing.js';
@@ -375,7 +375,7 @@ export function sections(s, opts = {}) {
             const st = openStatus(s, id);
             if (!st) return;
             seen.add(id);
-            const prices = why ? offerText(s.places[id]) : '';
+            const prices = why ? offerText(s.places[id], why.startsWith('Here') ? HERE_OFFERS : 8) : '';
             lines.push(`- ${why}${s.places[id].name}${s.places[id].parent ? ` (${s.places[s.places[id].parent]?.name})` : ''}: ${st.text}${prices ? `; prices: ${prices}` : ''}`);
         };
         for (let p = herePlace(s); p; p = s.places[p]?.parent) venue(p, 'Here — ');

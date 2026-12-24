@@ -15,7 +15,7 @@ import { statusText } from './state/bonds.js';
 import { fanStateLine } from './state/fans.js';
 import { charId, herePlace, playerId } from './state/model.js';
 import { lightAt } from './state/physical.js';
-import { offerText } from './state/economy.js';
+import { HERE_OFFERS, offerText } from './state/economy.js';
 import { shootTrackerLine } from './state/shoot.js';
 import { stashGuide, substanceGuide } from './state/substances.js';
 
@@ -290,7 +290,7 @@ function compactState(s, msgText = '', groups = null) {
     // Prices where the player is (v0.60.1), so a drink or a meal bought there is charged.
     for (let id = s.characters[playerId(s)]?.location, d = 0; id && d < 6; id = s.places[id]?.parent, d++) {
         const p = s.places[id];
-        if (p?.offers && Object.keys(p.offers).length) { lines.push(`Prices at ${p.name}: ${offerText(p)}`); break; }
+        if (p?.offers && Object.keys(p.offers).length) { lines.push(`Prices at ${p.name}: ${offerText(p, HERE_OFFERS)}`); break; }
     }
     // A chance encounter going on (v0.60): her exact name, so the tracker adds the same person if she joins them.
     const met = Object.values(s.encounters ?? {}).filter(e => e.status === 'open');
