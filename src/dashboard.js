@@ -302,6 +302,31 @@ export function statsLine(s) {
         + ` Earned ${usd(earned)} after fees${m.holding ? ` (${usd(m.holding)} still on hold)` : ''}.*`;
 }
 
+/**
+ * v0.99.30: what happened on the fan page during the last jump of the clock (six hours or more), for
+ * a day of story time after it: what came in, what is still open, what expired, what it earned.
+ */
+export function awayModel(s) {
+    const a = s.away;
+    if (!a?.from || !a?.to || diffMinutes(a.to, s.clock.now) > 24 * 60 || diffMinutes(a.to, s.clock.now) < 0) return null;
+    const inside = at => !!at && at > a.from && at <= a.to;
+    const n = (x, w) => `${x} ${w}${x === 1 ? '' : 's'}`;
+    const usd = c => `$${(c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const lines = [];
+    for (const o of Object.values(s.outlets ?? {}).filter(x => x.fans)) {
+        const comments = (o.comments ?? []).filter(c => inside(c.at) && !c.blocked).length;
+        const inbox = (o.inbox ?? []).filter(m => inside(m.at) && !m.outbound && !m.blocked);
+        const reqs = inbox.filter(m => m.req);
+        const messages = inbox.length - reqs.length;
+        const open = reqs.filter(m => m.req.status === 'new').length, expired = reqs.filter(m => m.req.status === 'expired').length;
+        const earned = (o.receipts ?? []).filter(r => inside(r.at)).reduce((t, r) => t + (r.net ?? r.gross ?? 0), 0);
+        const bits = [comments && n(comments, 'comment'), messages && n(messages, 'message'), reqs.length && `${n(reqs.length, 'request')}${open ? ` (${open} waiting for you)` : ''}${expired ? ` (${expired} expired)` : ''}`, earned && `${usd(earned)} earned`].filter(Boolean);
+        if (bits.length) lines.push(`${o.name}: ${bits.join(', ')}`);
+    }
+    const short = t => formatLong(t).replace(/^(\w{3})\w*, (\w{3})\w* (\d+), \d{4}, /, '$1 $2 $3, ').replace(':00 ', ' ');
+    return lines.length ? { from: short(a.from), to: short(a.to), lines } : null;
+}
+
 // ---------- money ----------
 
 const owned = (s, a) => !!(a.owner && s.characters?.[a.owner]);

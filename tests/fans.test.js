@@ -531,3 +531,34 @@ test('v0.99.15: an unanswered item the page list shows is not listed again as ne
     assert.ok(!lines.includes(`· ${c.user} (comment on "a" (their first release)): "${c.text.slice(0, 20)}`), 'not again in the new list');
     assert.match(lines, /what is new since they last looked is (one|\d+) of the unanswered items above/);
 });
+
+test('v0.99.30: a request that came in during a jump of the clock gets its 72 hours from the end of the jump', async () => {
+    const { awayModel } = await import('../src/dashboard.js');
+    const s = world({ requestShare: 1, callShare: 0, tipShare: 0 });
+    release(s, 'a');
+    ok(s, { op: 'clock.advance', minutes: 5 * 24 * 60 });
+    const o = s.outlets.starlight;
+    const during = o.inbox.filter(m => m.req && m.at > '2026-10-05T09:00');
+    assert.ok(during.some(m => m.at < '2026-10-07T09:00'), 'some came in more than 72 hours before the jump ended');
+    assert.ok(during.every(m => m.req.status === 'new'), 'none expired unseen');
+    const away = awayModel(s);
+    assert.match(away.lines[0], /^Starlight: .*\d+ requests? \(\d+ waiting for you\)/);
+    assert.deepEqual([away.from, away.to], ['Mon Oct 5, 9 AM', 'Sat Oct 10, 9 AM']);
+    // In small steps afterwards, they expire 72 hours after the jump, not after they arrived.
+    for (let i = 0; i < 71; i++) ok(s, { op: 'clock.advance', minutes: 60 });
+    assert.ok(during.every(m => m.req.status === 'new'));
+    for (let i = 0; i < 2; i++) ok(s, { op: 'clock.advance', minutes: 60 });
+    assert.ok(during.every(m => m.req.status === 'expired'));
+    assert.equal(awayModel(s), null, 'the summary is gone a day after the jump');
+});
+
+test('v0.99.30: jumps that follow straight on from each other count as one time away', async () => {
+    const { awayModel } = await import('../src/dashboard.js');
+    const s = world();
+    for (let i = 0; i < 3; i++) ok(s, { op: 'clock.advance', minutes: 24 * 60 });
+    assert.deepEqual(s.away, { from: '2026-10-05T09:00:00', to: '2026-10-08T09:00:00' });
+    ok(s, { op: 'clock.advance', minutes: 60 });
+    ok(s, { op: 'clock.advance', minutes: 8 * 60 });
+    assert.deepEqual(s.away, { from: '2026-10-08T10:00:00', to: '2026-10-08T18:00:00' }, 'a short step in between starts a new one');
+    assert.equal(awayModel(s), null, 'nothing came in on a fan page with no release');
+});

@@ -307,6 +307,9 @@ a { color: var(--gold); }
 .sd-tag.ok { color: #8FD18F; } .sd-tag.miss { color: var(--dim); }
 .row.dim { opacity: .6; }
 .sd-plan textarea.ph-input { min-height: 56px; padding: 8px 12px; resize: vertical; font: inherit; line-height: 1.4; }
+.ph-check { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.4; }
+.ph-check input { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--gold); flex: none; }
+.notif .n-x + .n-x { margin-top: 2px; }
 textarea.ph-input { min-height: 56px; padding: 8px 12px; resize: vertical; font: inherit; line-height: 1.4; }
 textarea.ph-input.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.45; min-height: 280px; }
 .ph-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }

@@ -217,6 +217,9 @@ const fanOpen = {}; // the fan app's open message and offer forms, by key (kept 
 // v0.99.29: Meet-this-fan drafts by fan, Auto-reply's count, and the last result line (kept across redraws).
 const meets = {};
 let autoN = 5, autoBusy = false, fanNote = null;
+// v0.99.30: Skip ahead's choices and its result line on the phone's home screen.
+const skipPick = { n: '1', unit: 'days', accept: true, deliver: true, reply: true, pay: true };
+let homeNote = null;
 const SHOT_NAMES = { wide: 'Wide', medium: 'Medium', close: 'Close-up', pov: 'POV', selfie: 'Selfie', overhead: 'Overhead' };
 const scoreWord = n => (n >= 80 ? 'Great' : n >= 60 ? 'Good' : n >= 40 ? 'Okay' : 'Rough');
 
@@ -465,11 +468,11 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
     const journal = o?.phone?.kind === 'journal';
     root.classList.toggle('journal', journal);
     const render = (id = null, sub = null) => {
-        const a = apps.find(x => x.id === id);
+        const a = id === 'skip' ? { id: 'skip' } : apps.find(x => x.id === id);
         const same = phoneAt.id === (a ? id : null) && phoneAt.sub === (a ? sub : null);
         phoneAt = a ? { id, sub } : { id: null, sub: null };
         const top = root.scrollTop;
-        fill(root, h('div', { class: 'grab', 'aria-hidden': 'true' }), a ? appScreen(a, sub) : home());
+        fill(root, h('div', { class: 'grab', 'aria-hidden': 'true' }), a ? (a.id === 'skip' ? skipScreen() : appScreen(a, sub)) : home());
         root.scrollTop = same ? top : 0;
     };
     // One small form: its fields, a button, and the server's answer shown under it.
@@ -504,6 +507,11 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
         const kids = [h('div', { class: 'ph-head' },
             h('div', {}, h('div', { class: 'ph-sub' }, `${first(owner || o?.phone?.owner)}'s ${journal ? 'journal' : 'phone'} · ${scene?.date ?? ''}`), h('div', { class: 'ph-time' }, (scene?.time ?? '').replace(/\s?[AP]M$/i, ''))),
             onAway && h('button', { class: 'round', type: 'button', onclick: onAway, 'aria-label': journal ? 'Close the journal' : 'Put the phone away' }, icon('down')))];
+        const note = homeNote; homeNote = null;
+        if (note) kids.push(h('div', { class: 'notif', role: 'status' }, h('span', { class: 'grow' }, h('span', { class: 'n-x' }, note))));
+        // v0.99.30: what came in during the last jump of the clock.
+        if (o?.away?.lines?.length) kids.push(h('button', { class: 'notif', type: 'button', onclick: () => render('fans', 'messages') },
+            h('span', { class: 'grow' }, h('span', { class: 'n-t' }, h('span', {}, 'While you were away'), h('span', { class: 'muted' }, `${o.away.from} – ${o.away.to}`)), o.away.lines.map(l => h('span', { class: 'n-x' }, l)))));
         if (top) kids.push(h('button', { class: 'notif', type: 'button', onclick: () => render('fans', top.request ? 'requests' : 'messages') },
             appIcon(fans, 38), h('span', { class: 'grow' }, h('span', { class: 'n-t' }, h('span', {}, `${fans.name} · ${top.user}`), h('span', { class: 'muted' }, top.when)), h('span', { class: 'n-x' }, top.request ?? top.text))));
         else if (needs) kids.push(h('div', { class: 'notif' }, h('span', { class: 'grow' }, h('span', { class: 'n-t' }, needs.text), needs.detail && h('span', { class: 'n-x' }, needs.detail))));
@@ -514,7 +522,34 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
         if (w.length) kids.push(h('div', { class: 'widgets' }, w));
         kids.push(h('div', { class: 'grid-apps' }, apps.map(a => h('button', { class: 'app', type: 'button', onclick: () => render(a.id) }, appIcon(a), h('span', {}, a.name), a.badge ? h('span', { class: 'badge' }, a.badge) : null))));
         if (!apps.length) kids.push(h('p', { class: 'muted' }, `Nothing ${journal ? 'in this journal' : 'on this phone'} yet.`));
+        if (act) kids.push(h('div', { class: 'ph-row end' }, h('button', { class: 'btn small', type: 'button', title: 'Move the story clock ahead and do the minimum on the fan page along the way', onclick: () => render('skip') }, 'Skip ahead…')));
         return h('div', { class: 'ph-home' }, kids);
+    }
+
+    // v0.99.30: Skip ahead, for testing: the clock moves, and the fan page gets the minimum done.
+    function skipScreen() {
+        const check = (k, label) => h('label', { class: 'ph-check' }, h('input', { type: 'checkbox', ...(skipPick[k] ? { checked: true } : {}), onchange: e => { skipPick[k] = e.target.checked; } }), h('span', {}, label));
+        const err = h('div', { class: 'err small', role: 'alert' });
+        const amount = h('input', { class: 'ph-input', inputmode: 'numeric', value: skipPick.n, 'aria-label': 'How long', oninput: e => { skipPick.n = e.target.value; } });
+        const unit = h('select', { class: 'select', 'aria-label': 'Unit', onchange: e => { skipPick.unit = e.target.value; } }, [['hours', 'hours'], ['days', 'days']].map(([v, l]) => h('option', { value: v, ...(v === skipPick.unit ? { selected: true } : {}) }, l)));
+        const go = h('button', { class: 'btn small gold', type: 'button', onclick: async e => {
+            const b = e.currentTarget;
+            const n = Number(String(skipPick.n).replace(',', '.'));
+            if (!(n > 0)) { err.textContent = 'How long?'; return; }
+            b.disabled = true; err.textContent = ''; b.textContent = 'Skipping…';
+            const r = await act({ kind: 'skipAhead', minutes: Math.round(n * (skipPick.unit === 'days' ? 1440 : 60)), accept: skipPick.accept, deliver: skipPick.deliver, reply: skipPick.reply, pay: skipPick.pay },
+                { to: x => { homeNote = x.note ?? null; return { id: null, sub: null }; } });
+            if (r?.error) { err.textContent = r.error; b.disabled = false; b.textContent = 'Skip ahead'; }
+        } }, 'Skip ahead');
+        return h('div', { class: 'app-scr' }, bar('Skip ahead'),
+            h('p', { class: 'muted small' }, 'For testing: moves the story clock ahead now. On the way it stops at each booked call or meetup and at least once a day.'),
+            h('div', { class: 'ph-two' }, amount, unit),
+            check('accept', 'Accept new fan requests (not from fans who wrote something creepy)'),
+            check('deliver', 'Send what is made, and hold calls and meetups at their time, kept brief'),
+            check('reply', 'Answer up to 10 comments at the end (one model call)'),
+            check('pay', 'Pay what comes due (the minimum, from the account with the most money)'),
+            h('div', { class: 'ph-row end' }, go), err,
+            h('p', { class: 'muted small' }, 'A summary goes into your message box so the story knows what happened, including that each meetup stayed a simple paid meetup. Send it with whatever happens next.'));
     }
 
     // What can be done with one fan item, by tab (v0.99.18: the fan desk's tools).

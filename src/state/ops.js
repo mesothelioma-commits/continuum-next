@@ -149,6 +149,9 @@ const fnv = t => { let h = 2166136261; for (let k = 0; k < t.length; k++) { h ^=
 
 export function tick(s, from, to) {
     const mins = diffMinutes(from, to);
+    // v0.99.30: the last jump of six hours or more, for the phone's "while you were away"; a jump that
+    // follows straight on from the last (Skip ahead goes a day at a time) extends it.
+    if (mins >= 360) s.away = s.away?.to === from ? { from: s.away.from, to } : { from, to };
     if (mins > 0) {
         for (const def of Object.values(s.meterDefs)) {
             if (!def.decayPerHour) continue;

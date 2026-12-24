@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.99.30
+
+- A fan request that arrives during a time skip gets its full 72 hours to answer from when the skip ends. A three-day skip used to expire requests you never saw.
+- The Continuum app's phone shows **While you were away** for a day after a skip of six hours or more: comments, messages and requests that came in (how many are waiting, how many expired) and what was earned.
+- The Continuum app's phone has **Skip ahead…**, a testing tool: it moves the story clock by the hours or days you choose and does the minimum on the fan page along the way. It accepts new requests (except from fans who wrote something creepy), sends made things, holds calls and paid meetups at their booked time, pays bills that come due, and answers up to 10 comments at the end. A summary goes into your message box, saying that each meetup stayed a simple paid meetup, so the story builds nothing more on it.
+
 ## 0.99.29
 
 - The Continuum app's fan page has the rest of the fan desk: **Meet this fan** (draft the person behind a handle, review and edit it, then save), **Auto-reply** on Comments (the model answers 3, 5 or 10 unanswered comments in the creators' voices), **Tag a business** on comments and conversations, and a **Shops** tab with each business's referrals, perks and tagging on a release.

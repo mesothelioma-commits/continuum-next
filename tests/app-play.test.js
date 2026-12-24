@@ -866,3 +866,60 @@ test('v0.99.29: the fan app tags a business, meets a fan (draft, edit, save) and
         useModel(null);
     }
 });
+
+test('v0.99.30: Skip ahead accepts requests, sends made things, holds a meetup at its time, pays what comes due and answers comments', async () => {
+    const { phoneAction } = await import('../app/play.mjs');
+    const { applyOp } = await import('../src/state/ops.js');
+    const { playerSkip } = await import('../src/timeskip.js');
+    const db = openDb(':memory:');
+    const u = createUser(db, { name: 'sam', password: 'correct horse' });
+    const user = { id: u, name: 'sam', admin: false };
+    saveConnection(db, { id: 'main', name: 'Story', url: 'https://api.example/v1', model: 'story-1', key: '', preset: PRESET, stop: [] });
+    const base = buildBase({ format: 'continuum-next/campaign@1', id: 'app-skip', title: 'Skip', version: '1.0.0', start: { time: '2026-10-05T09:00', ops: [
+        { op: 'place.add', name: 'Studio' }, { op: 'char.add', name: 'Sam Carter', player: true, location: 'Studio' }, { op: 'char.add', name: 'Robin Hale', location: 'Studio' },
+        { op: 'scene.set', location: 'Studio' },
+        { op: 'account.add', id: 'chk', name: 'Checking', owner: 'Sam Carter', cents: 50000 },
+        { op: 'debt.set', debt: 'Electricity', cents: 12000, due: '2026-10-06T17:00' },
+        { op: 'outlet.add', name: 'Starlight', registered: true, handle: 'latenight', priceCents: 1500 },
+        { op: 'audience.config', outlet: 'Starlight', discovery: 1000, reach: 0, halfLife: 12, followRate: 0.05, subRate: 0.02, buyRate: 0.02, churn: 0.2, variance: 0, subPriceCents: 1000 },
+        { op: 'fans.config', outlet: 'Starlight', dmPerSubDay: 2, dmPerFollowerDay: 0, requestShare: 0.5, callShare: 0, tipShare: 0 }] } });
+    const op = o => { const r = applyOp(base, o, { src: 'user' }); assert.ok(r.ok, `${o.op}: ${r.reason}`); };
+    op({ op: 'project.add', id: 'a', title: 'First video', participants: ['Sam Carter', 'Robin Hale'] }); op({ op: 'project.release', project: 'a', outlet: 'Starlight' });
+    op({ op: 'clock.advance', minutes: 60 });
+    // A fan's paid meetup, booked for tomorrow evening, already accepted.
+    const o0 = base.outlets.starlight;
+    o0.inbox.push({ id: 'meet1', at: base.clock.now, user: 'night_owl', kind: 'request', text: 'Dinner?', read: false, req: { kind: 'meet', minutes: 120, perMinCents: 100, priceCents: 12000, callAt: '2026-10-06T19:00:00', status: 'accepted' } });
+    const header = { chat_metadata: { continuumNext: { v: 1, enabled: true, base, turns: {}, review: [] } }, user_name: 'Sam Carter', character_name: 'Robin Hale' };
+    const id = importChat(db, u, toStChat(header, [{ name: 'Robin Hale', is_user: false, mes: 'Hi.', swipes: ['Hi.'], swipe_id: 0 }]), { source: 'upload' });
+    useModel({
+        async stream() { return { text: 'OK', usage: null }; },
+        async complete(conn, messages) {
+            const last = messages.at(-1)?.content ?? '';
+            const ids = [...last.matchAll(/\bid (\S+?);/g)].map(m => m[1]);
+            return { choices: [{ message: { content: /Reply to these comments/.test(last) ? JSON.stringify(Object.fromEntries(ids.map(i => [i, { by: 'Robin', reply: 'Thank you!' }]))) : 'OK' } }] };
+        },
+    });
+    try {
+        assert.match((await phoneAction(db, user, id, { kind: 'skipAhead', minutes: 5 })).error, /30 minutes to 14 days/);
+        const r = await phoneAction(db, user, id, { kind: 'skipAhead', minutes: 3 * 24 * 60 });
+        assert.ok(!r.error, r.error);
+        const s = (await import('../src/store.js')).current().state;
+        assert.equal(s.clock.now.slice(0, 16), '2026-10-08T10:00', 'three days on');
+        const reqs = s.outlets.starlight.inbox.filter(m => m.req);
+        assert.equal(reqs.find(m => m.id === 'meet1').req.status, 'delivered', 'the meetup was held');
+        assert.ok(reqs.filter(m => m.id !== 'meet1').length > 0);
+        assert.ok(reqs.every(m => ['delivered', 'accepted'].includes(m.req.status) || BOOKED.includes(m.req.kind)), 'nothing left new or expired');
+        assert.equal(Object.values(s.debts).find(d => d.name === 'Electricity').cents, 0, 'the bill was paid before it came due');
+        assert.match(r.line, /^\*Time skipped from .* to .*\. On the fan page meanwhile: .*accepted/);
+        assert.match(r.line, /a paid meetup with night_owl \(\$120\.00\): each stayed a simple paid meetup, the fan went home after, and nothing else came of it/);
+        assert.match(r.line, /\d+ comments? answered/);
+        assert.match(r.line, /paid Electricity \(\$120\.00\)/);
+        assert.equal(playerSkip(r.line), null, 'the summary is not read as another skip');
+        assert.ok(r.overview.away?.lines?.length, 'the phone shows what came in');
+        assert.equal(r.overview.away.from, 'Mon Oct 5, 10 AM', 'over the whole skip, not its last day');
+    } finally {
+        closeSession();
+        useModel(null);
+    }
+});
+const BOOKED = ['videoCall', 'audioCall', 'meet'];

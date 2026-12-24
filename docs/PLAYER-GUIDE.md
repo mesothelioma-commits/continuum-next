@@ -89,6 +89,7 @@ With the **NPC profiles** pack on, anyone the story invents along the way (a fan
 | You want | Say it like this | Not enough |
 | --- | --- | --- |
 | Skip ahead | "Time skip: Monday, October 12, 9 AM" or "An hour later" at the start of your message | "Later that week" |
+| Skip ahead and keep the fan page handled (Continuum app, for testing) | Phone home screen → **Skip ahead…**: pick hours or days and what to handle (accept requests, deliver, answer comments, pay bills). Send the summary it puts in your message box with what happens next | Skipping in your message with requests open: they wait 72 hours from the end of the skip, then expire |
 | Move somewhere at home | "I head to the kitchen", "I follow her to the bedroom" | Talking as if you are already there |
 | Go out | "We take a rideshare to the bar" (by bus, ferry or car works too) | "We end up at the bar" |
 | Buy something | "I pay $14 for two drinks" (or just order: the venue's price is used) | "Drinks are on me" with nothing bought |

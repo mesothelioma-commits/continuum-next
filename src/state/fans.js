@@ -423,15 +423,18 @@ function isCreep(o, user, before = null) {
 }
 
 /** Fan answers to counter-offers, expiry of unanswered requests, missed deadlines. */
-function lifecycle(s, o, to) {
+function lifecycle(s, o, to, from = to) {
     const f = o.fans;
     o.inbox ??= [];
     followUps(s, o, to);
     for (const m of o.inbox ?? []) {
         const r = m.req;
         if (!r) continue;
+        // v0.99.30: a request that came in during a jump of the clock is first seen when the jump ends,
+        // so its time to answer starts then (a three-day skip used to expire requests nobody saw).
+        if (r.status === 'new' && !r.openFrom && m.at > from) r.openFrom = to;
         if (r.status === 'offered' && diffMinutes(r.answerAt, to) >= 0) answerOffer(s, o, m);
-        else if (r.status === 'new' && diffMinutes(r.haggledAt ?? m.at, to) > f.answerHours * 60) r.status = 'expired';
+        else if (r.status === 'new' && diffMinutes(r.haggledAt ?? r.openFrom ?? m.at, to) > f.answerHours * 60) r.status = 'expired';
         else if (r.status === 'countered' && diffMinutes(r.answerAt, to) >= 0) {
             const key = `${o.id}|${m.id}|counter`;
             const flex = 0.15 + rnd(key) * 0.6;
@@ -484,7 +487,7 @@ export function simulateFans(s, o, from, to, OPS) {
     const n = Math.floor(f.carry);
     f.carry -= n;
     for (let i = 0; i < Math.min(n, 25); i++) newMessage(s, o, addMinutes(from, Math.round(mins * (i + 1) / (Math.min(n, 25) + 1))), OPS);
-    lifecycle(s, o, to);
+    lifecycle(s, o, to, from);
 }
 
 // ---------- ops ----------

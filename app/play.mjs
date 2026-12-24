@@ -12,6 +12,8 @@ import { directScene, imagineCommand, VIEWS } from '../src/director.js';
 import { autoReply, draftPerson, savePerson, writeFans } from '../src/fanwriter.js';
 import { cleanPerson, personSummary } from '../src/state/fanperson.js';
 import { catalogOf } from '../src/packs.js';
+import { MAX_SKIP_MINUTES, acceptPlan, deliverPlan, nextStop, payPlan, skipLine } from './skip.mjs';
+import { addMinutes, diffMinutes } from '../src/clock.js';
 import { profileNpc, writeNpcs } from '../src/npcwriter.js';
 import { loadNews, writeNews } from '../src/newswriter.js';
 import { loadWorld, publishWorld } from '../src/worldsync.js';
@@ -546,6 +548,54 @@ export function phoneAction(db, user, chatId, action = {}) {
             saveReplay(s);
             const now = store.current()?.state;
             return { ok: applied > 0, note: rejected.length ? `${p.name} saved, but some parts were refused: ${rejected.map(x => x.reason).join(' ')}` : `${action.user} is now ${p.name}.`, overview: storyOverview(now, s.messages) };
+        }
+        // v0.99.30: Skip ahead (for testing): the clock moves in steps (a day at most, stopping at each
+        // booked call or meetup); at each stop new requests are accepted, made things sent, calls and
+        // meetups held, and what comes due paid; then up to 10 comments are answered (one model call).
+        if (action.kind === 'skipAhead') {
+            const minutes = Math.round(Number(action.minutes));
+            if (!(minutes >= 30 && minutes <= MAX_SKIP_MINUTES)) return { error: 'Skip from 30 minutes to 14 days.' };
+            const want = k => action[k] !== false;
+            const st = () => store.current().state;
+            const from = st().clock.now, end = addMinutes(from, minutes);
+            const t = { from, to: end, accepted: [], delivered: [], paid: [], replied: 0, left: 0, short: [] };
+            const commit = async ops => (ops.length ? store.commitOps(ops, 'user') : { applied: 0, rejected: [] });
+            const reqOf = id => Object.values(st().outlets ?? {}).flatMap(o => o.inbox ?? []).find(m => m.id === id);
+            for (let i = 0; i < 100; i++) {
+                if (want('accept')) {
+                    const plan = acceptPlan(st());
+                    t.left = plan.filter(x => x.skip).length;
+                    const ops = plan.filter(x => x.op).map(x => x.op);
+                    await commit(ops);
+                    for (const o of ops) if (reqOf(o.request)?.req?.status === 'accepted') t.accepted.push(o.request);
+                }
+                if (want('deliver')) {
+                    const ops = deliverPlan(st()).map(x => x.op);
+                    await commit(ops);
+                    for (const o of ops) {
+                        const m = reqOf(o.request);
+                        if (m?.req?.status === 'delivered') t.delivered.push({ user: m.user, kind: m.req.kind, cents: m.req.minutesDone ? Math.round(m.req.minutesDone * m.req.perMinCents) : m.req.priceCents ?? 0 });
+                    }
+                }
+                const now = st().clock.now;
+                const stop = diffMinutes(now, end) > 0 ? nextStop(st(), end) : now;
+                if (want('pay')) for (const p of payPlan(st(), stop)) {
+                    if (p.short) { t.short.push(p.d.name); continue; }
+                    const r = await commit(p.ops);
+                    if (!r.rejected.length) t.paid.push({ name: p.d.name, owe: p.owe });
+                }
+                if (diffMinutes(now, end) <= 0) break;
+                await commit([{ op: 'clock.advance', minutes: Math.max(1, diffMinutes(now, stop)), auto: 'skip', why: 'Skip ahead' }]);
+            }
+            if (want('reply')) {
+                const r = await autoReply({ n: 10 }).catch(() => ({ done: 0 }));
+                t.replied = r.done ?? 0;
+            }
+            persist(s);
+            saveReplay(s);
+            const now = store.current()?.state;
+            const extra = [t.left ? `${t.left} request${t.left === 1 ? '' : 's'} from fans who wrote something creepy left for you` : '', t.short.length ? `not enough money to pay ${t.short.join(', ')}` : ''].filter(Boolean);
+            return { ok: true, line: skipLine(t), note: `Skipped to the new time.${extra.length ? ` ${extra.join('; ')}.` : ''} The summary is in your message box: send it with whatever happens next.`, overview: storyOverview(now, s.messages) };
         }
         if (action.kind === 'fanAuto') {
             const n = [3, 5, 10].includes(Number(action.n)) ? Number(action.n) : 5;

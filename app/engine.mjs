@@ -53,6 +53,7 @@ export function overview(state, messages, { story = [] } = {}) {
         objective: at(s => { const o = dash.objectiveModel(s); return o && { ...o, left: o.due && s.clock?.now ? Math.round((toMs(o.due) - toMs(s.clock.now)) / 60000) : null }; }),
         money: at(dash.moneyModel),
         needs: at(dash.needsModel),
+        away: at(dash.awayModel),
         today: at(dash.todayModel),
         people: at(dash.portraitPeople),
         latest: (() => { try { return dash.latestModel(messages); } catch { return null; } })(),
