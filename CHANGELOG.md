@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.99.5 (2026-12-24)
+- The Continuum app can continue a story in a new chat, as the extension does: the older story is summarized, a new chat with the same character and persona starts from the world as it stands, and the last stretch is handed to the model until the first exchange is done. The new chat says where it came from, with a link back. It is in the story's own menu (the … in the top bar, or beside the title on a wide screen), with Rename and Save as a SillyTavern file.
+- What you were typing on the app's phone is kept when a reply finishes and the phone redraws.
+
 ## 0.99.4 (2026-12-24)
 - The Continuum app's phone now does things, as the player: pay a debt or move money in the bank app; text someone (the text also goes into your next message, so the story sees it); reply to fan messages and comments, accept or turn down a fan's request and mark it delivered to get paid; mark messages read. Each button is one of the player's own ops, checked by the engine like the dashboard's; the browser only names the action.
 

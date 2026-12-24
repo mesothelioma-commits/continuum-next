@@ -225,3 +225,12 @@ a { color: var(--gold); }
 .ph-reply .ph-input { flex: 1; min-width: 0; }
 .kv-btn { width: 100%; border: 0; border-bottom: 1px solid #2A2124; background: none; text-align: left; color: var(--text); min-height: 44px; }
 .kv-btn:hover b .c-gold { text-decoration: underline; }
+
+/* the story's own menu */
+.story-more { position: relative; }
+.story-menu { top: 50px; right: 0; }
+.left .story-menu { top: 40px; }
+.menu-link { display: flex; align-items: center; min-height: 40px; padding: 0 12px; border-radius: 10px; color: var(--text); text-decoration: none; }
+.menu-link:hover, .menu-link:focus-visible { background: #3A2E32; }
+.l-head { display: flex; align-items: center; gap: 8px; }
+.note.continued { background: #241B1E; border-color: #3A2E32; color: var(--soft); }

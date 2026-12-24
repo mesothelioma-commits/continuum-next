@@ -213,3 +213,46 @@ test('the phone pays, moves money and texts as the player; the browser names an 
         closeSession();
     }
 });
+
+test('continue in a new chat: same character and persona, the world as it stands, the last stretch handed over', async () => {
+    const { continueChat, dryRun } = await import('../app/play.mjs');
+    const db = openDb(':memory:');
+    const u = createUser(db, { name: 'sam', password: 'correct horse' });
+    const user = { id: u, name: 'sam', admin: false };
+    saveConnection(db, { id: 'main', name: 'Story', url: 'https://api.example/v1', model: 'story-1', key: '', preset: PRESET, stop: [] });
+    saveCharacter(db, u, { ...CARD, first_mes: 'Hello again, {{user}}.' });
+    db.prepare('INSERT INTO personas (user_id, name, data) VALUES (?, ?, ?)').run(u, 'Sam Carter', JSON.stringify({ description: PERSONA.description, position: 0, depth: 2, role: 0, characters: ['Robin Hale.png'] }));
+    const id = importChat(db, u, chatFile(), { source: 'sillytavern:default-user/chats/Robin Hale/Robin - 1.jsonl' });
+    useModel({
+        async stream(c, m, o, { onText }) { onText('*She laughs.* "Deal."'); return { text: '*She laughs.* "Deal."' }; },
+        async complete(conn, messages) {
+            const sys = messages[0]?.content ?? '';
+            return { choices: [{ message: { content: /ops/i.test(sys) ? '{"ops":[{"op":"clock.advance","minutes":30}]}' : 'Sam and Robin made a deal over coffee.' } }] };
+        },
+    });
+    try {
+        await playTurn(db, user, id, { kind: 'send', text: 'I offer to help at the counter.' });
+        const before = (await view(db, user, id)).overview.clock;
+        const steps = [];
+        const r = await continueChat(db, user, id, (ev, d) => { if (ev === 'step') steps.push(d.text); });
+        assert.notEqual(r.id, id);
+        assert.match(r.title, /\(continued\)$/);
+        assert.ok(steps.some(t => /new chat/i.test(t)), steps.join(' | '));
+        const fresh = getChat(db, u, r.id);
+        assert.equal(fresh.character, 'Robin Hale');
+        assert.equal(fresh.persona, 'Sam Carter');
+        const v = await view(db, user, r.id);
+        assert.equal(v.overview.clock, before, 'the new chat starts where the world stands');
+        assert.equal(v.messages[0].system, true, 'the greeting is kept from the model');
+        assert.deepEqual(v.continued, { id, title: getChat(db, u, id).title, handoff: true });
+        assert.equal(fresh.header.chat_metadata.continuumNext.continuedFrom, getChat(db, u, id).engine_id);
+        const prompt = (await dryRun(db, user, r.id)).messages.map(m => m.content).join('\n');
+        assert.match(prompt, /I offer to help at the counter/, 'the last exchange is handed over');
+        assert.ok(getChat(db, u, id).header.chat_metadata.continuumNext.continuedAt, 'the old chat knows it was continued');
+        const again = await continueChat(db, user, r.id);
+        assert.match(again.title, /\(continued 2\)$/);
+    } finally {
+        useModel(null);
+        closeSession();
+    }
+});

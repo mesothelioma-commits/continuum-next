@@ -398,16 +398,47 @@ async function chatPage(id, last = 60) {
     const chips = h('div', { class: 'chips' });
     const phoneTab = h('button', { class: 'phonetab', type: 'button', 'aria-label': 'Open the phone' });
     const phoneBox = h('aside', { class: 'phone', 'aria-label': 'Phone' });
+    // The story's own menu: in the top bar on a phone, in the side column on a wide screen.
+    function storyMenu(cls) {
+        const menu = h('div', { class: 'menu story-menu', hidden: true, role: 'menu' },
+            v.engine && v.canPlay ? h('button', { role: 'menuitem', type: 'button', onclick: continueNew }, 'Continue in a new chat') : null,
+            h('button', { role: 'menuitem', type: 'button', onclick: rename }, 'Rename'),
+            h('a', { role: 'menuitem', class: 'menu-link', href: `/api/chats/${id}/export` }, 'Save as a SillyTavern file'));
+        const btn = h('button', { class: `round ${cls}`, type: 'button', 'aria-label': 'Story options', 'aria-haspopup': 'menu', onclick: e => { e.stopPropagation(); const open = menu.hidden; document.querySelectorAll('.menu').forEach(x => { x.hidden = true; }); menu.hidden = !open; } }, icon('more'));
+        return h('div', { class: 'story-more' }, btn, menu);
+    }
+    async function rename() {
+        const title = prompt('Name this story', v.title);
+        if (!title?.trim()) return;
+        try { await call(`/api/chats/${id}/rename`, { method: 'POST', json: { title } }); v.title = title.trim(); paintStatus(); } catch (x) { note(x.message, 'error'); }
+    }
+    async function continueNew() {
+        if (busy) return;
+        if (!confirm('Continue in a new chat? The older story is summarized, and a new chat with the same character starts from the world as it stands now. This chat stays as it is.')) return;
+        fill(notes);
+        setBusy(true, 'Getting the new chat ready…');
+        let next = null;
+        try {
+            await streamCall(`/api/chats/${id}/continue`, {}, (ev, d) => {
+                if (ev === 'step') stateTxt.textContent = d.text;
+                else if (ev === 'note') note(d.text, d.level === 'error' ? 'error' : 'info');
+                else if (ev === 'error') note(d.error, 'error');
+                else if (ev === 'done') next = d;
+            });
+        } catch (x) { note(x.message, 'error'); }
+        setBusy(false);
+        if (next?.id) go(`#/chat/${next.id}`);
+    }
     const owner = () => (o?.here ?? []).find(p => p.player)?.name ?? o?.phone?.owner ?? v.persona ?? '';
 
-    function paintStatus({ phone = true } = {}) {
+    function paintStatus({ phone = true, keep = true } = {}) {
         const sc = o?.scene;
         fill(pill, h('div', { class: 'p-when' }, sc ? `${sc.date.replace(/, \d{4}$/, '')} · ${sc.time}` : v.title), h('div', { class: 'p-where' }, sc?.place ?? v.character ?? ''));
         fill(hereBtn, ...(o?.here ?? []).slice(0, 4).map((p, k) => { const f = face(p.name, v.art, 32); if (k) f.style.marginLeft = '-10px'; f.title = p.name; return f; }));
         hereBtn.hidden = !o?.here?.length;
         fill(bigTime, h('div', { class: 'bt' }, sc?.time ?? v.title), h('div', { class: 'bs' }, [sc?.date, sc?.weather].filter(Boolean).join(' · ')));
         fill(left, 
-            h('div', { class: 'l-title' }, v.campaign ?? v.title),
+            h('div', { class: 'l-head' }, h('div', { class: 'l-title grow' }, v.campaign ?? v.title), storyMenu('sm')),
             h('div', { class: 'scene-card' }, h('div', { class: 'sc-art', 'aria-hidden': 'true' }), h('div', { class: 'sc-in' }, h('div', { class: 'sc-place' }, sc?.place ?? v.character ?? ''), h('div', { class: 'muted small' }, sc?.weather ?? ''))),
             o?.here?.length ? [h('div', { class: 'lbl' }, 'Here now'), o.here.map(p => h('div', { class: 'who-row' }, face(p.name, v.art, 44), h('div', {}, h('div', { class: 'wr-n' }, first(p.name), p.player ? h('span', { class: 'muted' }, ' · you') : ''), h('div', { class: 'muted small' }, p.mood))))] : null,
             !v.engine ? h('p', { class: 'muted small' }, 'Continuum Next is off in this chat: no world to show.') : null,
@@ -425,7 +456,17 @@ async function chatPage(id, last = 60) {
             icon('up'));
         phoneTab.hidden = !o?.phone?.apps?.length;
         phoneBox.hidden = !o?.phone?.apps?.length;
-        if (phone) fill(phoneBox, phonePanel(o, { owner: owner(), act: v.canPlay && v.engine ? phoneAct : null, onAway: () => document.body.classList.remove('phone-open') }));
+        if (phone) {
+            // What the player was typing on the phone survives a redraw from elsewhere (a reply finishing).
+            const typed = keep ? [...phoneBox.querySelectorAll('input')].map(el => el.value) : [];
+            const focus = keep ? [...phoneBox.querySelectorAll('input')].indexOf(document.activeElement) : -1;
+            fill(phoneBox, phonePanel(o, { owner: owner(), act: v.canPlay && v.engine ? phoneAct : null, onAway: () => document.body.classList.remove('phone-open') }));
+            const now = [...phoneBox.querySelectorAll('input')];
+            if (now.length === typed.length) {
+                now.forEach((el, k) => { if (typed[k]) el.value = typed[k]; });
+                if (focus >= 0) now[focus]?.focus({ preventScroll: true });
+            }
+        }
     }
     phoneTab.addEventListener('click', () => document.body.classList.add('phone-open'));
     // A tap on the phone: the server does it, the world (and the phone) redraws. A text also goes in
@@ -435,7 +476,7 @@ async function chatPage(id, last = 60) {
         if (busy) return { error: 'Wait for the story to finish this turn.' };
         try {
             const r = await call(`/api/chats/${id}/phone`, { method: 'POST', json: action });
-            if (r.overview) { o = r.overview; paintStatus({ phone: redraw }); }
+            if (r.overview) { o = r.overview; paintStatus({ phone: redraw, keep: false }); }
             if (r.line) { input.value = input.value.trim() ? `${input.value.trimEnd()}\n${r.line}` : r.line; grow(); }
             return r;
         } catch (x) { return { error: x.message }; }
@@ -462,7 +503,9 @@ async function chatPage(id, last = 60) {
         return el;
     }
     function paintMessages(list) {
-        fill(msgs, v.from > 0 ? h('button', { class: 'btn small more', type: 'button', onclick: () => chatPage(id, last + 100) }, `Show earlier (${v.from} more)`) : '', ...list.map(messageEl));
+        const from = v.continued && v.from === 0 ? h('div', { class: 'note continued' }, 'Continued from ', v.continued.id ? h('a', { href: `#/chat/${v.continued.id}` }, v.continued.title) : 'an earlier chat',
+            v.continued.handoff ? '. The story so far goes to the model as a summary and the last messages, until the first exchange here is done.' : '.') : '';
+        fill(msgs, v.from > 0 ? h('button', { class: 'btn small more', type: 'button', onclick: () => chatPage(id, last + 100) }, `Show earlier (${v.from} more)`) : '', from, ...list.map(messageEl));
     }
     async function reload() { v = await call(`/api/chats/${id}?last=${Math.max(last, v.count - v.from)}`); o = v.overview; paintMessages(v.messages); paintStatus(); paintActions(); }
     async function act(what, json) {
@@ -554,7 +597,7 @@ async function chatPage(id, last = 60) {
         left,
         h('main', { class: 'stage' },
             h('div', { class: 'hero', 'aria-hidden': 'true' }),
-            h('header', { class: 'topbar' }, h('a', { class: 'round linkbtn', href: '#/', 'aria-label': 'Your stories' }, icon('back')), pill, h('div', { class: 'grow' }), hereBtn),
+            h('header', { class: 'topbar' }, h('a', { class: 'round linkbtn', href: '#/', 'aria-label': 'Your stories' }, icon('back')), pill, h('div', { class: 'grow' }), hereBtn, storyMenu('')),
             bigTime, msgs, notes, h('div', { class: 'dock' }, chips, composer, phoneTab)),
         phoneBox,
         h('div', { class: 'scrim', onclick: () => document.body.classList.remove('phone-open') })));

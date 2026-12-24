@@ -19,8 +19,9 @@ The story prompt is built the way SillyTavern builds a chat-completion prompt (`
 - the phone has an app for each kind of thing the story keeps, only those it has: the fan page (messages, requests, comments), texts, bank, calendar, people, map and shoots
 
 - the phone acts as the player: pay a debt, move money, send a text (also put in the next message), answer fans and their requests
+- continue a story in a new chat (the story's … menu), rename it, or save it as a SillyTavern file
 
-Still to come: pictures, continuing a story in a new chat, and the background work between turns.
+Still to come: pictures, and the background work between turns.
 
 ## Run it
 

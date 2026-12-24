@@ -10,10 +10,11 @@ import { messageKey } from '../src/state/history.js';
 import { writeFans } from '../src/fanwriter.js';
 import { loadNews, writeNews } from '../src/newswriter.js';
 import { loadWorld, publishWorld } from '../src/worldsync.js';
-import { checkHandoff } from '../src/continue.js';
+import { checkHandoff, continueInNewChat } from '../src/continue.js';
 import { autoSkip } from '../src/turnprep.js';
 import { inTransaction } from './db.mjs';
 import { getChat, messagesOf } from './chats.mjs';
+import { newChat as makeChat } from './campaigns.mjs';
 import { overview, trimCache } from './engine.mjs';
 import { moveOps, payOps, sendTextOps } from '../src/dashboard.js';
 import { buildPrompt, estimateTokens } from './prompt.mjs';
@@ -76,7 +77,15 @@ function appHost() {
         },
         notify(level, text) { session?.emit?.('note', { level, text }); },
         changed() {},
-        async newChat() { throw new Error('Continuing in a new chat is not in the app yet'); },
+        // A fresh chat with the same character and persona; the engine then gives it the world.
+        async newChat() {
+            const s = session;
+            const old = getChat(s.db, s.user.id, s.chatId);
+            const card = s.card ?? { name: s.characterName };
+            const id = makeChat(s.db, s.user.id, { card, persona: s.persona?.id ? { id: s.persona.id, name: s.persona.name } : { name: s.persona?.name ?? old.persona }, title: `${String(old.title).replace(/ \(continued( \d+)?\)$/, '')} (continued${continuedCount(s.db, s.user.id, old.title)})` });
+            persist(s);
+            open(s.db, s.user, getChat(s.db, s.user.id, id), s.emit);
+        },
         async hideMessage(i) { if (session?.messages[i]) { session.messages[i].is_system = true; await persist(session); } },
         async imagine() { throw new Error('Pictures are not in the app yet'); },
         async readFile(name) { return readUserFile(session.db, session.user.id, name); },
@@ -146,6 +155,8 @@ export function view(db, user, chatId, { last = 60 } = {}) {
         if (store.isActive()) {
             await loadWorld().catch(() => {});
             await loadNews().catch(() => {});
+            // A continued chat whose first exchange is done no longer needs its handoff.
+            if (await checkHandoff(s.messages).catch(() => false)) persist(s);
             state = store.current()?.state ?? null;
             saveReplay(s);
         }
@@ -153,6 +164,13 @@ export function view(db, user, chatId, { last = 60 } = {}) {
         return {
             id: chat.id, title: chat.title, character: chat.character, persona: s.persona?.name ?? chat.persona, count: s.messages.length, from,
             campaign: store.meta()?.campaign?.title ?? null,
+            // A chat continued from another: which one (if it is still here), and whether the handoff is still in use.
+            continued: (() => {
+                const m = store.meta();
+                if (!m?.continuedFrom) return null;
+                const src = db.prepare('SELECT id, title FROM chats WHERE user_id = ? AND engine_id = ?').get(user.id, m.continuedFrom);
+                return { id: src?.id ?? null, title: src?.title ?? null, handoff: !!(m.handoff && !m.handoff.retired) };
+            })(),
             art: Object.fromEntries([
                 ...(s.card?.id && s.hasCardArt ? [[s.card.name, `/api/avatar/character/${s.card.id}`]] : []),
                 ...(s.persona?.id && s.hasPersonaArt ? [[s.persona.name, `/api/avatar/persona/${s.persona.id}`]] : []),
@@ -390,6 +408,30 @@ export function phoneAction(db, user, chatId, action = {}) {
         const now = store.current()?.state;
         if (rejected.length) return { error: rejected.map(x => x.reason).join(' '), overview: overview(now, s.messages) };
         return { ok: applied > 0, line: r.line ?? null, overview: overview(now, s.messages) };
+    });
+}
+
+const continuedCount = (db, userId, title) => {
+    const base = String(title).replace(/ \(continued( \d+)?\)$/, '');
+    const n = db.prepare('SELECT COUNT(*) AS n FROM chats WHERE user_id = ? AND title LIKE ?').get(userId, `${base} (continued%`).n;
+    return n ? ` ${n + 1}` : '';
+};
+
+/**
+ * "Continue in a new chat": the older story is summarized, a new chat with the same character starts
+ * from the world as it stands, and the handoff carries the last stretch. Returns the new chat's id.
+ */
+export function continueChat(db, user, chatId, emit = () => {}) {
+    return exclusive(async () => {
+        const chat = getChat(db, user.id, chatId);
+        if (!chat) throw Object.assign(new Error('No such chat'), { code: 404 });
+        const s = open(db, user, chat, emit);
+        if (!store.isActive()) throw new Error('Continuum Next is not on in this chat: there is no world to carry over.');
+        await continueInNewChat({ onStep: text => emit('step', { text }) });
+        saveReplay(s);
+        const next = session;
+        persist(next);
+        return { id: next.chatId, title: getChat(db, user.id, next.chatId).title };
     });
 }
 

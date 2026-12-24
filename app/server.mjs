@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { openDb } from './db.mjs';
 import { createUser, listUsers, makeThrottle, setPassword, signIn, signOut, userCount, userFor } from './auth.mjs';
 import { deleteChat, getChat, importChat, listChats, messagesOf, toStChat } from './chats.mjs';
-import { closeSession, exclusive, deleteMessages, editMessage, hideMessage, phoneAction, pickVersion, playTurn, view } from './play.mjs';
+import { closeSession, exclusive, deleteMessages, editMessage, continueChat, hideMessage, phoneAction, pickVersion, playTurn, view } from './play.mjs';
 import { listCampaigns, newChat } from './campaigns.mjs';
 import { avatarOf, characterByName, importStSetup, listCharacters, listConnections, listPersonas, persona } from './setup.mjs';
 
@@ -71,7 +71,8 @@ export function makeApp({ db, stData = null, secureCookies = false, setupCode = 
 
     // A turn streams its progress as server-sent events: user, text (pieces), reply, tracking, note, done or error.
     const running = new Map();
-    async function turn(res, user, chatId, args) {
+    // A long job answered with server-sent events: a turn, or continuing in a new chat.
+    async function turn(res, user, chatId, args, run = (emit, signal) => playTurn(db, user, chatId, args, emit, signal)) {
         res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
         const emit = (event, data) => { if (!res.writableEnded) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); };
         // One turn at a time per story: a second send (another tab, a double tap) waits for no one.
@@ -79,7 +80,7 @@ export function makeApp({ db, stData = null, secureCookies = false, setupCode = 
         const ac = new AbortController();
         running.set(chatId, ac);
         try {
-            const r = await playTurn(db, user, chatId, args, emit, ac.signal);
+            const r = await run(emit, ac.signal);
             emit('done', r);
         } catch (e) {
             emit('error', { error: e?.name === 'AbortError' ? 'Stopped' : e?.message ?? String(e) });
@@ -138,6 +139,7 @@ export function makeApp({ db, stData = null, secureCookies = false, setupCode = 
                 db.prepare('UPDATE chats SET persona_id = ?, persona = ?, updated = ? WHERE id = ?').run(p.id, p.name, Date.now(), chat.id);
                 return send(res, 200, { ok: true, persona: p.name });
             }
+            if (sub === '/continue' && m === 'POST') return turn(res, user, chat.id, null, emit => continueChat(db, user, chat.id, emit));
             if (sub === '/phone' && m === 'POST') {
                 if (running.has(chat.id)) return fail(res, 409, 'The story is busy with a turn. Try again when it is done.');
                 const r = await phoneAction(db, user, chat.id, await body(req));
