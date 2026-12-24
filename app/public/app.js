@@ -573,6 +573,32 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
             offer);
     }
 
+    // v0.99.28: the channel's numbers, each video, and a button that brings them up in the story.
+    function statsScreen(a, st) {
+        const err = h('div', { class: 'err small', role: 'alert' });
+        const n = x => Number(x ?? 0).toLocaleString('en-US');
+        const tabs = h('div', { class: 'tabs', role: 'tablist' }, [['messages', 'Fans'], ['requests', 'Requests'], ['comments', 'Comments'], ['stats', 'Stats']].map(([k, label]) =>
+            h('button', { class: `tab${k === 'stats' ? ' on' : ''}`, type: 'button', role: 'tab', 'aria-selected': String(k === 'stats'), onclick: () => render('fans', k) }, label)));
+        const share = h('button', { class: 'btn small gold', type: 'button', disabled: !act || null, title: 'Put the numbers in your message, so everyone in the scene can talk about them', onclick: async e => {
+            e.currentTarget.disabled = true; err.textContent = '';
+            const r = await act({ kind: 'statsShare' }, { redraw: false });
+            if (r?.error) { err.textContent = r.error; e.currentTarget.disabled = false; } else document.body.classList.remove('phone-open');
+        } }, 'Bring it up');
+        const access = v => (v.access === 'free' ? 'free' : v.access === 'subscribers' ? 'for subscribers' : `pay-per-view ${money(v.price)}`);
+        return h('div', { class: 'app-scr' }, bar(a.name),
+            h('div', { class: 'fan-hero' }, h('div', { class: 'fan-name' }, a.name), h('div', { class: 'w-sm' }, st.handle)),
+            tabs,
+            h('div', { class: 'card' },
+                kv('Followers', n(st.followers)), kv('Subscribers', n(st.subscribers)), kv('Views', n(st.views)),
+                kv('Earned after fees', money(st.cleared + st.holding + st.paid)), st.holding ? kv('On hold', money(st.holding)) : null, kv('Ready to pay out', money(st.cleared))),
+            h('div', { class: 'cap' }, `Videos (${st.videos?.length ?? 0})`),
+            st.videos?.length ? h('div', { class: 'rows' }, st.videos.map(v => h('div', { class: 'row' },
+                h('div', { class: 'grow' }, h('div', { class: 'nm' }, v.title, h('span', { class: 'muted' }, ` · ${access(v)}`)),
+                    h('div', { class: 'tx' }, [`${n(v.views)} views`, v.access === 'paid' ? `${n(v.sales)} sold` : '', v.gross ? `${money(v.gross)} in sales` : '', v.newSubs ? `${n(v.newSubs)} new subscribers` : ''].filter(Boolean).join(' · ')))))) : h('p', { class: 'muted' }, 'Nothing posted yet.'),
+            h('div', { class: 'ph-row' }, share), err,
+            h('p', { class: 'muted small' }, 'Bring it up puts these numbers in your message: you show them to whoever is with you, and the story talks about the real figures.'));
+    }
+
     function appScreen(a, sub) {
         if (a.id === 'fans') {
             if (String(sub ?? '').startsWith('fan:')) { redrawFans = () => render('fans', sub); return fanScreen(a, sub.slice(4)); }
@@ -580,12 +606,13 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
             redrawFans = () => render('fans', tab);
             const reqs = a.inbox.filter(m => m.request && !m.outbound);
             const st = a.studio;
+            if (tab === 'stats') return statsScreen(a, st);
             const items = tab === 'requests' ? reqs : tab === 'comments' ? a.comments : [];
             const waiting = a.threads.filter(t => t.waiting).length;
             return h('div', { class: 'app-scr' }, bar(a.name),
                 st && h('div', { class: 'fan-hero' }, h('div', { class: 'fan-name' }, a.name), h('div', { class: 'w-sm' }, `${st.handle} · ${st.followers.toLocaleString()} followers · ${st.subscribers.toLocaleString()} subscribers`),
                     h('div', { class: 'w-sm' }, `Earned ${money(st.gross)} · ${money(st.holding)} on hold · ${money(st.cleared)} ready`)),
-                h('div', { class: 'tabs', role: 'tablist' }, [['messages', 'Fans', waiting], ['requests', 'Requests', reqs.filter(m => m.open).length], ['comments', 'Comments', a.comments.filter(c => !c.read).length]].map(([k, label, n]) =>
+                h('div', { class: 'tabs', role: 'tablist' }, [['messages', 'Fans', waiting], ['requests', 'Requests', reqs.filter(m => m.open).length], ['comments', 'Comments', a.comments.filter(c => !c.read).length], ...(st ? [['stats', 'Stats', 0]] : [])].map(([k, label, n]) =>
                     h('button', { class: `tab${k === tab ? ' on' : ''}`, type: 'button', role: 'tab', 'aria-selected': String(k === tab), onclick: () => render('fans', k) }, n ? `${label} ${n}` : label))),
                 (tab === 'messages' ? a.inbox.some(m => !m.read) : items.some(m => !m.read)) && act ? h('div', { class: 'ph-row end' }, quick('Mark all read', { kind: 'fansRead', what: tab === 'comments' ? 'comments' : 'inbox' })) : null,
                 tab === 'messages'

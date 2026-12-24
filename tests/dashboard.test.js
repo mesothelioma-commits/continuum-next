@@ -330,3 +330,25 @@ test('v0.86.5: the fan platform dashboard: numbers, money, and each posted video
     assert.equal(x.unposted, 1);
     assert.equal(channelModel(s).videos[0].aboutFrom, 'pending', 'not written yet');
 });
+
+test('v0.99.28: the Stats tab lists each video newest first, and Bring it up writes the real numbers', async () => {
+    const { statsLine } = await import('../src/dashboard.js');
+    const { FANS } = await import('../app/fans.mjs');
+    const s = base();
+    applyOp(s, { op: 'outlet.add', name: 'Harbor Cam' }, { src: 'campaign' });
+    applyOp(s, { op: 'fans.config', outlet: 'Harbor Cam', dmPerSubDay: 0.5 }, { src: 'campaign' });
+    assert.match(FANS.statsShare(s).line, /Nothing posted yet/);
+    const o = Object.values(s.outlets)[0];
+    Object.assign(o.metrics ??= {}, { followers: 412, subscribers: 38, views: 9120 });
+    s.projects = {
+        a: { id: 'a', title: 'First', views: 1200, sales: 10, grossCents: 9990, release: { outlet: o.id, at: '2026-10-05T17:25', access: 'ppv', priceCents: 999 } },
+        b: { id: 'b', title: 'Beach', views: 300, sales: 0, grossCents: 0, newSubs: 4, release: { outlet: o.id, at: '2026-10-08T12:00', access: 'subscribers', title: 'Beach day' } },
+    };
+    const m = studioModel(s);
+    assert.deepEqual(m.videos.map(v => [v.title, v.views, v.sales, v.gross]), [['Beach day', 300, 0, 0], ['First', 1200, 10, 9990]]);
+    const line = statsLine(s);
+    assert.match(line, /^\*I pull up our Harbor Cam page and show Robin: 412 followers, 38 subscribers, 9,120 views in total\./);
+    assert.match(line, /"Beach day" 300 views, 4 new subscribers; "First" 1,200 views, 10 sold, \$99\.90 in sales\./);
+    assert.ok(!/"Beach day"[^;]*sold/.test(line), 'a subscribers-only video has no sales');
+    assert.match(line, /Earned \$[\d,.]+ after fees/);
+});

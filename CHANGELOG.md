@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.99.28
+
+- The phone's fan page has a **Stats** tab: followers, subscribers, views and earnings, and each video newest first with its views, copies sold, sales and the new subscribers it brought. **Bring it up** writes those numbers into your message, shown to whoever is with you, so the story can discuss them.
+
 ## 0.99.27
 
 - Someone who leaves home without the player is now moved out in the same reply (to where they're going, or to town), and a stated return ("back by one") becomes an event. A housemate who left for the gym stayed in the entry hall for the engine, so the story treated her as still home and brought her back hours early.

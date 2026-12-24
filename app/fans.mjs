@@ -4,6 +4,7 @@ import { registerDealt } from '../src/actions.js';
 import { formatClock } from '../src/clock.js';
 import { BOOKED_KINDS, CALL_KINDS, REQUEST_KINDS, bookedTerms, fanThread, requestText, showLine, soloFocus, talkLine } from '../src/state/fans.js';
 import { playerId } from '../src/state/model.js';
+import { statsLine } from '../src/dashboard.js';
 
 const OPEN = ['offered', 'new', 'countered', 'accepted'];
 const safe = fn => { try { return fn(); } catch { return null; } };
@@ -72,6 +73,8 @@ const need = (s, id) => itemOf(s, String(id ?? '')) ?? { error: 'That fan item i
 
 /** The fan app's actions, by kind. Each gives { ops, line? } or { line, dealt } or { error }. */
 export const FANS = {
+    // v0.99.28: the channel's numbers put in the player's message, to talk about in the story.
+    statsShare: s => { const line = statsLine(s); return line ? { line } : { error: 'There is no channel with numbers yet.' }; },
     // A private message to a fan (from a comment, a request or a conversation).
     dm: (s, a) => {
         const f = need(s, a.item); if (f.error) return f;

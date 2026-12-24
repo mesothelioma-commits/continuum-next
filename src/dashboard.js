@@ -274,8 +274,32 @@ export function studioModel(s, cfg = {}) {
         waiting: { requests: openRequests(o).filter(x => x.req?.status === 'new').length, inbox: u.inbox.filter(x => !x.req).length, comments: u.comments.length },
         recording: mine.find(p => p.recording)?.title ?? null,
         releases: released.length,
+        // v0.99.28: each video on the channel, newest first (the Stats tab).
+        videos: released.sort((a, b) => b.release.at.localeCompare(a.release.at)).map(p => ({
+            id: p.id, title: p.release.title ?? p.title, at: p.release.at, access: ['free', 'subscribers'].includes(p.release.access) ? p.release.access : 'paid',
+            price: p.release.priceCents ?? 0, views: p.views ?? 0, sales: p.sales ?? 0, gross: (p.grossCents ?? 0) + (p.adCents ?? 0), newSubs: p.newSubs ?? 0,
+        })),
         prices: { video: o.priceCents ?? 0, sub: o.audience ? o.audience.subPriceCents ?? 0 : null, open: unchosenPrices(o), suggested: [...(o.suggested ?? [])] },
     };
+}
+
+/**
+ * The channel's numbers as a line for the player's message ("Bring it up"): the player shows them to
+ * whoever is with them, so the story talks about the real figures (v0.99.28).
+ */
+export function statsLine(s) {
+    const m = studioModel(s);
+    if (!m) return null;
+    const usd = c => `$${(c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const n = (x, w) => `${x.toLocaleString('en-US')} ${w}${x === 1 ? '' : 's'}`;
+    const me = Object.values(s.characters ?? {}).find(c => c.player);
+    const with_ = Object.values(s.characters ?? {}).filter(c => !c.player && me?.location && c.location === me.location).map(c => c.name.split(' ')[0]);
+    const to = with_.length ? with_.length === 1 ? with_[0] : `${with_.slice(0, -1).join(', ')} and ${with_.at(-1)}` : null;
+    const vids = m.videos.slice(0, 5).map(v => `"${v.title}" ${n(v.views, 'view')}${v.access === 'paid' ? `, ${v.sales} sold` : ''}${v.gross ? `, ${usd(v.gross)} in sales` : ''}${v.newSubs ? `, ${n(v.newSubs, 'new subscriber')}` : ''}`);
+    const earned = m.cleared + m.holding + m.paid;
+    return `*I pull up our ${m.name} page${to ? ` and show ${to}` : ''}: ${n(m.followers, 'follower')}, ${n(m.subscribers, 'subscriber')}, ${n(m.views, 'view')} in total.`
+        + `${vids.length ? ` ${vids.join('; ')}.` : ' Nothing posted yet.'}`
+        + ` Earned ${usd(earned)} after fees${m.holding ? ` (${usd(m.holding)} still on hold)` : ''}.*`;
 }
 
 // ---------- money ----------

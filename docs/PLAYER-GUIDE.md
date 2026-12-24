@@ -182,7 +182,7 @@ The phone button at the top, beside the people here, opens your character's phon
 
 - **Bank:** tap a debt to pay it from an account; **Move money** between accounts. A card shows its minimum payment and when it is due; Pay suggests the minimum, and paying any amount counts toward it. Monthly bills show up as owed a few days before they are due, if the campaign gives them notice.
 - **Texts:** open a thread and write, or start one at the top. The text also goes into your writing box as `*I text Robin: "…"*`, so the story sees it was sent: keep that line in your message.
-- **Fan page:** reply to messages and comments; on **Requests**, Accept or Turn down, then **Delivered: get paid** once it is made; **Mark all read**.
+- **Fan page:** reply to messages and comments; on **Requests**, Accept or Turn down, then **Delivered: get paid** once it is made; **Mark all read**. **Stats** shows followers, subscribers, views and earnings, then each video newest first (views, copies sold, sales and new subscribers it brought). **Bring it up** puts those numbers in your message, shown to whoever is with you, so the story talks about the real figures. Or just say it in your message ("*I check our numbers on the page*"): any message that mentions the platform, views, sales, followers or subscribers gives the story the exact figures.
 - **Story so far:** the summaries of this chat's older parts, and of the chat it continues.
 - A story without a fan page, money or texts has a **journal** instead of a phone: the same apps with a book's look.
 
