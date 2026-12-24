@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.99.50
+
+- Something bought off a price list is named for what it is: "Strain: Wedding Cake (indica…)" sold by the eighth becomes "Wedding Cake, an eighth", not "Strain".
+
 ## 0.99.49
 
 - A campaign update now brings the world's sponsors into a chat that started before them (a sponsor that dropped the chat stays dropped), and adds gear grades to prices the chat already had.

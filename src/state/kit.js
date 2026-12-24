@@ -41,6 +41,18 @@ export function kitBonus(s) {
     return { points: Math.round(parts.reduce((a, p) => a + p.points, 0) * 10) / 10, parts };
 }
 
+/**
+ * What a bought item is called (v0.99.50): "Strain: Wedding Cake (indica…)" with note "an eighth" is
+ * "Wedding Cake, an eighth"; "Bra: balconette, plunge…" is "Bra"; a parenthesis is dropped.
+ */
+export function itemName(offer) {
+    const bare = offer.item.replace(/\s*\([^)]*\)/g, '').trim();
+    const [head, rest] = bare.includes(': ') ? [bare.slice(0, bare.indexOf(': ')), bare.slice(bare.indexOf(': ') + 2)] : [bare, ''];
+    const name = rest && !rest.includes(',') ? rest : head;
+    const note = offer.note && offer.note.length <= 12 && !/^(from|free|per )/i.test(offer.note) ? `, ${offer.note}` : '';
+    return (name || offer.item) + note;
+}
+
 /** Find a priced item: at the named place, else where the player is (and the places around it). */
 function findOffer(s, itemRef, placeRef) {
     const want = String(itemRef ?? '').trim().toLowerCase();
@@ -82,7 +94,7 @@ export const KIT_OPS = {
             if (!acct) fail('No account to pay from');
             if (s.accounts[acct].cents < owe) fail(`${s.accounts[acct].name} has $${(s.accounts[acct].cents / 100).toFixed(2)}; ${offer.item} costs $${(owe / 100).toFixed(2)}${credit ? ' after the store credit' : ''}`);
         }
-        const name = offer.item.replace(/\s*[:(].*$/, '').trim() || offer.item;
+        const name = itemName(offer);
         const id = OPS['item.add'](s, { op: 'item.add', name, kind: offer.kit ? 'equipment' : 'purchase', owner, carriedBy: owner, ...(qty > 1 ? { qty } : {}), detail: `Bought at ${s.places[place].name}` }, { src: 'campaign' }, { OPS });
         if (credit) spendCredit(s, place, credit, `${qty > 1 ? `${qty}× ` : ''}${name}${s.characters[owner] ? ` (${s.characters[owner].name.split(' ')[0]})` : ''}`);
         if (owe > 0) OPS['money.tx'](s, { op: 'money.tx', account: acct, cents: -owe, memo: `${qty > 1 ? `${qty}× ` : ''}${name} (${s.places[place].name})` }, { src: 'campaign' }, { OPS });

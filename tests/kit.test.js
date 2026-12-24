@@ -53,3 +53,12 @@ test('v0.99.47: the story\'s quality for a video gets the gear on top, and it is
     ok(s, { op: 'project.quality', project: 'v1', quality: 6 });
     assert.equal(s.projects.v1.quality, 6, 'by hand it is exactly what is set');
 });
+
+test('v0.99.50: a bought item is named for what it is, not its menu heading', async () => {
+    const { itemName } = await import('../src/state/kit.js');
+    assert.equal(itemName({ item: 'Strain: Wedding Cake (indica hybrid, vanilla)', note: 'an eighth' }), 'Wedding Cake, an eighth');
+    assert.equal(itemName({ item: 'Bra: balconette, plunge, demi', note: 'from; silk or French lace' }), 'Bra');
+    assert.equal(itemName({ item: 'Chillum (one-hitter)' }), 'Chillum');
+    assert.equal(itemName({ item: 'Super 35 cinema camera, 6K' }), 'Super 35 cinema camera, 6K');
+    assert.equal(itemName({ item: 'Camera rental', note: 'per day' }), 'Camera rental');
+});
