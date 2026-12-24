@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.99.16 (2026-12-24)
+- Continuity: the check now catches a reply that forgets what was just settled for right now (whose turn it is, an agreed order such as who showers first, what someone said they would do next), including someone dressing when it was still their turn to shower.
+- A reply built on a mistake, where changing a few words cannot make it right, is no longer patched word by word. Continuum writes it again at once with the correction ("Writing the reply again: …"; the wrong one stays as an earlier version, and it is tried again only once). In SillyTavern a warning says what went wrong, and the next Regenerate is told what is true.
+
 ## 0.99.15 (2026-12-24)
 - Continuity: the core of the story notes can no longer be cut for space. Who is here, where they stand, relationships, limits, agreements, standing permissions, current conditions, bodies and contact, the most relevant established facts, memories and character traits, and the summaries of older messages always reach the model; only the rest (more facts, town news, prices, marketing and so on) is trimmed to fit. Before, a fixed 4,000-character size left a long story's notes with the time and the room and nothing else, and replies guessed (who was tied up, who said what).
 - A warning shows once per chat when a fixed size cuts the story notes, with the setting that sizes them from the model's context.

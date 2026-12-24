@@ -29,3 +29,15 @@ test('v0.97: a removal tidies the spacing; slips without find are not repairs', 
     assert.equal(r.text, 'She laughs, and sips.');
     assert.equal(r.done.length, 1);
 });
+
+test('v0.99.16: a reply built on a mistake is marked whole: not patched, written again with the correction', async () => {
+    const { parseCheck, redoLines, buildCheckPrompt } = await import('../src/repair.js');
+    assert.match(buildCheckPrompt('notes', [], 'reply'), /"whole": true when the reply is built on the mistake/);
+    assert.match(buildCheckPrompt('notes', [], 'reply'), /who showers first/);
+    const ops = parseCheck('[{"said":"Robin is dressed and showers last","truth":"Robin showers next, right after Sam","find":"I\'m showering last","fix":"I\'m next","whole":true}]');
+    assert.equal(ops[0].whole, true);
+    const r = repairReply("Robin twirls in her dress. I'm showering last, remember?", ops);
+    assert.equal(r.done.length, 0, 'not patched');
+    assert.deepEqual(redoLines(ops), ['Correction: an earlier attempt at this reply had "Robin is dressed and showers last"; in fact Robin showers next, right after Sam. Write this reply by what is true.']);
+    assert.deepEqual(redoLines(parseCheck('[{"said":"a","truth":"b","find":"xx a","fix":"xx b"}]')), [], 'an ordinary slip is patched, not redone');
+});

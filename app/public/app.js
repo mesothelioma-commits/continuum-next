@@ -938,6 +938,8 @@ async function chatPage(id, last = 60) {
                 else if (ev === 'text') { const stick = atBottom(); if (!live) startLive(); if (!raw) stateTxt.textContent = 'Writing…'; raw += d; const nb = storyBody(raw); liveBody.replaceWith(nb); liveBody = nb; if (stick) window.scrollTo(0, document.body.scrollHeight); }
                 else if (ev === 'reply') { const el = messageEl(d); if (live) live.replaceWith(el); else msgs.append(el); live = el; release(); }
                 else if (ev === 'note') note(d.text, d.level, d.title);
+                // A reply built on a mistake is written again: the new one streams in its place.
+                else if (ev === 'redo') { note(d.text, 'info'); if (live) live.remove(); live = null; raw = ''; stateTxt.textContent = 'Writing it again…'; }
                 else if (ev === 'done') { if (d.message && live) { const el = messageEl(d.message); live.replaceWith(el); live = el; } if (d.overview) { o = d.overview; paintStatus(); } }
                 else if (ev === 'error') note(d.error, 'error');
             });

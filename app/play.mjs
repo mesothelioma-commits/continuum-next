@@ -80,6 +80,8 @@ function appHost() {
             if (!session) throw new Error('No chat is open');
             return session.ctx ??= ctxOf(session);
         },
+        // v0.99.16: a reply built on a mistake is written again here, at once (see playTurn).
+        autoRedo: true,
         notify(level, text, title) { session?.emit?.('note', { level, text, ...(title ? { title: String(title).replace(' (undo in the Review tab)', '') } : {}) }); },
         changed() {},
         // A fresh chat with the same character and persona; the engine then gives it the world.
@@ -280,6 +282,10 @@ export function playTurn(db, user, chatId, { kind = 'send', text = '' } = {}, em
             if (last >= 0 && !live[last].is_user && !live[last].is_system) replaceAt = last;
         } else throw new Error('Unknown turn');
 
+        let idx, redone = false;
+        // v0.99.16: two passes at most: when the check finds the reply built on a mistake, it is
+        // written once more (a new version; the wrong one stays as an earlier version).
+        for (let pass = 0; pass < 2; pass++) {
         const genStarted = nowIso();
         const { conn, messages, first } = await preparePrompt(s, replaceAt ?? live.length);
         s.header.chat_metadata.lastInContextMessageId = first;
@@ -298,7 +304,6 @@ export function playTurn(db, user, chatId, { kind = 'send', text = '' } = {}, em
         if (!reply) throw new Error(signal?.aborted ? 'Stopped before any text came' : 'The model sent back nothing. Try Regenerate.');
         const extra = { api: 'custom', model: conn.model, reasoning: '', reasoning_duration: null, reasoning_signature: null, time_to_first_token: firstAt ? firstAt - t0 : null };
         const info = { send_date: nowIso(), gen_started: genStarted, gen_finished: nowIso(), extra };
-        let idx;
         if (replaceAt != null) {
             const m = live[replaceAt];
             m.swipes = Array.isArray(m.swipes) && m.swipes.length ? m.swipes : [m.mes];
@@ -330,6 +335,12 @@ export function playTurn(db, user, chatId, { kind = 'send', text = '' } = {}, em
                 emit('note', { level: 'warning', text: `Tracking: ${e.message}` });
             }
             persist(s);
+        }
+        const redo = store.isActive() ? store.meta()?.redo : null;
+        if (redone || !redo || redo.reply !== messageKey(live[idx]) || (redo.tries ?? 0) > 0 || signal?.aborted) break;
+        redone = true;
+        replaceAt = idx;
+        emit('redo', { text: `Writing the reply again: ${redo.lines.map(l => l.replace(/^Correction: an earlier attempt at this reply had /, '').replace(/ Write this reply by what is true\.$/, '')).join(' ')}` });
         }
         const state = store.isActive() ? store.current()?.state : null;
         saveReplay(s);

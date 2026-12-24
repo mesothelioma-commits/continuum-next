@@ -5,7 +5,7 @@ import { buildExtractionPrompt, morningSync, parseOps, partOfDaySync, screen, se
 import { applyOp } from './state/ops.js';
 import { clone, messageKey, offStory } from './state/history.js';
 import { chatActions, ctx, meta, settings, setTurn, stateBefore, save, invalidate, turnFor, replaceMessageText } from './store.js';
-import { CHECK_SYSTEM, allFactLines, buildCheckPrompt, parseCheck, repairReply } from './repair.js';
+import { CHECK_SYSTEM, allFactLines, buildCheckPrompt, parseCheck, redoLines, repairReply } from './repair.js';
 import { fanQuoteSlips, refileComment } from './fanquote.js';
 import { composedDrafts, sendDrafts } from './fansend.js';
 import { AGENCY_SYSTEM, agencyFixPrompt, movesToFix, parseAgencyFix, playerPronoun } from './agency.js';
@@ -238,6 +238,19 @@ export async function track(index, { force = false } = {}) {
         if (idxNow >= 0) setTurn(idxNow, record);
         else m.turns[key] = { ...record, at: Date.now() };
 
+        // v0.99.16: a reply built on a mistake (it forgot what was just settled) is written again with
+        // the correction. The app does it at once; in SillyTavern the next Regenerate carries it.
+        let redo = null;
+        if (!msg.is_user && idxNow >= 0) {
+            const story = ctx().chat || [];
+            const prev = [...story.slice(0, idxNow)].reverse().find(x => !offStory(x));
+            const lines = settings().replyRepair !== false && settings().continuityCheck !== false ? redoLines(accepted.filter(o => o.op === 'slip.add')) : [];
+            if (lines.length && prev) {
+                const again = m.redo?.after === messageKey(prev);
+                redo = m.redo = { after: messageKey(prev), reply: key, lines, tries: again ? (m.redo.tries ?? 0) + 1 : 0, at: Date.now() };
+            } else if (m.redo) delete m.redo;
+        }
+
         // Review queue entries remember which message they belong to. v0.70.8: harmless leftovers
         // (already done, or about someone who is not there) are not queued, and entries for messages
         // more than about 20 replies back, or swiped away, are cleared.
@@ -254,6 +267,7 @@ export async function track(index, { force = false } = {}) {
             // most are harmless leftovers, and a pop-up after nearly every reply was noise.
             if (parseError) host().notify('warning', `Tracking failed to read the model's answer: ${parseError}`);
             if (repaired.length) host().notify('info', repaired.map(d => `"${d.find}" → "${d.fix || '(removed)'}"`).join('\n'), `Fixed in this reply (undo in the Review tab)`, { timeOut: 8000 });
+            if (redo && !host().autoRedo) host().notify('warning', `${accepted.filter(o => o.op === 'slip.add' && o.whole).map(o => `${o.said} — in fact ${o.truth}`).join('\n')}\nRegenerate it: the new reply is told what is true.`, 'This reply goes the wrong way', { timeOut: 20000 });
         }
         return { applied: accepted.length, review: review.length };
     } catch (e) {

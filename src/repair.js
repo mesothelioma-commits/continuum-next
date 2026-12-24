@@ -15,6 +15,9 @@ export function repairReply(text, slips) {
         const find = typeof s?.find === 'string' ? s.find : '';
         const fix = typeof s?.fix === 'string' ? s.fix : null;
         if (!find || fix == null) continue;
+        // v0.99.16: a reply built on the mistake is written again, not patched (a patched line left
+        // the rest of the reply going the wrong way).
+        if (s.whole) continue;
         if (done.length >= MAX_FIXES) { skipped.push({ find, why: 'more than three fixes in one reply' }); continue; }
         if (find.trim().length < 3 || find.length > 200 || fix.length > 240) { skipped.push({ find, why: 'too short or too long to swap safely' }); continue; }
         if (find === fix) continue;
@@ -76,13 +79,15 @@ Find statements in THE REPLY that are wrong about what is already true:
 - money, prices, payouts, accounts, bills, due dates
 - a fan, comment, message or text quoted or described differently from the notes, or one that does not exist
 - someone's job, history, family, home or body contradicting the notes
-Do NOT list: style, new things happening in this reply, plans, feelings, jokes, or details the notes simply don't cover. Never list where people are, their positions, what they are wearing or what their bodies are doing right now (who is on top, mouth or cock, sitting or lying): that changes from message to message, and the reply goes on from the last message.
+- going against what was just settled for right now in the notes or the last messages: whose turn it is, an order they agreed (who showers first, who goes next), what someone said they would do next. A character may change their mind out loud; a reply that simply forgets the plan is a mistake
+Do NOT list: style, new things happening in this reply, plans, feelings, jokes, or details the notes simply don't cover. Never list where people are, their positions, what they are wearing or what their bodies are doing right now (who is on top, mouth or cock, sitting or lying): that changes from message to message, and the reply goes on from the last message. The one exception is a reply that breaks what was just settled (dressed for the day when it was still their turn to shower).
 
 For each mistake give:
 "said": the wrong claim, briefly
 "truth": what the notes or messages show
 "find": the wrong words copied EXACTLY from the reply, a short phrase (3 to 20 words) that appears there once
 "fix": words to put in their place so the sentence is true and still reads naturally (same voice; may be empty to drop a clause)
+"whole": true when the reply is built on the mistake, so changing a few words cannot make it right (the rest of the reply goes on as if the wrong thing were true); then "find" and "fix" may be left out
 
 Answer with a JSON array of at most 3 items, most important first, or [] if nothing is wrong. Example:
 [{"said":"they met last week","truth":"they met three years ago","find":"since we met last week","fix":"since we met three years ago"}]`;
@@ -100,6 +105,15 @@ export function parseCheck(raw) {
     return list.slice(0, 3).filter(x => x && str(x.said) && str(x.truth)).map(x => ({
         op: 'slip.add', said: str(x.said).slice(0, 200), truth: str(x.truth).slice(0, 240),
         ...(typeof x.find === 'string' && x.find.trim() ? { find: x.find, fix: typeof x.fix === 'string' ? x.fix : '' } : {}),
+        ...(x.whole === true ? { whole: true } : {}),
         engine: 'check',
     }));
+}
+
+// ---------- a reply built on a mistake is written again (v0.99.16) ----------
+
+/** The correction a new attempt at the same reply carries. */
+export function redoLines(slips) {
+    return (slips ?? []).filter(x => x?.whole && x.said && x.truth).slice(0, 2)
+        .map(x => `Correction: an earlier attempt at this reply had "${String(x.said).slice(0, 160)}"; in fact ${String(x.truth).slice(0, 200)}. Write this reply by what is true.`);
 }

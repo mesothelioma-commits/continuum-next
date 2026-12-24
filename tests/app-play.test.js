@@ -627,3 +627,52 @@ test('v0.99.15: a setting saved while a chat is open reaches it, and the open ch
         useModel(null);
     }
 });
+
+test('v0.99.16: a reply that forgets what was just settled is written again once, with the correction; the wrong one stays as an earlier version', async () => {
+    const { messageKey } = await import('../src/state/history.js');
+    const db = openDb(':memory:');
+    const u = createUser(db, { name: 'sam', password: 'correct horse' });
+    const user = { id: u, name: 'sam', admin: false };
+    saveConnection(db, { id: 'main', name: 'Story', url: 'https://api.example/v1', model: 'story-1', key: '', preset: PRESET, stop: [] });
+    saveCharacter(db, u, CARD);
+    const prompts = [];
+    let replies = 0, checks = 0;
+    useModel({
+        async stream(conn, messages, _o, { onText }) {
+            prompts.push(messages.map(m => m.content).join('\n'));
+            const t = replies++ === 0 ? '*Robin twirls in her dress.* "I\'m showering last, remember?"' : '*Robin grabs a towel and heads for the shower.*';
+            onText(t);
+            return { text: t, usage: null };
+        },
+        async complete(conn, messages) {
+            const all = messages.map(m => m.content).join('\n');
+            if (/proofread/i.test(all)) return { choices: [{ message: { content: checks++ === 0 ? '[{"said":"Robin is dressed and showers last","truth":"Robin showers next, right after Sam","whole":true}]' : '[]' } }] };
+            return { choices: [{ message: { content: '{"ops":[]}' } }] };
+        },
+    });
+    const camp = { format: 'continuum-next/campaign@1', id: 'app-redo', title: 'Redo', version: '1.0.0', start: { time: '2026-10-05T09:00', ops: [
+        { op: 'place.add', name: 'Harbor View' }, { op: 'char.add', name: 'Sam Carter', player: true, location: 'Harbor View' },
+        { op: 'char.add', name: 'Robin Hale', location: 'Harbor View' }, { op: 'scene.set', location: 'Harbor View' }] } };
+    const header = { chat_metadata: { continuumNext: { v: 1, enabled: true, base: buildBase(camp), turns: {}, review: [] } }, user_name: 'Sam Carter', character_name: 'Robin Hale' };
+    const id = importChat(db, u, toStChat(header, [{ name: 'Robin Hale', is_user: false, mes: 'Hi.', swipes: ['Hi.'], swipe_id: 0 }]), { source: 'upload' });
+    const events = [];
+    try {
+        await playTurn(db, user, id, { kind: 'send', text: 'I\'m out of the shower. Your turn, Robin.' }, (ev, d) => events.push([ev, d]));
+        assert.equal(replies, 2, 'written twice');
+        assert.ok(events.some(([ev, d]) => ev === 'redo' && /Robin showers next/.test(d.text)));
+        assert.match(prompts[1], /Correction: an earlier attempt at this reply had "Robin is dressed and showers last"; in fact Robin showers next, right after Sam\./);
+        assert.doesNotMatch(prompts[0], /earlier attempt/);
+        const last = messagesOf(db, id).at(-1);
+        assert.equal(last.mes, '*Robin grabs a towel and heads for the shower.*');
+        assert.equal(last.swipes.length, 2, 'the wrong one is kept as an earlier version');
+        assert.equal(getChat(db, u, id).header.chat_metadata.continuumNext.redo, undefined, 'done once the new reply is right');
+        // A second wrong attempt is not written a third time.
+        checks = 0; replies = 0;
+        await playTurn(db, user, id, { kind: 'regenerate' });
+        await playTurn(db, user, id, { kind: 'regenerate' });
+        assert.ok(replies <= 3);
+    } finally {
+        closeSession();
+        useModel(null);
+    }
+});

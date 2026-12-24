@@ -162,6 +162,10 @@ export function buildStyle(chatOverride = null) {
         const lastReply = [...chat].reverse().find(x => !x.is_user && !x.is_system && !offStory(x));
         const slips = lastReply ? (meta()?.turns?.[messageKey(lastReply)]?.ops ?? []).filter(o => o.op === 'slip.add' && o.said && o.truth && !o.fixed).slice(0, 2) : [];
         for (const x of slips) agency.push(`Correction: the last reply said "${String(x.said).slice(0, 160)}"; in fact ${String(x.truth).slice(0, 200)}. This reply goes by what is true, without drawing attention to the mix-up.`);
+        // v0.99.16: a new attempt at a reply that went the wrong way carries what was wrong with it.
+        const redo = meta()?.redo;
+        const lastStory = [...chat].reverse().find(x => !x.is_system && !offStory(x));
+        if (redo?.lines?.length && lastStory && messageKey(lastStory) === redo.after) agency.push(...redo.lines);
     }
     const closing = closingNote({ style, playerName, playerMsg: lastPlayer, focus: ownLength, lengthCue: cues.find(c => c.kind === 'length'), now: state?.clock?.now ?? null, opener, reminders: state ? [...activeClosing(state), ...(settings().toneCheck !== false ? toneCues(state, chat, x => !offStory(x)) : []), ...agency] : [] });
     const text = [scene, closing].filter(Boolean).join('\n\n');
