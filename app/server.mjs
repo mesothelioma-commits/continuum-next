@@ -79,8 +79,11 @@ export function makeApp({ db, stData = null, secureCookies = false, setupCode = 
         if (running.has(chatId)) { emit('error', { error: 'The story is still busy with the last turn. Wait a moment, or press Stop.' }); return res.end(); }
         const ac = new AbortController();
         running.set(chatId, ac);
+        // Once the reply is in, the story is free: tracking and the writers go on in the queue, and the
+        // next send (or a phone tap) waits behind them on the server instead of being turned away.
+        const free = () => { if (running.get(chatId) === ac) running.delete(chatId); };
         try {
-            const r = await run(emit, ac.signal);
+            const r = await run((event, data) => { if (event === 'reply') free(); emit(event, data); }, ac.signal);
             emit('done', r);
         } catch (e) {
             emit('error', { error: e?.name === 'AbortError' ? 'Stopped' : e?.message ?? String(e) });

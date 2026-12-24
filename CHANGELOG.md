@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.99.6 (2026-12-24)
+- In the Continuum app you can write and send your next move as soon as the reply is in: tracking, summaries, fan messages and news run on after it ("Updating the world…"), and a move sent meanwhile waits on the server ("Waiting for the world to catch up…") and goes out once the world is up to date, so the model never writes from a stale world. The phone's buttons wait the same way instead of saying the story is busy.
+
 ## 0.99.5 (2026-12-24)
 - The Continuum app can continue a story in a new chat, as the extension does: the older story is summarized, a new chat with the same character and persona starts from the world as it stands, and the last stretch is handed to the model until the first exchange is done. The new chat says where it came from, with a link back. It is in the story's own menu (the … in the top bar, or beside the title on a wide screen), with Rename and Save as a SillyTavern file.
 - What you were typing on the app's phone is kept when a reply finishes and the phone redraws.

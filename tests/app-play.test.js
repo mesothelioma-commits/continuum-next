@@ -256,3 +256,67 @@ test('continue in a new chat: same character and persona, the world as it stands
         closeSession();
     }
 });
+
+test('once the reply is in, the next move can be sent: it waits on the server for tracking, then goes out with the tracked world', async () => {
+    const { createServer } = await import('node:http');
+    const { makeApp } = await import('../app/server.mjs');
+    const { signIn } = await import('../app/auth.mjs');
+    const db = openDb(':memory:');
+    const u = createUser(db, { name: 'sam', password: 'correct horse' });
+    saveConnection(db, { id: 'main', name: 'Story', url: 'https://api.example/v1', model: 'story-1', key: '', preset: PRESET, stop: [] });
+    saveCharacter(db, u, CARD);
+    const id = importChat(db, u, chatFile(), { source: 'upload' });
+    let open;
+    const gate = new Promise(r => { open = r; });
+    const order = [];
+    let n = 0;
+    useModel({
+        async stream(c, messages, o, { onText }) { n++; order.push(`story ${n}`); const t = `Reply ${n}.`; onText(t); return { text: t }; },
+        async complete(c, messages) {
+            const ops = /ops/i.test(messages[0]?.content ?? '');
+            if (ops) { order.push('tracking'); await gate; order.push('tracked'); }
+            return { choices: [{ message: { content: ops ? '{"ops":[{"op":"clock.advance","minutes":45}]}' : 'OK' } }] };
+        },
+    });
+    const server = createServer(makeApp({ db }));
+    await new Promise(ok => server.listen(0, ok));
+    const cookie = `cn_session=${signIn(db, 'sam', 'correct horse').token}`;
+    // Reads a turn's events; resolves `at` when the named event arrives, `all` when the stream ends.
+    const turn = (text, at) => {
+        let hit; const seen = new Promise(r => { hit = r; });
+        const all = (async () => {
+            const r = await fetch(`http://127.0.0.1:${server.address().port}/api/chats/${id}/send`, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie }, body: JSON.stringify({ text }) });
+            const events = [];
+            const dec = new TextDecoder();
+            let buf = '';
+            for await (const chunk of r.body) {
+                buf += dec.decode(chunk, { stream: true });
+                for (const ev of buf.match(/^event: .*$/gm) ?? []) events.push(ev.slice(7));
+                buf = buf.slice(buf.lastIndexOf('\n\n') + 2);
+                if (events.includes(at)) hit();
+            }
+            hit();
+            return events;
+        })();
+        return { seen, all };
+    };
+    try {
+        const a = turn('First.', 'reply');
+        await a.seen;
+        const b = turn('Second.', 'user');
+        await new Promise(r => setTimeout(r, 50));
+        assert.deepEqual(order, ['story 1', 'tracking'], 'the second move waits while the first reply is tracked');
+        open();
+        const [ea, eb] = await Promise.all([a.all, b.all]);
+        assert.ok(ea.includes('done') && eb.includes('done'), `${ea} / ${eb}`);
+        assert.ok(!eb.includes('error'), 'the second send is not turned away');
+        assert.deepEqual(order.slice(0, 4), ['story 1', 'tracking', 'tracked', 'story 2']);
+        const v = await view(db, { id: u, name: 'sam', admin: false }, id);
+        assert.deepEqual(v.messages.slice(-4).map(m => m.text), ['First.', 'Reply 1.', 'Second.', 'Reply 2.']);
+    } finally {
+        open();
+        server.close();
+        useModel(null);
+        closeSession();
+    }
+});

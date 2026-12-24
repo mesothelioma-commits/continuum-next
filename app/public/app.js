@@ -543,6 +543,7 @@ async function chatPage(id, last = 60) {
     const stateTxt = h('span', { class: 'muted small', role: 'status' });
     const actions = h('div', { class: 'actions' }, stateTxt, h('div', { class: 'row-btns' }, stopBtn, regenBtn));
     const paintActions = () => { regenBtn.hidden = busy || !lastIsReply(); };
+    let tracking = 0; // turns whose reply is in and whose world update is still running
     const setBusy = (b, label = '') => { busy = b; sendBtn.disabled = b; stopBtn.hidden = !b; stateTxt.textContent = label; paintActions(); };
     const grow = () => { input.style.height = 'auto'; input.style.height = `${Math.min(input.scrollHeight, window.innerHeight * 0.35)}px`; };
     input.addEventListener('input', grow);
@@ -554,8 +555,10 @@ async function chatPage(id, last = 60) {
         const text = input.value.trim();
         if (kind === 'send' && !text) return;
         fill(notes);
-        setBusy(true, kind === 'send' ? 'Reading the story…' : 'Writing a new version…');
-        let live = null, liveBody = null, raw = '';
+        setBusy(true, tracking ? 'Waiting for the world to catch up…' : kind === 'send' ? 'Reading the story…' : 'Writing a new version…');
+        let live = null, liveBody = null, raw = '', released = false;
+        // The reply is in: the player can read on and write the next move while the world catches up.
+        const release = () => { if (released) return; released = true; tracking++; setBusy(false, 'Updating the world…'); };
         // The player's message shows at once; the saved one replaces it when the server has it.
         let pending = null;
         if (kind === 'send') {
@@ -575,7 +578,7 @@ async function chatPage(id, last = 60) {
             await streamCall(`/api/chats/${id}/${kind}`, kind === 'send' ? { text } : {}, (ev, d) => {
                 if (ev === 'user') { const el = messageEl(d); if (pending) pending.replaceWith(el); else msgs.append(el); pending = null; startLive(); window.scrollTo(0, document.body.scrollHeight); }
                 else if (ev === 'text') { const stick = atBottom(); if (!live) startLive(); if (!raw) stateTxt.textContent = 'Writing…'; raw += d; const nb = storyBody(raw); liveBody.replaceWith(nb); liveBody = nb; if (stick) window.scrollTo(0, document.body.scrollHeight); }
-                else if (ev === 'reply') { const el = messageEl(d); if (live) live.replaceWith(el); else msgs.append(el); live = el; setBusy(true, 'Updating the world…'); }
+                else if (ev === 'reply') { const el = messageEl(d); if (live) live.replaceWith(el); else msgs.append(el); live = el; release(); }
                 else if (ev === 'note') note(d.text, d.level);
                 else if (ev === 'done') { if (d.message && live) { const el = messageEl(d.message); live.replaceWith(el); live = el; } if (d.overview) { o = d.overview; paintStatus(); } }
                 else if (ev === 'error') note(d.error, 'error');
@@ -584,8 +587,13 @@ async function chatPage(id, last = 60) {
         if (live?.classList.contains('live')) live.remove();
         // Not saved: the words go back in the box to try again.
         if (pending) { pending.remove(); if (!input.value.trim()) { input.value = text; grow(); } }
-        setBusy(false);
-        input.focus();
+        if (released) {
+            tracking--;
+            if (!busy && !tracking) stateTxt.textContent = '';
+        } else {
+            setBusy(false);
+            if (matchMedia('(hover: hover)').matches) input.focus();
+        }
     }
 
     const composer = h('form', { class: 'composer', onsubmit: e => { e.preventDefault(); run('send'); } },
