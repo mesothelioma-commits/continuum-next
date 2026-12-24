@@ -110,3 +110,41 @@ test('the server: setup code, sign-in, import, per-user chats, admin-only pages,
         server.close();
     }
 });
+
+test('v0.99.21: the page asks for its script and styles under a fingerprint, so a caching proxy still gives out a new release', async () => {
+    const server = createServer(makeApp({ db: openDb(':memory:') }));
+    await new Promise(ok => server.listen(0, ok));
+    const base = `http://127.0.0.1:${server.address().port}`;
+    try {
+        const html = await (await fetch(`${base}/`)).text();
+        const js = html.match(/src="app\.js\?v=([0-9a-f]{10})"/), css = html.match(/href="app\.css\?v=([0-9a-f]{10})"/);
+        assert.ok(js && css, 'both are stamped');
+        const r = await fetch(`${base}/app.js?v=${js[1]}`);
+        assert.equal(r.status, 200, 'the stamped address serves the file');
+        assert.match(await r.text(), /phonebtn/);
+    } finally {
+        server.close();
+    }
+});
+
+test('v0.99.21: pictures from SillyTavern come from an address that does not end in .png (a caching proxy keeps those for everyone)', async () => {
+    const st = mkdtempSync(join(tmpdir(), 'cn-st-'));
+    mkdirSync(join(st, 'default-user', 'user', 'images', 'Robin Hale'), { recursive: true });
+    writeFileSync(join(st, 'default-user', 'user', 'images', 'Robin Hale', 'one.png'), 'PNGDATA');
+    const server = createServer(makeApp({ db: openDb(':memory:'), stData: st, setupCode: 'abc123' }));
+    await new Promise(ok => server.listen(0, ok));
+    const base = `http://127.0.0.1:${server.address().port}`;
+    try {
+        const setup = await fetch(`${base}/api/setup`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'admin', password: 'correct horse', code: 'abc123' }) });
+        const cookie = setup.headers.get('set-cookie').split(';')[0];
+        const get = (path, withCookie = true) => fetch(base + path, { headers: withCookie ? { Cookie: cookie } : {} });
+        const f = encodeURIComponent('Robin Hale/one.png');
+        assert.equal(await (await get(`/api/st-image?f=${f}`)).text(), 'PNGDATA');
+        assert.equal((await get(`/api/st-image?f=${f}`, false)).status, 401, 'signed in only');
+        assert.equal((await get(`/api/st-image?f=${encodeURIComponent('../secret.png')}`)).status, 404);
+        assert.equal((await get(`/api/st-image?f=${encodeURIComponent('Robin Hale/one.txt')}`)).status, 404);
+        assert.equal((await get(`/api/st-images/${f}`)).status, 404, 'the old .png address is gone');
+    } finally {
+        server.close();
+    }
+});

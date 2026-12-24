@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.99.21 (2026-12-24)
+- Continuum: a new release reaches phones on the first reload, even behind a proxy that keeps scripts and styles for a while (Nginx Proxy Manager's "Cache Assets"). The page asks for app.js and app.css under a fingerprint of their contents.
+- Continuum: pictures from SillyTavern chats come from `/api/st-image?f=…` instead of an address ending in `.png`, which such a proxy would cache and could hand to someone who isn't signed in.
+
 ## 0.99.20 (2026-12-24)
 - Continuum: the phone opens from a round button in the top bar, with its count of what's new, in place of the bar along the bottom of the screen. On a narrow screen the top bar drops the weekday and tightens the faces so the time always shows.
 

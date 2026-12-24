@@ -892,7 +892,7 @@ async function chatPage(id, last = 60) {
     const lastIsReply = () => { const l = [...msgs.querySelectorAll('article.msg')].at(-1); return !!l?.classList.contains('ai') && !l.classList.contains('pic'); };
     // A picture in the story; one brought over from SillyTavern is read from its images folder.
     function pictureEl(m) {
-        const src = String(m.picture).startsWith('/user/images/') ? `/api/st-images/${String(m.picture).slice('/user/images/'.length)}` : m.picture;
+        const src = String(m.picture).startsWith('/user/images/') ? `/api/st-image?f=${encodeURIComponent((x => { try { return decodeURIComponent(x); } catch { return x; } })(String(m.picture).slice('/user/images/'.length)))}` : m.picture;
         const img = h('img', { src, alt: m.caption ? `Picture: ${m.caption.slice(0, 160)}` : 'A picture of the scene', loading: 'lazy', decoding: 'async' });
         img.addEventListener('error', () => img.replaceWith(h('div', { class: 'muted small' }, 'This picture could not be loaded.')));
         return h('figure', { class: 'picture' }, h('a', { href: src, target: '_blank', rel: 'noopener' }, img),

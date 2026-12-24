@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { mkdirSync } from 'node:fs';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { openDb } from './db.mjs';
 import { imageOf } from './images.mjs';
@@ -205,8 +205,10 @@ export function makeApp({ db, stData = null, secureCookies = false, setupCode = 
             return res.end(Buffer.from(img.data));
         }
         // Pictures in chats brought over from SillyTavern point at its /user/images/ folder (read-only).
-        if (p.startsWith('/api/st-images/') && m === 'GET' && stData) {
-            const rel = decodeURIComponent(p.slice('/api/st-images/'.length));
+        // v0.99.21: the file comes as ?f=, so the address never ends in .png: a proxy that caches every .png for
+        // everyone (Nginx Proxy Manager's "Cache Assets" ignores sign-in) must not hand one user's picture to another.
+        if (p === '/api/st-image' && m === 'GET' && stData) {
+            const rel = String(url.searchParams.get('f') ?? '');
             if (!/\.(png|jpe?g|webp|gif)$/i.test(rel) || rel.split('/').some(x => x === '..' || !x)) return fail(res, 404, 'No picture');
             for (const stUser of await readdir(stData).catch(() => [])) {
                 const root = resolve(stData, stUser, 'user', 'images');
@@ -262,12 +264,25 @@ export function makeApp({ db, stData = null, secureCookies = false, setupCode = 
         return fail(res, 404, 'Not found');
     }
 
+    // v0.99.21: the page asks for app.js and app.css under a fingerprint of their contents. A proxy that keeps
+    // scripts and styles for hours (Nginx Proxy Manager's "Cache Assets") then still hands out each release at once.
+    let stampCache = null;
+    async function stamped(p) {
+        if (stampCache) return stampCache;
+        let html = await readFile(p, 'utf8');
+        for (const f of ['app.js', 'app.css']) {
+            const v = createHash('sha256').update(await readFile(join(PUBLIC, f))).digest('hex').slice(0, 10);
+            html = html.split(`="${f}"`).join(`="${f}?v=${v}"`);
+        }
+        return (stampCache = html);
+    }
+
     async function staticFile(res, pathname) {
         const rel = pathname === '/' ? 'index.html' : pathname.slice(1);
         const p = resolve(PUBLIC, rel);
         if (!p.startsWith(resolve(PUBLIC) + sep)) return fail(res, 404, 'Not found');
         try {
-            const data = await readFile(p);
+            const data = rel === 'index.html' ? Buffer.from(await stamped(p)) : await readFile(p);
             res.writeHead(200, { 'Content-Type': TYPES[extname(p)] ?? 'application/octet-stream', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
             res.end(data);
         } catch {
