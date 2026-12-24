@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.99.23
+
+- A planned shoot whose video got filmed another way (a camera rolling on its project, a take logged, the video posted) is now closed as filmed, at its first take or its release. Before, the plan stayed open and the story notes kept calling it "not filmed yet", so characters offered to film a video that was already out.
+
 ## 0.99.22 (2026-12-24)
 - Continuum: a campaign library on the Settings page (campaigns, worlds, packs): add a campaign file or bundle, or take what is newer in SillyTavern's library (admin). Newer versions win; older ones are never put back. A campaign with a cast is checked with its names filled in, as it is played.
 - Continuum: a story whose campaign (or world) has a newer copy in the library offers **Update to …** in its ⋯ menu: the engine's update, as SillyTavern's "Update rules and buttons", keeping everything played.

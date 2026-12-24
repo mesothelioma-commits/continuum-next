@@ -259,7 +259,27 @@ function closeTake(s, sh, t) {
  * After each step: a camera the story turned on for the shoot joins it; takes open and close with
  * the cameras; an open take notes each beat and framing it covers.
  */
+/**
+ * A planned shoot whose video got filmed some other way (a camera rolling on its project, a take
+ * logged, the video posted) is done: it wraps at the first take or the release, so the story
+ * stops offering it as still to film.
+ */
+export function filmedPlans(s) {
+    for (const sh of Object.values(s.shoots ?? {})) {
+        if (sh.status !== 'planned') continue;
+        const p = s.projects?.[sh.project] ?? s.projects?.[sh.id];
+        const takes = (p?.assets ?? []).filter(a => a.kind === 'take' && a.at).map(a => a.at).sort();
+        const when = takes[0] ?? p?.release?.at;
+        if (!when) continue;
+        sh.status = 'wrapped';
+        sh.wrapped = when;
+        sh.project = p.id;
+        sh.filmedOutside = true;
+    }
+}
+
 export function shootPass(s, OPS) {
+    filmedPlans(s);
     const sh = activeShoot(s);
     if (!sh) return;
     // A camera rolling in the room with no project, while a channel shoot is on set: it is the shoot's.

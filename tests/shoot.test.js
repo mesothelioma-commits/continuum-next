@@ -181,3 +181,17 @@ test('the edit: a score from light, angles, beats, moments, retakes, editing, th
     assert.match(renderPrompt(s, { budget: 9000 }).text, /Edited, NOT posted yet: "Coming home late", a 11 min cut by Robin; it came out well \(78\/100\); weak spots: light, natural moments\. Naming and describing it is the fun part: ideas get thrown around and built on, and a good-enough title is picked fast; nobody grades anyone's suggestions\./);
     assert.equal(applyOp(s, { op: 'shoot.edit', thumb: 4 }, { src: 'user' }).ok, false);
 });
+
+test('a planned shoot filmed without the shoot tools is done once its video has a take or is posted', () => {
+    const s = base();
+    ok(s, PLAN);
+    const p = Object.values(s.projects)[0];
+    ok(s, { op: 'project.asset', project: p.id, kind: 'take', label: 'Take 1', detail: '13 min' });
+    const sh = Object.values(s.shoots)[0];
+    assert.equal(sh.status, 'wrapped');
+    assert.equal(sh.filmedOutside, true);
+    assert.doesNotMatch(renderPrompt(s, { budget: 9000 }).text, /Planned shoot/);
+    // A plan with nothing filmed stays planned.
+    ok(s, { ...PLAN, title: 'Another night' });
+    assert.equal(Object.values(s.shoots).find(x => x.title === 'Another night').status, 'planned');
+});
