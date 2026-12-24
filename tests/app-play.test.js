@@ -195,6 +195,7 @@ test('the phone pays, moves money and texts as the player; the browser names an 
         assert.ok(r.ok, r.error);
         const bank = () => r.overview.phone.apps.find(a => a.id === 'bank');
         assert.equal(bank().debts[0].cents, 2000);
+        assert.equal(r.overview.phone.kind, 'phone');
         assert.equal(bank().people[0].accounts.find(a => a.id === 'chk').cents, 6000);
         r = await phoneAction(db, user, id, { kind: 'pay', debt: 'rent', account: 'chk', cents: 9000 });
         assert.match(r.error, /Only \$20 is owed/);
@@ -245,6 +246,15 @@ test('continue in a new chat: same character and persona, the world as it stands
         assert.equal(v.overview.clock, before, 'the new chat starts where the world stands');
         assert.equal(v.messages[0].system, true, 'the greeting is kept from the model');
         assert.deepEqual(v.continued, { id, title: getChat(db, u, id).title, handoff: true });
+        assert.equal(v.overview.phone.kind, 'journal', 'a story with no texts, fans or money keeps a journal');
+        assert.ok(!v.overview.phone.apps.some(a => a.id === 'story' || a.id === 'texts'), 'no story so far yet, and no texts app in a journal');
+        // The story so far: an earlier chat's summary (as the handoff carries it), then this chat's own chapters.
+        const h2 = getChat(db, u, r.id).header;
+        h2.chat_metadata.continuumNext.handoff.earlier = ['Sam and Robin made a deal over coffee.'];
+        closeSession();
+        db.prepare('UPDATE chats SET header = ?, updated = ? WHERE id = ?').run(JSON.stringify(h2), Date.now(), r.id);
+        const v2 = await view(db, user, r.id);
+        assert.deepEqual(v2.overview.phone.apps.find(a => a.id === 'story')?.parts, [{ text: 'Sam and Robin made a deal over coffee.', before: true }]);
         assert.equal(fresh.header.chat_metadata.continuumNext.continuedFrom, getChat(db, u, id).engine_id);
         const prompt = (await dryRun(db, user, r.id)).messages.map(m => m.content).join('\n');
         assert.match(prompt, /I offer to help at the counter/, 'the last exchange is handed over');

@@ -16,6 +16,7 @@ import { inTransaction } from './db.mjs';
 import { getChat, messagesOf } from './chats.mjs';
 import { newChat as makeChat } from './campaigns.mjs';
 import { overview, trimCache } from './engine.mjs';
+import { validChapters } from '../src/chapters.js';
 import { moveOps, payOps, sendTextOps } from '../src/dashboard.js';
 import { buildPrompt, estimateTokens } from './prompt.mjs';
 import { complete, stream } from './llm.mjs';
@@ -141,6 +142,16 @@ function saveReplay(s) {
     if (points?.points?.length) s.db.prepare('INSERT INTO replay (chat_id, cache) VALUES (?, ?) ON CONFLICT(chat_id) DO UPDATE SET cache = excluded.cache').run(s.chatId, JSON.stringify(trimCache(points)));
 }
 
+/** The screens' overview, with the story so far: an earlier chat's summary, then this chat's chapters. */
+function storyOverview(state, messages) {
+    const m = store.meta();
+    const story = [
+        ...(m?.handoff?.earlier ?? []).map(text => ({ text, before: true })),
+        ...validChapters(m?.chapters ?? [], messages).map(c => ({ text: c.text, before: false })),
+    ].filter(x => String(x.text ?? '').trim());
+    return overview(state, messages, { story });
+}
+
 /** A message as the screens get it. */
 export const viewOf = (m, i) => ({ i, name: m.name, user: !!m.is_user, system: !!m.is_system, text: m.mes, versions: m.swipes?.length ?? 1, version: (m.swipe_id ?? 0) + 1 });
 
@@ -177,7 +188,7 @@ export function view(db, user, chatId, { last = 60 } = {}) {
             ]),
             canPlay: !!s.card, needs: s.card ? null : `The character ${chat.character} is not in the app yet. Import your SillyTavern setup first.`,
             messages: s.messages.slice(from).map((m, k) => viewOf(m, from + k)),
-            engine: !!state, overview: state ? overview(state, s.messages) : null, ms: Date.now() - t0,
+            engine: !!state, overview: state ? storyOverview(state, s.messages) : null, ms: Date.now() - t0,
         };
     });
 }
@@ -287,7 +298,7 @@ export function playTurn(db, user, chatId, { kind = 'send', text = '' } = {}, em
         }
         const state = store.isActive() ? store.current()?.state : null;
         saveReplay(s);
-        return { message: viewOf(live[idx], idx), overview: state ? overview(state, live) : null };
+        return { message: viewOf(live[idx], idx), overview: state ? storyOverview(state, live) : null };
     });
 }
 
@@ -335,7 +346,7 @@ export function editMessage(db, user, chatId, index, text, emit = () => {}) {
         }
         const state = store.isActive() ? store.current()?.state : null;
         saveReplay(s);
-        return { message: viewOf(m, i), overview: state ? overview(state, s.messages) : null };
+        return { message: viewOf(m, i), overview: state ? storyOverview(state, s.messages) : null };
     });
 }
 
@@ -353,7 +364,7 @@ export function deleteMessages(db, user, chatId, index, { andAfter = false } = {
         store.invalidate();
         persist(s);
         const state = store.isActive() ? store.current()?.state : null;
-        return { count: s.messages.length, overview: state ? overview(state, s.messages) : null };
+        return { count: s.messages.length, overview: state ? storyOverview(state, s.messages) : null };
     });
 }
 
@@ -406,8 +417,8 @@ export function phoneAction(db, user, chatId, action = {}) {
         persist(s);
         saveReplay(s);
         const now = store.current()?.state;
-        if (rejected.length) return { error: rejected.map(x => x.reason).join(' '), overview: overview(now, s.messages) };
-        return { ok: applied > 0, line: r.line ?? null, overview: overview(now, s.messages) };
+        if (rejected.length) return { error: rejected.map(x => x.reason).join(' '), overview: storyOverview(now, s.messages) };
+        return { ok: applied > 0, line: r.line ?? null, overview: storyOverview(now, s.messages) };
     });
 }
 

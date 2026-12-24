@@ -234,3 +234,10 @@ a { color: var(--gold); }
 .menu-link:hover, .menu-link:focus-visible { background: #3A2E32; }
 .l-head { display: flex; align-items: center; gap: 8px; }
 .note.continued { background: #241B1E; border-color: #3A2E32; color: var(--soft); }
+
+/* the story so far, and the journal (a story without a phone: same apps, a book's look) */
+.story-part { margin: 0; font: 400 16px/1.6 var(--serif); color: #E9DED2; }
+.journal .ph-time { font: 400 40px/1.1 var(--serif); letter-spacing: 0; }
+.journal .ph-sub { font-family: var(--serif); font-size: 14px; }
+.journal .ic { border-radius: 10px !important; }
+.phone-in.journal { background: linear-gradient(180deg, #221A16, #17110F); }

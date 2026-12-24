@@ -38,7 +38,11 @@ export function trimCache(cache, keep = 3) {
 }
 
 /** What the screens show about the state now (the dashboard's models; pure functions of the state). */
-export function overview(state, messages) {
+/**
+ * Everything the story screens show. `story` is the story so far, oldest first: summaries of
+ * earlier chats and of this chat's older parts ({ text, before }).
+ */
+export function overview(state, messages, { story = [] } = {}) {
     const at = (fn, ...a) => { try { return fn(state, ...a); } catch { return null; } };
     return {
         clock: state.clock?.now ?? null,
@@ -51,7 +55,7 @@ export function overview(state, messages) {
         people: at(dash.portraitPeople),
         latest: (() => { try { return dash.latestModel(messages); } catch { return null; } })(),
         here: at(herePeople),
-        phone: at(phoneModel),
+        phone: at(phoneModel, story),
     };
 }
 
@@ -68,7 +72,7 @@ function herePeople(s) {
  * calendar, people, places, shoots), only those the story has. Campaign-agnostic: names come from
  * the state, never from the app.
  */
-export function phoneModel(s) {
+export function phoneModel(s, story = []) {
     const pid = playerId(s);
     const me = pid ? s.characters[pid].name : null;
     const now = s.clock?.now;
@@ -95,5 +99,9 @@ export function phoneModel(s) {
     if (places.length) apps.push({ id: 'map', name: 'Map', badge: 0, places });
     const shoots = safe(() => dash.shootsModel(s));
     if (shoots && (shoots.count || shoots.hasChannel)) apps.push({ id: 'shoots', name: 'Shoots', badge: 0, onSet: shoots.onSet?.title ?? null, planned: shoots.planned.map(x => ({ title: x.title, line: x.line ?? x.concept ?? '' })), wrapped: shoots.wrapped.slice(0, 12).map(x => ({ title: x.title, line: x.line ?? '' })) });
-    return { owner: me, apps };
+    if (story.length) apps.push({ id: 'story', name: 'Story so far', badge: 0, parts: story });
+    // A story with texts, a fan page or a bank has a phone; any other keeps a journal (same apps, a book's look).
+    // (Texts count only once someone has texted: every story with people has contacts.)
+    const kind = apps.some(a => a.id === 'fans' || a.id === 'bank' || (a.id === 'texts' && a.threads.length)) ? 'phone' : 'journal';
+    return { owner: me, kind, apps: kind === 'journal' ? apps.filter(a => a.id !== 'texts') : apps };
 }

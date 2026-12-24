@@ -23,6 +23,7 @@ const ICONS = {
     clock: ['C 12 12 9', 'M12 7v5l3 2'], phone: ['R 7 2.5 10 19 2.5', 'M11 18.5h2'], diamond: ['M12 3l9 9-9 9-9-9z'], chat: ['M4 5h16v11H9l-5 4z'],
     bank: ['M3 10l9-6 9 6', 'M5 10v9', 'M19 10v9', 'M9 10v9', 'M15 10v9', 'M3 20h18'], people: ['C 9 8 3.5', 'M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6', 'C 17 9 2.5'],
     map: ['M9 4l-5 2v14l5-2 6 2 5-2V4l-5 2z', 'M9 4v14', 'M15 6v14'], camera: ['M4 8h4l2-3h4l2 3h4v11H4z', 'C 12 13 3.5'], redo: ['M20 11a8 8 0 1 0-2.3 5.7', 'M20 4v7h-7'], stop: ['R 6 6 12 12 2'],
+    book: ['M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z', 'M4 19V5', 'M9 7h6'],
 };
 function icon(name, size = 18) {
     const svg = h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' });
@@ -206,6 +207,7 @@ const APP_LOOK = {
     fans: { icon: 'diamond', bg: 'linear-gradient(160deg,#C2506E,#7E2A44)' }, texts: { icon: 'chat', bg: 'linear-gradient(160deg,#F0C77E,#B98236)', ink: '#2A1A10' },
     bank: { icon: 'bank', bg: 'linear-gradient(160deg,#5F8F86,#2F574F)' }, calendar: { bg: '#EFE4D8' }, people: { icon: 'people', bg: 'linear-gradient(160deg,#8A6A9E,#4E3A62)' },
     map: { icon: 'map', bg: 'linear-gradient(160deg,#5E7EA0,#2F4766)' }, shoots: { icon: 'camera', bg: 'linear-gradient(160deg,#6E5E52,#3E332B)' },
+    story: { icon: 'book', bg: 'linear-gradient(160deg,#B8865A,#6E4A2E)' },
 };
 function appIcon(a, size = 60) {
     const look = APP_LOOK[a.id] ?? { icon: 'more', bg: '#3A2E32' };
@@ -227,6 +229,8 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
     const root = h('div', { class: 'phone-in' });
     const apps = o?.phone?.apps ?? [];
     const scene = o?.scene;
+    const journal = o?.phone?.kind === 'journal';
+    root.classList.toggle('journal', journal);
     const render = (id = null, sub = null) => {
         const a = apps.find(x => x.id === id);
         const same = phoneAt.id === (a ? id : null) && phoneAt.sub === (a ? sub : null);
@@ -265,8 +269,8 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
         const top = fans?.inbox?.find(m => m.open) ?? fans?.inbox?.find(m => !m.read);
         const needs = o?.needs?.items?.[0];
         const kids = [h('div', { class: 'ph-head' },
-            h('div', {}, h('div', { class: 'ph-sub' }, `${first(owner || o?.phone?.owner)}'s phone · ${scene?.date ?? ''}`), h('div', { class: 'ph-time' }, (scene?.time ?? '').replace(/\s?[AP]M$/i, ''))),
-            onAway && h('button', { class: 'round', type: 'button', onclick: onAway, 'aria-label': 'Put the phone away' }, icon('down')))];
+            h('div', {}, h('div', { class: 'ph-sub' }, `${first(owner || o?.phone?.owner)}'s ${journal ? 'journal' : 'phone'} · ${scene?.date ?? ''}`), h('div', { class: 'ph-time' }, (scene?.time ?? '').replace(/\s?[AP]M$/i, ''))),
+            onAway && h('button', { class: 'round', type: 'button', onclick: onAway, 'aria-label': journal ? 'Close the journal' : 'Put the phone away' }, icon('down')))];
         if (top) kids.push(h('button', { class: 'notif', type: 'button', onclick: () => render('fans', top.request ? 'requests' : 'messages') },
             appIcon(fans, 38), h('span', { class: 'grow' }, h('span', { class: 'n-t' }, h('span', {}, `${fans.name} · ${top.user}`), h('span', { class: 'muted' }, top.when)), h('span', { class: 'n-x' }, top.request ?? top.text))));
         else if (needs) kids.push(h('div', { class: 'notif' }, h('span', { class: 'grow' }, h('span', { class: 'n-t' }, needs.text), needs.detail && h('span', { class: 'n-x' }, needs.detail))));
@@ -276,7 +280,7 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
             h('div', { class: 'bar' }, h('div', { style: `width:${Math.max(0, Math.min(100, o.objective.pct ?? 0))}%` })), h('div', { class: 'w-sm' }, `of ${money(o.objective.owed ?? 0)}`)));
         if (w.length) kids.push(h('div', { class: 'widgets' }, w));
         kids.push(h('div', { class: 'grid-apps' }, apps.map(a => h('button', { class: 'app', type: 'button', onclick: () => render(a.id) }, appIcon(a), h('span', {}, a.name), a.badge ? h('span', { class: 'badge' }, a.badge) : null))));
-        if (!apps.length) kids.push(h('p', { class: 'muted' }, 'Nothing on this phone yet: the story has no texts, money or plans to show.'));
+        if (!apps.length) kids.push(h('p', { class: 'muted' }, `Nothing ${journal ? 'in this journal' : 'on this phone'} yet.`));
         return h('div', { class: 'ph-home' }, kids);
     }
 
@@ -375,6 +379,14 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
                 h('div', { class: 'cap' }, 'Planned'), a.planned.length ? a.planned.map(x => h('div', { class: 'tx' }, x.title)) : h('p', { class: 'muted' }, 'None planned.'),
                 a.wrapped.length ? [h('div', { class: 'cap' }, 'Filmed'), a.wrapped.map(x => h('div', { class: 'tx' }, x.title))] : null);
         }
+        if (a.id === 'story') {
+            const before = a.parts.filter(p => p.before), here = a.parts.filter(p => !p.before);
+            const part = p => h('p', { class: 'story-part' }, p.text);
+            return h('div', { class: 'app-scr' }, bar(a.name),
+                before.length ? [h('div', { class: 'cap' }, 'Before this chat'), before.map(part)] : null,
+                here.length ? [h('div', { class: 'cap' }, before.length ? 'In this chat' : 'So far'), here.map(part)] : null,
+                h('p', { class: 'muted small' }, 'The newest part is in the story itself; it is summarized here once it is older.'));
+        }
         return h('div', { class: 'app-scr' }, bar(a.name));
     }
     render(phoneAt.id, phoneAt.sub);
@@ -450,9 +462,12 @@ async function chatPage(id, last = 60) {
         const fans = o?.phone?.apps?.find(a => a.id === 'fans');
         const badge = (o?.phone?.apps ?? []).reduce((n, a) => n + (a.badge || 0), 0);
         const top = fans?.inbox?.find(m => m.open) ?? fans?.inbox?.find(m => !m.read);
+        const book = o?.phone?.kind === 'journal';
+        phoneTab.setAttribute('aria-label', book ? 'Open the journal' : 'Open the phone');
+        phoneBox.setAttribute('aria-label', book ? 'Journal' : 'Phone');
         fill(phoneTab, h('span', { class: 'grab', 'aria-hidden': 'true' }),
-            h('span', { class: 'pt-ic' }, icon('phone'), badge ? h('span', { class: 'badge' }, badge) : null),
-            h('span', { class: 'grow' }, h('span', { class: 'pt-t' }, `${first(owner())}'s phone`), h('span', { class: 'pt-x' }, top ? `${fans.name} · ${top.user}: ${top.request ?? top.text}` : o?.next ? `Next: ${o.next.title} at ${o.next.at}` : 'Nothing new')),
+            h('span', { class: 'pt-ic' }, icon(o?.phone?.kind === 'journal' ? 'book' : 'phone'), badge ? h('span', { class: 'badge' }, badge) : null),
+            h('span', { class: 'grow' }, h('span', { class: 'pt-t' }, `${first(owner())}'s ${o?.phone?.kind === 'journal' ? 'journal' : 'phone'}`), h('span', { class: 'pt-x' }, top ? `${fans.name} · ${top.user}: ${top.request ?? top.text}` : o?.next ? `Next: ${o.next.title} at ${o.next.at}` : 'Nothing new')),
             icon('up'));
         phoneTab.hidden = !o?.phone?.apps?.length;
         phoneBox.hidden = !o?.phone?.apps?.length;

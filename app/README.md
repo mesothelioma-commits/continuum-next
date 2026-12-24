@@ -18,6 +18,7 @@ The story prompt is built the way SillyTavern builds a chat-completion prompt (`
 - the story stage: on a phone the story fills the screen, with time, place and who is here on top, the next event and the objective above the writing box, and the player's phone pulled up from the bottom; on a wide screen the scene and who is here sit on the left and the phone stays open on the right
 - the phone has an app for each kind of thing the story keeps, only those it has: the fan page (messages, requests, comments), texts, bank, calendar, people, map and shoots
 
+- the phone's Story so far app holds the summaries; a story with no fans, money or texts gets a journal (the same apps, a book's look) instead of a phone
 - the phone acts as the player: pay a debt, move money, send a text (also put in the next message), answer fans and their requests
 - continue a story in a new chat (the story's … menu), rename it, or save it as a SillyTavern file
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.99.7 (2026-12-24)
+- The Continuum app's phone gets a Story so far app: the summaries of an earlier chat (when this one continues it) and of this chat's older parts, in the story's own type.
+- A story with no fan page, money or texts keeps a journal instead of a phone, as the approved design has it: the same apps (calendar, people, map, story so far) with a book's look, opened from the journal tab. Nothing about it is tied to one campaign: the story's own data decides.
+
 ## 0.99.6 (2026-12-24)
 - In the Continuum app you can write and send your next move as soon as the reply is in: tracking, summaries, fan messages and news run on after it ("Updating the world…"), and a move sent meanwhile waits on the server ("Waiting for the world to catch up…") and goes out once the world is up to date, so the model never writes from a stale world. The phone's buttons wait the same way instead of saying the story is busy.
 
