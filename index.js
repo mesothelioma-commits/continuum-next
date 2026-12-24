@@ -20,6 +20,7 @@ import { checkHandoff } from './src/continue.js';
 import { loadWorld, schedulePublish } from './src/worldsync.js';
 import { loadNews } from './src/newswriter.js';
 import { autoSkip } from './src/turnprep.js';
+import { keepPlace } from './src/ui/keepplace.js';
 
 const TAG = '[Continuum Next]';
 let keysByIndex = [];
@@ -161,6 +162,7 @@ async function init() {
     mountMenu();
     registerCommand();
     bind();
+    keepPlace();
     applyInjection();
     redraw();
     console.log(TAG, 'loaded');

@@ -1048,6 +1048,37 @@ async function chatPage(id, last = 60) {
     paintActions();
     window.scrollTo(0, document.body.scrollHeight);
 }
+// v0.99.19: keep your place when the phone turns. The page keeps its pixel offset, but the text reflows to the new
+// width, so that offset lands somewhere else. Remember what you were reading (or that you were at the bottom),
+// and put it back once the new width has settled.
+const place = { width: window.innerWidth, bottom: true, i: null, frac: 0 };
+function notePlace() {
+    if (window.innerWidth !== place.width) return; // mid-turn: these scrolls come from the reflow, not from you
+    const msgs = [...document.querySelectorAll('article.msg')];
+    if (!msgs.length) return;
+    place.bottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 80;
+    const top = msgs.find(m => m.getBoundingClientRect().bottom > 0);
+    place.i = top?.dataset.i ?? null;
+    const r = top?.getBoundingClientRect();
+    place.frac = r && r.height ? r.top / r.height : 0; // how far into that message you were (it reflows to a new height)
+}
+function restorePlace() {
+    if (place.bottom) return window.scrollTo(0, document.documentElement.scrollHeight);
+    const el = place.i != null && document.querySelector(`article.msg[data-i="${place.i}"]`);
+    if (el) { const r = el.getBoundingClientRect(); window.scrollTo(0, window.scrollY + r.top - place.frac * r.height); }
+}
+let notePending = false;
+window.addEventListener('scroll', () => { if (notePending) return; notePending = true; requestAnimationFrame(() => { notePending = false; notePlace(); }); }, { passive: true });
+let turnTimer = null;
+const turned = () => {
+    if (window.innerWidth === place.width) return; // the keyboard or the address bar, not a turn
+    clearTimeout(turnTimer);
+    requestAnimationFrame(restorePlace);
+    // Phones report the final size late; settle once more, then accept the new width.
+    turnTimer = setTimeout(() => { restorePlace(); place.width = window.innerWidth; notePlace(); }, 350);
+};
+window.addEventListener('resize', turned);
+window.addEventListener('orientationchange', () => setTimeout(turned, 50));
 document.addEventListener('click', () => document.querySelectorAll('.menu').forEach(x => { x.hidden = true; }));
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { document.body.classList.remove('phone-open'); document.querySelectorAll('.menu').forEach(x => { x.hidden = true; }); } });
 

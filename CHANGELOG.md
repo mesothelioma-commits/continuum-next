@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.99.19 (2026-12-24)
+- Turning the phone no longer drops you at a random spot in the chat, in Continuum or in SillyTavern. The chat remembers the message you were reading (or that you were at the bottom) and puts you back there once the new width settles. Browsers without scroll anchoring, such as Safari on iPhone, were hit hardest.
+
 ## 0.99.18 (2026-12-24)
 - Continuum's fan app has the fan desk's tools. Fans: one conversation per fan (comments, messages both ways, requests), with a reply or private message, Offer a price (what, total, days, hours for a meetup), Talk about this (puts the conversation in front of everyone here) and Done, and Block. Requests: Accept or Turn down (with the drafted reply when there is one), Counter (per minute for a call, per hour for a meetup), a call or meetup done for so long, and a private message to the fan. Comments: send or discard a drafted reply, pin, delete, a private message to the commenter, block. Show in chat puts a line in your message that shows one item to whoever is here.
 - An open request older than the newest 40 messages still shows in the Requests tab.
