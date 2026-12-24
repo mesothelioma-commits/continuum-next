@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.99.44
+
+- **Posting schedule** for a channel (Continuum app, channel app → Posting schedule…): how many videos a week (1–7), which days (spread over the week by default), the time they go up by, and who is in them. Set by hand only (op `post.plan`).
+- The story is told the schedule and this week's count ("This week: 1 of 3 posted"), and when one is due today that the characters plan, film and post one when it suits the story.
+- **Skip ahead** stops at each posting time and films and posts that day's video, with its project, footage and an average quality (the channel's past average, else 5). One background model call per skip picks what each video is (title, one-line idea, length) from the cast's likes, never a hard limit or a dislike, and not repeating earlier titles; if it fails, plain titles are used. At most one per posting day; a day missed before the skip is not made up. The summary names the videos.
+
 ## 0.99.43
 
 - A custom made for one fan stays theirs. When a delivered request was filmed as a project, the project was never linked to it, so it stayed "recorded; NOT posted anywhere yet" and the story later posted it on the channel with the next videos. Delivering a request now links the project it was filmed as (the op can name it; otherwise the one unposted project whose title names the fan). The story is told it is that fan's custom, already sent and private, its footage is no longer marked for the channel, and the story cannot post it. Posting one by hand still works.

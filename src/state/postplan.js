@@ -1,0 +1,163 @@
+// Posting schedule (v0.99.44): the player sets how many videos a week go up on a channel, on which
+// days, by what time and with whom. In play the story is told what is due; Skip ahead films and
+// posts the due ones (app/skip.mjs). Set by hand only: post.plan is never a model op.
+
+import { addMinutes, diffMinutes, formatLong, toMs } from '../clock.js';
+import { charId, fail, lookup } from './model.js';
+
+export const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+const DAY_NAMES = { sun: 'Sunday', mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday' };
+/** Days spread over the week for each count; Monday-first weeks. */
+export const DEFAULT_DAYS = {
+    1: ['wed'], 2: ['tue', 'fri'], 3: ['mon', 'wed', 'fri'], 4: ['mon', 'tue', 'thu', 'sat'],
+    5: ['mon', 'tue', 'wed', 'thu', 'fri'], 6: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat'], 7: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'],
+};
+const ORDER = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+
+const dayOf = t => WEEKDAYS[new Date(toMs(String(t).slice(0, 10) + 'T00:00:00')).getUTCDay()];
+const dateOf = t => String(t).slice(0, 10);
+/** Monday 00:00 of the week `t` is in. */
+export function weekStart(t) {
+    const back = (ORDER.indexOf(dayOf(t)) + 7) % 7;
+    return addMinutes(dateOf(t) + 'T00:00:00', -back * 24 * 60);
+}
+
+export const POSTPLAN_OPS = {
+    /** { outlet, perWeek (0 = off), cast: [names], days?: ['mon',…], time?: 'HH:MM', access? } */
+    'post.plan'(s, op, ctx) {
+        if (ctx?.src === 'model') fail('A posting schedule is set by hand');
+        const id = lookup(s.outlets ?? {}, op.outlet) ?? fail(`Unknown channel "${op.outlet}"`);
+        const n = Math.round(Number(op.perWeek));
+        if (!(n >= 0 && n <= 7)) fail('perWeek must be 0–7');
+        s.postPlans ??= {};
+        if (n === 0) { delete s.postPlans[id]; return; }
+        const days = op.days?.length ? [...new Set([].concat(op.days).map(d => String(d).toLowerCase().slice(0, 3)))] : DEFAULT_DAYS[n];
+        if (days.some(d => !WEEKDAYS.includes(d))) fail(`days must be from: ${WEEKDAYS.join(', ')}`);
+        if (days.length !== n) fail(`Pick ${n} day${n === 1 ? '' : 's'} (got ${days.length})`);
+        const time = String(op.time ?? '19:00').trim();
+        if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) fail('time must be HH:MM');
+        const cast = [].concat(op.cast ?? []).map(c => charId(s, c));
+        if (!cast.length) fail('Who is in them (cast)?');
+        s.postPlans[id] = { outlet: id, perWeek: n, days: ORDER.filter(d => days.includes(d)), time, cast, access: op.access ?? null, at: s.clock.now };
+    },
+};
+
+/** Posting times of a plan in (from, to]. */
+export function slots(plan, from, to) {
+    const out = [];
+    for (let d = dateOf(from) + 'T00:00:00'; diffMinutes(d, to) >= 0; d = addMinutes(d, 24 * 60)) {
+        if (!plan.days.includes(dayOf(d))) continue;
+        const t = `${dateOf(d)}T${plan.time}:00`;
+        if (diffMinutes(from, t) > 0 && diffMinutes(t, to) >= 0) out.push(t);
+    }
+    return out;
+}
+
+/** Releases on the plan's channel from Monday of `t`'s week up to `t`. */
+function postedBy(s, plan, t) {
+    const from = weekStart(t);
+    return Object.values(s.projects ?? {}).filter(p => p.release?.outlet === plan.outlet && diffMinutes(from, p.release.at) >= 0 && diffMinutes(p.release.at, t) >= 0).length;
+}
+
+/** Is the posting at `slot` still to do? The k-th of its week is covered once k videos are up that week. */
+export function uncovered(s, plan, slot) {
+    const k = slots(plan, addMinutes(weekStart(slot), -1), slot).length;
+    return postedBy(s, plan, addMinutes(dateOf(slot) + 'T00:00:00', 24 * 60 - 1)) < k;
+}
+
+/** This week for one plan: due so far, posted, what is due today, the next one. */
+export function weekStatus(s, plan, now = s.clock.now) {
+    const from = weekStart(now), end = addMinutes(from, 7 * 24 * 60 - 1);
+    const all = slots(plan, addMinutes(from, -1), end);
+    const posted = postedBy(s, plan, now);
+    const today = all.filter(t => dateOf(t) === dateOf(now));
+    const dueSoFar = all.filter(t => dateOf(t) <= dateOf(now)).length;
+    const next = all.find((t, i) => i >= posted && dateOf(t) >= dateOf(now)) ?? slots(plan, end, addMinutes(end, 7 * 24 * 60))[0] ?? null;
+    return { posted, total: all.length, behind: Math.max(0, dueSoFar - posted), dueToday: today.length > 0 && posted < dueSoFar, today: today[0] ?? null, next };
+}
+
+const firstName = (s, id) => (s.characters?.[id]?.name ?? id).split(' ')[0];
+const and = xs => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
+const clock12 = t => { const [h, m] = t.split(':').map(Number); return `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''} ${h < 12 ? 'AM' : 'PM'}`; };
+
+/** Prompt lines: the schedule, this week, and what is due. */
+export function postPlanLines(s) {
+    return Object.values(s.postPlans ?? {}).filter(p => s.outlets?.[p.outlet]).map(p => {
+        const w = weekStatus(s, p);
+        const name = s.outlets[p.outlet].name;
+        let line = `- Posting schedule on ${name} (their own plan): ${p.perWeek} video${p.perWeek === 1 ? '' : 's'} a week (${p.days.map(d => DAY_NAMES[d]).join(', ')}, up by ${clock12(p.time)}) with ${and(p.cast.map(id => firstName(s, id)))}. This week: ${w.posted} of ${w.total} posted.`;
+        if (w.dueToday) line += ` One is due today: ${and(p.cast.map(id => firstName(s, id)))} plan, film and post one when it suits the story (by ${clock12(p.time)}); nobody forgets it, nobody makes it a chore.`;
+        else if (w.behind) line += ` They are ${w.behind} behind this week.`;
+        else if (w.next) line += ` Next one due ${formatLong(w.next)}.`;
+        return line;
+    });
+}
+
+// ---------- Skip ahead: what each video is about (one background model call) ----------
+
+/** The prompt for `n` video ideas with the plan's cast, from their stances; never a hard limit. */
+export function ideaPrompt(s, plan, n) {
+    const cast = plan.cast.filter(id => s.characters?.[id]);
+    const likes = id => Object.values(s.stances?.[id] ?? {}).filter(x => ['enjoys', 'loves', 'favorite'].includes(x.stance)).map(x => `${x.what} (${x.stance})`);
+    const noes = id => Object.values(s.stances?.[id] ?? {}).filter(x => ['hard limit', 'strongly dislikes', 'dislikes'].includes(x.stance)).map(x => x.what);
+    const people = cast.map(id => {
+        const c = s.characters[id];
+        return `${c.name}${c.player ? ' (the player)' : ''}: likes ${likes(id).join('; ') || 'not recorded'}. Never: ${noes(id).join('; ') || 'nothing recorded'}.`;
+    });
+    const done = Object.values(s.projects ?? {}).filter(p => p.release?.outlet === plan.outlet).map(p => p.release.title ?? p.title).slice(-20);
+    const systemPrompt = 'You plan short adult videos two consenting adults film for their own creator channel. Reply with JSON only.';
+    const prompt = [
+        `Plan ${n} different videos for ${s.outlets[plan.outlet]?.name ?? 'their channel'}, each starring ${and(cast.map(id => s.characters[id].name))} together.`,
+        ...people,
+        done.length ? `Already posted (do not repeat these): ${done.join(' | ')}` : '',
+        'Each video uses things they like (for anyone with no likes recorded, go by the others\' likes); nothing anyone listed under Never. Vary the acts, rooms, moods and times of day. Titles are short and catchy, like a real listing (no quotes inside).',
+        `Answer: [{"title":"…","idea":"one sentence: what happens","minutes":10-40}, …] with exactly ${n} items.`,
+    ].filter(Boolean).join('\n');
+    return { systemPrompt, prompt };
+}
+
+/** Ideas from the model's answer, cleaned; missing ones filled with plain titles. */
+export function parseIdeas(text, n, { taken = [] } = {}) {
+    let raw = [];
+    try { raw = JSON.parse(String(text ?? '').match(/\[[\s\S]*\]/)?.[0] ?? '[]'); } catch { raw = []; }
+    const seen = new Set(taken.map(t => String(t).toLowerCase()));
+    const out = [];
+    for (const x of Array.isArray(raw) ? raw : []) {
+        const title = String(x?.title ?? '').replace(/["“”]/g, '').trim().slice(0, 90);
+        if (!title || seen.has(title.toLowerCase())) continue;
+        seen.add(title.toLowerCase());
+        const m = Math.round(Number(x.minutes));
+        out.push({ title, idea: String(x?.idea ?? '').trim().slice(0, 280), minutes: m >= 5 && m <= 90 ? m : 20 });
+        if (out.length === n) break;
+    }
+    return out;
+}
+
+/** A plain title when no idea is left: the weekday and a running number. */
+export function plainIdea(slot, k) {
+    const d = new Date(toMs(dateOf(slot) + 'T00:00:00'));
+    return { title: `${DAY_NAMES[dayOf(slot)]} session, ${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}${k > 1 ? ` (${k})` : ''}`, idea: '', minutes: 20 };
+}
+
+/** For the phone: one channel's schedule and the people who can be in it. */
+export function postPlanModel(s, outletId) {
+    const p = s.postPlans?.[outletId] ?? null;
+    const people = Object.values(s.characters ?? {}).filter(c => !c.npc).map(c => ({ id: c.id, name: c.name }));
+    if (!p) return { on: false, perWeek: 3, days: DEFAULT_DAYS[3], time: '19:00', cast: people.slice(0, 2).map(c => c.id), people };
+    const w = weekStatus(s, p);
+    return { on: true, perWeek: p.perWeek, days: p.days, time: p.time, cast: p.cast, people, posted: w.posted, total: w.total, dueToday: w.dueToday, behind: w.behind, next: w.next ? formatLong(w.next) : null };
+}
+
+/** The ops that make and post one scheduled video at its slot time (the clock is there already). */
+export function videoOps(s, plan, idea, slot) {
+    const id = `sched-${dateOf(slot)}-${idea.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`.slice(0, 48);
+    const names = plan.cast.map(c => s.characters[c]?.name).filter(Boolean);
+    const past = Object.values(s.projects ?? {}).filter(p => p.release?.outlet === plan.outlet && Number.isFinite(p.quality)).map(p => p.quality);
+    const quality = past.length ? Math.round(past.reduce((a, b) => a + b, 0) / past.length) : 5;
+    return [
+        { op: 'project.add', id, title: idea.title, kind: 'video', stage: 'ready', participants: names, notes: `Filmed and posted on the posting schedule (${formatLong(slot)}).${idea.idea ? ` ${idea.idea}` : ''}` },
+        { op: 'media.add', kind: 'video', title: idea.title, by: names, shows: names, purpose: 'channel', project: id, minutes: idea.minutes, on: `${names[0]}'s phone` },
+        { op: 'project.quality', project: id, quality },
+        { op: 'project.release', project: id, outlet: plan.outlet, ...(plan.access ? { access: plan.access } : {}) },
+    ];
+}

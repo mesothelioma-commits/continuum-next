@@ -12,7 +12,9 @@ import { directScene, imagineCommand, VIEWS } from '../src/director.js';
 import { autoReply, draftPerson, savePerson, writeFans } from '../src/fanwriter.js';
 import { cleanPerson, personSummary } from '../src/state/fanperson.js';
 import { catalogOf } from '../src/packs.js';
-import { MAX_SKIP_MINUTES, acceptPlan, deliverPlan, nextStop, payPlan, skipLine } from './skip.mjs';
+import { MAX_SKIP_MINUTES, acceptPlan, deliverPlan, nextStop, payPlan, skipLine, videoCount, videoPlan } from './skip.mjs';
+import { ideaPrompt, parseIdeas, plainIdea, videoOps } from '../src/state/postplan.js';
+import { callModel } from '../src/model.js';
 import { addMinutes, diffMinutes } from '../src/clock.js';
 import { profileNpc, writeNpcs } from '../src/npcwriter.js';
 import { pickOutfits, writeOutfits } from '../src/outfitwriter.js';
@@ -605,7 +607,16 @@ export function phoneAction(db, user, chatId, action = {}) {
             const want = k => action[k] !== false;
             const st = () => store.current().state;
             const from = st().clock.now, end = addMinutes(from, minutes);
-            const t = { from, to: end, accepted: [], delivered: [], paid: [], replied: 0, left: 0, short: [] };
+            const t = { from, to: end, accepted: [], delivered: [], paid: [], replied: 0, left: 0, short: [], videos: [], videoFail: 0 };
+            // v0.99.44: what each scheduled video is about: one model call per channel, plain titles if it fails.
+            const ideas = {};
+            if (want('videos')) for (const [outlet, n] of Object.entries(videoCount(st(), from, end))) {
+                const plan = st().postPlans[outlet];
+                if (!n || !plan) continue;
+                const taken = Object.values(st().projects ?? {}).map(p => p.title);
+                try { ideas[outlet] = parseIdeas(await callModel({ ...ideaPrompt(st(), plan, n), maxTokens: 1500, purpose: 'videos' }), n, { taken }); } catch { ideas[outlet] = []; }
+            }
+            let made = 0;
             const commit = async ops => (ops.length ? store.commitOps(ops, 'user') : { applied: 0, rejected: [] });
             const reqOf = id => Object.values(st().outlets ?? {}).flatMap(o => o.inbox ?? []).find(m => m.id === id);
             for (let i = 0; i < 100; i++) {
@@ -624,8 +635,15 @@ export function phoneAction(db, user, chatId, action = {}) {
                         if (m?.req?.status === 'delivered') t.delivered.push({ user: m.user, kind: m.req.kind, cents: m.req.minutesDone ? Math.round(m.req.minutesDone * m.req.perMinCents) : m.req.priceCents ?? 0 });
                     }
                 }
+                if (want('videos')) for (const { plan, slot } of videoPlan(st(), from)) {
+                    const idea = ideas[plan.outlet]?.shift() ?? plainIdea(slot, ++made);
+                    const r = await commit(videoOps(st(), plan, idea, slot));
+                    if (r.rejected.length) { t.videoFail++; continue; }
+                    const day = new Date(slot.slice(0, 10) + 'T00:00:00Z').toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
+                    t.videos.push({ title: idea.title, outlet: st().outlets[plan.outlet].name, day, cast: plan.cast.map(c => st().characters[c]?.name.split(' ')[0]).join(' and ') });
+                }
                 const now = st().clock.now;
-                const stop = diffMinutes(now, end) > 0 ? nextStop(st(), end) : now;
+                const stop = diffMinutes(now, end) > 0 ? nextStop(st(), end, { videos: want('videos') }) : now;
                 if (want('pay')) for (const p of payPlan(st(), stop)) {
                     if (p.short) { t.short.push(p.d.name); continue; }
                     const r = await commit(p.ops);
@@ -641,7 +659,7 @@ export function phoneAction(db, user, chatId, action = {}) {
             persist(s);
             saveReplay(s);
             const now = store.current()?.state;
-            const extra = [t.left ? `${t.left} request${t.left === 1 ? '' : 's'} from fans who wrote something creepy left for you` : '', t.short.length ? `not enough money to pay ${t.short.join(', ')}` : ''].filter(Boolean);
+            const extra = [t.left ? `${t.left} request${t.left === 1 ? '' : 's'} from fans who wrote something creepy left for you` : '', t.short.length ? `not enough money to pay ${t.short.join(', ')}` : '', t.videoFail ? `${t.videoFail} scheduled video${t.videoFail === 1 ? '' : 's'} could not be posted (the channel refused it)` : ''].filter(Boolean);
             return { ok: true, line: skipLine(t), note: `Skipped to the new time.${extra.length ? ` ${extra.join('; ')}.` : ''} The summary is in your message box: send it with whatever happens next.`, overview: storyOverview(now, s.messages) };
         }
         if (action.kind === 'fanAuto') {

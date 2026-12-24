@@ -218,7 +218,7 @@ const fanOpen = {}; // the fan app's open message and offer forms, by key (kept 
 const meets = {};
 let autoN = 5, autoBusy = false, fanNote = null;
 // v0.99.30: Skip ahead's choices and its result line on the phone's home screen.
-const skipPick = { n: '1', unit: 'days', accept: true, deliver: true, reply: true, pay: true };
+const skipPick = { n: '1', unit: 'days', accept: true, deliver: true, reply: true, pay: true, videos: true };
 let homeNote = null;
 const SHOT_NAMES = { wide: 'Wide', medium: 'Medium', close: 'Close-up', pov: 'POV', selfie: 'Selfie', overhead: 'Overhead' };
 const scoreWord = n => (n >= 80 ? 'Great' : n >= 60 ? 'Good' : n >= 40 ? 'Okay' : 'Rough');
@@ -537,7 +537,7 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
             const n = Number(String(skipPick.n).replace(',', '.'));
             if (!(n > 0)) { err.textContent = 'How long?'; return; }
             b.disabled = true; err.textContent = ''; b.textContent = 'Skipping…';
-            const r = await act({ kind: 'skipAhead', minutes: Math.round(n * (skipPick.unit === 'days' ? 1440 : 60)), accept: skipPick.accept, deliver: skipPick.deliver, reply: skipPick.reply, pay: skipPick.pay },
+            const r = await act({ kind: 'skipAhead', minutes: Math.round(n * (skipPick.unit === 'days' ? 1440 : 60)), accept: skipPick.accept, deliver: skipPick.deliver, reply: skipPick.reply, pay: skipPick.pay, videos: skipPick.videos },
                 { to: x => { homeNote = x.note ?? null; return { id: null, sub: null }; } });
             if (r?.error) { err.textContent = r.error; b.disabled = false; b.textContent = 'Skip ahead'; }
         } }, 'Skip ahead');
@@ -548,8 +548,28 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
             check('deliver', 'Send what is made, and hold calls and meetups at their time, kept brief'),
             check('reply', 'Answer up to 10 comments at the end (one model call)'),
             check('pay', 'Pay what comes due (the minimum, from the account with the most money)'),
+            check('videos', 'Film and post the videos on your posting schedule (one model call picks what each is about; set the schedule in the channel app)'),
             h('div', { class: 'ph-row end' }, go), err,
             h('p', { class: 'muted small' }, 'A summary goes into your message box so the story knows what happened, including that each meetup stayed a simple paid meetup. Send it with whatever happens next.'));
+    }
+
+    // v0.99.44: the posting schedule: how many videos a week, on which days, by when, with whom.
+    const WEEK = [['mon', 'Mon'], ['tue', 'Tue'], ['wed', 'Wed'], ['thu', 'Thu'], ['fri', 'Fri'], ['sat', 'Sat'], ['sun', 'Sun']];
+    const SPREAD = { 1: ['wed'], 2: ['tue', 'fri'], 3: ['mon', 'wed', 'fri'], 4: ['mon', 'tue', 'thu', 'sat'], 5: ['mon', 'tue', 'wed', 'thu', 'fri'], 6: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat'], 7: WEEK.map(d => d[0]) };
+    function scheduleScreen(a) {
+        const P = a.schedule;
+        const boxes = (name, items, on) => h('div', { class: 'ph-checks' }, items.map(([v, l]) => h('label', { class: 'ph-check' }, h('input', { type: 'checkbox', name, value: v, ...(on.includes(v) ? { checked: true } : {}) }), h('span', {}, l))));
+        const daysBox = h('div', {}, boxes('days', WEEK, P.days));
+        const per = pick('perWeek', 'Videos a week', [0, 1, 2, 3, 4, 5, 6, 7].map(n => [String(n), n ? String(n) : 'Off']), String(P.on ? P.perWeek : 3));
+        per.querySelector('select').addEventListener('change', e => { const n = Number(e.target.value); daysBox.replaceChildren(boxes('days', WEEK, SPREAD[n] ?? [])); });
+        const vals = (f, name) => [...f.querySelectorAll(`input[name="${name}"]:checked`)].map(x => x.value);
+        return h('div', { class: 'app-scr' }, bar('Posting schedule', () => render('fans')),
+            P.on ? h('p', {}, `This week: ${P.posted} of ${P.total} posted.${P.dueToday ? ' One is due today.' : P.behind ? ` ${P.behind} behind.` : P.next ? ` Next: ${P.next}.` : ''}`) : h('p', { class: 'muted' }, 'No schedule yet.'),
+            h('p', { class: 'muted small' }, 'In play the story is told when a video is due, and the characters film and post one. Skip ahead films and posts the due ones itself, the AI picking each from their likes (never a hard limit).'),
+            busyForm('ph-sched', [per, h('div', { class: 'lbl' }, 'Days'), daysBox,
+                h('label', { class: 'ph-field' }, h('span', { class: 'lbl' }, 'Up by'), h('input', { type: 'time', name: 'time', class: 'ph-input', value: P.time })),
+                h('div', { class: 'lbl' }, 'Who is in them'), boxes('cast', P.people.map(x => [x.id, x.name]), P.cast)], 'Save',
+            async f => { const r = await act({ kind: 'postPlan', perWeek: Number(f.elements.perWeek.value), days: vals(f, 'days'), time: f.elements.time.value, cast: vals(f, 'cast') }); if (!r?.error) render('fans', 'schedule'); return r; }));
     }
 
     // What can be done with one fan item, by tab (v0.99.18: the fan desk's tools).
@@ -734,6 +754,7 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
             const reqs = a.inbox.filter(m => m.request && !m.outbound);
             const st = a.studio;
             if (tab === 'stats') return statsScreen(a, st);
+            if (tab === 'schedule' && a.schedule) return scheduleScreen(a);
             if (tab === 'shops' && a.shops?.length) return shopsScreen(a);
             const note = fanNote; fanNote = null;
             const items = tab === 'requests' ? reqs : tab === 'comments' ? a.comments : [];
@@ -741,6 +762,8 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
             return h('div', { class: 'app-scr' }, bar(a.name),
                 st && h('div', { class: 'fan-hero' }, h('div', { class: 'fan-name' }, a.name), h('div', { class: 'w-sm' }, `${st.handle} · ${st.followers.toLocaleString()} followers · ${st.subscribers.toLocaleString()} subscribers`),
                     h('div', { class: 'w-sm' }, `Earned ${money(st.gross)} · ${money(st.holding)} on hold · ${money(st.cleared)} ready`)),
+                a.schedule ? h('div', { class: 'ph-row' }, h('button', { class: 'btn small', type: 'button', onclick: () => render('fans', 'schedule') },
+                    a.schedule.on ? `Posting: ${a.schedule.perWeek} a week · ${a.schedule.posted} of ${a.schedule.total} this week${a.schedule.dueToday ? ' · one due today' : ''}` : 'Posting schedule…')) : null,
                 fanTabs(a, tab),
                 note ? h('div', { class: 'small c-gold', role: 'status' }, note) : null,
                 tab === 'comments' && act ? autoBox() : null,

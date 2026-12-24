@@ -6,6 +6,7 @@ import { addMinutes, diffMinutes, formatLong } from '../src/clock.js';
 import { BOOKED_KINDS, REQUEST_KINDS } from '../src/state/fans.js';
 import { owedNow, spendable } from '../src/dashboard.js';
 import { playerId } from '../src/state/model.js';
+import { slots, uncovered } from '../src/state/postplan.js';
 
 const fanOutlets = s => Object.values(s.outlets ?? {}).filter(o => o.fans);
 const creeps = o => new Set((o.comments ?? []).filter(c => c.kind === 'creepy').map(c => c.user));
@@ -59,7 +60,7 @@ export function payPlan(s, until) {
 }
 
 /** Where the clock stops next: the end, a day on, or the next booked call or meetup. */
-export function nextStop(s, end) {
+export function nextStop(s, end, { videos = false } = {}) {
     const now = s.clock.now;
     let stop = addMinutes(now, 24 * 60);
     if (diffMinutes(end, stop) > 0) stop = end;
@@ -67,7 +68,26 @@ export function nextStop(s, end) {
         const r = m.req;
         if (r?.status === 'accepted' && BOOKED_KINDS.includes(r.kind) && r.callAt && diffMinutes(now, r.callAt) > 0 && diffMinutes(r.callAt, stop) > 0) stop = String(r.callAt).slice(0, 16);
     }
+    // v0.99.44: and at each scheduled posting time, so a video goes up when it is due.
+    if (videos) for (const p of Object.values(s.postPlans ?? {})) for (const t of slots(p, now, stop)) if (diffMinutes(t, stop) > 0) stop = t.slice(0, 16);
     return stop;
+}
+
+/** v0.99.44: scheduled videos to make now: postings in (from, now] still to do, per plan. */
+export function videoPlan(s, from) {
+    const now = s.clock.now, out = [];
+    for (const p of Object.values(s.postPlans ?? {})) {
+        if (!s.outlets?.[p.outlet]) continue;
+        // One per posting day at most: a day missed before the skip is not made up twice over.
+        const postedOn = d => Object.values(s.projects ?? {}).some(x => x.release?.outlet === p.outlet && x.release.at.slice(0, 10) === d);
+        for (const t of slots(p, from, now)) if (uncovered(s, p, t) && !postedOn(t.slice(0, 10))) out.push({ plan: p, slot: t });
+    }
+    return out;
+}
+
+/** How many scheduled videos fall in (from, to], per plan id, ignoring what is already up. */
+export function videoCount(s, from, to) {
+    return Object.fromEntries(Object.values(s.postPlans ?? {}).map(p => [p.outlet, slots(p, from, to).length]));
 }
 
 /**
@@ -90,6 +110,9 @@ export function skipLine(t) {
     if (meets.length) bits.push(`${meets.map(x => `a paid meetup with ${x.user}`).join(', ')} (${usd(meets.reduce((a, x) => a + x.cents, 0))}): each stayed a simple paid meetup, the fan went home after, and nothing else came of it`);
     if (t.replied) bits.push(`${n(t.replied, 'comment')} answered`);
     if (t.paid.length) bits.push(`paid ${t.paid.map(p => `${p.name} (${usd(p.owe)})`).join(', ')}`);
+    // v0.99.44: the scheduled videos, filmed and posted on their days.
+    for (const [where, vs] of Object.entries((t.videos ?? []).reduce((a, v) => ({ ...a, [v.outlet]: [...(a[v.outlet] ?? []), v] }), {})))
+        bits.push(`${n(vs.length, 'new video')} filmed and posted on ${where} with ${vs[0].cast} on the posting schedule: ${vs.map(v => `"${v.title}" (${v.day})`).join(', ')}`);
     const fans = bits.length ? ` On the fan page meanwhile: ${bits.join('; ')}.` : ' Nothing on the fan page needed us.';
     return `*Time skipped from ${formatLong(t.from)} to ${formatLong(t.to)}.${fans}*`;
 }

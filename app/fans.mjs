@@ -92,6 +92,13 @@ const need = (s, id) => itemOf(s, String(id ?? '')) ?? { error: 'That fan item i
 
 /** The fan app's actions, by kind. Each gives { ops, line? } or { line, dealt } or { error }. */
 export const FANS = {
+    // v0.99.44: the posting schedule (how many videos a week, which days, by when, who is in them).
+    postPlan: (s, a) => {
+        const o = fanOutlet(s);
+        if (!o) return { error: 'No channel.' };
+        const n = Math.round(Number(a.perWeek));
+        return { ops: [{ op: 'post.plan', outlet: o.id, perWeek: n, ...(n ? { days: [].concat(a.days ?? []), time: String(a.time ?? '19:00'), cast: [].concat(a.cast ?? []) } : {}) }] };
+    },
     // v0.99.29: name a business on a comment or message (the reply carries the tag), or on a release.
     tag: (s, a) => {
         const f = need(s, a.item); if (f.error) return f;
