@@ -12,6 +12,7 @@ import * as dash from '../src/dashboard.js';
 import { playerId } from '../src/state/model.js';
 import { formatClock, toMs } from '../src/clock.js';
 import { identityLine, npcConfig, npcOf } from '../src/state/npc.js';
+import { LOVE_KINDS, loveConfig, loveOf } from '../src/state/love.js';
 
 /** The engine's record in a chat's metadata, or null when Continuum is off in it. */
 export function engineMeta(header) {
@@ -98,9 +99,13 @@ export function phoneModel(s, story = []) {
     if (today || ahead.length) apps.push({ id: 'calendar', name: 'Calendar', badge: 0, today, ahead, day: String(now).slice(8, 10), weekday: new Date(toMs(now)).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }).toUpperCase() });
     // v0.99.26: made-up people carry their NPC profile (identity, looks, about) when the NPC pack is on.
     const npcOn = npcConfig(s), campaignPeople = new Set(npcOn?.skip ?? []);
+    // v0.99.32: with the Love languages pack on, everyone (you first) carries theirs, to read and set.
+    const loveOn = !!loveConfig(s);
+    const love = id => (loveOn ? { love: { receives: loveOf(s, id)?.receives ?? [], gives: loveOf(s, id)?.gives ?? [] } } : {});
     const people = Object.values(s.characters ?? {}).filter(c => c.id !== pid).map(c => ({ id: c.id, name: c.name, where: s.places?.[c.location]?.name ?? '', here: c.location === s.scene?.location, mood: c.mood ?? '',
-        ...(npcOn && !campaignPeople.has(c.id) ? { npc: { ...(npcOf(s, c.id) ?? {}), line: identityLine(npcOf(s, c.id)), about: c.description ?? '', looks: c.appearanceAt ? '' : c.appearance ?? '', has: !!npcOf(s, c.id), bed: !!s.bed?.profiles?.[c.id] } } : {}) }));
-    if (people.length) apps.push({ id: 'people', name: 'People', badge: 0, people });
+        ...(npcOn && !campaignPeople.has(c.id) ? { npc: { ...(npcOf(s, c.id) ?? {}), line: identityLine(npcOf(s, c.id)), about: c.description ?? '', looks: c.appearanceAt ? '' : c.appearance ?? '', has: !!npcOf(s, c.id), bed: !!s.bed?.profiles?.[c.id] } } : {}), ...love(c.id) }));
+    if (loveOn && pid && s.characters[pid]) people.unshift({ id: pid, name: s.characters[pid].name, you: true, where: '', here: true, mood: '', ...love(pid) });
+    if (people.length) apps.push({ id: 'people', name: 'People', badge: 0, people, ...(loveOn ? { loveKinds: LOVE_KINDS } : {}) });
     const places = Object.values(s.places ?? {}).map(p => ({ id: p.id, name: p.name, parent: s.places?.[p.parent]?.name ?? '', here: p.id === s.scene?.location, people: Object.values(s.characters ?? {}).filter(c => c.location === p.id).map(c => c.name) }));
     if (places.length) apps.push({ id: 'map', name: 'Map', badge: 0, places });
     const shoots = safe(() => studioView(s));

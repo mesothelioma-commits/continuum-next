@@ -11,6 +11,7 @@
 import { charId, fail } from './model.js';
 import { cleanPerson, fanHistory } from './fanperson.js';
 import { STANCES } from './stances.js';
+import { LOVE_KINDS, loveConfig, loveKind, loveOf } from './love.js';
 
 const str = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const escRe = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -127,7 +128,9 @@ BED MOVE: warm: … (repeat, one each for warm, worked, close, edge)
 BED TELL: worked: … (repeat, 2-3)
 BED LIKE: … (repeat, 2-5)
 BED NO: … (repeat, 2-5)
-BED TALK: how they talk during sex
+BED TALK: how they talk during sex${loveConfig(s) && !loveOf(s, id) ? `
+LOVE RECEIVES: the love languages they feel most loved through, most first, comma separated (2-3 of: ${Object.values(LOVE_KINDS).join(', ')})
+LOVE GIVES: the ones they show love through, most first (2-3; may differ from how they receive)` : ''}
 CONFLICT: a place the story contradicts itself about them (repeat; leave out if none)
 END
 - stances: 8 to 14 entries, most of them sex acts from the catalog (act = its id), plus being filmed or photographed and kissing. At least one hard limit. Mix the levels.`;
@@ -187,6 +190,8 @@ function readLines(text) {
             case 'BED MULTIPLE': v.bed.multiple = /^y/i.test(val); break;
             case 'BED RECOVERY': v.bed.recovery = parseInt(val, 10) || 0; break;
             case 'BED TALK': v.bed.talk = val; break;
+            case 'LOVE RECEIVES': v.loveReceives = val.split(/[,;>]+/).map(loveKind).filter(Boolean); break;
+            case 'LOVE GIVES': v.loveGives = val.split(/[,;>]+/).map(loveKind).filter(Boolean); break;
             default: fields--;
         }
     }
@@ -258,6 +263,7 @@ export function cleanNpc(v, { acts = [], name = '' } = {}) {
         ...p, name, bed: bedFilled(p.bed) ? p.bed : null,
         from: str(v.from, 80), home: str(v.home, 80), ties: str(v.ties, 200),
         conflicts: (Array.isArray(v.conflicts) ? v.conflicts : []).map(x => str(x, 200)).filter(Boolean).slice(0, 6),
+        love: { receives: [...new Set([].concat(v.loveReceives ?? []).map(loveKind).filter(Boolean))].slice(0, 5), gives: [...new Set([].concat(v.loveGives ?? []).map(loveKind).filter(Boolean))].slice(0, 5) },
     };
 }
 
@@ -283,6 +289,10 @@ export function npcOps(s, id, p) {
         ops.push(voice);
     }
     if (!Object.keys(s.stances?.[id] ?? {}).length) for (const x of p.stances) ops.push({ op: 'stance.set', who, what: x.what, stance: x.stance, ...(x.act ? { act: x.act } : {}), ...(x.note ? { note: x.note } : {}) });
+    // v0.99.32: their love languages, when the Love languages pack is on and they have none yet.
+    if (loveConfig(s) && !loveOf(s, id) && (p.love?.receives?.length || p.love?.gives?.length)) {
+        ops.push({ op: 'love.set', who, ...(p.love.receives.length ? { receives: p.love.receives } : {}), ...(p.love.gives.length ? { gives: p.love.gives } : {}) });
+    }
     if (p.bed && !s.bed?.profiles?.[id]) {
         const bed = { op: 'bed.profile', who, speed: p.bed.speed, multiple: p.bed.multiple, recovery: p.bed.recovery };
         for (const k of ['comesFrom', 'fast', 'slow', 'moves', 'tells', 'likes', 'noes']) if (p.bed[k].length) bed[k] = p.bed[k];

@@ -482,7 +482,7 @@ export function hideMessage(db, user, chatId, index, hidden = true) {
  * What the phone's buttons do, as the player's own ops (the same ones SillyTavern's dashboard and
  * fan desk commit). Each action names its ops here; the browser never sends ops itself.
  */
-const PHONE = {
+export const PHONE = {
     pay: (s, a) => payOps(s, { debt: a.debt, account: a.account, cents: Math.round(Number(a.cents)) }),
     move: (s, a) => moveOps(s, { from: a.from, to: a.to, cents: Math.round(Number(a.cents)) }),
     text: (s, a) => sendTextOps(s, { to: a.to, text: a.text }),
@@ -496,6 +496,15 @@ const PHONE = {
         if (a.age !== undefined && String(a.age).trim() !== '') op.age = Math.round(Number(a.age));
         for (const k of ['pronouns', 'from', 'job', 'home']) if (a[k] !== undefined) op[k] = String(a[k]);
         return { ops: [op] };
+    },
+    // v0.99.32: someone's love languages, set by the player (Love languages pack).
+    loveSet: (s, a) => {
+        const c = s.characters?.[a.who];
+        if (!c) return { error: 'Nobody by that name.' };
+        const list = v => [...new Set([].concat(v ?? []).map(String).filter(Boolean))];
+        const receives = list(a.receives), gives = list(a.gives);
+        if (!receives.length && !gives.length) return { ops: [{ op: 'love.set', who: c.name, clear: true }] };
+        return { ops: [{ op: 'love.set', who: c.name, ...(receives.length ? { receives } : {}), ...(gives.length ? { gives } : {}) }] };
     },
     reply: (s, a) => words(a.text) ?? { ops: [{ op: 'message.reply', message: String(a.message ?? ''), text: a.text.trim(), by: playerOf(s)?.name }] },
     commentReply: (s, a) => words(a.text) ?? { ops: [{ op: 'comment.set', comment: String(a.comment ?? ''), reply: a.text.trim(), by: playerOf(s)?.name }] },

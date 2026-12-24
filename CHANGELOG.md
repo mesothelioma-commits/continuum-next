@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.99.32
+
+- New switchable pack **Love languages** for any story: each person has the love languages they feel most loved through and the ones they show love through, in order (`love.set`, by the campaign or the player, never the tracker). People in the scene carry one short line of them, and a rule has them show love their own way and visibly respond to gestures in their own language. Everyone knows their own. A short reference on the five languages goes to the story only when they come up.
+- With the NPC profiles pack also on, the profile writer gives made-up people their love languages.
+- The Continuum app's People screen lists you first, shows everyone's love languages, and sets them in order.
+
 ## 0.99.31
 
 - In the Continuum app, when your message is the last one with no reply after it (the reply failed, or you deleted it), the button under the story reads **Write the reply** and writes one. Before, Regenerate only showed under a reply, so there was no way to get one without sending again.

@@ -84,6 +84,16 @@ With the **NPC profiles** pack on, anyone the story invents along the way (a fan
 - **In the Continuum app:** phone → People, tap someone the story made up: read their profile, **Write profile now** or **Rewrite profile**, and correct their age, pronouns, origin, job or home.
 - The campaign's own characters are never touched.
 
+## Love languages: the Love languages pack
+
+With the **Love languages** pack on, each person has the love languages they feel most loved through and the ones they show love through, in order, from words of affirmation, quality time, acts of service, gifts and physical touch.
+
+- **They act on it.** People show love their own way (a touch person reaches for your hand, an acts-of-service person quietly handles something), and a gesture in someone's own language visibly lands. They rarely name it.
+- **Everyone knows their own**, and can tell you if you ask. Someone else's they know once the story has shown it, though old friends read each other well.
+- **Talk about it freely.** "What's your love language?", "mine's physical touch" or "our love languages are different" sends the story a short reference on the five, so everyone knows what you mean.
+- **Small in the prompt:** one line per person in the scene, plus a short rule.
+- **Who sets them:** the campaign, or you. In the Continuum app: phone → People → tap anyone (you're at the top), then pick up to three for **Feels loved** and **Shows it**. With the NPC profiles pack also on, people the story makes up get theirs in their profile. The tracker never changes them.
+
 ## Time, places, money, texts and fans
 
 | You want | Say it like this | Not enough |
