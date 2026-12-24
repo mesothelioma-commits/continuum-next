@@ -16,6 +16,7 @@ import { applyJob, buildJobPrompt, cleanSummary, nextJob } from './chapters.js';
 import { cutoff } from './inject.js';
 import { callModel } from './model.js';
 import { writeFans } from './fanwriter.js';
+import { writeNpcs } from './npcwriter.js';
 import { writeNews } from './newswriter.js';
 import { publicPart } from './state/world.js';
 import { formatClock, formatLong } from './clock.js';
@@ -309,6 +310,7 @@ export function scheduleTrack(delay = 600) {
         await track(i);
         await maintainChapters();
         await writeFans();
+        await writeNpcs();
         await writeNews();
     }, delay);
 }

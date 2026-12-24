@@ -150,5 +150,5 @@ export function bucketText(b) {
 
 export function lastText(l) {
     if (!l) return '';
-    return `${l.purpose === 'summary' ? 'Summary' : l.purpose === 'fans' ? 'Fan words' : l.purpose === 'news' ? 'News' : 'Tracking'} via ${l.via}: ${fmtMs(l.ms)}, ${fmtTok(l.in)} in / ${fmtTok(l.out)} out${l.estimated ? ' (counted)' : ''}, ${fmtCost(l.cost)}${l.failed ? ' — failed' : ''}${l.note ? ` — ${l.note}` : ''}`;
+    return `${l.purpose === 'summary' ? 'Summary' : l.purpose === 'fans' ? 'Fan words' : l.purpose === 'news' ? 'News' : l.purpose === 'npcs' ? 'NPC profiles' : 'Tracking'} via ${l.via}: ${fmtMs(l.ms)}, ${fmtTok(l.in)} in / ${fmtTok(l.out)} out${l.estimated ? ' (counted)' : ''}, ${fmtCost(l.cost)}${l.failed ? ' — failed' : ''}${l.note ? ` — ${l.note}` : ''}`;
 }

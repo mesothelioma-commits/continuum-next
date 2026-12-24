@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.99.26
+
+- **NPC profiles pack** (`packs/npcs.pack.json`, switchable): people the story makes up get a full profile once, written by the background model from the lines where they appeared and the facts about them, keeping what the story established and listing contradictions. It covers age, pronouns, origin, job, home, ties, looks, background, personality, voice, anatomy, stances and an In bed profile. Existing anatomy, voice sheets, stances and In bed profiles are kept. One call per new person after a reply (`src/npcwriter.js`), or on demand; the model answers in a one-field-per-line format (long JSON came back broken from a real tracking model), and a second short call writes the In bed profile when the first left it blank.
+- New ops `npc.config` (pack), `npc.profile` (locked identity: the tracker cannot set it) and `npc.tried`. While a profiled person is in the scene, the Present line starts with `who:` and their identity; when they are elsewhere, they get a short identity. Character descriptions were never in the prompt before, so made-up people had nothing lasting there.
+- Continuum app: People lists who the story made up, with their profile, **Write profile now** / **Rewrite profile**, and the player's own corrections.
+
 ## 0.99.25
 
 - **Minimum payments:** a debt can have a minimum payment due by its date (`debt.set` `min`), such as a credit card. The story notes, Needs you, the objective bar and the Bank app show the minimum, and Pay suggests it. Paying down the balance counts toward the minimum first; once it is met, nothing more is due until the next bill.

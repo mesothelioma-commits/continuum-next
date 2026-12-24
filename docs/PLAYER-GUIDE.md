@@ -73,6 +73,17 @@ Arousal builds from the act or contact the engine has recorded, so the act has t
 - **Their wants come in order.** The prompt hands the reply their next move for their band; follow their lead in the reply, or name the move you make.
 - **Check:** Tracker, People tab, In bed (per person): band (warming up, worked up, close, on the edge), and with discover mode, what you have found out. Turn the pack and its options on or off in the Packs tab.
 
+## People the story makes up: the NPC pack
+
+With the **NPC profiles** pack on, anyone the story invents along the way (a fan you meet, someone at a bar, a neighbor) gets a full profile, the way the campaign's own characters have one: age, pronouns, where they're from, job, where they live, looks, background, personality, how they talk, anatomy, what they will and won't do, and an In bed profile.
+
+- **It keeps what the story already said.** The profile is written once, from the lines where that person appeared and from any facts about them, and only fills in what's missing. If the story contradicted itself (two ages, say), the profile shows that under "The story contradicted itself".
+- **Their identity is locked.** Age, pronouns, where they're from, job and home can't be changed by the tracker, only by you.
+- **Small in the prompt.** While they're in the scene the story gets one line (for example "45, woman (she/her), from Leeds; works as…"); when they're elsewhere, just age, pronouns and where they're from. Their In bed profile is only used during sex.
+- **When it happens:** after a reply, one new person at a time (one model call each, not one per reply). Switch off **Write profiles on their own** in the pack's options to do it only when you ask.
+- **In the Continuum app:** phone → People, tap someone the story made up: read their profile, **Write profile now** or **Rewrite profile**, and correct their age, pronouns, origin, job or home.
+- The campaign's own characters are never touched.
+
 ## Time, places, money, texts and fans
 
 | You want | Say it like this | Not enough |

@@ -653,8 +653,24 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
                 a.ahead?.length ? [h('div', { class: 'cap' }, 'Coming up'), a.ahead.map(e => kv(e.title, `${e.day.slice(5)} · ${e.at}`))] : null);
         }
         if (a.id === 'people') {
-            return h('div', { class: 'app-scr' }, bar('People'), h('div', { class: 'rows' }, a.people.map(p => h('div', { class: 'row' },
-                h('span', { class: 'av' }, initial(p.name)), h('div', { class: 'grow' }, h('div', { class: 'nm' }, p.name, p.here && h('span', { class: 'muted' }, ' · here')), h('div', { class: 'tx' }, [p.where, p.mood].filter(Boolean).join(' · ')))))));
+            // v0.99.26: a made-up person's NPC profile (with the NPC pack on): read it, write it now, correct it.
+            const p0 = sub?.startsWith('p:') ? a.people.find(x => x.id === sub.slice(2)) : null;
+            if (p0?.npc) {
+                const n = p0.npc;
+                const text = (name, label, value) => h('label', { class: 'ph-field' }, h('span', { class: 'lbl' }, label), h('input', { name, class: 'ph-input', autocomplete: 'off', value: value ?? '' }));
+                return h('div', { class: 'app-scr' }, bar(p0.name, () => render('people')),
+                    n.has ? [h('p', {}, n.line), n.about && h('p', { class: 'muted' }, n.about), n.looks && h('p', { class: 'muted' }, n.looks),
+                        h('p', { class: 'muted small' }, n.bed ? 'Has an In bed profile, used only during sex.' : 'No In bed profile yet.'),
+                        n.conflicts?.length ? [h('div', { class: 'cap' }, 'The story contradicted itself'), n.conflicts.map(x => h('p', { class: 'muted small' }, x))] : null]
+                        : h('p', { class: 'muted' }, 'No profile yet. The NPC pack writes one after a reply, or now with the button below.'),
+                    act ? h('div', { class: 'ph-row end' }, quick(n.has ? 'Rewrite profile' : 'Write profile now', { kind: 'npcWrite', who: p0.id }, 'btn small gold')) : null,
+                    act && n.has ? [h('div', { class: 'cap' }, 'Correct (only you can change these)'),
+                        busyForm('ph-npc', [text('age', 'Age', n.age), text('pronouns', 'Pronouns', n.pronouns), text('from', 'From', n.from), text('job', 'Job', n.job), text('home', 'Lives in', n.home)], 'Save',
+                            async f => { const r = await act({ kind: 'npcSet', who: p0.id, ...Object.fromEntries(['age', 'pronouns', 'from', 'job', 'home'].map(k => [k, f.elements[k].value])) }); if (!r?.error) render('people', sub); return r; })] : null);
+            }
+            return h('div', { class: 'app-scr' }, bar('People'), h('div', { class: 'rows' }, a.people.map(p => h(p.npc ? 'button' : 'div', { class: `row${p.npc ? ' kv-btn' : ''}`, ...(p.npc ? { type: 'button', onclick: () => render('people', `p:${p.id}`) } : {}) },
+                h('span', { class: 'av' }, initial(p.name)), h('div', { class: 'grow' }, h('div', { class: 'nm' }, p.name, p.here && h('span', { class: 'muted' }, ' · here')),
+                    h('div', { class: 'tx' }, [p.npc?.has ? p.npc.line.split(';')[0] : p.npc ? 'no profile yet' : '', p.where, p.mood].filter(Boolean).join(' · ')))))));
         }
         if (a.id === 'map') {
             const groups = new Map();

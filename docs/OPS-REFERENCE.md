@@ -1,6 +1,6 @@
 # Operation reference
 
-Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.99.25). Do not edit by hand: change the code or its doc comments and regenerate.
+Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.99.26). Do not edit by hand: change the code or its doc comments and regenerate.
 
 Every change to the story state is an **op**: a JSON object with an `"op"` name and fields. Campaigns, packs, buttons, hand edits and the AI tracker all send ops, and `applyOp` in `src/state/ops.js` validates each one before it changes anything. See [ARCHITECTURE.md](ARCHITECTURE.md) for how ops flow, and [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) for worked examples of most of them.
 
@@ -9,7 +9,7 @@ Columns:
 - **AI may send**: whether the tracking model may propose it. Ops marked "no" are for campaigns, packs, buttons and hand edits only; the tracker's proposals of them are refused.
 - **Guide**: whether [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) has an example.
 
-210 ops in 32 modules; 145 may be sent by the AI tracker.
+213 ops in 33 modules; 145 may be sent by the AI tracker.
 
 ## `src/state/ops.js`
 
@@ -229,6 +229,14 @@ Columns:
 | `bed.config` | `on`, `climax`, `discover`, `playerArousal` | no | — | { on?, climax?: mixed \| player \| body, discover?, playerArousal? } — from a switchable pack's options. |
 | `bed.profile` | `who`, `clear`, `speed`, `multiple`, `recovery`, `talk` | no | — | { who, speed?, comesFrom?[], fast?[], slow?[], multiple?, recovery?, moves?[], tells?[], likes?[], noes?[], talk?, clear? } moves and tells may start with a band: "warm:", "worked:", "close:", "edge:". Set by the campaign or by hand. |
 | `bed.reveal` | `who`, `text` | no | — | { who, text? } — mark a profile line as found out (or, with no text, all of them); for discover mode. |
+
+## `src/state/npc.js`
+
+| Op | Fields | AI may send | Guide | What it does |
+|---|---|---|---|---|
+| `npc.config` | `on`, `auto` | no | — | { on?, auto? } — from the NPC pack. Whoever is in the story when it is switched on is the campaign's. |
+| `npc.profile` | `who`, `clear`, `age`, `conflicts` | no | — | { on?, auto? } — from the NPC pack. Whoever is in the story when it is switched on is the campaign's. */ 'npc.config'(s, op) { const c = (s.npcConf ??= {}); if (op.on != null) c.on = !!op.on; if (op.auto != null) c.auto = !!op.auto; if (op.on) c.skip = [...new Set([...(c.skip ?? []), ...Object.keys(s.characters ?? {})])]; }, /** { who, age?, gender?, pronouns?, from?, home?, job?, ties?, conflicts?, clear? } — by the player (or the NPC writer for them). |
+| `npc.tried` | `who` | no | — | { who } — the NPC writer gave up on someone after a bad answer (counts tries). |
 
 ## `src/state/services.js`
 

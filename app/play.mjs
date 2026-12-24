@@ -10,6 +10,7 @@ import { maintainChapters, recordActions, track } from '../src/tracker.js';
 import { isImageMessage, messageKey } from '../src/state/history.js';
 import { directScene, imagineCommand, VIEWS } from '../src/director.js';
 import { writeFans } from '../src/fanwriter.js';
+import { profileNpc, writeNpcs } from '../src/npcwriter.js';
 import { loadNews, writeNews } from '../src/newswriter.js';
 import { loadWorld, publishWorld } from '../src/worldsync.js';
 import { checkHandoff, continueInNewChat } from '../src/continue.js';
@@ -372,6 +373,7 @@ export function playTurn(db, user, chatId, { kind = 'send', text = '' } = {}, em
                 await track(idx);
                 await maintainChapters();
                 await writeFans();
+                await writeNpcs();
                 await writeNews();
                 await publishWorld().catch(() => {});
             } catch (e) {
@@ -482,6 +484,15 @@ const PHONE = {
     text: (s, a) => sendTextOps(s, { to: a.to, text: a.text }),
     textRead: (s, a) => ({ ops: [{ op: 'text.read', who: playerOf(s)?.name, from: String(a.from ?? '') }] }),
     fansRead: (s, a) => ({ ops: [{ op: 'fans.read', what: a.what === 'comments' ? 'comments' : 'inbox' }] }),
+    // v0.99.26: the player's own corrections to someone's NPC profile (locked against the tracker).
+    npcSet: (s, a) => {
+        const c = s.characters?.[a.who];
+        if (!c) return { error: 'Nobody by that name.' };
+        const op = { op: 'npc.profile', who: c.name };
+        if (a.age !== undefined && String(a.age).trim() !== '') op.age = Math.round(Number(a.age));
+        for (const k of ['pronouns', 'from', 'job', 'home']) if (a[k] !== undefined) op[k] = String(a[k]);
+        return { ops: [op] };
+    },
     reply: (s, a) => words(a.text) ?? { ops: [{ op: 'message.reply', message: String(a.message ?? ''), text: a.text.trim(), by: playerOf(s)?.name }] },
     commentReply: (s, a) => words(a.text) ?? { ops: [{ op: 'comment.set', comment: String(a.comment ?? ''), reply: a.text.trim(), by: playerOf(s)?.name }] },
     answer: (s, a) => {
@@ -503,6 +514,17 @@ export function phoneAction(db, user, chatId, action = {}) {
         const s = open(db, user, chat);
         const state = store.isActive() ? store.current()?.state : null;
         if (!state) return { error: 'This story has no world to change.' };
+        // v0.99.26: write (or redo) someone's NPC profile now: one background model call.
+        if (action.kind === 'npcWrite') {
+            const c = state.characters?.[action.who];
+            if (!c) return { error: 'Nobody by that name.' };
+            const name = await profileNpc(c.id, { force: true }).catch(e => { throw Object.assign(new Error(`The profile could not be written: ${e.message}`), { code: 502 }); });
+            persist(s);
+            saveReplay(s);
+            const now = store.current()?.state;
+            if (!name) return { error: 'The model gave no usable profile; try again.', overview: storyOverview(now, s.messages) };
+            return { ok: true, overview: storyOverview(now, s.messages) };
+        }
         const make = [PHONE, FANS, STUDIO].find(map => Object.hasOwn(map, action.kind))?.[action.kind] ?? null;
         if (!make) return { error: 'The phone cannot do that.' };
         const r = make(state, action);

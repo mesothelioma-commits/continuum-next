@@ -11,6 +11,7 @@ import { DEFAULT_SETTINGS, META_KEY } from '../src/store.js';
 import * as dash from '../src/dashboard.js';
 import { playerId } from '../src/state/model.js';
 import { formatClock, toMs } from '../src/clock.js';
+import { identityLine, npcConfig, npcOf } from '../src/state/npc.js';
 
 /** The engine's record in a chat's metadata, or null when Continuum is off in it. */
 export function engineMeta(header) {
@@ -94,7 +95,10 @@ export function phoneModel(s, story = []) {
     const ahead = Object.values(s.schedule ?? {}).filter(e => ['pending', 'due'].includes(e.status) && toMs(e.at) >= toMs(now)).sort((a, b) => toMs(a.at) - toMs(b.at)).slice(0, 12)
         .map(e => ({ title: e.title, at: formatClock(e.at), day: String(e.at).slice(0, 10) }));
     if (today || ahead.length) apps.push({ id: 'calendar', name: 'Calendar', badge: 0, today, ahead, day: String(now).slice(8, 10), weekday: new Date(toMs(now)).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }).toUpperCase() });
-    const people = Object.values(s.characters ?? {}).filter(c => c.id !== pid).map(c => ({ name: c.name, where: s.places?.[c.location]?.name ?? '', here: c.location === s.scene?.location, mood: c.mood ?? '' }));
+    // v0.99.26: made-up people carry their NPC profile (identity, looks, about) when the NPC pack is on.
+    const npcOn = npcConfig(s), campaignPeople = new Set(npcOn?.skip ?? []);
+    const people = Object.values(s.characters ?? {}).filter(c => c.id !== pid).map(c => ({ id: c.id, name: c.name, where: s.places?.[c.location]?.name ?? '', here: c.location === s.scene?.location, mood: c.mood ?? '',
+        ...(npcOn && !campaignPeople.has(c.id) ? { npc: { ...(npcOf(s, c.id) ?? {}), line: identityLine(npcOf(s, c.id)), about: c.description ?? '', looks: c.appearanceAt ? '' : c.appearance ?? '', has: !!npcOf(s, c.id), bed: !!s.bed?.profiles?.[c.id] } } : {}) }));
     if (people.length) apps.push({ id: 'people', name: 'People', badge: 0, people });
     const places = Object.values(s.places ?? {}).map(p => ({ id: p.id, name: p.name, parent: s.places?.[p.parent]?.name ?? '', here: p.id === s.scene?.location, people: Object.values(s.characters ?? {}).filter(c => c.location === p.id).map(c => c.name) }));
     if (places.length) apps.push({ id: 'map', name: 'Map', badge: 0, places });

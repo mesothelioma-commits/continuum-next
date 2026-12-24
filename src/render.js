@@ -38,6 +38,7 @@ import { gameLines } from './state/games.js';
 import { playerId } from './state/model.js';
 import { galleryLines } from './state/gallery.js';
 import { encounterLines } from './state/encounters.js';
+import { identityLine, npcOf, shortIdentity } from './state/npc.js';
 import { activeShoot, shootLines } from './state/shoot.js';
 import { stashLabel, substanceLines, substanceReadings } from './state/substances.js';
 
@@ -226,6 +227,8 @@ export function sections(s, opts = {}) {
         const worn = itemsHeldBy(s, 'worn', c.id).map(i => itemLabel(i));
         const carried = itemsHeldBy(s, 'carried', c.id).map(i => itemLabel(i, s));
         const bits = [
+            // v0.99.26: a made-up person's locked identity (NPC pack), so their age and background hold.
+            npcOf(s, c.id) && `who: ${identityLine(npcOf(s, c.id))}`,
             // Posture and activity not updated for a while may be out of date; say when they were true.
             ...(() => {
                 const old = c.doingAt && diffMinutes(c.doingAt, now) >= 6 ? ` (as of ${formatClock(c.doingAt)}; may have changed since)` : '';
@@ -256,7 +259,8 @@ export function sections(s, opts = {}) {
         const same = home && c.location && s.places[c.location]?.parent === home;
         // v0.89: a fan drafted for a meetup has no place until they turn up.
         if (c.fan && !c.location) return `- ${c.name}: the fan "${c.fan.user}" on ${s.outlets?.[c.fan.outlet]?.name ?? 'the fan site'}, not met in person yet. They know this person only by that handle until ${c.name.split(' ')[0]} gives their name.`;
-        return `- ${c.name}: ${c.location ? placePath(s, c.location)[0] : 'location unknown'}${same ? ' (same home, another room: can be heard or called, cannot see in here)' : ''}${c.activity ? ` (${c.activity})` : ''}`;
+        const who = shortIdentity(npcOf(s, c.id));
+        return `- ${c.name}${who ? ` (${who})` : ''}: ${c.location ? placePath(s, c.location)[0] : 'location unknown'}${same ? ' (same home, another room: can be heard or called, cannot see in here)' : ''}${c.activity ? ` (${c.activity})` : ''}`;
     }), { trim: 'end' });
 
     // Items lying around the current place (and its sub-places, e.g. furniture)
