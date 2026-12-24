@@ -9,7 +9,9 @@ import { applyInjection, setContextSize } from '../src/inject.js';
 import { maintainChapters, recordActions, track } from '../src/tracker.js';
 import { isImageMessage, messageKey } from '../src/state/history.js';
 import { directScene, imagineCommand, VIEWS } from '../src/director.js';
-import { writeFans } from '../src/fanwriter.js';
+import { autoReply, draftPerson, savePerson, writeFans } from '../src/fanwriter.js';
+import { cleanPerson, personSummary } from '../src/state/fanperson.js';
+import { catalogOf } from '../src/packs.js';
 import { profileNpc, writeNpcs } from '../src/npcwriter.js';
 import { loadNews, writeNews } from '../src/newswriter.js';
 import { loadWorld, publishWorld } from '../src/worldsync.js';
@@ -524,6 +526,35 @@ export function phoneAction(db, user, chatId, action = {}) {
             const now = store.current()?.state;
             if (!name) return { error: 'The model gave no usable profile; try again.', overview: storyOverview(now, s.messages) };
             return { ok: true, overview: storyOverview(now, s.messages) };
+        }
+        // v0.99.29: the fan desk's model work: draft the person behind a fan, save them, auto-reply.
+        if (action.kind === 'fanMeet') {
+            const r = await draftPerson(String(action.outlet ?? ''), String(action.user ?? ''), { gender: ['woman', 'man', 'nonbinary'].includes(action.gender) ? action.gender : null })
+                .catch(e => ({ fail: e.message }));
+            if (r.fail) return { error: r.fail };
+            return { ok: true, data: { person: r.person, summary: personSummary(r.person), note: r.error ?? null } };
+        }
+        if (action.kind === 'fanMeetSave') {
+            let raw = action.person;
+            if (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch { raw = null; } }
+            const acts = catalogOf(store.meta()?.packs).acts.map(a => ({ id: a.id, label: a.label }));
+            const taken = [...Object.values(state.characters ?? {}), ...Object.values(state.residents ?? {})].map(c => c.name);
+            const p = cleanPerson(raw, { acts, taken });
+            if (!p) return { error: 'The edited text is not valid: keep the JSON shape (quotes, commas, brackets) and a first and last name.' };
+            const { applied, rejected } = await savePerson(String(action.outlet ?? ''), String(action.user ?? ''), p);
+            persist(s);
+            saveReplay(s);
+            const now = store.current()?.state;
+            return { ok: applied > 0, note: rejected.length ? `${p.name} saved, but some parts were refused: ${rejected.map(x => x.reason).join(' ')}` : `${action.user} is now ${p.name}.`, overview: storyOverview(now, s.messages) };
+        }
+        if (action.kind === 'fanAuto') {
+            const n = [3, 5, 10].includes(Number(action.n)) ? Number(action.n) : 5;
+            const r = await autoReply({ n }).catch(e => ({ done: 0, reason: `Auto-reply failed: ${e.message}` }));
+            if (!r.done) return { error: r.reason ?? 'No replies written.' };
+            persist(s);
+            saveReplay(s);
+            const now = store.current()?.state;
+            return { ok: true, note: `${r.by?.join(' and ') ?? 'You'} answered ${r.done} comment${r.done === 1 ? '' : 's'}${r.rejected ? ` (${r.rejected} could not be saved)` : ''}.`, overview: storyOverview(now, s.messages) };
         }
         const make = [PHONE, FANS, STUDIO].find(map => Object.hasOwn(map, action.kind))?.[action.kind] ?? null;
         if (!make) return { error: 'The phone cannot do that.' };

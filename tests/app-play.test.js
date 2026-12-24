@@ -796,3 +796,73 @@ test('v0.99.22: the campaign library takes newer copies only, from a file or Sil
         closeSession();
     }
 });
+
+test('v0.99.29: the fan app tags a business, meets a fan (draft, edit, save) and auto-replies to comments', async () => {
+    const { phoneAction } = await import('../app/play.mjs');
+    const { applyOp } = await import('../src/state/ops.js');
+    const db = openDb(':memory:');
+    const u = createUser(db, { name: 'sam', password: 'correct horse' });
+    const user = { id: u, name: 'sam', admin: false };
+    saveConnection(db, { id: 'main', name: 'Story', url: 'https://api.example/v1', model: 'story-1', key: '', preset: PRESET, stop: [] });
+    const base = buildBase({ format: 'continuum-next/campaign@1', id: 'app-desk', title: 'Desk', version: '1.0.0', start: { time: '2026-10-05T09:00', ops: [
+        { op: 'place.add', name: 'Studio' }, { op: 'char.add', name: 'Sam Carter', player: true, location: 'Studio' }, { op: 'char.add', name: 'Robin Hale', location: 'Studio' },
+        { op: 'scene.set', location: 'Studio' },
+        { op: 'outlet.add', name: 'Starlight', registered: true, handle: 'latenight', priceCents: 1500 },
+        { op: 'audience.config', outlet: 'Starlight', discovery: 1000, reach: 0, halfLife: 12, followRate: 0.05, subRate: 0.02, buyRate: 0.02, churn: 0.2, variance: 0, subPriceCents: 1000 },
+        { op: 'fans.config', outlet: 'Starlight', dmPerSubDay: 2, dmPerFollowerDay: 0, requestShare: 0, callShare: 0, tipShare: 0 },
+        { op: 'business.add', name: 'Harbor Ink', kind: 'tattoo studio', handle: 'harborink', person: 'Jo' }] } });
+    const op = o => { const r = applyOp(base, o, { src: 'user' }); assert.ok(r.ok, `${o.op}: ${r.reason}`); };
+    op({ op: 'project.add', id: 'a', title: 'First video', participants: ['Sam Carter', 'Robin Hale'] }); op({ op: 'project.release', project: 'a', outlet: 'Starlight' });
+    for (let i = 0; i < 3; i++) op({ op: 'clock.advance', minutes: 24 * 60 });
+    const o0 = base.outlets.starlight;
+    const open = o0.comments.filter(c => !c.blocked && !c.reply && c.user !== 'anonymous');
+    assert.ok(open.length >= 2, 'comments to work with');
+    const [first, second] = open;
+    const header = { chat_metadata: { continuumNext: { v: 1, enabled: true, base, turns: {}, review: [] } }, user_name: 'Sam Carter', character_name: 'Robin Hale' };
+    const id = importChat(db, u, toStChat(header, [{ name: 'Robin Hale', is_user: false, mes: 'Hi.', swipes: ['Hi.'], swipe_id: 0 }]), { source: 'upload' });
+    const person = { name: 'Mara Lind', age: 27, gender: 'woman', pronouns: 'she/her', anatomy: ['vulva', 'breasts'], looks: 'Short, curvy, dark bob.', style: 'Band shirts.', job: 'Barista',
+        about: 'Lives alone, night owl.', personality: 'eager, chatty', manner: 'Talks fast.', phrases: ['ok but'], never: ['"Indeed."'], examples: ['ok but you two are unreal'],
+        stances: [{ what: 'Being filmed', act: null, stance: 'enjoys' }],
+        bed: { speed: 'quick', comesFrom: [], fast: [], slow: [], multiple: true, recovery: 10, moves: ['kisses first'], tells: ['swears'], likes: ['praise'], noes: ['spitting'], talk: 'Chatty.' } };
+    useModel({
+        async stream() { return { text: 'OK', usage: null }; },
+        async complete(conn, messages) {
+            const sys = messages[0]?.content ?? '', prompt = messages.at(-1)?.content ?? '';
+            let content = 'OK';
+            if (/believable adult person/.test(sys)) content = JSON.stringify(person);
+            else if (/Reply to these comments/.test(prompt)) content = JSON.stringify(Object.fromEntries(o0.comments.map(c => [c.id, { by: 'Robin', reply: `Thanks, ${c.user}!` }])));
+            return { choices: [{ message: { content } }] };
+        },
+    });
+    const go = async (a, good = true) => { const r = await phoneAction(db, user, id, a); if (good) assert.ok(!r.error, `${a.kind}: ${r.error}`); return r; };
+    const fans = r => r.overview.phone.apps.find(a => a.id === 'fans');
+    try {
+        // Business tags: a reply that names the shop, and a tag on a release.
+        let r = await go({ kind: 'fansRead', what: 'comments' });
+        let app = fans(r);
+        assert.deepEqual(app.shops.map(b => [b.name, b.named, b.untagged.length]), [['Harbor Ink', 0, 1]]);
+        assert.match((await go({ kind: 'tag', item: first.id, business: 'harbor-ink', text: '' }, false)).error, /Write the reply/);
+        r = await go({ kind: 'tag', item: first.id, business: 'harbor-ink', text: 'Jo at Harbor Ink @harborink did it!' });
+        const c1 = fans(r).comments.find(c => c.id === first.id);
+        assert.equal(c1.reply, 'Jo at Harbor Ink @harborink did it!');
+        assert.deepEqual(c1.tags, ['@harborink']);
+        r = await go({ kind: 'tagRelease', business: 'harbor-ink', project: 'a' });
+        assert.deepEqual(fans(r).shops.map(b => [b.named, b.untagged.length]), [[2, 0]]);
+        // Meet this fan: a draft to review (nothing saved), then the edited person is saved.
+        r = await go({ kind: 'fanMeet', outlet: 'starlight', user: second.user });
+        assert.equal(r.data.person.name, 'Mara Lind');
+        assert.match(r.data.summary[0], /^Mara Lind, 27, woman/);
+        const edited = JSON.stringify({ ...r.data.person, name: 'Mara Lindqvist' });
+        assert.match((await go({ kind: 'fanMeetSave', outlet: 'starlight', user: second.user, person: '{broken' }, false)).error, /not valid/);
+        r = await go({ kind: 'fanMeetSave', outlet: 'starlight', user: second.user, person: edited });
+        assert.equal(r.note, `${second.user} is now Mara Lindqvist.`);
+        assert.equal(fans(r).threads.find(t => t.user === second.user).person, 'Mara Lindqvist');
+        // Auto-reply: the model answers unanswered comments as the creators.
+        r = await go({ kind: 'fanAuto', n: 3 });
+        assert.match(r.note, /^Robin answered \d+ comments?\.$/);
+        assert.ok(fans(r).comments.some(c => c.id !== first.id && /^Thanks, /.test(c.reply ?? '')));
+    } finally {
+        closeSession();
+        useModel(null);
+    }
+});

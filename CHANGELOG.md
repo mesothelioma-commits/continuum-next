@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.99.29
+
+- The Continuum app's fan page has the rest of the fan desk: **Meet this fan** (draft the person behind a handle, review and edit it, then save), **Auto-reply** on Comments (the model answers 3, 5 or 10 unanswered comments in the creators' voices), **Tag a business** on comments and conversations, and a **Shops** tab with each business's referrals, perks and tagging on a release.
+- In the app, a button that failed after a wait (Get newer from SillyTavern, Bring it up) stayed greyed out: it reads its button before the wait now.
+
 ## 0.99.28
 
 - The phone's fan page has a **Stats** tab: followers, subscribers, views and earnings, and each video newest first with its views, copies sold, sales and the new subscribers it brought. **Bring it up** writes those numbers into your message, shown to whoever is with you, so the story can discuss them.

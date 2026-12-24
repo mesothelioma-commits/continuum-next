@@ -214,6 +214,9 @@ async function chatsPage() {
 let plan = null;   // { key, draft, concepts, length }
 let cut = null;    // { id, model }
 const fanOpen = {}; // the fan app's open message and offer forms, by key (kept across redraws)
+// v0.99.29: Meet-this-fan drafts by fan, Auto-reply's count, and the last result line (kept across redraws).
+const meets = {};
+let autoN = 5, autoBusy = false, fanNote = null;
 const SHOT_NAMES = { wide: 'Wide', medium: 'Medium', close: 'Close-up', pov: 'POV', selfie: 'Selfie', overhead: 'Overhead' };
 const scoreWord = n => (n >= 80 ? 'Great' : n >= 60 ? 'Good' : n >= 40 ? 'Okay' : 'Rough');
 
@@ -522,13 +525,35 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
     const showBtn = m => quick('Show in chat', { kind: 'show', item: m.id });
     const blockBtn = m => h('button', { class: 'btn small', type: 'button', onclick: async e => { if (!act || !confirm(`Block ${m.user}? Their comments and messages are hidden from now on.`)) return; e.currentTarget.disabled = true; await act({ kind: 'block', item: m.id }); } }, 'Block');
     let redrawFans = () => render();
+    let curShops = [];
+    // v0.99.29: the fan app's tabs (Shops only when the story has businesses, Stats when it has a channel).
+    const fanTabs = (a, tab) => {
+        const reqs = a.inbox.filter(m => m.request && !m.outbound);
+        const list = [['messages', 'Fans', a.threads.filter(t => t.waiting).length], ['requests', 'Requests', reqs.filter(m => m.open).length], ['comments', 'Comments', a.comments.filter(c => !c.read).length],
+            ...(a.studio ? [['stats', 'Stats', 0]] : []), ...(a.shops?.length ? [['shops', 'Shops', 0]] : [])];
+        return h('div', { class: 'tabs', role: 'tablist' }, list.map(([k, label, n]) =>
+            h('button', { class: `tab${k === tab ? ' on' : ''}`, type: 'button', role: 'tab', 'aria-selected': String(k === tab), onclick: () => render('fans', k) }, n ? `${label} ${n}` : label)));
+    };
+    // Name a business in the reply to a fan item (the tattoo artist, the lingerie shop).
+    const tagForm = (item, replied) => {
+        const key = `tag:${item}`;
+        if (!fanOpen[key] || !curShops.length) return null;
+        const b0 = curShops[0];
+        return busyForm('ph-tag', [
+            pick('business', 'Business', curShops.map(b => [b.id, `${b.name}${b.handle ? ` ${b.handle}` : ''}`]), b0.id),
+            h('label', { class: 'ph-field' }, h('span', { class: 'lbl' }, replied ? 'Add a line with the tag (optional)' : 'Reply with the tag'),
+                h('textarea', { name: 'text', class: 'ph-input', rows: 2 }, replied ? '' : `${b0.person ? `${b0.person} at ` : ''}${b0.name} ${b0.handle}`.trim())),
+            h('div', { class: 'small muted' }, 'The business never sees the site. Only people who go there and mention you count, and that takes weeks.'),
+        ], 'Post', f => { fanOpen[key] = false; return act({ kind: 'tag', item, business: f.elements.business.value, text: f.elements.text.value }); });
+    };
+    const tagBits = (m, replied) => curShops.length ? [toggle(`tag:${m.id}`, 'Tag a business'), m.tags?.length ? h('span', { class: 'small muted' }, `tagged ${m.tags.join(', ')}`) : null] : [];
     function fanActions(tab, m) {
         if (tab === 'comments') {
-            if (m.reply) return h('div', { class: 'ph-row' }, showBtn(m), quick(m.pinned ? 'Unpin' : 'Pin', { kind: 'pin', comment: m.id }), toggle(`dm:${m.id}`, 'Message'), dmBox(m, `dm:${m.id}`));
+            if (m.reply) return h('div', {}, h('div', { class: 'ph-row' }, showBtn(m), quick(m.pinned ? 'Unpin' : 'Pin', { kind: 'pin', comment: m.id }), toggle(`dm:${m.id}`, 'Message'), ...tagBits(m, true)), dmBox(m, `dm:${m.id}`), tagForm(m.id, true));
             return h('div', {}, draftBox(m.draft, { kind: 'sendDraft', item: m.id }, { kind: 'dropDraft', item: m.id }),
                 replyBox(`Answer ${m.user}`, text => ({ kind: 'commentReply', comment: m.id, text })),
-                h('div', { class: 'ph-row' }, showBtn(m), quick(m.pinned ? 'Unpin' : 'Pin', { kind: 'pin', comment: m.id }), toggle(`dm:${m.id}`, 'Message'), quick('Delete', { kind: 'remove', comment: m.id }), blockBtn(m)),
-                dmBox(m, `dm:${m.id}`));
+                h('div', { class: 'ph-row' }, showBtn(m), quick(m.pinned ? 'Unpin' : 'Pin', { kind: 'pin', comment: m.id }), toggle(`dm:${m.id}`, 'Message'), quick('Delete', { kind: 'remove', comment: m.id }), blockBtn(m), ...tagBits(m, false)),
+                dmBox(m, `dm:${m.id}`), tagForm(m.id, false));
         }
         if (tab === 'requests') {
             const msg = h('div', { class: 'ph-row' }, showBtn(m), toggle(`dm:${m.id}`, 'Message'));
@@ -561,7 +586,12 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
             h('label', { class: 'ph-field' }, h('span', { class: 'lbl' }, 'Hours (a meetup only)'), h('input', { name: 'hours', inputmode: 'decimal', value: '3' })),
             h('div', { class: 'small muted' }, 'Days: to deliver it, or until a meetup. They answer in a while: yes, a haggle, or no.'),
         ], 'Send offer', f => act({ kind: 'offer', item: t.anchor, what: f.elements.what.value, price: f.elements.price.value, days: f.elements.days.value, hours: f.elements.hours.value })) : null;
+        const meet = t.person ? h('div', { class: 'small c-gold' }, `This fan is ${t.person} in the story.`)
+            : act ? h('div', { class: 'ph-row' }, h('button', { class: 'btn small', type: 'button', title: `Draft the person behind ${user}; you review it before it is saved`, onclick: () => render('fans', `meet:${user}`) }, 'Meet this fan')) : null;
+        const note = fanNote; fanNote = null;
         return h('div', { class: 'app-scr' }, bar(user, () => render('fans', 'messages')),
+            note ? h('div', { class: 'small c-gold', role: 'status' }, note) : null,
+            meet,
             t.solo && h('div', { class: 'small c-gold' }, 'On the table: everyone here is looking at this conversation.'),
             h('div', { class: 'fd-thread' }, t.entries.map(e => h('div', { class: `fd-b ${e.us ? 'us' : 'fan'}` }, h('div', { class: 'small muted' }, `${e.us ? (e.by ?? 'You') : user} · ${e.kind} · ${e.when}`), e.text))),
             t.open.map(r => h('div', { class: 'small' }, `Open: ${r.replace(/^[^:]*: /, '')}`)),
@@ -569,20 +599,80 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
             act && t.anchor ? replyBox(t.replyTo ? `Reply to ${user}` : `Message ${user}`, text => t.replyTo ? { kind: 'reply', message: t.replyTo, text } : { kind: 'dm', item: t.anchor, text }) : null,
             act && t.anchor ? h('div', { class: 'ph-row' },
                 t.solo ? quick('Done with this one', { kind: 'talkDone' }) : quick('Talk about this', { kind: 'talk', item: t.anchor }),
-                toggle(offerKey, 'Offer a price'), blockBtn({ id: t.anchor, user })) : null,
-            offer);
+                toggle(offerKey, 'Offer a price'), blockBtn({ id: t.anchor, user }), ...(t.lastFan ? tagBits(t.lastFan, t.lastFan.replied) : [])) : null,
+            offer, t.lastFan ? tagForm(t.lastFan.id, t.lastFan.replied) : null);
+    }
+
+    // v0.99.29: Meet this fan: the model drafts the person behind a handle; nothing is saved until Save.
+    function meetScreen(a, user) {
+        const m = meets[user] ??= { gender: '' };
+        const back = () => render('fans', `fan:${user}`);
+        const err = h('div', { class: 'err small', role: 'alert' }, m.error ?? '');
+        const draft = async () => {
+            m.busy = true; m.error = null; m.person = null; m.edited = null; render('fans', `meet:${user}`);
+            const r = await act({ kind: 'fanMeet', outlet: a.outlet, user, gender: m.gender }, { redraw: false });
+            m.busy = false;
+            if (r?.error) m.error = r.error; else { m.person = r.data.person; m.summary = r.data.summary; m.error = r.data.note; }
+            render('fans', `meet:${user}`);
+        };
+        const gender = h('label', { class: 'ph-field' }, h('span', { class: 'lbl' }, `Who is behind ${user}`),
+            h('select', { class: 'select', onchange: e => { m.gender = e.target.value; } }, [['', 'as the story has them'], ['woman', 'a woman'], ['man', 'a man'], ['nonbinary', 'nonbinary']].map(([v, l]) => h('option', { value: v, ...(v === m.gender ? { selected: true } : {}) }, l))));
+        const kids = [bar(`Meet ${user}`, back), gender];
+        if (m.busy) kids.push(h('p', { class: 'muted' }, `Drafting the person behind ${user} from everything they wrote…`));
+        else if (!m.person) kids.push(h('p', { class: 'muted small' }, `The model drafts who ${user} really is from everything they wrote and everything you wrote back: name, age (21 or older), looks, personality, voice, what they will and won't do, and how they are in bed. You read and edit it before anything is saved.`),
+            h('div', { class: 'ph-row' }, h('button', { class: 'btn small gold', type: 'button', disabled: !act || null, onclick: draft }, 'Draft this person')), err);
+        else {
+            const box = h('textarea', { class: 'ph-input mono', rows: 16, oninput: e => { m.edited = e.target.value; } }, m.edited ?? JSON.stringify(m.person, null, 2));
+            const save = h('button', { class: 'btn small gold', type: 'button', onclick: async e => {
+                const b = e.currentTarget;
+                b.disabled = true; err.textContent = '';
+                const r = await act({ kind: 'fanMeetSave', outlet: a.outlet, user, person: box.value }, { to: x => { delete meets[user]; fanNote = x.note ?? null; return { id: 'fans', sub: `fan:${user}` }; } });
+                if (r?.error) { err.textContent = r.error; b.disabled = false; }
+            } }, 'Save this person');
+            kids.push(h('div', { class: 'card' }, (m.summary ?? []).map(l => h('p', { class: 'small' }, l))),
+                h('p', { class: 'muted small' }, `Nothing is saved yet. Edit any field below, then save. They join the story as someone not met yet: the story knows them as ${user} until they give their name.`),
+                box, err, h('div', { class: 'ph-row' }, save, h('button', { class: 'btn small', type: 'button', onclick: draft }, 'Regenerate'), h('button', { class: 'btn small', type: 'button', onclick: () => { delete meets[user]; back(); } }, 'Cancel')));
+        }
+        return h('div', { class: 'app-scr' }, kids);
+    }
+
+    // v0.99.29: the businesses the channel can name: referrals, perks, and tagging a release.
+    function shopsScreen(a) {
+        return h('div', { class: 'app-scr' }, bar(a.name), fanTabs(a, 'shops'),
+            a.shops.map(b => h('div', { class: 'card' },
+                h('div', { class: 'nm' }, b.name, h('span', { class: 'muted' }, ` · ${b.kind}${b.handle ? ` · ${b.handle}` : ''}`)),
+                b.person || b.about ? h('div', { class: 'small muted' }, [b.person, b.about].filter(Boolean).join(' · ')) : null,
+                h('div', { class: 'tx' }, `Named ${b.named} time${b.named === 1 ? '' : 's'} · ${b.told} ${b.told === 1 ? 'person' : 'people'} looked them up · ${b.referrals} got work done there${b.next ? ` · next perk at ${b.next.at}: ${b.next.text}` : ''}`),
+                b.perks.length ? h('div', { class: 'small c-gold' }, `Earned: ${b.perks.join('; ')} (applies by itself when you pay ${b.name} in the story)`) : null,
+                b.tiers.length ? h('div', { class: 'small muted' }, `Perks: ${b.tiers.map(x => `${x.at} → ${x.text}${x.got ? ' ✓' : ''}`).join(' · ')}`) : null,
+                b.untagged.length && act ? busyForm('ph-tagrel', pick('project', 'Tag on a release', b.untagged.map(p => [p.id, p.title]), b.untagged[0].id), 'Tag', f => act({ kind: 'tagRelease', business: b.id, project: f.elements.project.value })) : null)),
+            h('p', { class: 'muted small' }, 'The business never sees the site. Only people who actually go there and mention you count, and that takes weeks.'));
+    }
+
+    // v0.99.29: Auto-reply: the model answers 3, 5 or 10 unanswered comments in your voices.
+    function autoBox() {
+        const msg = h('div', { class: 'small muted', role: 'status' }, autoBusy ? 'Writing replies…' : '');
+        const sel = h('select', { class: 'select', 'aria-label': 'How many comments to answer', onchange: e => { autoN = Number(e.target.value); } }, [3, 5, 10].map(n => h('option', { value: String(n), ...(n === autoN ? { selected: true } : {}) }, String(n))));
+        const go = h('button', { class: 'btn small', type: 'button', disabled: autoBusy || null, title: 'The model answers that many unanswered comments, picked at random from the newest, as you or a co-creator', onclick: async e => {
+            const b = e.currentTarget;
+            autoBusy = true; b.disabled = true; msg.textContent = 'Writing replies…';
+            const r = await act({ kind: 'fanAuto', n: autoN }, { to: x => { autoBusy = false; fanNote = x.note ?? null; return { id: 'fans', sub: 'comments' }; } });
+            autoBusy = false;
+            if (r?.error) { msg.textContent = r.error; b.disabled = false; }
+        } }, 'Auto-reply');
+        return h('div', {}, h('div', { class: 'ph-row' }, sel, go), msg);
     }
 
     // v0.99.28: the channel's numbers, each video, and a button that brings them up in the story.
     function statsScreen(a, st) {
         const err = h('div', { class: 'err small', role: 'alert' });
         const n = x => Number(x ?? 0).toLocaleString('en-US');
-        const tabs = h('div', { class: 'tabs', role: 'tablist' }, [['messages', 'Fans'], ['requests', 'Requests'], ['comments', 'Comments'], ['stats', 'Stats']].map(([k, label]) =>
-            h('button', { class: `tab${k === 'stats' ? ' on' : ''}`, type: 'button', role: 'tab', 'aria-selected': String(k === 'stats'), onclick: () => render('fans', k) }, label)));
+        const tabs = fanTabs(a, 'stats');
         const share = h('button', { class: 'btn small gold', type: 'button', disabled: !act || null, title: 'Put the numbers in your message, so everyone in the scene can talk about them', onclick: async e => {
-            e.currentTarget.disabled = true; err.textContent = '';
+            const b = e.currentTarget;
+            b.disabled = true; err.textContent = '';
             const r = await act({ kind: 'statsShare' }, { redraw: false });
-            if (r?.error) { err.textContent = r.error; e.currentTarget.disabled = false; } else document.body.classList.remove('phone-open');
+            if (r?.error) { err.textContent = r.error; b.disabled = false; } else document.body.classList.remove('phone-open');
         } }, 'Bring it up');
         const access = v => (v.access === 'free' ? 'free' : v.access === 'subscribers' ? 'for subscribers' : `pay-per-view ${money(v.price)}`);
         return h('div', { class: 'app-scr' }, bar(a.name),
@@ -601,19 +691,24 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
 
     function appScreen(a, sub) {
         if (a.id === 'fans') {
+            curShops = a.shops ?? [];
             if (String(sub ?? '').startsWith('fan:')) { redrawFans = () => render('fans', sub); return fanScreen(a, sub.slice(4)); }
+            if (String(sub ?? '').startsWith('meet:')) { redrawFans = () => render('fans', sub); return meetScreen(a, sub.slice(5)); }
             const tab = sub ?? 'messages';
             redrawFans = () => render('fans', tab);
             const reqs = a.inbox.filter(m => m.request && !m.outbound);
             const st = a.studio;
             if (tab === 'stats') return statsScreen(a, st);
+            if (tab === 'shops' && a.shops?.length) return shopsScreen(a);
+            const note = fanNote; fanNote = null;
             const items = tab === 'requests' ? reqs : tab === 'comments' ? a.comments : [];
             const waiting = a.threads.filter(t => t.waiting).length;
             return h('div', { class: 'app-scr' }, bar(a.name),
                 st && h('div', { class: 'fan-hero' }, h('div', { class: 'fan-name' }, a.name), h('div', { class: 'w-sm' }, `${st.handle} · ${st.followers.toLocaleString()} followers · ${st.subscribers.toLocaleString()} subscribers`),
                     h('div', { class: 'w-sm' }, `Earned ${money(st.gross)} · ${money(st.holding)} on hold · ${money(st.cleared)} ready`)),
-                h('div', { class: 'tabs', role: 'tablist' }, [['messages', 'Fans', waiting], ['requests', 'Requests', reqs.filter(m => m.open).length], ['comments', 'Comments', a.comments.filter(c => !c.read).length], ...(st ? [['stats', 'Stats', 0]] : [])].map(([k, label, n]) =>
-                    h('button', { class: `tab${k === tab ? ' on' : ''}`, type: 'button', role: 'tab', 'aria-selected': String(k === tab), onclick: () => render('fans', k) }, n ? `${label} ${n}` : label))),
+                fanTabs(a, tab),
+                note ? h('div', { class: 'small c-gold', role: 'status' }, note) : null,
+                tab === 'comments' && act ? autoBox() : null,
                 (tab === 'messages' ? a.inbox.some(m => !m.read) : items.some(m => !m.read)) && act ? h('div', { class: 'ph-row end' }, quick('Mark all read', { kind: 'fansRead', what: tab === 'comments' ? 'comments' : 'inbox' })) : null,
                 tab === 'messages'
                     ? (a.threads.length ? h('div', { class: 'rows' }, a.threads.map(t => h('button', { class: `row${t.waiting ? ' hot' : ''}`, type: 'button', onclick: () => render('fans', `fan:${t.user}`) },
@@ -1218,8 +1313,8 @@ async function libraryCard() {
             try { const x = await call('/api/campaign-library', { method: 'POST', raw: await f.text() }); await paint(x); } catch (x) { said.textContent = x.message; }
         });
         const pull = lib.canPull ? h('button', { class: 'btn small', type: 'button', onclick: async e => {
-            e.currentTarget.disabled = true; said.textContent = 'Looking in SillyTavern\'s library…';
-            try { const x = await call('/api/campaign-library/sillytavern', { method: 'POST' }); await paint(x); } catch (x) { said.textContent = x.message; e.currentTarget.disabled = false; }
+            const b = e.currentTarget; b.disabled = true; said.textContent = 'Looking in SillyTavern\'s library…';
+            try { const x = await call('/api/campaign-library/sillytavern', { method: 'POST' }); await paint(x); } catch (x) { said.textContent = x.message; b.disabled = false; }
         } }, 'Get newer from SillyTavern') : null;
         fill(box, h('div', { class: 'lbl' }, 'Campaign library'),
             h('p', { class: 'muted small' }, 'New stories start from these. A story already going keeps its copy until you choose "Update to …" in its ⋯ menu. A newer version always wins; an older one is never put back.'),

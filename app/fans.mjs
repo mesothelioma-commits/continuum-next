@@ -5,6 +5,8 @@ import { formatClock } from '../src/clock.js';
 import { BOOKED_KINDS, CALL_KINDS, REQUEST_KINDS, bookedTerms, fanThread, requestText, showLine, soloFocus, talkLine } from '../src/state/fans.js';
 import { playerId } from '../src/state/model.js';
 import { statsLine } from '../src/dashboard.js';
+import { fanPerson } from '../src/state/fanperson.js';
+import { openPerks } from '../src/state/business.js';
 
 const OPEN = ['offered', 'new', 'countered', 'accepted'];
 const safe = fn => { try { return fn(); } catch { return null; } };
@@ -29,11 +31,11 @@ export function fansModel(s, o = fanOutlet(s)) {
         request: m.req ? safe(() => requestText(m, now)) : null, open: !!(m.req && OPEN.includes(m.req.status)), status: m.req?.status ?? null,
         reqKind: m.req?.kind ?? null, booked: m.req ? (m.req.kind === 'meet' ? 'meet' : CALL_KINDS.includes(m.req.kind) ? 'call' : null) : null,
         minutes: m.req?.minutes ?? null, terms: m.req ? safe(() => bookedTerms(m.req)) : null,
-        replied: !!m.reply, reply: m.reply ?? null, cents: m.req?.priceCents ?? m.tipCents ?? null, draft: m.reply ? null : draftOf(m),
+        replied: !!m.reply, reply: m.reply ?? null, cents: m.req?.priceCents ?? m.tipCents ?? null, draft: m.reply ? null : draftOf(m), tags: tagNames(s, m),
     }));
     const comments = (o.comments ?? []).filter(c => !c.removed && !c.blocked).slice(-40).reverse().map(c => {
         const p = s.projects?.[c.project];
-        return { id: c.id, user: c.user, text: c.text ?? '', read: !!c.read, reply: c.reply ?? c.answer ?? null, when: c.at ? formatClock(c.at) : '', pinned: !!c.pinned, on: p ? (p.release?.title ?? p.title) : null, draft: c.reply ? null : draftOf(c) };
+        return { id: c.id, user: c.user, text: c.text ?? '', read: !!c.read, reply: c.reply ?? c.answer ?? null, when: c.at ? formatClock(c.at) : '', pinned: !!c.pinned, on: p ? (p.release?.title ?? p.title) : null, draft: c.reply ? null : draftOf(c), tags: tagNames(s, c) };
     });
     // One conversation per fan who wrote lately (comments, messages both ways, requests).
     const users = [...new Set([...inbox, ...comments].map(x => x.user).filter(u => u && u !== 'anonymous'))].slice(0, 30);
@@ -46,19 +48,36 @@ export function fansModel(s, o = fanOutlet(s)) {
         const latest = [...mine].reverse().find(m => !m.outbound && !m.req && m.kind !== 'tip');
         const replyTo = latest && !latest.reply && !mine.some(m => m.outbound && m.at > latest.at) ? latest.id : null;
         const drafted = [...mine].reverse().find(m => m.draft?.text && !m.reply && !m.req);
+        // v0.99.29: the fan's newest own item (a message or a comment), for a business tag.
+        const theirs = [...mine.filter(m => !m.outbound && m.kind !== 'tip'), ...(o.comments ?? []).filter(c => c.user === user && !c.removed)].sort((a, b) => String(a.at).localeCompare(String(b.at))).at(-1);
         return {
             user, solo: solo === user, waiting, anchor: t.at(-1)?.id ?? null, replyTo,
+            person: safe(() => fanPerson(s, o, user))?.name ?? null,
+            lastFan: theirs ? { id: theirs.id, replied: !!(theirs.reply ?? theirs.answer), tags: tagNames(s, theirs) } : null,
             draft: drafted ? { item: drafted.id, ...draftOf(drafted) } : null,
             open: mine.filter(m => m.req && OPEN.includes(m.req.status)).map(m => safe(() => requestText(m, now))).filter(Boolean),
             entries: t.slice(-14).map(e => ({ us: e.us, by: e.by ? String(e.by).split(' ')[0] : null, text: e.text, kind: e.kind, when: e.at ? formatClock(e.at) : '' })),
         };
     });
+    // v0.99.29: businesses the channel can name (referrals, perks, tagging a release).
+    const releases = Object.values(s.projects ?? {}).filter(p => p.release?.outlet === o.id).sort((a, b) => b.release.at.localeCompare(a.release.at));
+    const shops = Object.values(s.businesses ?? {}).map(b => {
+        const n = Math.floor(b.referrals ?? 0);
+        const next = (b.tiers ?? []).find(t => t.at > n);
+        return {
+            id: b.id, name: b.name, kind: b.kind ?? '', handle: b.handle ?? '', person: b.person ?? '', about: b.about ?? '',
+            named: (b.tags ?? []).length, told: b.told ?? 0, referrals: n, next: next ? { at: next.at, text: next.text } : null,
+            perks: openPerks(b).map(p => p.text), tiers: (b.tiers ?? []).map(t => ({ at: t.at, text: t.text, got: n >= t.at })),
+            untagged: releases.filter(p => !(p.release.tags ?? []).includes(b.id)).map(p => ({ id: p.id, title: p.release.title ?? p.title })),
+        };
+    });
     return {
-        outlet: o.id, inbox, comments, threads, solo,
+        outlet: o.id, inbox, comments, threads, solo, shops,
         kinds: Object.entries(REQUEST_KINDS).filter(([k]) => !CALL_KINDS.includes(k)),
     };
 }
 
+const tagNames = (s, x) => (x.tags ?? []).map(id => s.businesses?.[id]?.handle || s.businesses?.[id]?.name).filter(Boolean);
 const playerName = s => s.characters?.[playerId(s)]?.name;
 const words = t => String(t ?? '').trim();
 const dollars = v => Math.round(Number(String(v ?? '').replace(/[$,\s]/g, '')) * 100);
@@ -73,6 +92,22 @@ const need = (s, id) => itemOf(s, String(id ?? '')) ?? { error: 'That fan item i
 
 /** The fan app's actions, by kind. Each gives { ops, line? } or { line, dealt } or { error }. */
 export const FANS = {
+    // v0.99.29: name a business on a comment or message (the reply carries the tag), or on a release.
+    tag: (s, a) => {
+        const f = need(s, a.item); if (f.error) return f;
+        const b = s.businesses?.[String(a.business ?? '')];
+        if (!b) return { error: 'Pick a business.' };
+        const ops = [];
+        if (!(f.x.reply ?? f.x.answer)) {
+            const text = words(a.text);
+            if (!text) return { error: 'Write the reply with the tag.' };
+            ops.push(f.comment ? { op: 'comment.set', comment: f.x.id, reply: text, by: playerName(s) } : { op: 'message.reply', message: f.x.id, text, by: playerName(s) });
+        }
+        ops.push({ op: 'business.tag', business: b.id, item: f.x.id });
+        return { ops };
+    },
+    tagRelease: (s, a) => (s.businesses?.[String(a.business ?? '')] && s.projects?.[String(a.project ?? '')]?.release
+        ? { ops: [{ op: 'business.tag', business: String(a.business), project: String(a.project) }] } : { error: 'Pick a business and a released video.' }),
     // v0.99.28: the channel's numbers put in the player's message, to talk about in the story.
     statsShare: s => { const line = statsLine(s); return line ? { line } : { error: 'There is no channel with numbers yet.' }; },
     // A private message to a fan (from a comment, a request or a conversation).
