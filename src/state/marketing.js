@@ -413,7 +413,10 @@ export function marketingLines(s) {
             lines.push(`- Paid ads for ${o.name}: ${o.ads?.on ? `ON${auto.length ? `, running automatically on each release: ${auto.join(', ')}` : ', none automatic'}` : 'off'}. Options: ${m.ads.map(a => `${a.name} ${usd(a.costCents)}${a.note ? ` (${a.note})` : ''}`).join('; ')}.`);
         }
         const recent = (o.promos ?? []).filter(w => diffMinutes(w.at, s.clock.now) < 24 * 60).slice(-4);
-        if (recent.length) lines.push(`- Posted in the last day: ${recent.map(w => `${w.ad ? `ad (${w.adName})` : w.by === 'agent' ? 'agent post' : 'post'} on ${w.site} for "${s.projects[w.project]?.release?.title ?? '?'}"`).join('; ')}.`);
+        // v0.99.15: the same post listed once, with how many (it read as four separate posts).
+        const posts = new Map();
+        for (const w of recent) { const k = `${w.ad ? `ad (${w.adName})` : w.by === 'agent' ? 'agent post' : 'post'} on ${w.site} for "${s.projects[w.project]?.release?.title ?? '?'}"`; posts.set(k, (posts.get(k) ?? 0) + 1); }
+        if (recent.length) lines.push(`- Posted in the last day: ${[...posts].map(([k, n]) => n > 1 ? `${k} (×${n})` : k).join('; ')}.`);
     }
     return lines;
 }

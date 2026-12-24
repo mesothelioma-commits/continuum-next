@@ -517,3 +517,17 @@ test('v0.98.7: fan.rename merges a lookalike into a fan, or gives a fan a new ha
     assert.equal(x(a).user, 'pinecone');
     assert.match(applyOp(s, { op: 'fan.rename', user: 'nobody', to: 'x1' }, { src: 'user' }).reason, /No fan called/);
 });
+
+test('v0.99.15: an unanswered item the page list shows is not listed again as new', () => {
+    const s = world({ requestShare: 0, callShare: 0, tipShare: 0 });
+    release(s, 'a');
+    days(s, 2);
+    const o = s.outlets.starlight;
+    const c = o.comments.filter(c => !c.blocked && !c.read && !c.reply).sort((a, b) => b.at.localeCompare(a.at))[0];
+    assert.ok(c, 'an unread comment');
+    const lines = fanLines(s, 'she scrolls the comments').join('\n');
+    assert.match(lines, /still unanswered/);
+    assert.ok(lines.includes(`from ${c.user}:`), 'in the unanswered list');
+    assert.ok(!lines.includes(`· ${c.user} (comment on "a" (their first release)): "${c.text.slice(0, 20)}`), 'not again in the new list');
+    assert.match(lines, /what is new since they last looked is (one|\d+) of the unanswered items above/);
+});

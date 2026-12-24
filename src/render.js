@@ -157,10 +157,15 @@ export function sections(s, opts = {}) {
     const out = [];
     const now = s.clock.now;
     // trim: which end of the list to cut when space is short ('end' = last lines go first)
-    const add = (priority, title, lines, { trim = false } = {}) => {
+    // keep (v0.99.15): the section is never dropped for space, and keeps at least this many lines
+    // (Infinity: all of them). Who is here, how they stand, what was settled and what happened
+    // before the visible chat outrank any budget: without them the model guesses (a 4,000-character
+    // budget once left a 1,200-message story with the time and the room and nothing else).
+    const add = (priority, title, lines, { trim = false, keep = 0 } = {}) => {
         lines = lines.filter(Boolean);
-        if (lines.length) out.push({ priority, title, lines, trim });
+        if (lines.length) out.push({ priority, title, lines, trim, keep });
     };
+    const ALL = Infinity;
     const loc0 = s.scene.location;
     // The newest message weighs 1.5, the rest of the recent text and the place 1.
     const fw = new Map([...sigWords(`${opts.recentText ?? ''} ${loc0 ? placePath(s, loc0).join(' ') : ''}`)].map(w => [w, 1]));
@@ -244,7 +249,7 @@ export function sections(s, opts = {}) {
         ].filter(Boolean);
         return `- ${c.name}${c.player ? ' (player)' : ''}: ${bits.join('; ')}`;
     };
-    add(1, 'Present', here.map(charBlock));
+    add(1, 'Present', here.map(charBlock), { keep: ALL });
     // Someone in another room of the same home can be heard, called, or walk in.
     const home = loc && s.places[loc]?.kind === 'room' ? s.places[loc].parent : null;
     add(home ? 1 : 4, 'Elsewhere', away.map(c => {
@@ -486,7 +491,7 @@ export function sections(s, opts = {}) {
     if (city.length) add(3, `Around ${s.campaign?.world?.title ?? 'town'} lately (public; people may have heard)`, city, { trim: 'start' });
     if (life.circle.length) add(3, 'In their circle lately', ['News from people they know, which they would have heard if they keep in touch. Bring it up only when it fits; never as a list.', ...life.circle], { trim: 'start' });
     const bonds = bondLines(s);
-    if (bonds.milestones.length) add(1, 'Where they stand', ['Milestones already reached. Do not replay a first as if new, and do not move the relationship past its status unless both clearly choose to.', ...bonds.milestones], { trim: 'end' });
+    if (bonds.milestones.length) add(1, 'Where they stand', ['Milestones already reached. Do not replay a first as if new, and do not move the relationship past its status unless both clearly choose to.', ...bonds.milestones], { trim: 'end', keep: 5 });
     if (bonds.drives.length) add(2, 'What pulls at them', ['Reasons to take initiative when the moment allows. They can ignore them; never force one into the scene.', ...bonds.drives], { trim: 'end' });
     // v0.69: standing go-aheads, and the ones gone unused long enough to bring up now.
     const permits = permitLines(s);
@@ -495,10 +500,17 @@ export function sections(s, opts = {}) {
     const pushed = pushLines(s);
     if (pushed.length) add(1, 'After a no', pushed, { trim: 'end' });
     if (permits.lines.length) add(2, 'Standing go-aheads (no need to ask; the one who gave it wants it used)', permits.lines, { trim: 'end' });
-    add(2, 'Relationships', rels, { trim: 'end' });
+    add(2, 'Relationships', rels, { trim: 'end', keep: 8 });
 
     // Threads / goals
-    add(2, 'Open threads', Object.values(s.threads).filter(t => t.status === 'open').map(t => `- ${t.title}${t.detail ? `: ${t.detail}` : ''}`), { trim: 'end' });
+    // v0.99.15: an older thread says when it was opened, so its own "today" or "tomorrow" reads as
+    // that day's (a Thursday to-do still said "today (Thursday)" on Sunday).
+    const opened = t => {
+        if (!t.at || String(t.at).slice(0, 10) === String(now).slice(0, 10)) return '';
+        const days = Math.round(diffMinutes(`${String(t.at).slice(0, 10)}T00:00:00`, `${String(now).slice(0, 10)}T00:00:00`) / 1440);
+        return ` (opened ${formatLong(t.at).split(',').slice(0, 2).join(',')}${days >= 1 ? `, ${days} day${days === 1 ? '' : 's'} ago` : ''})`;
+    };
+    add(2, 'Open threads', Object.values(s.threads).filter(t => t.status === 'open').map(t => `- ${t.title}${opened(t)}${t.detail ? `: ${t.detail}` : ''}`), { trim: 'end' });
 
     // Facts with visibility
     const ai = aiSide(s);
@@ -516,7 +528,7 @@ export function sections(s, opts = {}) {
         const knowers = f.knownBy.includes('all') ? null : f.knownBy.filter(id => ai.has(id)).map(id => s.characters[id]?.name).filter(Boolean);
         return knowers && !knowers.length ? null : `- ${f.text}`;
     }).filter(Boolean);
-    add(1, 'Standing permissions', perms.length ? ['Given outright and still in force. Using one needs no new ask and settles any general rule about asking first, within its own terms and limits. The one who holds it may act on it on their own initiative, now and then when a moment suits, as a real person with that permission would.', ...perms] : [], { trim: 'end' });
+    add(1, 'Standing permissions', perms.length ? ['Given outright and still in force. Using one needs no new ask and settles any general rule about asking first, within its own terms and limits. The one who holds it may act on it on their own initiative, now and then when a moment suits, as a real person with that permission would.', ...perms] : [], { trim: 'end', keep: 6 });
     // v0.49: shorter "who knows" labels. Nothing when every AI-played character and the player
     // know it; with one AI-played character, "*" marks what only they know (one key line);
     // otherwise the names, and who does not know.
@@ -560,14 +572,14 @@ export function sections(s, opts = {}) {
     // v0.90.1: a long list of agreements read as a rulebook, and the model played the character who
     // set them as a manager who restates and enforces them. Settled means quiet.
     const settled = facts.length ? ['(Settled things. They show quietly in what people do: nobody recites, restates or enforces them, and none is a reason to set a new rule. What happened before is only what these notes and the chat show: never invent a past event ("yesterday I…").)'] : [];
-    add(2, 'Established facts', facts.length ? [...settled, ...factKey, ...top.map(f => f.line)] : [], { trim: 'end' });
+    add(2, 'Established facts', facts.length ? [...settled, ...factKey, ...top.map(f => f.line)] : [], { trim: 'end', keep: 14 });
     add(4, 'More facts', rest.map(f => f.line), { trim: 'end' });
 
     // Memories: importance + relevance to the moment + a little recency
     const n = s.memories.length;
     const mems = s.memories.map((m, i) => ({ m, score: m.weight + 4 * relevance(m.text, focus) + (n > 1 ? 0.5 * i / (n - 1) : 0) }))
         .sort((a, b) => b.score - a.score).slice(0, opts.maxMemories ?? 12);
-    add(2, 'Memories', mems.map(x => `- ${x.m.text}`), { trim: 'end' });
+    add(2, 'Memories', mems.map(x => `- ${x.m.text}`), { trim: 'end', keep: 6 });
 
     // Beliefs, mistakes and things a character missed while out of the room
     const believed = beliefLines(s, { words: [...focus.words.keys()] });
@@ -581,9 +593,9 @@ export function sections(s, opts = {}) {
         ...(phys.view.length ? [phys.intimate ? 'In view right now:' : 'In view right now (what the others can plainly see or feel; describe it when it matters, as it is):', ...phys.view.map(l => `- ${l}`)] : []),
         ...(phys.fresh.length ? ['Just happened, still fresh (show it and the mess it leaves, not just that it happened):', ...phys.fresh.map(l => `- ${l}`)] : []),
         ...(phys.notes.length || phys.just.length ? ['Physical reality (use it in the prose when it matters; describe, never recite numbers):', ...phys.just.map(l => `- ${l}`), ...phys.notes.map(l => `- ${l}`)] : []),
-    ]);
+    ], { keep: ALL });
     // v0.85: arousal, wants and tells while a sex scene is on (state/bed.js); show it, never recite numbers.
-    add(1, 'In bed', bedLines(s, Object.values(s.characters).filter(c => loc0 && c.location === loc0).map(c => c.id)));
+    add(1, 'In bed', bedLines(s, Object.values(s.characters).filter(c => loc0 && c.location === loc0).map(c => c.id)), { keep: ALL });
 
     // Marks on things in this scene
     const inScene = new Set([loc0, ...Object.values(s.places).filter(p => p.parent === loc0).map(p => p.id)]);
@@ -604,15 +616,15 @@ export function sections(s, opts = {}) {
             if (shown.length) traitLines.push(`- ${c.name} — ${group}: ${shown.map(([k, v]) => `${k}: ${v.value}`).join('; ')}`);
         }
     }
-    add(2, 'Character traits', traitLines.map((l, i) => ({ l, i, sc: relevance(l, focus) })).sort((a, b) => b.sc - a.sc || a.i - b.i).map(x => x.l), { trim: 'end' });
+    add(2, 'Character traits', traitLines.map((l, i) => ({ l, i, sc: relevance(l, focus) })).sort((a, b) => b.sc - a.sc || a.i - b.i).map(x => x.l), { trim: 'end', keep: 4 });
 
     // Summaries of messages the model can no longer see (oldest are trimmed first)
-    if (opts.chapters?.length) add(2, 'Earlier in the story (messages no longer in view)', opts.chapters.map(c => `- ${c}`), { trim: 'start' });
+    if (opts.chapters?.length) add(2, 'Earlier in the story (messages no longer in view)', opts.chapters.map(c => `- ${c}`), { trim: 'start', keep: ALL });
 
     // Agreements and limits: consent-relevant, so high priority.
     const name = id => s.characters[id]?.name ?? id;
     const limits = Object.values(s.limits ?? {}).filter(l => s.characters[l.who]);
-    add(1, 'Limits', limits.map(l => `- ${name(l.who)}: ${l.text}${l.firm ? ' (firm)' : ' (soft; may change)'}`));
+    add(1, 'Limits', limits.map(l => `- ${name(l.who)}: ${l.text}${l.firm ? ' (firm)' : ' (soft; may change)'}`), { keep: ALL });
     const LABEL = { agreed: 'AGREED', pending: 'PROPOSED, not agreed yet', recheck: 'AGREED WHILE IMPAIRED, needs a sober re-check', declined: 'DECLINED', withdrawn: 'WITHDRAWN' };
     const deals = Object.values(s.deals ?? {}).map(d => ({ d, st: dealStatus(d) })).filter(({ st }) => LABEL[st]);
     add(1, 'Agreements', deals.map(({ d, st }) => {
@@ -621,9 +633,9 @@ export function sections(s, opts = {}) {
             return `${name(p)}: ${r.answer === 'pending' ? 'no answer yet' : r.answer}${r.impaired ? ' (impaired)' : ''}`;
         }).join(', ');
         return `- ${LABEL[st]}: ${d.title}${d.terms.length ? ` — terms: ${d.terms.join('; ')}` : ''} [${who}]`;
-    }));
-    add(1, 'Current conditions', activeNotes(s).map(n => `- ${n}`));
-    if (s.notes) add(1, 'Notes', [s.notes]);
+    }), { keep: ALL });
+    add(1, 'Current conditions', activeNotes(s).map(n => `- ${n}`), { keep: ALL });
+    if (s.notes) add(1, 'Notes', [s.notes], { keep: ALL });
     return out;
 }
 
@@ -639,6 +651,7 @@ export function pack(secs, budget) {
     const dropped = [], trimmed = {};
     const byDrop = [...order].sort((a, b) => b.priority - a.priority || b.i - a.i);
     const cut = (x, floor) => {
+        floor = Math.max(floor, x.keep ?? 0);
         while (total > budget && x.trim && x.lines.length > floor) {
             const l = x.trim === 'start' ? x.lines.shift() : x.lines.pop();
             total -= l.length + 1;
@@ -658,21 +671,24 @@ export function pack(secs, budget) {
         for (const x of xs) {
             if (total <= budget) break;
             cut(x, 1);
-            if (total > budget) { total -= size(x) + 2; x.alive = false; dropped.push(x.title); }
+            if (total > budget && !x.keep) { total -= size(x) + 2; x.alive = false; dropped.push(x.title); }
         }
     }
     // Pass 2: trim to one line, then drop whole sections.
     for (const x of byDrop.filter(x => x.alive)) {
         if (total <= budget || x.priority === 0) break; // never drop "Now"
         cut(x, 1);
-        if (total > budget) {
+        if (total > budget && !x.keep) {
             total -= size(x) + 2;
             x.alive = false;
             dropped.push(x.title);
         }
     }
     let text = order.filter(x => x.alive).map(x => `${x.title}:\n${x.lines.join('\n')}`).join('\n\n');
-    if (text.length > budget) text = text.slice(0, budget - 1) + '…';
+    // Kept sections may run past the budget; only what is left over beyond them is cut short.
+    const floor = order.filter(x => x.alive && (x.keep || x.priority === 0)).reduce((a, x) => a + size(x) + 2, 0);
+    const limit = Math.max(budget, floor);
+    if (text.length > limit) text = text.slice(0, limit - 1) + '…';
     return { text, dropped, trimmed };
 }
 

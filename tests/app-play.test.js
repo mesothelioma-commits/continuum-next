@@ -429,7 +429,7 @@ test('settings: a player changes engine settings from a checked list; an admin e
     v = saveSettings(db, player, { fanWriter: false, trackerProfile: 'trk', maxAdvanceMinutes: 120, workflow: 'B.json' });
     assert.deepEqual([v.values.fanWriter, v.values.trackerProfile, v.values.maxAdvanceMinutes, v.values.workflow], [false, 'trk', 120, 'B.json']);
     assert.equal(userSettings(db, u).fanWriter, false);
-    assert.throws(() => saveSettings(db, player, { budget: 99999 }), /Unknown setting/);
+    assert.throws(() => saveSettings(db, player, { depth: 2 }), /Unknown setting/);
     assert.throws(() => saveSettings(db, player, { autoTrack: 'yes' }), /on or off/);
     assert.throws(() => saveSettings(db, player, { maxAdvanceMinutes: 5 }), /from 60/);
     assert.throws(() => saveSettings(db, player, { trackerProfile: 'nope' }), /does not exist/);
@@ -591,5 +591,39 @@ test('shoots in the app: plan, start, film with the director bar, wrap, edit wit
         assert.match((await go({ kind: 'op', op: 'shoot.wrap' }, false)).error, /cannot do that/);
     } finally {
         closeSession();
+    }
+});
+
+test('v0.99.15: a setting saved while a chat is open reaches it, and the open chat does not save over it', async () => {
+    const { sessionSettings } = await import('../app/play.mjs');
+    const { saveSettings } = await import('../app/settings.mjs');
+    const { userSettings } = await import('../app/setup.mjs');
+    const db = openDb(':memory:');
+    const u = createUser(db, { name: 'sam', password: 'correct horse' });
+    const user = { id: u, name: 'sam', admin: false };
+    saveConnection(db, { id: 'main', name: 'Story', url: 'https://api.example/v1', model: 'story-1', key: '', preset: PRESET, stop: [] });
+    saveCharacter(db, u, CARD);
+    useModel({
+        async stream(conn, messages, _o, { onText }) { onText('*They nod.*'); return { text: '*They nod.*', usage: null }; },
+        async complete() { return { choices: [{ message: { content: '{"ops":[]}' } }] }; },
+    });
+    const camp = { format: 'continuum-next/campaign@1', id: 'app-sync', title: 'Sync', version: '1.0.0', start: { time: '2026-10-05T09:00', ops: [
+        { op: 'place.add', name: 'Harbor View' }, { op: 'char.add', name: 'Sam Carter', player: true, location: 'Harbor View' },
+        { op: 'char.add', name: 'Robin Hale', location: 'Harbor View' }, { op: 'scene.set', location: 'Harbor View' }] } };
+    const header = { chat_metadata: { continuumNext: { v: 1, enabled: true, base: buildBase(camp), turns: {}, review: [] } }, user_name: 'Sam Carter', character_name: 'Robin Hale' };
+    const id = importChat(db, u, toStChat(header, [{ name: 'Robin Hale', is_user: false, mes: 'Hi.', swipes: ['Hi.'], swipe_id: 0 }]), { source: 'upload' });
+    try {
+        await view(db, user, id);
+        saveSettings(db, user, { autoBudget: false, budget: 6000 });
+        await view(db, user, id);
+        assert.equal(sessionSettings().autoBudget, false, 'the open chat has the saved setting');
+        assert.equal(sessionSettings().budget, 6000);
+        saveSettings(db, user, { autoBudget: true });
+        await playTurn(db, user, id, { kind: 'send', text: 'Hello.' });
+        assert.equal(sessionSettings().autoBudget, true);
+        assert.equal(userSettings(db, u).autoBudget, true, 'a turn did not save the old copy back');
+    } finally {
+        closeSession();
+        useModel(null);
     }
 });

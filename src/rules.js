@@ -219,6 +219,20 @@ function owners(s, rule) {
 }
 
 /**
+ * v0.99.15: whose notes reach the prompt. A wildcard rule speaks only for people in the scene: a fan
+ * in another city whose bladder meter had filled up was "needing the bathroom right now" in a
+ * bedroom scene she was never in. Rules for no one in particular always speak.
+ */
+function noteOwners(s, rule) {
+    if (!usesWildcard(rule.when)) return [null];
+    const here = s.scene?.location ?? Object.values(s.characters).find(c => c.player)?.location;
+    return Object.keys(s.characters).filter(id => {
+        const c = s.characters[id];
+        return c.location && (!here || c.location === here || c.player);
+    });
+}
+
+/**
  * Fire rules whose condition has just become true. Mutates `s`.
  * Loops a few times so one rule's effects can trigger another, with a hard cap.
  */
@@ -260,7 +274,7 @@ export function activeNotes(s) {
     const out = [];
     for (const rule of s.ruleDefs || []) {
         if (rule.enabled === false || !rule.note) continue;
-        for (const owner of owners(s, rule)) {
+        for (const owner of noteOwners(s, rule)) {
             if (test(s, rule.when, owner)) out.push(fill(rule.note, s, owner));
         }
     }
@@ -276,7 +290,7 @@ export function activeClosing(s) {
     const out = [];
     for (const rule of s.ruleDefs || []) {
         if (rule.enabled === false || !rule.closing) continue;
-        for (const owner of owners(s, rule)) {
+        for (const owner of noteOwners(s, rule)) {
             if (test(s, rule.when, owner)) out.push(fill(rule.closing, s, owner));
         }
     }

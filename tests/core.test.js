@@ -146,9 +146,10 @@ test('budget drops low-priority sections but never the time', () => {
     const s = world();
     for (let i = 0; i < 40; i++) applyOp(s, { op: 'memory.add', text: `Memory number ${i} with some padding text to make it long` });
     const { text, dropped, trimmed } = renderPrompt(s, { budget: 600 });
-    assert.ok(text.length <= 700);
     assert.match(text, /Time: Monday/);
-    assert.ok(dropped.includes('Memories') || trimmed.Memories > 0);
+    // v0.99.15: memories are trimmed to their six most important, never dropped.
+    assert.ok(!dropped.includes('Memories') && trimmed.Memories > 0);
+    assert.equal((text.match(/Memory number/g) ?? []).length, 6);
 });
 
 import { matchActions, actionOpsFor, removeLastLine, appendLine } from '../src/actions.js';

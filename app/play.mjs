@@ -109,7 +109,7 @@ setHost(appHost());
 
 // ---------- opening and saving a chat ----------
 function open(db, user, chat, emit = () => {}) {
-    if (session && session.chatId === chat.id && session.user.id === user.id && session.updated === chat.updated) { session.emit = emit; return session; }
+    if (session && session.chatId === chat.id && session.user.id === user.id && session.updated === chat.updated) { session.emit = emit; syncSettings(session); return session; }
     if (session) persist(session);
     const messages = messagesOf(db, chat.id);
     const s = {
@@ -121,6 +121,7 @@ function open(db, user, chat, emit = () => {}) {
     // SillyTavern's "?" silhouette counts as no picture: the page shows an initial instead.
     s.hasCardArt = !!(s.card && !isPlaceholderPicture(db.prepare('SELECT avatar FROM characters WHERE id = ?').get(s.card.id)?.avatar));
     s.hasPersonaArt = !!(s.persona?.id && !isPlaceholderPicture(db.prepare('SELECT avatar FROM personas WHERE id = ?').get(s.persona.id)?.avatar));
+    s.settingsBase = structuredClone(s.ext.continuumNext);
     session = s;
     store.invalidate();
     let points = {};
@@ -147,9 +148,28 @@ function persist(s) {
             db.prepare('UPDATE chats SET header = ?, updated = ? WHERE id = ?').run(headerJson, s.updated, s.chatId);
             s.headerJson = headerJson;
         } else db.prepare('UPDATE chats SET updated = ? WHERE id = ?').run(s.updated, s.chatId);
-        if (s.settingsDirty) { saveUserSettings(db, s.user.id, s.ext.continuumNext); s.settingsDirty = false; }
+        if (s.settingsDirty) syncSettings(s);
     });
 }
+/**
+ * v0.99.15: the open chat's settings and the saved ones, kept in step. What the engine changed in
+ * its copy is saved on top of what is stored, and what was saved elsewhere (the settings screen,
+ * bringing a setup over) reaches the open chat. Before, the open chat kept the settings it opened
+ * with, and could save that whole copy back over a change made since.
+ */
+function syncSettings(s) {
+    const mine = s.ext.continuumNext, was = s.settingsBase ?? {};
+    const stored = userSettings(s.db, s.user.id);
+    if (s.settingsDirty) {
+        for (const k of Object.keys(mine)) if (JSON.stringify(mine[k]) !== JSON.stringify(was[k])) stored[k] = mine[k];
+        saveUserSettings(s.db, s.user.id, stored);
+        s.settingsDirty = false;
+    }
+    for (const k of Object.keys(mine)) if (!(k in stored)) delete mine[k];
+    Object.assign(mine, stored); // the same object: the engine holds on to it
+    s.settingsBase = structuredClone(stored);
+}
+
 function saveReplay(s) {
     const points = store.snapshotPoints();
     if (points?.points?.length) s.db.prepare('INSERT INTO replay (chat_id, cache) VALUES (?, ?) ON CONFLICT(chat_id) DO UPDATE SET cache = excluded.cache').run(s.chatId, JSON.stringify(trimCache(points)));
@@ -593,6 +613,9 @@ export function dryRun(db, user, chatId, upto = null) {
         return preparePrompt(s, upto ?? s.messages.length);
     });
 }
+
+/** The open chat's engine settings (tests). */
+export function sessionSettings() { return session?.ext.continuumNext ?? null; }
 
 /** Close the open chat (tests, shutdown). */
 export function closeSession() {

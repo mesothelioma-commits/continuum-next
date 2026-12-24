@@ -31,7 +31,10 @@ test('facts are ordered by relevance; trimming cuts the least relevant, not the 
     const r = renderPrompt(s, { budget: 900, recentText: 'Can you grab the tripod from the closet?' });
     assert.match(r.text, /broken leg/);
     assert.ok(r.trimmed['Established facts'] > 0);
-    assert.ok(r.text.length <= 900);
+    // v0.99.15: established facts keep their most relevant few even past the budget.
+    assert.ok(r.text.length < full.length);
+    const kept = (r.text.match(/Filler fact number/g) ?? []).length;
+    assert.ok(kept > 0 && kept < 13, `the most relevant facts stay, the rest go (${kept} fillers kept)`);
 });
 
 test('memories mix importance with relevance', () => {

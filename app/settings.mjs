@@ -20,6 +20,8 @@ export const FIELDS = [
     { group: 'What the model reads', key: 'dayHistory', type: 'bool', label: 'Earlier replies reach the model with a wrong weekday put right (your saved chat is not changed)' },
     { group: 'What the model reads', key: 'americanHistory', type: 'bool', label: 'When every character speaks American English, earlier replies reach the model with British words put the American way' },
     { group: 'What the model reads', key: 'sceneInUserTurn', type: 'bool', label: 'During sex or a close look, put the scene notes at the end of your latest message (some models ignore system notes)' },
+    { group: 'What the model reads', key: 'autoBudget', type: 'bool', label: 'Size the story\u2019s state from the model\u2019s context length (when off, the fixed size below is used, and a long story\u2019s notes are cut)' },
+    { group: 'What the model reads', key: 'budget', type: 'int', min: 2000, max: 64000, unit: 'characters', label: 'Fixed size for the story\u2019s state, when not sized automatically' },
     { group: 'What the model reads', key: 'budgetPct', type: 'int', min: 5, max: 40, unit: '% of the context', label: 'Room for the story\u2019s state' },
     { group: 'The world', key: 'fanWriter', type: 'bool', label: 'Let the model write new fan comments and messages (one extra call per batch)' },
     { group: 'The world', key: 'newsWriter', type: 'bool', label: 'Let the model write up the town\u2019s news (shared by every story in the world)' },

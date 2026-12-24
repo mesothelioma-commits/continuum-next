@@ -219,3 +219,11 @@ test('v0.86.8: the prompt says the sites have no content rules beyond the ones g
     const line = marketingLines(s).find(l => l.includes('Promotion sites'));
     assert.match(line, /These are all their rules/);
 });
+
+test('v0.99.15: the same post in the last day is listed once, with how many', () => {
+    const s = world();
+    release(s, 'a');
+    const o = s.outlets.starlight;
+    o.promos = [0, 1, 2].map(() => ({ site: 'Word of mouth', project: 'a', at: s.clock.now, total: 10 }));
+    assert.match(marketingLines(s).join('\n'), /Posted in the last day: post on Word of mouth for "a" \(×3\)\./);
+});

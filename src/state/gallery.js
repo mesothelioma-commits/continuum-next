@@ -262,8 +262,14 @@ export function galleryLines(s, max = 8) {
             m.project && s.projects?.[m.project]?.release ? `; posted on ${s.outlets?.[s.projects[m.project].release.outlet]?.name ?? 'the channel'}` : m.project ? '; not posted' : '',
             ')',
         ].join('');
+        // v0.99.15: what the video shows, from its shoot's plan, so who did what to whom stays
+        // straight (a reply swapped who tied whom up in a filmed scene).
+        const plan = m.kind === 'video' && m.project ? Object.values(s.shoots ?? {}).find(x => x.project === m.project && x.idea)?.idea : null;
+        const player = Object.values(s.characters ?? {}).find(c => c.player);
+        const voice = plan && player && /\b(I|me|my|I'm)\b/.test(plan) ? `, in ${first(s, player.id)}'s words` : '';
+        const shows = plan ? ` What happens in it (the plan${voice}): "${plan}"` : '';
         const copies = m.copies.length ? `copies: ${m.copies.map(c => `${copyLabel(s, c)}${c.holder && !c.online && !(c.item && s.items?.[c.item]?.owner === c.holder) ? ` (${first(s, c.holder)}${holderKind(s, c.holder) === 'outside' ? ', outside this story' : ''})` : ''}`).join(', ')}` : 'no copies left (deleted)';
-        return `- ${what}: ${copies}.`;
+        return `- ${what}: ${copies}.${shows}`;
     });
     if (all.length > max) lines.push(`- (${all.length - max} older)`);
     lines.unshift('Only the copies listed exist. A copy goes somewhere only when someone copies, sends, uploads or deletes it; whoever has no copy cannot watch or show it.');

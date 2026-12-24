@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.99.15 (2026-12-24)
+- Continuity: the core of the story notes can no longer be cut for space. Who is here, where they stand, relationships, limits, agreements, standing permissions, current conditions, bodies and contact, the most relevant established facts, memories and character traits, and the summaries of older messages always reach the model; only the rest (more facts, town news, prices, marketing and so on) is trimmed to fit. Before, a fixed 4,000-character size left a long story's notes with the time and the room and nothing else, and replies guessed (who was tied up, who said what).
+- A warning shows once per chat when a fixed size cuts the story notes, with the setting that sizes them from the model's context.
+- Continuum's settings have the switch for sizing the story notes from the model's context, and the fixed size for when it is off.
+- Continuum: a setting saved while a chat is open now reaches that chat, and the open chat no longer saves its old copy of the settings back over it.
+- A rule's note for "anyone" (such as needing the bathroom) speaks only for people in the scene, not for someone elsewhere or never met.
+- A filmed video in the notes carries what happens in it, from its shoot plan, marked as the player's words when it says "me".
+- An open thread from an earlier day says when it was opened, so its "today" or "tomorrow" reads as that day's.
+- Fan items already listed as unanswered are not listed again as new, and the same promotion post in the last day is listed once with how many.
+
 ## 0.99.14 (2026-12-24)
 - Continuum (the app) has the shoot tools. The phone's Shoots app plans a video (start from a kind of video, beats with minutes and framing, room, wardrobe, props, who is in it and who helps), starts, edits or drops a plan, pitches it into your message, edits a filmed shoot with its score (pick the editor and the thumbnail and see the score change), posts it with a price, and shows its takes. Videos finished in the story without the shoot tools are under Ready to post.
 - While a shoot is on set, a director bar sits above the message box: Record and Cut, Next beat, Angle (framing, hand the camera over, set it down, pick the camera), Retake, Mark, Out of character, Keep it or Back to plan when it goes off script, and Wrap. What happens in the room is a line in your message that counts when you send it ("On send: Record"); marks and beats change at once. It shrinks to one line.

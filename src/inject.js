@@ -206,6 +206,7 @@ export function pressure() {
 }
 
 const warned = new Set();
+const cutWarned = new Set(); // chats already told that a fixed size cuts their notes
 
 /**
  * Put the scene note at the end of the player's latest message, in the copy of the chat the
@@ -283,7 +284,8 @@ export function applyInjection(chatOverride = null) {
     if (typeof c.setExtensionPrompt !== 'function') return;
     const set = settings();
     const active = isActive();
-    const inj = active ? buildInjection(chatOverride).text : '';
+    const injected = active ? buildInjection(chatOverride) : null;
+    const inj = injected?.text ?? '';
     const built = active ? buildStyle(chatOverride) : null;
     // A scene note can ride on the player's latest message instead (see sceneInUserTurn).
     const inUser = !!(built?.scene && set.sceneInUserTurn && chatOverride);
@@ -302,6 +304,12 @@ export function applyInjection(chatOverride = null) {
     if (active && chatOverride && set.americanHistory !== false) americanHistory(chatOverride, current(chatOverride)?.state);
     if (active && chatOverride && set.dayHistory !== false) dayHistory(chatOverride, current(chatOverride)?.rows);
     if (active && chatOverride && set.untic !== false) unticHistory(chatOverride, current(chatOverride)?.state, x => !offStory(x));
+    // v0.99.15: say so when a fixed size cuts whole sections. Turned off by accident, automatic sizing
+    // left a long story's notes at 4,000 characters for days, and nothing showed it.
+    if (active && !set.autoBudget && injected?.dropped?.length && !cutWarned.has(id)) {
+        cutWarned.add(id);
+        host().notify('warning', `The story notes are cut to fit a fixed ${Number(set.budget || 4000).toLocaleString()} characters, so ${injected.dropped.length} section${injected.dropped.length === 1 ? ' is' : 's are'} left out (${injected.dropped.slice(0, 4).join(', ')}${injected.dropped.length > 4 ? ', …' : ''}). Turn on automatic sizing ("Size the state block from the model's context length") in the settings.`, 'Continuum Next', { timeOut: 20000 });
+    }
     if (active && contextTokens && tokens > contextTokens * 0.35 && !warned.has(id) && set.toasts) {
         warned.add(id);
         host().notify('warning', `Continuum Next notes use about ${Math.round(100 * tokens / contextTokens)}% of the ${contextTokens.toLocaleString()}-token context, leaving less room for the conversation. Lower the budget in settings or use a longer context.`, 'Continuum Next', { timeOut: 12000 });

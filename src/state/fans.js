@@ -1053,10 +1053,12 @@ export function fanLines(s, recentText = '') {
             lines.push(`- ${soloNote(s, o, solo)}`);
             continue;
         }
+        let listed = new Set();
         if (o.fans.focus?.length || PAGE_TALK.test(recentText)) {
             // Reading the page: these are the comments and messages there are. Nothing else is on it.
             const waiting = [...(o.comments ?? []).filter(c => !c.removed && !c.blocked && !c.reply), ...(o.inbox ?? []).filter(m => !m.req && !m.blocked && !m.outbound && !m.reply && m.kind !== 'tip')]
                 .sort((a, b) => b.at.localeCompare(a.at)).slice(0, 10);
+            listed = new Set(waiting);
             if (waiting.length) {
                 lines.push(`- On ${o.name} now, still unanswered (these are the only comments and messages there are; read and answer from these, never make others up):`);
                 for (const x of waiting) lines.push(`  · ${x.project ? `comment on ${s.projects?.[x.project] ? videoName(s, s.projects[x.project]) : '""'}` : 'message'} from ${x.user}${x.who ? ` (${x.who})` : ''}: "${x.text}"`);
@@ -1075,7 +1077,7 @@ export function fanLines(s, recentText = '') {
         const u = unread(o);
         // v0.93: what anyone who opens the page right now finds, always: a character may check it on
         // their own, and with nothing listed the model made news up ("she replied!").
-        lines.push(...sinceLooked(s, o, u));
+        lines.push(...sinceLooked(s, o, u, listed));
         const reqs = u.inbox.filter(m => m.req).length, tips = u.inbox.filter(m => m.kind === 'tip').length;
         if (u.inbox.length || u.comments.length) {
             // v0.98.11: fan activity is silent in the story. With lock-screen previews here, replies had
@@ -1095,17 +1097,27 @@ export function fanLines(s, recentText = '') {
     return lines;
 }
 
+function newLine(s, o, x) {
+    const what = x.project ? `comment on ${s.projects?.[x.project] ? videoName(s, s.projects[x.project]) : 'a video'}` : x.req ? `${REQUEST_KINDS[x.req.kind]} request` : x.about && (o.inbox ?? []).find(y => y.id === x.about)?.req?.offered ? 'answer to your offer' : x.kind === 'tip' ? `tip ${usd(x.tipCents)}` : 'private message';
+    return `  · ${x.user}${x.named ? ' (a real name, not a handle)' : ''} (${what}): "${preview(x.text)}"`;
+}
+
 /** v0.93: exactly what is new on the page, and who has not answered yet. */
-function sinceLooked(s, o, u = unread(o)) {
-    const newItems = [...u.comments, ...u.inbox.filter(m => !m.outbound)].filter(x => !x.blocked && !o.fans.blocked?.[x.user]).sort((a, b) => a.at.localeCompare(b.at));
+function sinceLooked(s, o, u = unread(o), listed = new Set()) {
+    const all0 = [...u.comments, ...u.inbox.filter(m => !m.outbound)].filter(x => !x.blocked && !o.fans.blocked?.[x.user]).sort((a, b) => a.at.localeCompare(b.at));
+    // v0.99.15: what the unanswered list above already shows is not listed a second time.
+    const newItems = all0.filter(x => !listed.has(x));
+    const above = all0.length - newItems.length;
     const out = [];
-    if (!newItems.length) out.push(`- If anyone opens ${o.name} now: nothing new since they last looked. No new comments, messages, replies or answers; it shows only what they have already read.`);
+    if (above && !newItems.length) out.push(`- If anyone opens ${o.name} now, what is new since they last looked is ${above === 1 ? 'one' : above} of the unanswered items above; nothing else is new.`);
+    else if (above) {
+        out.push(`- If anyone opens ${o.name} now, what is new since they last looked is ${above} of the unanswered items above, and this (nothing else; no other replies or answers):`);
+        for (const x of newItems.slice(-10)) out.push(newLine(s, o, x));
+        if (newItems.length > 10) out.push(`  · and ${newItems.length - 10} older unread`);
+    } else if (!newItems.length) out.push(`- If anyone opens ${o.name} now: nothing new since they last looked. No new comments, messages, replies or answers; it shows only what they have already read.`);
     else {
         out.push(`- If anyone opens ${o.name} now, exactly this is new since they last looked (nothing else; no other replies or answers):`);
-        for (const x of newItems.slice(-10)) {
-            const what = x.project ? `comment on ${s.projects?.[x.project] ? videoName(s, s.projects[x.project]) : 'a video'}` : x.req ? `${REQUEST_KINDS[x.req.kind]} request` : x.about && (o.inbox ?? []).find(y => y.id === x.about)?.req?.offered ? 'answer to your offer' : x.kind === 'tip' ? `tip ${usd(x.tipCents)}` : 'private message';
-            out.push(`  · ${x.user}${x.named ? ' (a real name, not a handle)' : ''} (${what}): "${preview(x.text)}"`);
-        }
+        for (const x of newItems.slice(-10)) out.push(newLine(s, o, x));
         if (newItems.length > 10) out.push(`  · and ${newItems.length - 10} older unread`);
     }
     // Who they are waiting on: an offer, a private message or a reply of theirs with nothing back yet
