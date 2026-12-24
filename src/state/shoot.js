@@ -13,6 +13,7 @@ import { diffMinutes, formatClock } from '../clock.js';
 import { charId, fail, lookup, newId, playerId } from './model.js';
 import { cameraPlace, frame } from './media.js';
 import { skillLevel } from './gear.js';
+import { KIT_ROLES, kitBonus } from './kit.js';
 import { projectOf } from './production.js';
 
 export const BEAT_MINUTES = 3;          // a beat with no length of its own
@@ -205,6 +206,8 @@ export const SHOOT_OPS = {
         sh.edit = { by, at: s.clock.now, thumb, score: sc.score, parts: sc.parts.map(x => ({ key: x.key, points: x.points })), final: sc.final, minutes: sc.editMinutes };
         if (p) {
             p.quality = sc.quality;
+            const g = sc.parts.find(x => x.key === 'gear')?.points ?? 0;
+            if (g) p.gear = g; else delete p.gear;
             if (!['ready', 'released', 'archived'].includes(p.stage)) p.stage = 'ready';
             p.assets.push({ kind: 'edit', label: `Final cut (${sc.final} min)`, at: s.clock.now, detail: `edited by ${first(s, by)}; score ${sc.score}/100` });
         }
@@ -399,7 +402,10 @@ export function shootScore(s, sh, { by = null, thumb = null } = {}) {
         const max = w ? w[p.key] ?? 0 : p.max;
         return { ...p, max, points: Math.round(pts[p.key] / p.max * max * 10) / 10, tip: max ? tip[p.key] ?? null : null };
     }).filter(p => p.max > 0);
-    const score = Math.round(parts.reduce((a, p) => a + p.points, 0));
+    // v0.99.47: gear better than a phone, its mic and a basic light adds up to 12 points (capped at 100).
+    const kb = kitBonus(s);
+    if (kb.points > 0) parts.push({ key: 'gear', label: 'Gear', max: 12, points: kb.points, tip: kb.parts.filter(p => p.points < KIT_ROLES[p.role].max).map(p => `better ${KIT_ROLES[p.role].label}`).join(', ').replace(/^./, c => c.toUpperCase()) + (kb.points < 12 ? ' would lift it further.' : '') || null });
+    const score = Math.min(100, Math.round(parts.reduce((a, p) => a + p.points, 0)));
     return { score, quality: Math.round(score) / 10, final, editMinutes: Math.round(final * (20 - 12 * Math.min(100, skill) / 100)), parts };
 }
 
@@ -455,7 +461,7 @@ export function shootLines(s, recentText = null) {
         const waiting = Object.values(s.shoots ?? {}).filter(x => x.status === 'wrapped' && !x.private && !s.projects?.[x.project]?.release).slice(-2);
         for (const w of waiting) {
             if (!w.edit) { out.push(`- Filmed, not edited yet: "${w.title}" (${shootLength(s, w).footage} min of footage). NOT posted anywhere.`); continue; }
-            const weak = w.edit.parts.map(x => ({ ...x, max: SCORE_PARTS.find(p => p.key === x.key)?.max ?? 1 })).filter(x => x.points / x.max < 0.6).map(x => SCORE_PARTS.find(p => p.key === x.key).label.toLowerCase());
+            const weak = w.edit.parts.filter(x => SCORE_PARTS.some(p => p.key === x.key)).map(x => ({ ...x, max: SCORE_PARTS.find(p => p.key === x.key)?.max ?? 1 })).filter(x => x.points / x.max < 0.6).map(x => SCORE_PARTS.find(p => p.key === x.key).label.toLowerCase());
             out.push(`- Edited, NOT posted yet: "${w.title}", a ${w.edit.final} min cut by ${first(s, w.edit.by)}; it came out ${w.edit.score >= 80 ? 'really well' : w.edit.score >= 60 ? 'well' : w.edit.score >= 40 ? 'okay' : 'rough'} (${w.edit.score}/100)${weak.length ? `; weak spots: ${weak.join(', ')}` : ''}. Naming and describing it is the fun part: ideas get thrown around and built on, and a good-enough title is picked fast; nobody grades anyone's suggestions.`);
         }
         return out;

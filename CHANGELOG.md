@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.99.47
+
+- **Creator gear that counts.** A price list item can carry a gear role and grade (`venue.offer` `kit: { role: camera | audio | light, grade 1–10 }`, set by the world, never by the story). Buying it (`kit.buy`, from the tracker or by hand) charges the listed price, puts it in the story and adds it to their kit; `kit.set` grades something they own by hand.
+- The best camera, audio and lighting they own add up to 12 points to a video's score (camera 5, audio 4, light 3) above a phone, its mic and a basic ring light, which add nothing. It shows as a "Gear" part in the shoot score; a quality the story gives a recording gets it on top; Skip ahead's scheduled videos get it too, without counting it twice.
+- The prompt lists their creator gear and what it adds.
+
 ## 0.99.46
 
 - Where the player is, the story now sees the venue's whole price list (up to 80 items, with notes such as "from" or "per hour"), not just the first eight, so a shop with a large inventory can be priced in full.

@@ -8,6 +8,7 @@
 // world history like other public changes.
 
 import { fail, lookup, newId, charId } from './model.js';
+import { kitSpec } from './kit.js';
 import { toMs, fromMs, addMinutes } from '../clock.js';
 
 const LEVELS = ['$', '$$', '$$$', '$$$$'];
@@ -50,13 +51,16 @@ function pay(s, who, cents, memo, account) {
 
 export const ECONOMY_OPS = {
     /** A price the story establishes at a venue ("a pint is $8 here"). cents null removes it. */
-    'venue.offer'(s, op) {
+    'venue.offer'(s, op, ctx) {
         const p = s.places[placeRef(s, op.place)];
         const item = str(op.item, 'item', 80, false);
+        // v0.99.47: a piece of creator gear on the list ({ role, grade }) is set by the world, not the story.
+        if (op.kit && ctx?.src === 'model') fail('A gear grade is set by the world, not the story');
+        const kit = op.kit ? kitSpec(op.kit) : null;
         p.offers ??= {};
         const key = item.toLowerCase();
         if (op.cents == null || op.remove) { delete p.offers[key]; return; }
-        p.offers[key] = { item, cents: money(op.cents, 'cents'), ...(op.note ? { note: str(op.note, 'note', 120) } : {}) };
+        p.offers[key] = { item, cents: money(op.cents, 'cents'), ...(op.note ? { note: str(op.note, 'note', 120) } : {}), ...(kit ? { kit } : {}) };
     },
     'venue.set'(s, op) {
         const p = s.places[placeRef(s, op.place)];

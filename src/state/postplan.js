@@ -4,6 +4,7 @@
 
 import { addMinutes, diffMinutes, formatLong, toMs } from '../clock.js';
 import { charId, fail, lookup } from './model.js';
+import { kitBonus } from './kit.js';
 
 export const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 const DAY_NAMES = { sun: 'Sunday', mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday' };
@@ -152,12 +153,15 @@ export function postPlanModel(s, outletId) {
 export function videoOps(s, plan, idea, slot) {
     const id = `sched-${dateOf(slot)}-${idea.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`.slice(0, 48);
     const names = plan.cast.map(c => s.characters[c]?.name).filter(Boolean);
-    const past = Object.values(s.projects ?? {}).filter(p => p.release?.outlet === plan.outlet && Number.isFinite(p.quality)).map(p => p.quality);
-    const quality = past.length ? Math.round(past.reduce((a, b) => a + b, 0) / past.length) : 5;
+    // v0.99.47: their usual filming (gear taken out), plus what the gear they own now adds.
+    const past = Object.values(s.projects ?? {}).filter(p => p.release?.outlet === plan.outlet && Number.isFinite(p.quality)).map(p => p.quality - (p.gear ?? 0) / 10);
+    const base = past.length ? Math.round(past.reduce((a, b) => a + b, 0) / past.length) : 5;
+    const gear = kitBonus(s).points;
+    const quality = Math.min(10, Math.round((base + gear / 10) * 10) / 10);
     return [
         { op: 'project.add', id, title: idea.title, kind: 'video', stage: 'ready', participants: names, notes: `Filmed and posted on the posting schedule (${formatLong(slot)}).${idea.idea ? ` ${idea.idea}` : ''}` },
         { op: 'media.add', kind: 'video', title: idea.title, by: names, shows: names, purpose: 'channel', project: id, minutes: idea.minutes, on: `${names[0]}'s phone` },
-        { op: 'project.quality', project: id, quality },
+        { op: 'project.quality', project: id, quality, ...(gear ? { gear } : {}) },
         { op: 'project.release', project: id, outlet: plan.outlet, ...(plan.access ? { access: plan.access } : {}) },
     ];
 }

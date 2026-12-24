@@ -17,6 +17,7 @@ import { exposure, lightAt } from './physical.js';
 import { engagement, fanComments, retention, simulateFans } from './fans.js';
 import { simulateLocals } from './services.js';
 import { addMedia } from './gallery.js';
+import { kitBonus } from './kit.js';
 
 // ---------- audience ----------
 export const SIMULATED = ['views', 'followers', 'subscribers'];
@@ -283,7 +284,12 @@ export const MEDIA_OPS = {
         const [lo, hi] = ctx.src === 'model' ? [2, 8] : [0, 10];
         if (!Number.isFinite(q) || q < lo || q > hi) fail(`quality must be ${lo}–${hi}`);
         if (s.projects[id].release) fail('Quality is fixed once released');
-        s.projects[id].quality = q;
+        // v0.99.47: the story judges the filming; the gear they own adds what it adds on top.
+        // `gear` by hand or from Skip ahead: the points already counted in `quality`.
+        const gear = ctx.src === 'model' ? kitBonus(s).points : 0;
+        const counted = ctx.src !== 'model' && Number(op.gear) > 0 ? Number(op.gear) : 0;
+        s.projects[id].quality = Math.min(10, Math.round((q + gear / 10) * 10) / 10);
+        if (gear || counted) s.projects[id].gear = gear || counted; else delete s.projects[id].gear;
     },
     'camera.set'(s, op, ctx, { OPS }) {
         s.cameras ??= {};

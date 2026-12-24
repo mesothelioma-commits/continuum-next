@@ -1,6 +1,6 @@
 # Operation reference
 
-Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.99.46). Do not edit by hand: change the code or its doc comments and regenerate.
+Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.99.47). Do not edit by hand: change the code or its doc comments and regenerate.
 
 Every change to the story state is an **op**: a JSON object with an `"op"` name and fields. Campaigns, packs, buttons, hand edits and the AI tracker all send ops, and `applyOp` in `src/state/ops.js` validates each one before it changes anything. See [ARCHITECTURE.md](ARCHITECTURE.md) for how ops flow, and [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) for worked examples of most of them.
 
@@ -9,7 +9,7 @@ Columns:
 - **AI may send**: whether the tracking model may propose it. Ops marked "no" are for campaigns, packs, buttons and hand edits only; the tracker's proposals of them are refused.
 - **Guide**: whether [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) has an example.
 
-224 ops in 38 modules; 146 may be sent by the AI tracker.
+226 ops in 39 modules; 147 may be sent by the AI tracker.
 
 ## `src/state/ops.js`
 
@@ -165,7 +165,7 @@ Columns:
 
 | Op | Fields | AI may send | Guide | What it does |
 |---|---|---|---|---|
-| `venue.offer` | `place`, `item`, `cents`, `remove`, `note` | yes | yes | A price the story establishes at a venue ("a pint is $8 here"). cents null removes it. |
+| `venue.offer` | `place`, `item`, `kit`, `cents`, `remove`, `note` | yes | yes | A price the story establishes at a venue ("a pint is $8 here"). cents null removes it. |
 | `venue.set` | `place`, `priceLevel` | yes | yes |  |
 | `price.set` | `item`, `cents`, `remove`, `per`, `note`, `where` | yes | yes | A typical price around town: rent, a coffee, a ferry fare. |
 | `job.add` | `title`, `place`, `id`, `payCents`, `shiftHours`, `schedule`, `about`, `payday`, `open` | yes | yes | A job going in the world (a posting, an offer, an agency's standing work). |
@@ -274,6 +274,13 @@ Columns:
 |---|---|---|---|---|
 | `money.split` | `account`, `off`, `shares`, `reserveDays` | no | — | { account, shares: [{ to, pct }], reserveDays? (31), off? } — the rest of each sum stays in `account`. |
 
+## `src/state/kit.js`
+
+| Op | Fields | AI may send | Guide | What it does |
+|---|---|---|---|---|
+| `kit.buy` | `item`, `place`, `qty`, `owner`, `account` | yes | — | { item (as on the price list), place? (the shop; default where they are), account?, owner?, qty? } Pays the listed price from the account and puts the item in the story; a priced piece of creator gear joins their kit. |
+| `kit.set` | `item`, `off` | no | — | By hand: { item, role, grade } marks something they own as creator gear; { item, off } unmarks it. |
+
 ## `src/state/services.js`
 
 | Op | Fields | AI may send | Guide | What it does |
@@ -322,7 +329,7 @@ Columns:
 | Op | Fields | AI may send | Guide | What it does |
 |---|---|---|---|---|
 | `audience.config` | `outlet`, `off` | no | yes | Campaign or hand: an outlet's audience model. |
-| `project.quality` | `project`, `quality` | yes | yes |  |
+| `project.quality` | `project`, `quality`, `gear` | yes | yes |  |
 | `camera.set` | `camera`, `name`, `remove`, `on`, `photo`, `holder`, `target`, `place`, `shot`, `project`, `title` | yes | yes |  |
 | `privacy.set` | `who`, `because` | yes | yes | Who may be shown. Set by the campaign, by hand, or by the tracker when someone states it (needs because). |
 
