@@ -197,6 +197,7 @@ async function chatsPage() {
 
     show(h('div', { class: 'page' },
         h('div', { class: 'top' }, h('h1', {}, 'Your stories'), h('div', { style: 'display:flex;gap:8px' },
+            linkBtn('#/settings', 'Settings'),
             me.admin && linkBtn('#/users', 'Users'),
             h('button', { class: 'btn small', onclick: async () => { await call('/api/logout', { method: 'POST' }); route(); } }, `Sign out ${me.name}`))),
         list, await newStoryCard().catch(x => h('p', { class: 'err' }, x.message)), upload, me.admin && fromSt));
@@ -680,6 +681,63 @@ async function usersPage() {
 }
 
 // ---------- routing ----------
+// ---------- settings ----------
+// Drawn from the server's list of fields; each change is saved as it is made.
+async function settingsPage() {
+    let v = await call('/api/settings');
+    const status = h('div', { class: 'muted small', role: 'status', 'aria-live': 'polite' });
+    const save = async (key, value, el) => {
+        status.textContent = 'Saving…';
+        try { v = await call('/api/settings', { method: 'POST', json: { [key]: value } }); status.textContent = 'Saved. It applies from the next turn.'; }
+        catch (x) { status.textContent = x.message; if (el) { if (el.type === 'checkbox') el.checked = !el.checked; else el.value = v.values[key]; } }
+    };
+    const field = f => {
+        const val = v.values[f.key];
+        const id = `set-${f.key}`;
+        if (f.type === 'bool') {
+            const box = h('input', { type: 'checkbox', id, ...(val !== false ? { checked: true } : {}) });
+            box.addEventListener('change', () => save(f.key, box.checked, box));
+            return h('label', { class: 'set-row', for: id }, box, h('span', {}, f.label));
+        }
+        let input;
+        if (f.type === 'int') input = h('input', { id, type: 'number', inputmode: 'numeric', min: f.min, max: f.max, value: val, class: 'set-num' });
+        else {
+            const opts = f.type === 'choice' ? f.choices
+                : f.type === 'profile' ? [['', `The story model${v.story ? ` (${v.story.model})` : ''}`], ...v.profiles.map(p => [p.id, p.name])]
+                : v.workflows.map(w => [w, w.replace(/\.json$/, '')]);
+            if (f.type === 'workflow' && !opts.length) return h('p', { class: 'muted small' }, 'No ComfyUI workflows yet: bring your SillyTavern setup over.');
+            input = h('select', { id, class: 'select' }, opts.map(([o, t]) => h('option', { value: o, ...(o === val ? { selected: true } : {}) }, t)));
+        }
+        input.addEventListener('change', () => save(f.key, f.type === 'int' ? Number(input.value) : input.value, input));
+        return h('div', { class: 'set-field' }, h('label', { class: 'lbl', for: id }, f.label), h('div', { class: 'set-ctl' }, input, f.unit ? h('span', { class: 'muted small' }, f.unit) : null));
+    };
+    const groups = [...new Set(v.fields.map(f => f.group))];
+    const conns = v.connections ? h('div', { class: 'card' }, h('div', { class: 'lbl' }, 'Model connections (shared by everyone)'),
+        v.connections.map(c => connectionForm(c)),
+        h('p', { class: 'muted small' }, 'Keys stay on the server: leave the key empty to keep the one that is set.')) : null;
+    show(h('div', { class: 'page settings' },
+        h('div', { class: 'top' }, h('h1', {}, 'Settings'), linkBtn('#/', '‹ Stories')),
+        status,
+        groups.map(g => h('section', { class: 'card' }, h('div', { class: 'lbl' }, g), v.fields.filter(f => f.group === g).map(field))),
+        conns));
+}
+function connectionForm(c) {
+    const err = h('div', { class: 'err small', role: 'alert' });
+    const inp = (name, label, value, extra = {}) => h('label', { class: 'field' }, h('span', { class: 'lbl' }, label), h('input', { name, value: value ?? '', autocomplete: 'off', ...extra }));
+    const f = h('form', { class: 'conn' }, h('div', { class: 't' }, c.id === 'main' ? `${c.name} · the story model` : c.name),
+        h('div', { class: 'grid2' }, inp('model', 'Model', c.model), inp('url', 'Address', c.url), inp('key', c.hasKey ? 'Key (set; type to replace)' : 'Key (none set)', '', { type: 'password', autocomplete: 'new-password' })),
+        h('div', { class: 'row-btns' }, err, h('button', { class: 'btn small gold', type: 'submit' }, 'Save')));
+    f.addEventListener('submit', async e => {
+        e.preventDefault();
+        err.textContent = '';
+        const d = Object.fromEntries(new FormData(f));
+        if (!d.key) delete d.key;
+        try { await call(`/api/connections/${encodeURIComponent(c.id)}`, { method: 'POST', json: d }); err.textContent = 'Saved.'; f.elements.key.value = ''; }
+        catch (x) { err.textContent = x.message; }
+    });
+    return f;
+}
+
 async function route() {
     document.body.classList.remove('phone-open');
     try {
@@ -694,6 +752,7 @@ async function route() {
         const chat = hash.match(/^#\/chat\/(\d+)$/);
         if (chat) return await chatPage(chat[1]);
         if (hash === '#/users' && me.admin) return await usersPage();
+        if (hash === '#/settings') return await settingsPage();
         return await chatsPage();
     } catch (e) {
         show(h('div', { class: 'page' }, h('p', { class: 'err' }, e.message), h('a', { href: '#/' }, 'Back to your stories')));

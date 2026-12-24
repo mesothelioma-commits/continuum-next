@@ -139,6 +139,52 @@ When a campaign's fan platform defines promotion sites, marketing is always on o
 - **Pace it.** Each site tires of the same audience; posting every video everywhere has diminishing returns, and some sites limit posts per week.
 - **Check:** Marketing page, "Where traffic comes from", and the platform page's views per video.
 
+## Playing in the Continuum app
+
+The Continuum app plays the same stories outside SillyTavern, with the same engine. Everything above about phrasing works the same way there. Play each story in one place: the app keeps its own copy of a chat and of the world's history and news.
+
+**Getting started**
+
+- **Sign in.** The first account needs the setup code printed in the app's log. An admin adds everyone else under **Users**.
+- **Bring your setup over.** On the Stories page, **Bring over my setup** copies characters, personas, model connections, the campaign library, the world's history and news, and Image Generation's settings and ComfyUI workflows. Run it again to update them.
+- **Start a story:** pick the character, who you play, a campaign (or none) and the opening greeting. Or **import** a SillyTavern chat to carry on with it.
+
+**Playing**
+
+- **Send** with the gold button (or Enter on a keyboard). The reply streams in. **Stop** keeps what was written so far.
+- **Regenerate** writes a new version of the last reply and keeps the old one: the arrows under a reply move between versions, and the story follows the one shown.
+- **You can write as soon as the reply is in.** "Updating the world…" means tracking, summaries, fans and news are still running; a move you send meanwhile waits ("Waiting for the world to catch up…") and goes out once the world is up to date.
+- **A message's … menu:** Edit (an edited reply is tracked again; your own ops follow your edited words), Hide from the story, Delete, Delete from here on.
+- **The story's … menu** (top right, or beside the title on a wide screen): Picture this scene, Continue in a new chat, Rename, Save as a SillyTavern file.
+
+**The phone**
+
+The bar under the writing box opens your character's phone (on a wide screen it stays open on the right). It has an app for each kind of thing the story keeps, and only those: the fan page, texts, bank, calendar, people, map, shoots and Story so far.
+
+- **Bank:** tap a debt to pay it from an account; **Move money** between accounts.
+- **Texts:** open a thread and write, or start one at the top. The text also goes into your writing box as `*I text Robin: "…"*`, so the story sees it was sent: keep that line in your message.
+- **Fan page:** reply to messages and comments; on **Requests**, Accept or Turn down, then **Delivered: get paid** once it is made; **Mark all read**.
+- **Story so far:** the summaries of this chat's older parts, and of the chat it continues.
+- A story without a fan page, money or texts has a **journal** instead of a phone: the same apps with a book's look.
+
+**Pictures**
+
+**Picture this scene…** offers the scene, wide, portrait, close-up, through your eyes, or the room only. Your ComfyUI makes it with SillyTavern's Image Generation settings and workflow while the story goes on, and the picture lands in the story. The model does not read pictures. Warnings under it say what the picture had to guess (untracked clothes, a character with no picture look).
+
+**Continue in a new chat**
+
+When a chat gets long: the older story is summarized, and a new chat with the same character and persona starts where the world stands. The model reads the last stretch of the old chat until your first exchange in the new one. The new chat links back to the old one.
+
+**Settings**
+
+**Settings** on the Stories page: the model for tracking, which checks run (continuity, reply repair, tone, your character's agency), what the model reads, fan and news writing, and the picture workflow. Changes apply from the next turn. An admin also changes the shared model connections there (keys are write-only).
+
+**On your phone's home screen**
+
+Open the app in your phone's browser and choose **Add to Home screen** (or **Install app**). Over plain `http://` on your home network this makes a shortcut; once the app is served over HTTPS it opens full screen like an app.
+
+**Not in the app yet:** the Tracker panel's Review tab and Ops box, shoot planning and the director bar, fan offers and private messages, campaign authoring. Use SillyTavern for those, or say it in the story.
+
 ## When something did not register
 
 Most misses are fixed in under a minute: try these in order.

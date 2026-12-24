@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Stand-in app icon until the real art is made: a gold C on the app's warm charcoal. -->
+  <defs>
+    <radialGradient id="glow" cx="70%" cy="12%" r="90%">
+      <stop offset="0" stop-color="#4A3226"/>
+      <stop offset="0.55" stop-color="#1F1619"/>
+      <stop offset="1" stop-color="#120E10"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F6D08C"/>
+      <stop offset="1" stop-color="#C9913F"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#glow)"/>
+  <path d="M338 178a118 118 0 1 0 0 156" fill="none" stroke="url(#gold)" stroke-width="44" stroke-linecap="round"/>
+  <circle cx="346" cy="256" r="16" fill="#E8B86A"/>
+</svg>

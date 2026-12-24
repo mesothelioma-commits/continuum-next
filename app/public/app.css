@@ -249,3 +249,24 @@ a { color: var(--gold); }
 .msg.pic.live { padding: 18px; border-radius: 16px; border: 1px dashed var(--edge); }
 .chips.wrap { flex-wrap: wrap; overflow: visible; margin-top: 8px; }
 .note.picker { background: #241B1E; border-color: #3A2E32; }
+
+/* settings */
+.settings section { gap: 4px; }
+.set-row { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid #2A2124; cursor: pointer; line-height: 1.45; }
+.set-row:last-child { border-bottom: 0; }
+.set-row input { width: 20px; height: 20px; margin: 1px 0 0; flex: none; accent-color: var(--gold); }
+.set-field { display: flex; flex-direction: column; gap: 6px; padding: 10px 0; }
+.set-ctl { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.set-num { width: 120px; min-height: 44px; padding: 0 12px; border-radius: 14px; border: 1px solid var(--edge); background: var(--field); }
+.conn { display: flex; flex-direction: column; gap: 10px; padding: 12px 0; border-bottom: 1px solid #2A2124; }
+.conn .row-btns { align-items: center; }
+.conn .err { flex: 1; }
+
+/* installed as an app: full screen, so keep clear of the phone's status bar and notch */
+@supports (padding: env(safe-area-inset-top)) {
+    .topbar { padding-top: calc(12px + env(safe-area-inset-top)); }
+    .page { padding-top: calc(24px + env(safe-area-inset-top)); }
+    .phone { top: calc(84px + env(safe-area-inset-top)); }
+    .phone-in { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+}
+@media (min-width: 1100px) { .phone { top: 0; } }

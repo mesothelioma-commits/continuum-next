@@ -8,6 +8,7 @@ import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { openDb } from './db.mjs';
 import { imageOf } from './images.mjs';
+import { editConnection, saveSettings, settingsView } from './settings.mjs';
 import { createUser, listUsers, makeThrottle, setPassword, signIn, signOut, userCount, userFor } from './auth.mjs';
 import { deleteChat, getChat, importChat, listChats, messagesOf, toStChat } from './chats.mjs';
 import { closeSession, exclusive, deleteMessages, editMessage, continueChat, hideMessage, phoneAction, pictureScene, pickVersion, playTurn, view } from './play.mjs';
@@ -16,7 +17,7 @@ import { avatarOf, characterByName, importStSetup, listCharacters, listConnectio
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const PUBLIC = join(HERE, 'public');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webmanifest': 'application/manifest+json' };
 const MAX_BODY = 64 * 1024 * 1024;
 const COOKIE = 'cn_session';
 
@@ -105,6 +106,19 @@ export function makeApp({ db, stData = null, secureCookies = false, setupCode = 
             if (!card) return fail(res, 404, 'No such character');
             const pr = personaId != null ? persona(db, user.id, personaId) : null;
             return send(res, 200, { id: newChat(db, user.id, { card, persona: pr, campaignId: campaignId || null, greeting, title }) });
+        }
+        if (p === '/api/settings' && m === 'GET') return send(res, 200, settingsView(db, user));
+        if (p === '/api/settings' && m === 'POST') {
+            const changes = await body(req);
+            // The open story re-reads its settings on its next turn.
+            await exclusive(async () => closeSession());
+            return send(res, 200, saveSettings(db, user, changes));
+        }
+        const cm = p.match(/^\/api\/connections\/([\w.-]+)$/);
+        if (cm && m === 'POST') {
+            const r = editConnection(db, user, cm[1], await body(req));
+            await exclusive(async () => closeSession());
+            return send(res, 200, { connections: r });
         }
         if (p === '/api/campaigns' && m === 'GET') return send(res, 200, { campaigns: listCampaigns(db, user.id) });
         if (chatMatch) {

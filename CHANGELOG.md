@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.99.9 (2026-12-24)
+- The Continuum app has a Settings page: the model for tracking, which checks run, what the model reads, fan and news writing, and the picture workflow, each saved as you change it and checked on the server. An admin also edits the shared model connections there (model, address, and a write-only key).
+- The app can be added to a phone's home screen: a web app manifest, a stand-in icon (a gold C until the real art is made) and room for the status bar when it runs full screen.
+- The player guide has a section on playing in the app.
+
 ## 0.99.8 (2026-12-24)
 - Pictures in the Continuum app: "Picture this scene…" in the story's menu offers the director's views (the scene, wide, portrait, close-up, through your eyes, the room only). ComfyUI makes the picture with your SillyTavern Image Generation settings and workflow while the story goes on, and it lands in the story like a SillyTavern picture (left out of what the model reads). The engine's own /imagine works in the app too. Pictures in chats brought over from SillyTavern now show.
 - Bringing your SillyTavern setup over also takes Image Generation's settings (only those for pictures, never a stored password) and your ComfyUI workflows.

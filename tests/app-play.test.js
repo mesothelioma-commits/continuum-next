@@ -407,3 +407,38 @@ test('bringing the SillyTavern setup over takes Image Generation\u2019s settings
     assert.deepEqual(sd, { source: 'comfy', comfy_url: 'http://127.0.0.1:8188', comfy_workflow: 'Test.json', steps: 25 }, 'only the picture settings, never a stored password');
     assert.match(readUserFile(db, u, `${WORKFLOW_PREFIX}Test.json`), /%prompt%/);
 });
+
+test('settings: a player changes engine settings from a checked list; an admin edits shared connections, keys write-only', async () => {
+    const { settingsView, saveSettings, editConnection } = await import('../app/settings.mjs');
+    const { writeUserFile, IMAGE_SETTINGS, WORKFLOW_PREFIX, connection, userSettings } = await import('../app/setup.mjs');
+    const db = openDb(':memory:');
+    const u = createUser(db, { name: 'sam', password: 'correct horse' });
+    const player = { id: u, name: 'sam', admin: false }, admin = { id: u, name: 'sam', admin: true };
+    saveConnection(db, { id: 'main', name: 'Story', url: 'https://api.example/v1', model: 'story-1', key: 'secret-1', preset: PRESET, stop: [] });
+    saveConnection(db, { id: 'trk', name: 'Tracker', url: 'https://api.example/v1', model: 'small-1', key: '', preset: PRESET, stop: [] });
+    writeUserFile(db, u, IMAGE_SETTINGS, JSON.stringify({ source: 'comfy', comfy_workflow: 'A.json' }));
+    writeUserFile(db, u, `${WORKFLOW_PREFIX}A.json`, '{}');
+    writeUserFile(db, u, `${WORKFLOW_PREFIX}B.json`, '{}');
+
+    let v = settingsView(db, player);
+    assert.equal(v.values.autoTrack, true, 'defaults show');
+    assert.deepEqual(v.workflows, ['A.json', 'B.json']);
+    assert.equal(v.connections, null, 'only an admin sees connection addresses');
+    assert.ok(!JSON.stringify(settingsView(db, admin)).includes('secret-1'), 'no key ever reaches a screen');
+
+    v = saveSettings(db, player, { fanWriter: false, trackerProfile: 'trk', maxAdvanceMinutes: 120, workflow: 'B.json' });
+    assert.deepEqual([v.values.fanWriter, v.values.trackerProfile, v.values.maxAdvanceMinutes, v.values.workflow], [false, 'trk', 120, 'B.json']);
+    assert.equal(userSettings(db, u).fanWriter, false);
+    assert.throws(() => saveSettings(db, player, { budget: 99999 }), /Unknown setting/);
+    assert.throws(() => saveSettings(db, player, { autoTrack: 'yes' }), /on or off/);
+    assert.throws(() => saveSettings(db, player, { maxAdvanceMinutes: 5 }), /from 60/);
+    assert.throws(() => saveSettings(db, player, { trackerProfile: 'nope' }), /does not exist/);
+    assert.throws(() => saveSettings(db, player, { workflow: '../x.json' }), /not in the app/);
+
+    assert.throws(() => editConnection(db, player, 'main', { model: 'x' }), /Only an admin/);
+    editConnection(db, admin, 'main', { model: 'story-2', key: '' });
+    assert.deepEqual([connection(db, 'main').model, connection(db, 'main').key], ['story-2', 'secret-1'], 'an empty key keeps the stored one');
+    editConnection(db, admin, 'main', { key: 'secret-2' });
+    assert.equal(connection(db, 'main').key, 'secret-2');
+    assert.throws(() => editConnection(db, admin, 'main', { url: 'ftp://x' }), /http/);
+});
