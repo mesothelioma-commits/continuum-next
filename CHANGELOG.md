@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.99.13 (2026-12-24)
+- When someone's hips are uncovered, the scene notes say what their body has ("body has: vulva, breasts"); with anatomy set by hand (`anatomy.set`), they also say what it lacks ("no penis"). A reply can no longer give a character parts the story never gave them, which happened with characters added mid-story whose description said nothing of their body.
+
 ## 0.99.12 (2026-12-24)
 - The app has the Review tab: open "Review tracking…" from the story's ⋯ menu. It lists the changes the tracker proposed but the engine refused, with the reason; correct one and apply it, or dismiss it. It also shows repaired replies (with Undo), continuity slips, your fixes lost from a removed reply (Restore), and a box to apply your own fix as JSON.
 

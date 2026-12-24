@@ -10,6 +10,7 @@
 import { addMinutes, diffMinutes } from '../clock.js';
 import { charId, fail, itemId, newId, placeId, playerId } from './model.js';
 import { fluidNotes, justReleased, wetText } from './fluids.js';
+import { anatomyOf } from './acts.js';
 
 const MM = 25.4;
 
@@ -542,6 +543,13 @@ export function physicalLines(s, { extra = [] } = {}) {
             if (by('bare').length) bits.push(`uncovered: ${by('bare').join(', ')}`);
             if (by('sheer').length) bits.push(`see-through fabric over: ${by('sheer').join(', ')}`);
             if (by('thin').length) bits.push(`only thin fabric over: ${by('thin').join(', ')}`);
+            // Bare hips: say what the body has, so the reply cannot give someone parts they lack
+            // (a mid-story character the story never described). Set by hand, what is absent is said too.
+            if (ex.hips === 'bare' || ex.hips === 'sheer') {
+                const has = anatomyOf(s, c.id), set = Array.isArray(bodyOf(s, c.id).anatomy);
+                const lacks = set ? ['penis', 'vulva', 'breasts'].filter(x => !has?.has(x)) : [];
+                if (has?.size) bits.push(`body has: ${[...has].join(', ')}${lacks.length ? ` (no ${lacks.join(', no ')})` : ''}`);
+            }
         }
         if (bits.length) presence.push(`${c.name}: ${bits.join('; ')}`);
     }

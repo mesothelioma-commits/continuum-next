@@ -296,3 +296,14 @@ test('picking an act greys out the positions that do not fit it', async () => {
     assert.equal(pos.value, '', 'a position that no longer fits is cleared');
     assert.equal(actsChange({ matches: () => false }), false);
 });
+
+test('bare hips: the scene says what the body has, and with anatomy set by hand, what it lacks', () => {
+    const { s, go } = room();
+    go({ op: 'char.set', char: 'Robin', appearance: 'naked on the bed' });
+    const line = () => physicalLines(s).presence.find(l => l.startsWith('Robin Hale:')) ?? '';
+    assert.doesNotMatch(line(), /body has/, 'nothing known: nothing said, nothing invented');
+    go({ op: 'anatomy.set', who: 'Robin', has: ['vulva', 'breasts'] });
+    assert.match(line(), /body has: vulva, breasts \(no penis\)/);
+    go({ op: 'char.set', char: 'Robin', appearance: 'in jeans' });
+    assert.doesNotMatch(line(), /body has/, 'covered: not said');
+});
