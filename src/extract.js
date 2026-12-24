@@ -423,8 +423,9 @@ export function partOfDaySync(state, ops, playerText, { timeAlreadySet = false }
     const clock = text.match(/\b(?:sleep|sleeps|slept|nap|naps|napped|alarm|wake|wakes|woke|doze|dozes)\b[^.!?\n]{0,40}?\b(\d{1,2}(?::\d{2})?\s*[ap]\.?m\.?)/i);
     if (clock) { want = clockTarget(now, clock[1].replace(/\./g, '')); said = clock[0]; }
     else {
-        const part = text.match(/\blater (?:that|this|in the) (afternoon|evening|night)\b|\buntil (?:that|this) (afternoon|evening|night)\b|\b(?:meet|come|get|be) back (?:later )?(?:that|this) (afternoon|evening|night)\b/i);
-        const p = part && (part[1] ?? part[2] ?? part[3]).toLowerCase();
+        const part = text.match(/\blater (?:that|this|in the) (afternoon|evening|night)\b|\buntil (?:that|this) (afternoon|evening|night)\b|\b(?:meet|come|get|be) back (?:later )?(?:that|this) (afternoon|evening|night)\b|\b(?:spend|spends|spent|spending) the (rest of the day)\b/i);
+        // v0.99.41: "we spend the rest of the day …" reaches the evening at least.
+        const p = part && (part[1] ?? part[2] ?? part[3] ?? (part[4] && 'evening')).toLowerCase();
         if (p && String(now).slice(11, 16) < PARTS[p]) { want = clockTarget(now, PARTS[p]); said = part[0]; }
     }
     if (!want) return { ops, note: null };
@@ -465,6 +466,10 @@ export function skipSync(state, ops, playerText, { timeAlreadySet = false } = {}
  */
 export function morningSync(state, ops, replyText) {
     if (!/\b(wakes?|woke|waking|morning|sunrise|dawn)\b/i.test(String(replyText ?? ''))) return { ops, note: null };
+    // v0.99.41: a day-long montage that opened on "late morning" and ended at dusk was pushed to
+    // the next 7:30 AM. Whichever part of the day the reply mentions last is where it ends.
+    const last = [...String(replyText).matchAll(/\b(wakes?|woke|waking|morning|sunrise|dawn|dusk|sunset|evening|tonight|night|nightfall|bedtime)\b/gi)].at(-1)?.[1].toLowerCase();
+    if (/^(dusk|sunset|evening|tonight|night|nightfall|bedtime)$/.test(last)) return { ops, note: null };
     const i = ops.findIndex(o => o.op === 'clock.advance' || o.op === 'clock.set');
     if (i < 0) return { ops, note: null };
     const now = state.clock.now;

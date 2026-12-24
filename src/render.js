@@ -193,7 +193,8 @@ export function sections(s, opts = {}) {
     // Time & place (always first)
     const loc = herePlace(s);
     add(0, 'Now', [
-        `Time: ${formatLong(now)} (${partOfDay(now)})${s.clock.weather ? ` · Weather: ${s.clock.weather}` : ''}`,
+        // v0.99.41: weather is as of when it was set; "Sunrise breaking" still showed at dusk after a skip.
+        `Time: ${formatLong(now)} (${partOfDay(now)})${s.clock.weather && !(s.clock.weatherAt && diffMinutes(s.clock.weatherAt, now) > 240) ? ` · Weather: ${s.clock.weather}` : ''}`,
         // v0.49.1: the next thing on the clock, at the top. A model once said "forty minutes" with
         // fourteen left, counting down from a number in the opening message instead of the clock.
         (() => {
@@ -201,7 +202,7 @@ export function sections(s, opts = {}) {
                 .sort((a, b) => diffMinutes(b.at, a.at))[0];
             if (!next) return '';
             const left = Math.round(diffMinutes(now, next.at));
-            const span = left < 60 ? `${left} minute${left === 1 ? '' : 's'}` : relative(next.at, now).replace(/^in /, '');
+            const span = left < 60 ? `${left} minute${left === 1 ? '' : 's'}` : relative(now, next.at).replace(/^in /, '');
             return `Next on the clock: ${next.title} at ${formatClock(next.at)}, ${span} from now. If anyone says how long is left, it is ${span}; times said in earlier messages are out of date.`;
         })(),
         // v0.77.1: a reply once said "only about half seven" with the clock at 5:56 PM.

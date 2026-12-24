@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.99.41
+
+- A day-long time skip that ends at dusk stays that evening. A reply's montage opened on "late morning" and ended on the couch at dusk; the waking-up rule (a long skip that mentions the morning lands at 7:30 AM) moved it to the next morning. Now whichever part of the day a reply names last decides: dusk, evening, night or bedtime leaves the clock where the reply put it.
+- "We spend the rest of the day …" in the player's message takes the clock to the evening at least, like "later that evening".
+- Fixed "Next on the clock" saying "4 h 45 min ago" for something still to come more than an hour away.
+- Weather is as of when it was set: after four hours of story time it is no longer shown until someone sets it again ("Sunrise breaking" was still the weather at dusk).
+
 ## 0.99.40
 
 - An agreed plan tied to a day ("ten minutes tonight before Saturday's meet") now reads as past once that day has gone: it is listed as "AGREED, and its day has passed". Before, it stayed a plain AGREED plan for a week and the story brought it up as still to come. Every agreement or proposal from an earlier day also shows the day it was made.

@@ -311,6 +311,7 @@ export const OPS = {
     },
     'weather.set'(s, op) {
         s.clock.weather = text(op.text, 'weather', { max: 200, optional: true }) ?? '';
+        s.clock.weatherAt = s.clock.now;
     },
 
     // ---- places & scene ----
