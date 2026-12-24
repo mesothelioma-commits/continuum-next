@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.99.18 (2026-12-24)
+- Continuum's fan app has the fan desk's tools. Fans: one conversation per fan (comments, messages both ways, requests), with a reply or private message, Offer a price (what, total, days, hours for a meetup), Talk about this (puts the conversation in front of everyone here) and Done, and Block. Requests: Accept or Turn down (with the drafted reply when there is one), Counter (per minute for a call, per hour for a meetup), a call or meetup done for so long, and a private message to the fan. Comments: send or discard a drafted reply, pin, delete, a private message to the commenter, block. Show in chat puts a line in your message that shows one item to whoever is here.
+- An open request older than the newest 40 messages still shows in the Requests tab.
+
 ## 0.99.17 (2026-12-24)
 - Continuity: a reply that gives the player's own words to someone else ("She said 'more frequently than Sundays'" when the player had just said it) is caught by the engine itself, not only by the continuity check, and written again like any reply that goes the wrong way. The check also looks for words or wishes given to the wrong person.
 

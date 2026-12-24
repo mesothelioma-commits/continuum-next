@@ -344,3 +344,12 @@ a { color: var(--gold); }
 .dbtn.min { min-height: 32px; width: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 .d-angles { padding-top: 6px; border-top: 1px solid var(--line); }
 .app-scr .err:empty { display: none; }
+
+/* v0.99.18: the fan app's conversations, drafts and name links */
+.fd-thread { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
+.fd-b { max-width: 86%; padding: 8px 11px; border-radius: 14px; font-size: 14px; line-height: 1.4; background: rgba(255,255,255,.06); }
+.fd-b.us { align-self: flex-end; background: rgba(232,184,106,.16); }
+.fd-b .small { margin-bottom: 2px; }
+.fd-draft { border-left: 2px solid var(--gold); padding: 4px 0 4px 10px; margin: 6px 0; }
+button.row { width: 100%; text-align: left; border: 0; color: inherit; font: inherit; cursor: pointer; }
+.linkish { border: 0; background: none; color: inherit; font: inherit; font-weight: 600; padding: 0; cursor: pointer; text-decoration: underline; text-decoration-color: var(--dim); text-underline-offset: 3px; }

@@ -21,6 +21,7 @@ import { overview, trimCache } from './engine.mjs';
 import { validChapters } from '../src/chapters.js';
 import { moveOps, payOps, sendTextOps } from '../src/dashboard.js';
 import { STUDIO } from './studio.mjs';
+import { FANS } from './fans.mjs';
 import { buildPrompt, estimateTokens } from './prompt.mjs';
 import { complete, stream } from './llm.mjs';
 import { IMAGE_SETTINGS, WORKFLOW_PREFIX, characterByName, connection, personaFor, readUserFile, saveUserSettings, userSettings, writeUserFile } from './setup.mjs';
@@ -441,7 +442,12 @@ const PHONE = {
     fansRead: (s, a) => ({ ops: [{ op: 'fans.read', what: a.what === 'comments' ? 'comments' : 'inbox' }] }),
     reply: (s, a) => words(a.text) ?? { ops: [{ op: 'message.reply', message: String(a.message ?? ''), text: a.text.trim(), by: playerOf(s)?.name }] },
     commentReply: (s, a) => words(a.text) ?? { ops: [{ op: 'comment.set', comment: String(a.comment ?? ''), reply: a.text.trim(), by: playerOf(s)?.name }] },
-    answer: (s, a) => ['accept', 'decline'].includes(a.answer) ? { ops: [{ op: 'request.answer', request: String(a.request ?? ''), answer: a.answer }] } : { error: 'Accept or decline.' },
+    answer: (s, a) => {
+        if (!['accept', 'decline'].includes(a.answer)) return { error: 'Accept or decline.' };
+        // v0.99.18: with the reply a character drafted for it.
+        const d = a.withDraft ? Object.values(s.outlets ?? {}).flatMap(o => o.inbox ?? []).find(m => m.id === a.request)?.draft : null;
+        return { ops: [{ op: 'request.answer', request: String(a.request ?? ''), answer: a.answer, ...(d?.text ? { text: d.text, by: d.by } : {}) }] };
+    },
     deliver: (s, a) => ({ ops: [{ op: 'request.deliver', request: String(a.request ?? '') }] }),
 };
 const playerOf = s => Object.values(s.characters ?? {}).find(c => c.player);
@@ -455,7 +461,7 @@ export function phoneAction(db, user, chatId, action = {}) {
         const s = open(db, user, chat);
         const state = store.isActive() ? store.current()?.state : null;
         if (!state) return { error: 'This story has no world to change.' };
-        const make = Object.hasOwn(PHONE, action.kind) ? PHONE[action.kind] : Object.hasOwn(STUDIO, action.kind) ? STUDIO[action.kind] : null;
+        const make = [PHONE, FANS, STUDIO].find(map => Object.hasOwn(map, action.kind))?.[action.kind] ?? null;
         if (!make) return { error: 'The phone cannot do that.' };
         const r = make(state, action);
         if (r.error) return { error: r.error };

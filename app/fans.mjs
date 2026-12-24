@@ -1,0 +1,131 @@
+// The phone's fan app: the fan page with conversations, requests and comments, and what its buttons
+// do (the same ops SillyTavern's fan desk commits; the browser sends ids, words and numbers only).
+import { registerDealt } from '../src/actions.js';
+import { formatClock } from '../src/clock.js';
+import { BOOKED_KINDS, CALL_KINDS, REQUEST_KINDS, bookedTerms, fanThread, requestText, showLine, soloFocus, talkLine } from '../src/state/fans.js';
+import { playerId } from '../src/state/model.js';
+
+const OPEN = ['offered', 'new', 'countered', 'accepted'];
+const safe = fn => { try { return fn(); } catch { return null; } };
+const draftOf = x => x.draft?.text ? { text: x.draft.text, by: x.draft.by ? String(x.draft.by).split(' ')[0] : null } : null;
+
+/** The fan page an app shows: the first outlet with fans. */
+export function fanOutlet(s) {
+    return Object.values(s.outlets ?? {}).find(x => x.fans) ?? null;
+}
+
+/** Everything the fan app shows, newest first. */
+export function fansModel(s, o = fanOutlet(s)) {
+    if (!o) return null;
+    const now = s.clock?.now;
+    const solo = safe(() => soloFocus(s, o));
+    // The newest 40, and every request still open however old (it would drop off the Requests tab).
+    const all = (o.inbox ?? []).filter(m => !m.blocked), recent = new Set(all.slice(-40));
+    const inbox = all.filter(m => recent.has(m) || (m.req && OPEN.includes(m.req.status))).reverse().map(m => ({
+        id: m.id, user: m.user, text: m.text ?? '', kind: m.kind ?? 'message', read: !!m.read || !!m.outbound,
+        when: m.at ? formatClock(m.at) : '', day: String(m.at ?? '').slice(0, 10),
+        outbound: !!m.outbound, by: m.by ? String(m.by).split(' ')[0] : null,
+        request: m.req ? safe(() => requestText(m, now)) : null, open: !!(m.req && OPEN.includes(m.req.status)), status: m.req?.status ?? null,
+        reqKind: m.req?.kind ?? null, booked: m.req ? (m.req.kind === 'meet' ? 'meet' : CALL_KINDS.includes(m.req.kind) ? 'call' : null) : null,
+        minutes: m.req?.minutes ?? null, terms: m.req ? safe(() => bookedTerms(m.req)) : null,
+        replied: !!m.reply, reply: m.reply ?? null, cents: m.req?.priceCents ?? m.tipCents ?? null, draft: m.reply ? null : draftOf(m),
+    }));
+    const comments = (o.comments ?? []).filter(c => !c.removed && !c.blocked).slice(-40).reverse().map(c => {
+        const p = s.projects?.[c.project];
+        return { id: c.id, user: c.user, text: c.text ?? '', read: !!c.read, reply: c.reply ?? c.answer ?? null, when: c.at ? formatClock(c.at) : '', pinned: !!c.pinned, on: p ? (p.release?.title ?? p.title) : null, draft: c.reply ? null : draftOf(c) };
+    });
+    // One conversation per fan who wrote lately (comments, messages both ways, requests).
+    const users = [...new Set([...inbox, ...comments].map(x => x.user).filter(u => u && u !== 'anonymous'))].slice(0, 30);
+    const threads = users.map(user => {
+        const t = safe(() => fanThread(s, o, user)) ?? [];
+        const last = [...t].reverse().find(e => !e.us);
+        const waiting = !!last && !t.some(e => e.us && e.at >= last.at);
+        // The fan's newest private message, if it is still unanswered: a reply answers it.
+        const mine = (o.inbox ?? []).filter(m => m.user === user);
+        const latest = [...mine].reverse().find(m => !m.outbound && !m.req && m.kind !== 'tip');
+        const replyTo = latest && !latest.reply && !mine.some(m => m.outbound && m.at > latest.at) ? latest.id : null;
+        const drafted = [...mine].reverse().find(m => m.draft?.text && !m.reply && !m.req);
+        return {
+            user, solo: solo === user, waiting, anchor: t.at(-1)?.id ?? null, replyTo,
+            draft: drafted ? { item: drafted.id, ...draftOf(drafted) } : null,
+            open: mine.filter(m => m.req && OPEN.includes(m.req.status)).map(m => safe(() => requestText(m, now))).filter(Boolean),
+            entries: t.slice(-14).map(e => ({ us: e.us, by: e.by ? String(e.by).split(' ')[0] : null, text: e.text, kind: e.kind, when: e.at ? formatClock(e.at) : '' })),
+        };
+    });
+    return {
+        outlet: o.id, inbox, comments, threads, solo,
+        kinds: Object.entries(REQUEST_KINDS).filter(([k]) => !CALL_KINDS.includes(k)),
+    };
+}
+
+const playerName = s => s.characters?.[playerId(s)]?.name;
+const words = t => String(t ?? '').trim();
+const dollars = v => Math.round(Number(String(v ?? '').replace(/[$,\s]/g, '')) * 100);
+const itemOf = (s, id) => {
+    for (const o of Object.values(s.outlets ?? {})) {
+        const x = [...(o.inbox ?? []), ...(o.comments ?? [])].find(y => y.id === id);
+        if (x) return { o, x, comment: (o.comments ?? []).includes(x) };
+    }
+    return null;
+};
+const need = (s, id) => itemOf(s, String(id ?? '')) ?? { error: 'That fan item is gone.' };
+
+/** The fan app's actions, by kind. Each gives { ops, line? } or { line, dealt } or { error }. */
+export const FANS = {
+    // A private message to a fan (from a comment, a request or a conversation).
+    dm: (s, a) => {
+        const f = need(s, a.item); if (f.error) return f;
+        return words(a.text) ? { ops: [{ op: 'fan.dm', to: f.x.id, text: words(a.text), by: playerName(s) }] } : { error: 'Write the message first.' };
+    },
+    // A drafted reply sent as it is, or thrown away.
+    sendDraft: (s, a) => {
+        const f = need(s, a.item); if (f.error) return f;
+        const d = f.x.draft;
+        if (!d?.text) return { error: 'There is no draft.' };
+        return { ops: [f.comment ? { op: 'comment.set', comment: f.x.id, reply: d.text, by: d.by } : { op: 'message.reply', message: f.x.id, text: d.text, by: d.by }] };
+    },
+    dropDraft: (s, a) => ({ ops: [{ op: 'fans.draft', item: String(a.item ?? ''), clear: true }] }),
+    // A request: a counter price (per minute for a call, per hour for a meetup), and a call or meetup done for so long.
+    counter: (s, a) => {
+        const c = dollars(a.price);
+        return c > 0 ? { ops: [{ op: 'request.answer', request: String(a.request ?? ''), answer: 'counter', priceCents: c }] } : { error: 'Enter a price.' };
+    },
+    done: (s, a) => {
+        const f = need(s, a.request); if (f.error) return f;
+        const kind = f.x.req?.kind;
+        if (!BOOKED_KINDS.includes(kind)) return { ops: [{ op: 'request.deliver', request: f.x.id }] };
+        const minutes = kind === 'meet' ? Math.round(Number(a.hours) * 60) : Math.round(Number(a.minutes));
+        return minutes > 0 ? { ops: [{ op: 'request.deliver', request: f.x.id, minutes }] } : { error: kind === 'meet' ? 'Enter the hours.' : 'Enter the minutes.' };
+    },
+    // Your price for something a fan asked for in a conversation.
+    offer: (s, a) => {
+        const f = need(s, a.item); if (f.error) return f;
+        const kind = Object.hasOwn(REQUEST_KINDS, a.what) && !CALL_KINDS.includes(a.what) ? a.what : 'video';
+        const c = dollars(a.price), days = Math.max(1, Math.min(30, Math.round(Number(a.days) || 5)));
+        if (!(c > 0)) return { error: 'Enter a price.' };
+        const meet = kind === 'meet' ? { hours: Math.max(0.5, Math.min(24, Number(a.hours) || 3)), at: `${dayAfter(s.clock.now, days)}T19:00:00` } : {};
+        return { ops: [{ op: 'request.offer', outlet: f.o.id, user: f.x.user, kind, priceCents: c, days, ...meet, by: playerName(s) }] };
+    },
+    block: (s, a) => { const f = need(s, a.item); return f.error ? f : { ops: [{ op: 'fan.block', user: f.x.id }] }; },
+    pin: (s, a) => { const f = need(s, a.comment); return f.error ? f : { ops: [{ op: 'comment.set', comment: f.x.id, pinned: !f.x.pinned }] }; },
+    remove: (s, a) => { const f = need(s, a.comment); return f.error ? f : { ops: [{ op: 'comment.set', comment: f.x.id, removed: true }] }; },
+    // Into the story: show one item to whoever is here (counts when sent), or put a whole conversation on the table now.
+    show: (s, a) => {
+        const r = safe(() => showLine(s, String(a.item ?? '')));
+        if (!r) return { error: 'That fan item is gone.' };
+        registerDealt(r.line, [r.op]);
+        return { line: r.line, dealt: true };
+    },
+    talk: (s, a) => {
+        const r = safe(() => talkLine(s, String(a.item ?? '')));
+        return r ? { ops: [r.op], line: r.line } : { error: 'That fan item is gone.' };
+    },
+    talkDone: () => ({ ops: [{ op: 'fans.focus', clear: true }] }),
+};
+
+/** The date `days` after `iso` (yyyy-mm-dd). */
+function dayAfter(iso, days) {
+    const d = new Date(`${String(iso).slice(0, 10)}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString().slice(0, 10);
+}

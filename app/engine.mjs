@@ -3,13 +3,13 @@
 // opens without replaying every message.
 import { derive } from '../src/state/history.js';
 import { directorBar, studioView } from './studio.mjs';
+import { fanOutlet, fansModel } from './fans.mjs';
 import { applyOp } from '../src/state/ops.js';
 import { withChatPacks } from '../src/packs.js';
 import { applyFanText } from '../src/state/fantext.js';
 import { DEFAULT_SETTINGS, META_KEY } from '../src/store.js';
 import * as dash from '../src/dashboard.js';
 import { playerId } from '../src/state/model.js';
-import { requestText } from '../src/state/fans.js';
 import { formatClock, toMs } from '../src/clock.js';
 
 /** The engine's record in a chat's metadata, or null when Continuum is off in it. */
@@ -80,12 +80,11 @@ export function phoneModel(s, story = []) {
     const now = s.clock?.now;
     const safe = fn => { try { return fn(); } catch { return null; } };
     const apps = [];
-    const o = Object.values(s.outlets ?? {}).find(x => x.fans);
-    if (o) {
+    const o = fanOutlet(s);
+    const fm = o ? safe(() => fansModel(s, o)) : null;
+    if (fm) {
         const studio = safe(() => dash.studioModel(s));
-        const inbox = (o.inbox ?? []).slice(-40).reverse().map(m => ({ id: m.id, user: m.user, text: m.text ?? '', kind: m.kind ?? 'message', read: !!m.read, when: m.at ? formatClock(m.at) : '', day: String(m.at ?? '').slice(0, 10), request: m.req ? safe(() => requestText(m, now)) : null, open: !!(m.req && ['offered', 'new', 'countered', 'accepted'].includes(m.req.status)), status: m.req?.status ?? null, replied: !!m.reply, cents: m.req?.priceCents ?? m.tipCents ?? null }));
-        const comments = (o.comments ?? []).filter(c => !c.removed).slice(-40).reverse().map(c => ({ id: c.id, user: c.user, text: c.text ?? '', read: !!c.read, reply: c.reply ?? c.answer ?? null, when: c.at ? formatClock(c.at) : '' }));
-        apps.push({ id: 'fans', name: o.name, badge: inbox.filter(m => !m.read).length + comments.filter(c => !c.read).length, studio, inbox, comments });
+        apps.push({ id: 'fans', name: o.name, badge: fm.inbox.filter(m => !m.read).length + fm.comments.filter(c => !c.read).length, studio, ...fm });
     }
     const texts = safe(() => dash.textsModel(s));
     if (texts && (texts.threads.length || texts.contacts.length)) apps.push({ id: 'texts', name: 'Texts', badge: texts.unread, ...texts });

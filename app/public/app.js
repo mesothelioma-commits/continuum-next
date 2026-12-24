@@ -213,6 +213,7 @@ async function chatsPage() {
 // The planner's draft and the edit panel's picks live here, so a redraw of the phone (a reply arriving) keeps them.
 let plan = null;   // { key, draft, concepts, length }
 let cut = null;    // { id, model }
+const fanOpen = {}; // the fan app's open message and offer forms, by key (kept across redraws)
 const SHOT_NAMES = { wide: 'Wide', medium: 'Medium', close: 'Close-up', pov: 'POV', selfie: 'Selfie', overhead: 'Overhead' };
 const scoreWord = n => (n >= 80 ? 'Great' : n >= 60 ? 'Good' : n >= 40 ? 'Okay' : 'Rough');
 
@@ -513,34 +514,93 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
         return h('div', { class: 'ph-home' }, kids);
     }
 
-    // What can be done with one fan item, by tab.
+    // What can be done with one fan item, by tab (v0.99.18: the fan desk's tools).
+    const draftBox = (d, send, drop) => d ? h('div', { class: 'fd-draft' }, h('div', { class: 'small muted' }, `Draft${d.by ? ` by ${d.by}` : ''}:`), h('div', { class: 'tx' }, `“${d.text}”`),
+        h('div', { class: 'ph-row' }, quick('Send draft', send, 'btn small gold'), quick('Discard', drop))) : null;
+    const toggle = (key, label) => h('button', { class: 'btn small', type: 'button', 'aria-expanded': String(!!fanOpen[key]), onclick: () => { fanOpen[key] = !fanOpen[key]; redrawFans(); } }, label);
+    const dmBox = (m, key) => fanOpen[key] ? replyBox(`Private message to ${m.user}`, text => ({ kind: 'dm', item: m.id, text })) : null;
+    const showBtn = m => quick('Show in chat', { kind: 'show', item: m.id });
+    const blockBtn = m => h('button', { class: 'btn small', type: 'button', onclick: async e => { if (!act || !confirm(`Block ${m.user}? Their comments and messages are hidden from now on.`)) return; e.currentTarget.disabled = true; await act({ kind: 'block', item: m.id }); } }, 'Block');
+    let redrawFans = () => render();
     function fanActions(tab, m) {
-        if (tab === 'comments') return m.reply ? null : replyBox(`Answer ${m.user}`, text => ({ kind: 'commentReply', comment: m.id, text }));
+        if (tab === 'comments') {
+            if (m.reply) return h('div', { class: 'ph-row' }, showBtn(m), quick(m.pinned ? 'Unpin' : 'Pin', { kind: 'pin', comment: m.id }), toggle(`dm:${m.id}`, 'Message'), dmBox(m, `dm:${m.id}`));
+            return h('div', {}, draftBox(m.draft, { kind: 'sendDraft', item: m.id }, { kind: 'dropDraft', item: m.id }),
+                replyBox(`Answer ${m.user}`, text => ({ kind: 'commentReply', comment: m.id, text })),
+                h('div', { class: 'ph-row' }, showBtn(m), quick(m.pinned ? 'Unpin' : 'Pin', { kind: 'pin', comment: m.id }), toggle(`dm:${m.id}`, 'Message'), quick('Delete', { kind: 'remove', comment: m.id }), blockBtn(m)),
+                dmBox(m, `dm:${m.id}`));
+        }
         if (tab === 'requests') {
-            if (['new', 'countered', 'offered'].includes(m.status)) return h('div', { class: 'ph-row' }, quick('Accept', { kind: 'answer', request: m.id, answer: 'accept' }, 'btn small gold'), quick('Turn down', { kind: 'answer', request: m.id, answer: 'decline' }));
-            if (m.status === 'accepted') return h('div', { class: 'ph-row' }, quick('Delivered: get paid', { kind: 'deliver', request: m.id }, 'btn small gold'));
+            const msg = h('div', { class: 'ph-row' }, showBtn(m), toggle(`dm:${m.id}`, 'Message'));
+            if (m.status === 'new') return h('div', {}, m.draft && h('div', { class: 'tx muted' }, `Draft${m.draft.by ? ` by ${m.draft.by}` : ''}: “${m.draft.text}”`),
+                h('div', { class: 'ph-row' }, quick(m.draft ? 'Accept + send draft' : 'Accept', { kind: 'answer', request: m.id, answer: 'accept', withDraft: !!m.draft }, 'btn small gold'), quick('Turn down', { kind: 'answer', request: m.id, answer: 'decline', withDraft: !!m.draft })),
+                busyForm('ph-counter', dollarsIn('price', m.booked === 'meet' ? 'Counter ($ per hour)' : m.booked === 'call' ? 'Counter ($ per minute)' : 'Counter ($)'), 'Counter', f => act({ kind: 'counter', request: m.id, price: f.elements.price.value })),
+                msg, dmBox(m, `dm:${m.id}`));
+            if (m.status === 'accepted') {
+                const done = m.booked === 'meet'
+                    ? busyForm('ph-done', h('label', { class: 'ph-field' }, h('span', { class: 'lbl' }, 'Hours'), h('input', { name: 'n', inputmode: 'decimal', value: m.minutes ? String(m.minutes / 60) : '3' })), 'Met: get paid', f => act({ kind: 'done', request: m.id, hours: f.elements.n.value }))
+                    : m.booked === 'call'
+                    ? busyForm('ph-done', h('label', { class: 'ph-field' }, h('span', { class: 'lbl' }, 'Minutes'), h('input', { name: 'n', inputmode: 'numeric', value: String(m.minutes ?? 10) })), 'Call done: get paid', f => act({ kind: 'done', request: m.id, minutes: f.elements.n.value }))
+                    : h('div', { class: 'ph-row' }, quick('Delivered: get paid', { kind: 'done', request: m.id }, 'btn small gold'));
+                return h('div', {}, done, msg, dmBox(m, `dm:${m.id}`));
+            }
+            if (['offered', 'countered'].includes(m.status)) return h('div', {}, h('div', { class: 'muted small' }, m.status === 'offered' ? 'Your offer: waiting for their answer.' : 'Your counter: waiting for their answer.'), msg, dmBox(m, `dm:${m.id}`));
             return m.status ? h('div', { class: 'muted small' }, m.status) : null;
         }
-        return m.replied || m.reply ? null : replyBox(`Reply to ${m.user}`, text => ({ kind: 'reply', message: m.id, text }));
+        return null;
+    }
+
+    // One fan: the whole conversation, a reply or message, a price offer, and taking it into the story.
+    function fanScreen(a, user) {
+        const t = a.threads.find(x => x.user === user);
+        if (!t) return h('div', { class: 'app-scr' }, bar(user, () => render('fans', 'messages')), h('p', { class: 'muted' }, 'This conversation is gone.'));
+        const offerKey = `offer:${user}`;
+        const offer = fanOpen[offerKey] ? busyForm('ph-offer', [
+            pick('what', 'What', a.kinds, 'video'),
+            h('div', { class: 'ph-two' }, dollarsIn('price', 'Total price ($)'), h('label', { class: 'ph-field' }, h('span', { class: 'lbl' }, 'Days'), h('input', { name: 'days', inputmode: 'numeric', value: '5' }))),
+            h('label', { class: 'ph-field' }, h('span', { class: 'lbl' }, 'Hours (a meetup only)'), h('input', { name: 'hours', inputmode: 'decimal', value: '3' })),
+            h('div', { class: 'small muted' }, 'Days: to deliver it, or until a meetup. They answer in a while: yes, a haggle, or no.'),
+        ], 'Send offer', f => act({ kind: 'offer', item: t.anchor, what: f.elements.what.value, price: f.elements.price.value, days: f.elements.days.value, hours: f.elements.hours.value })) : null;
+        return h('div', { class: 'app-scr' }, bar(user, () => render('fans', 'messages')),
+            t.solo && h('div', { class: 'small c-gold' }, 'On the table: everyone here is looking at this conversation.'),
+            h('div', { class: 'fd-thread' }, t.entries.map(e => h('div', { class: `fd-b ${e.us ? 'us' : 'fan'}` }, h('div', { class: 'small muted' }, `${e.us ? (e.by ?? 'You') : user} · ${e.kind} · ${e.when}`), e.text))),
+            t.open.map(r => h('div', { class: 'small' }, `Open: ${r.replace(/^[^:]*: /, '')}`)),
+            t.draft && draftBox(t.draft, { kind: 'sendDraft', item: t.draft.item }, { kind: 'dropDraft', item: t.draft.item }),
+            act && t.anchor ? replyBox(t.replyTo ? `Reply to ${user}` : `Message ${user}`, text => t.replyTo ? { kind: 'reply', message: t.replyTo, text } : { kind: 'dm', item: t.anchor, text }) : null,
+            act && t.anchor ? h('div', { class: 'ph-row' },
+                t.solo ? quick('Done with this one', { kind: 'talkDone' }) : quick('Talk about this', { kind: 'talk', item: t.anchor }),
+                toggle(offerKey, 'Offer a price'), blockBtn({ id: t.anchor, user })) : null,
+            offer);
     }
 
     function appScreen(a, sub) {
         if (a.id === 'fans') {
+            if (String(sub ?? '').startsWith('fan:')) { redrawFans = () => render('fans', sub); return fanScreen(a, sub.slice(4)); }
             const tab = sub ?? 'messages';
-            const reqs = a.inbox.filter(m => m.request), msgs = a.inbox.filter(m => !m.request);
+            redrawFans = () => render('fans', tab);
+            const reqs = a.inbox.filter(m => m.request && !m.outbound);
             const st = a.studio;
-            const items = tab === 'requests' ? reqs : tab === 'comments' ? a.comments : msgs;
+            const items = tab === 'requests' ? reqs : tab === 'comments' ? a.comments : [];
+            const waiting = a.threads.filter(t => t.waiting).length;
             return h('div', { class: 'app-scr' }, bar(a.name),
                 st && h('div', { class: 'fan-hero' }, h('div', { class: 'fan-name' }, a.name), h('div', { class: 'w-sm' }, `${st.handle} · ${st.followers.toLocaleString()} followers · ${st.subscribers.toLocaleString()} subscribers`),
                     h('div', { class: 'w-sm' }, `Earned ${money(st.gross)} · ${money(st.holding)} on hold · ${money(st.cleared)} ready`)),
-                h('div', { class: 'tabs', role: 'tablist' }, [['messages', 'Messages', msgs.filter(m => !m.read).length], ['requests', 'Requests', reqs.filter(m => m.open).length], ['comments', 'Comments', a.comments.filter(c => !c.read).length]].map(([k, label, n]) =>
+                h('div', { class: 'tabs', role: 'tablist' }, [['messages', 'Fans', waiting], ['requests', 'Requests', reqs.filter(m => m.open).length], ['comments', 'Comments', a.comments.filter(c => !c.read).length]].map(([k, label, n]) =>
                     h('button', { class: `tab${k === tab ? ' on' : ''}`, type: 'button', role: 'tab', 'aria-selected': String(k === tab), onclick: () => render('fans', k) }, n ? `${label} ${n}` : label))),
-                items.some(m => !m.read) && act ? h('div', { class: 'ph-row end' }, quick('Mark all read', { kind: 'fansRead', what: tab === 'comments' ? 'comments' : 'inbox' })) : null,
-                items.length ? h('div', { class: 'rows' }, items.map(m => h('div', { class: `row${m.open ? ' hot' : ''}` },
-                    h('span', { class: 'av' }, initial(m.user)),
-                    h('div', { class: 'grow' }, h('div', { class: 'nm' }, m.user, h('span', { class: 'muted' }, ` · ${m.when}`)), h('div', { class: 'tx' }, m.request ?? m.text), m.reply && h('div', { class: 'tx muted' }, `You: ${m.reply}`),
-                        act ? fanActions(tab, m) : null),
-                    !m.read && h('span', { class: 'dot', role: 'img', 'aria-label': 'unread' })))) : h('p', { class: 'muted' }, 'Nothing here.'));
+                (tab === 'messages' ? a.inbox.some(m => !m.read) : items.some(m => !m.read)) && act ? h('div', { class: 'ph-row end' }, quick('Mark all read', { kind: 'fansRead', what: tab === 'comments' ? 'comments' : 'inbox' })) : null,
+                tab === 'messages'
+                    ? (a.threads.length ? h('div', { class: 'rows' }, a.threads.map(t => h('button', { class: `row${t.waiting ? ' hot' : ''}`, type: 'button', onclick: () => render('fans', `fan:${t.user}`) },
+                        h('span', { class: 'av' }, initial(t.user)),
+                        h('div', { class: 'grow' }, h('div', { class: 'nm' }, t.user, t.solo ? h('span', { class: 'muted' }, ' · on the table') : null, h('span', { class: 'muted' }, ` · ${t.entries.at(-1)?.when ?? ''}`)),
+                            h('div', { class: 'tx' }, `${t.entries.at(-1)?.us ? `${t.entries.at(-1).by ?? 'You'}: ` : ''}${t.entries.at(-1)?.text ?? ''}`)),
+                        t.waiting && h('span', { class: 'dot', role: 'img', 'aria-label': 'waiting for an answer' })))) : h('p', { class: 'muted' }, 'Nothing here.'))
+                    : items.length ? h('div', { class: 'rows' }, items.map(m => h('div', { class: `row${m.open ? ' hot' : ''}` },
+                        h('span', { class: 'av' }, initial(m.user)),
+                        h('div', { class: 'grow' }, h('div', { class: 'nm' }, h('button', { class: 'linkish', type: 'button', onclick: () => render('fans', `fan:${m.user}`) }, m.user), m.pinned ? h('span', { class: 'muted' }, ' · pinned') : null, h('span', { class: 'muted' }, ` · ${m.when}`)),
+                            m.on && h('div', { class: 'small muted' }, `on “${m.on}”`),
+                            h('div', { class: 'tx' }, m.request ? m.request.replace(/^[^:]*: /, '') : m.text), m.request && h('div', { class: 'tx muted' }, `“${m.text}”`), m.reply && h('div', { class: 'tx muted' }, `You: ${m.reply}`),
+                            act ? fanActions(tab, m) : null),
+                        !m.read && h('span', { class: 'dot', role: 'img', 'aria-label': 'unread' })))) : h('p', { class: 'muted' }, 'Nothing here.'));
         }
         if (a.id === 'texts') {
             if (sub) {

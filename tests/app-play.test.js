@@ -676,3 +676,72 @@ test('v0.99.16: a reply that forgets what was just settled is written again once
         useModel(null);
     }
 });
+
+test('v0.99.18: the fan app does what the fan desk does: conversations, private messages, counters, offers, drafts, pins, block, show and talk', async () => {
+    const { phoneAction } = await import('../app/play.mjs');
+    const { applyOp } = await import('../src/state/ops.js');
+    const db = openDb(':memory:');
+    const u = createUser(db, { name: 'sam', password: 'correct horse' });
+    const user = { id: u, name: 'sam', admin: false };
+    saveConnection(db, { id: 'main', name: 'Story', url: 'https://api.example/v1', model: 'story-1', key: '', preset: PRESET, stop: [] });
+    const base = buildBase({ format: 'continuum-next/campaign@1', id: 'app-fans', title: 'Fans', version: '1.0.0', start: { time: '2026-10-05T09:00', ops: [
+        { op: 'place.add', name: 'Studio' }, { op: 'char.add', name: 'Sam Carter', player: true, location: 'Studio' }, { op: 'char.add', name: 'Robin Hale', location: 'Studio' },
+        { op: 'scene.set', location: 'Studio' },
+        { op: 'outlet.add', name: 'Starlight', registered: true, handle: 'latenight', priceCents: 1500 },
+        { op: 'audience.config', outlet: 'Starlight', discovery: 1000, reach: 0, halfLife: 12, followRate: 0.05, subRate: 0.02, buyRate: 0.02, churn: 0.2, variance: 0, subPriceCents: 1000 },
+        { op: 'fans.config', outlet: 'Starlight', dmPerSubDay: 2, dmPerFollowerDay: 0, requestShare: 0.5, callShare: 0, tipShare: 0 }] } });
+    const op = o => { const r = applyOp(base, o, { src: 'user' }); assert.ok(r.ok, `${o.op}: ${r.reason}`); };
+    op({ op: 'project.add', id: 'a', title: 'a' }); op({ op: 'project.release', project: 'a', outlet: 'Starlight' });
+    for (let i = 0; i < 3; i++) op({ op: 'clock.advance', minutes: 24 * 60 });
+    const o0 = base.outlets.starlight;
+    const comment = o0.comments.find(c => !c.blocked), req = o0.inbox.find(m => m.req?.status === 'new'), dm = o0.inbox.filter(m => !m.req && m.kind !== 'tip' && m.user !== req?.user && !o0.inbox.some(x => x.req && x.user === m.user)).at(-1);
+    assert.ok(comment && req && dm, 'a comment, a request and a message to work with');
+    op({ op: 'fans.draft', item: comment.id, text: 'Thank you, that means a lot!', by: 'Robin Hale' });
+    const header = { chat_metadata: { continuumNext: { v: 1, enabled: true, base, turns: {}, review: [] } }, user_name: 'Sam Carter', character_name: 'Robin Hale' };
+    const id = importChat(db, u, toStChat(header, [{ name: 'Robin Hale', is_user: false, mes: 'Hi.', swipes: ['Hi.'], swipe_id: 0 }]), { source: 'upload' });
+    const go = async (a, good = true) => { const r = await phoneAction(db, user, id, a); if (good) assert.ok(!r.error, `${a.kind}: ${r.error}`); return r; };
+    const fans = r => r.overview.phone.apps.find(a => a.id === 'fans');
+    try {
+        let r = await go({ kind: 'fansRead', what: 'inbox' });
+        let app = fans(r);
+        assert.ok(app.threads.length > 0 && app.threads.every(t => t.entries.length), 'one conversation per fan');
+        assert.equal(app.comments.find(c => c.id === comment.id).draft.text, 'Thank you, that means a lot!');
+        // The drafted reply goes out as written, by the one who drafted it.
+        r = await go({ kind: 'sendDraft', item: comment.id });
+        assert.equal(fans(r).comments.find(c => c.id === comment.id).reply, 'Thank you, that means a lot!');
+        await go({ kind: 'sendDraft', item: comment.id }, false).then(x => assert.match(x.error, /no draft/));
+        // A private message to the commenter shows in their conversation.
+        r = await go({ kind: 'dm', item: comment.id, text: 'Glad you liked it.' });
+        const t = fans(r).threads.find(x => x.user === comment.user);
+        assert.ok(t.entries.some(e => e.us && e.text === 'Glad you liked it.' && e.by === 'Sam'));
+        assert.match((await go({ kind: 'dm', item: comment.id, text: '  ' }, false)).error, /Write the message/);
+        // Pin, then delete.
+        r = await go({ kind: 'pin', comment: comment.id });
+        assert.equal(fans(r).comments.find(c => c.id === comment.id).pinned, true);
+        // A counter on a request.
+        assert.match((await go({ kind: 'counter', request: req.id, price: 'abc' }, false)).error, /price/);
+        r = await go({ kind: 'counter', request: req.id, price: '$45.50' });
+        assert.equal(fans(r).inbox.find(m => m.id === req.id).status, 'countered');
+        // An offer in a conversation becomes a request waiting on the fan.
+        app = fans(r);
+        const conv = app.threads.find(x => x.user === dm.user);
+        assert.equal(conv.replyTo, dm.id, 'a reply answers their newest message');
+        r = await go({ kind: 'offer', item: conv.anchor, what: 'photos', price: '80', days: '4' });
+        assert.ok(fans(r).inbox.some(m => m.user === dm.user && m.status === 'offered' && m.reqKind === 'photos'));
+        // Show one item to Robin (counts when sent); talk puts the whole conversation on the table now.
+        r = await go({ kind: 'show', item: dm.id });
+        assert.match(r.line, /^\*I show Robin the message from /);
+        assert.equal(r.dealt, true);
+        r = await go({ kind: 'talk', item: dm.id });
+        assert.match(r.line, /my conversation with/);
+        assert.equal(fans(r).threads.find(x => x.user === dm.user).solo, true);
+        r = await go({ kind: 'talkDone' });
+        assert.equal(fans(r).solo, null);
+        // Block: everything from that fan is hidden.
+        r = await go({ kind: 'block', item: comment.id });
+        assert.ok(!fans(r).comments.some(c => c.user === comment.user));
+        assert.match((await go({ kind: 'block', item: 'nope' }, false)).error, /gone/);
+    } finally {
+        closeSession();
+    }
+});
