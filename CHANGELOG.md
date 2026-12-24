@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.99.36
+
+- The prompt's Projects list now says how many videos (or other projects) have been made and how many are posted, and that any shoot still to come is the next one, never the first; a guest's first time on set is only theirs. A story that listed each video but never totaled them had called the fifth one "his first proper film".
+
 ## 0.99.35
 
 - New lore pack **Lore: Marijuana** (`packs/lore-cannabis.pack.json`, off until switched on per chat): real-world reference sent only when its terms come up, at most three entries a reply. It covers strains and terpenes, ways to use it and the gear (joints to dabs, edibles and tinctures), and how it feels and doses (the high, munchies, greening out, tolerance, sex, the morning after). Its note has experienced smokers handle it like regulars and newcomers like newcomers. Everyday words (a knee joint, a coffee grinder, a waxing appointment, dabbing at tears) bring nothing. No law or prices; how high anyone is stays with the story and the Vices pack.

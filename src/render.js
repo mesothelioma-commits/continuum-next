@@ -432,7 +432,19 @@ export function sections(s, opts = {}) {
         const n = p.release ? releaseNumber(s, p) : 0;
         const rel = p.release ? `released on ${s.outlets[p.release.outlet]?.name ?? '?'}${p.release.title && p.release.title !== p.title ? ` as "${p.release.title}"` : ''} ${formatLong(p.release.at)}${n === 1 ? ' (their first release there)' : n ? ` (release #${n} there)` : ''}, ${p.sales} sold` : `${p.stage}; NOT posted anywhere yet`;
         return `- ${p.title} (${p.kind}): ${rel}${p.assets.length ? `; ${p.assets.length} file(s)` : ''}${!p.release && d ? `; release agreement ${dealStatus(d)}` : ''}${!p.release && !d ? '; no release agreement yet' : ''}`;
-    }).concat(projects.length ? emptyChannels() : []));
+    }).concat(madeSoFar(), projects.length ? emptyChannels() : []));
+    // v0.99.36: the count said outright. A story that lists each video but never totals them drifted into calling
+    // the next shoot their first, once a guest's first time on set was mentioned.
+    function madeSoFar() {
+        const done = ['recorded', 'editing', 'ready', 'released', 'archived'];
+        const made = projects.filter(p => done.includes(p.stage));
+        if (!made.length) return [];
+        const byKind = {};
+        for (const p of made) byKind[p.kind] = (byKind[p.kind] ?? 0) + 1;
+        const parts = Object.entries(byKind).map(([k, n]) => `${n} ${k}${n === 1 ? '' : 's'}`);
+        const posted = made.filter(p => p.release).length;
+        return [`- Made so far: ${parts.join(', ')} (${posted} posted). Any shoot still to come is the next one after these, never their first; a guest's first time on set is only the guest's first.`];
+    }
     // Kept with the projects (Platforms is trimmed early): a live channel with nothing on it has nothing to watch.
     function emptyChannels() {
         return outlets.filter(o => o.registered && !projects.some(p => p.release?.outlet === o.id))
