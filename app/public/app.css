@@ -369,3 +369,8 @@ button.row { width: 100%; text-align: left; border: 0; color: inherit; font: inh
     .here > * + * { margin-left: -7px !important; }
 }
 @media (max-width: 380px) { .here > * + * { margin-left: -12px !important; } }
+
+/* v0.99.22: the campaign library on the Settings page */
+.lib-group { margin: 8px 0; }
+.lib-row { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid #2A2124; }
+.sr-file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }

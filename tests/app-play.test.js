@@ -745,3 +745,54 @@ test('v0.99.18: the fan app does what the fan desk does: conversations, private 
         closeSession();
     }
 });
+
+test('v0.99.22: the campaign library takes newer copies only, from a file or SillyTavern, and a story updates to its newer campaign', async () => {
+    const { addToLibrary, libraryItems, pullFromSillyTavern } = await import('../app/library.mjs');
+    const { updateCampaign } = await import('../app/play.mjs');
+    const { mkdtempSync, mkdirSync, writeFileSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const db = openDb(':memory:');
+    const u = createUser(db, { name: 'sam', password: 'correct horse' });
+    const user = { id: u, name: 'sam', admin: true };
+    saveConnection(db, { id: 'main', name: 'Story', url: 'https://api.example/v1', model: 'story-1', key: '', preset: PRESET, stop: [] });
+    saveCharacter(db, u, { name: 'Robin Hale', description: 'Robin.', first_mes: 'Hi.' });
+    const camp = (version, extra = {}) => ({ format: 'continuum-next/campaign@1', id: 'lib-test', title: 'Library test', version,
+        start: { time: '2026-10-05T09:00', ops: [{ op: 'place.add', name: 'Harbor View' }, { op: 'char.add', name: 'Sam Carter', player: true, location: 'Harbor View' }, { op: 'char.add', name: 'Robin Hale', location: 'Harbor View' }, { op: 'scene.set', location: 'Harbor View' }, ...(extra.ops ?? [])] },
+        rules: extra.rules ?? [] });
+    // A file: added; the same version again and an older one: kept as they are; a broken one: refused.
+    assert.deepEqual(addToLibrary(db, u, camp('1.0.0')).added, ['Library test 1.0.0']);
+    assert.deepEqual(addToLibrary(db, u, camp('1.0.0')).kept, ['Library test 1.0.0']);
+    assert.equal(addToLibrary(db, u, { format: 'continuum-next/campaign@1', id: 'x' }).refused.length, 1);
+    // A story started on 1.0.0.
+    const base = buildBase(camp('1.0.0'));
+    const header = { chat_metadata: { continuumNext: { v: 1, enabled: true, base, campaign: { id: 'lib-test', title: 'Library test', version: '1.0.0', actions: [] }, turns: {}, review: [] } }, user_name: 'Sam Carter', character_name: 'Robin Hale' };
+    const id = importChat(db, u, toStChat(header, [{ name: 'Robin Hale', is_user: false, mes: 'Hi.', swipes: ['Hi.'], swipe_id: 0 }]), { source: 'upload' });
+    try {
+        assert.equal((await view(db, user, id)).campaignUpdate, null, 'nothing newer yet');
+        // SillyTavern's library has 1.1.0 with a new rule and a new starting fact.
+        const st = mkdtempSync(join(tmpdir(), 'cn-st-'));
+        const files = join(st, 'default-user', 'user', 'files');
+        mkdirSync(files, { recursive: true });
+        const newer = camp('1.1.0', { rules: [{ id: 'robin-sings', title: 'Robin sings', when: { all: [] }, note: 'Robin hums while she works.' }], ops: [{ op: 'fact.add', id: 'robin-harbor', text: 'Robin grew up by the harbor.', knownBy: 'all' }] });
+        writeFileSync(join(files, 'continuum-lib-lib-test.json'), JSON.stringify(newer));
+        writeFileSync(join(files, 'continuum-library.json'), JSON.stringify({ format: 'continuum-next/library@1', items: [{ key: 'lib-test', id: 'lib-test', title: 'Library test', version: '1.1.0', kind: 'campaign', file: 'continuum-lib-lib-test.json' }] }));
+        const pulled = await pullFromSillyTavern(db, u, st);
+        assert.deepEqual(pulled.added, ['Library test 1.1.0']);
+        assert.equal(libraryItems(db, u).find(x => x.id === 'lib-test').version, '1.1.0');
+        assert.deepEqual(addToLibrary(db, u, camp('1.0.0')).kept, ['Library test 1.1.0'], 'never back to an older copy');
+        // The story offers the update, and taking it brings the rule and the fact in.
+        const v = await view(db, user, id);
+        assert.deepEqual(v.campaignUpdate, { title: 'Library test', from: '1.0.0', to: '1.1.0' });
+        const r = await updateCampaign(db, user, id);
+        assert.ok(!r.error, r.error);
+        assert.equal(r.to, '1.1.0');
+        const after = getChat(db, u, id).header.chat_metadata.continuumNext;
+        assert.ok(after.base.ruleDefs.some(x => x.id === 'robin-sings'), 'the new rule is in');
+        assert.ok(Object.values(after.base.facts).some(f => f.text === 'Robin grew up by the harbor.'), 'the new fact is in');
+        assert.equal(after.base.campaign.version, '1.1.0');
+        assert.equal((await view(db, user, id)).campaignUpdate, null, 'up to date now');
+    } finally {
+        closeSession();
+    }
+});

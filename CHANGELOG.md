@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.99.22 (2026-12-24)
+- Continuum: a campaign library on the Settings page (campaigns, worlds, packs): add a campaign file or bundle, or take what is newer in SillyTavern's library (admin). Newer versions win; older ones are never put back. A campaign with a cast is checked with its names filled in, as it is played.
+- Continuum: a story whose campaign (or world) has a newer copy in the library offers **Update to …** in its ⋯ menu: the engine's update, as SillyTavern's "Update rules and buttons", keeping everything played.
+
 ## 0.99.21 (2026-12-24)
 - Continuum: a new release reaches phones on the first reload, even behind a proxy that keeps scripts and styles for a while (Nginx Proxy Manager's "Cache Assets"). The page asks for app.js and app.css under a fingerprint of their contents.
 - Continuum: pictures from SillyTavern chats come from `/api/st-image?f=…` instead of an address ending in `.png`, which such a proxy would cache and could hand to someone who isn't signed in.

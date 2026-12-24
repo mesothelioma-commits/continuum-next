@@ -7,11 +7,12 @@ import { mkdirSync } from 'node:fs';
 import { createHash, randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { openDb } from './db.mjs';
+import { addToLibrary, libraryItems, pullFromSillyTavern } from './library.mjs';
 import { imageOf } from './images.mjs';
 import { editConnection, saveSettings, settingsView } from './settings.mjs';
 import { createUser, listUsers, makeThrottle, setPassword, signIn, signOut, userCount, userFor } from './auth.mjs';
 import { deleteChat, getChat, importChat, listChats, messagesOf, toStChat } from './chats.mjs';
-import { closeSession, exclusive, deleteMessages, editMessage, continueChat, hideMessage, phoneAction, pictureScene, pickVersion, playTurn, reviewAction, reviewView, view } from './play.mjs';
+import { closeSession, exclusive, deleteMessages, updateCampaign, editMessage, continueChat, hideMessage, phoneAction, pictureScene, pickVersion, playTurn, reviewAction, reviewView, view } from './play.mjs';
 import { listCampaigns, newChat } from './campaigns.mjs';
 import { avatarOf, characterByName, importStSetup, listCharacters, listConnections, listPersonas, persona, savePersona } from './setup.mjs';
 
@@ -185,6 +186,11 @@ export function makeApp({ db, stData = null, secureCookies = false, setupCode = 
                 const r = await phoneAction(db, user, chat.id, await body(req));
                 return send(res, r.error ? 400 : 200, r);
             }
+            if (sub === '/update-campaign' && m === 'POST') {
+                if (running.has(chat.id)) return fail(res, 409, 'The story is busy with a turn. Try again when it is done.');
+                const r = await updateCampaign(db, user, chat.id);
+                return send(res, r.error ? 400 : 200, r);
+            }
             if (sub === '/version' && m === 'POST') {
                 const { index, version } = await body(req);
                 return send(res, 200, await pickVersion(db, user, chat.id, index, version));
@@ -195,6 +201,17 @@ export function makeApp({ db, stData = null, secureCookies = false, setupCode = 
                 return send(res, 200, toStChat(chat.header, messagesOf(db, chat.id)), { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Content-Disposition': `attachment; filename="${name}.jsonl"` });
             }
             return fail(res, 404, 'Not found');
+        }
+        // v0.99.22: the campaign library (campaigns, worlds, packs): newer copies from a file or from SillyTavern.
+        if (p === '/api/campaign-library' && m === 'GET') return send(res, 200, { items: libraryItems(db, user.id), canPull: !!(stData && user.admin) });
+        if (p === '/api/campaign-library' && m === 'POST') {
+            let file;
+            try { file = JSON.parse(await body(req, { raw: true })); } catch { return fail(res, 400, 'That is not a campaign file (it is not JSON).'); }
+            return send(res, 200, addToLibrary(db, user.id, file));
+        }
+        if (p === '/api/campaign-library/sillytavern' && m === 'POST') {
+            if (!user.admin) return fail(res, 403, 'Only an admin can bring things over from SillyTavern');
+            return send(res, 200, await pullFromSillyTavern(db, user.id, stData));
         }
         if (p === '/api/library' && m === 'GET') return send(res, 200, { characters: listCharacters(db, user.id), personas: listPersonas(db, user.id), connections: user.admin ? listConnections(db) : [] });
         const im = p.match(/^\/api\/images\/(\d+)$/);

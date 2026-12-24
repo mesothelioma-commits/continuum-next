@@ -187,6 +187,12 @@ When a chat gets long: the older story is summarized, and a new chat with the sa
 
 **Settings** on the Stories page: the model for tracking, which checks run (continuity, reply repair, tone, your character's agency), what the model reads, fan and news writing, and the picture workflow. Changes apply from the next turn. An admin also changes the shared model connections there (keys are write-only).
 
+**Campaign library and updates**
+
+The **Campaign library** on the Settings page lists the campaigns, worlds and packs new stories start from. **Add a file…** takes a campaign, world or pack file (a bundle with its world too); **Get newer from SillyTavern** (admin) takes what is newer in SillyTavern's library. A newer version always wins; an older one is never put back.
+
+A story keeps the campaign copy it has until you update it: when the library has a newer one, the story's **⋯** menu shows **Update to … (version)**. Its rules, buttons, tracker guidance and packs follow the newer copy, and what the campaign adds (people, places, things, facts) joins the story. Everything that happened in play stays. The next reply reads it.
+
 **On your phone's home screen**
 
 Open the app in your phone's browser and choose **Add to Home screen** (or **Install app**). Over plain `http://` on your home network this makes a shortcut; once the app is served over HTTPS it opens full screen like an app.

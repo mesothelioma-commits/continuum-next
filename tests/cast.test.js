@@ -163,3 +163,18 @@ test('a toggle fills several places; a hidden field leaves its places empty', ()
     assert.equal(castCampaign(c, { values: { 'friend.gush': false } }).promptNotes, '[]');
     assert.equal(castCampaign(c, { pairing: 'mm' }).promptNotes, '[]');
 });
+
+test('v0.99.22: Continuum\'s library checks a cast campaign as it is played, with the names filled in', async () => {
+    const { openDb } = await import('../app/db.mjs');
+    const { createUser } = await import('../app/auth.mjs');
+    const { addToLibrary } = await import('../app/library.mjs');
+    const c = campaign();
+    // 600 characters once filled ("Robin" is 5), but longer with the placeholder ("{friend}" is 8).
+    c.rules.push({ id: 'long', title: 'Long', when: { all: [] }, note: Array(100).fill('{friend}').join(' ') });
+    assert.ok(c.rules.at(-1).note.length > 600 && castCampaign(c, undefined).rules.at(-1).note.length <= 600);
+    const db = openDb(':memory:');
+    const u = createUser(db, { name: 'tester', password: 'correct horse' });
+    const r = addToLibrary(db, u, c);
+    assert.deepEqual(r.refused, []);
+    assert.equal(r.added.length, 1);
+});

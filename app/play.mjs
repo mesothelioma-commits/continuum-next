@@ -16,7 +16,9 @@ import { checkHandoff, continueInNewChat } from '../src/continue.js';
 import { autoSkip } from '../src/turnprep.js';
 import { inTransaction } from './db.mjs';
 import { getChat, messagesOf } from './chats.mjs';
-import { newChat as makeChat } from './campaigns.mjs';
+import { newChat as makeChat, playable } from './campaigns.mjs';
+import { libraryItems } from './library.mjs';
+import { compareVersions } from '../src/campaign.js';
 import { overview, trimCache } from './engine.mjs';
 import { validChapters } from '../src/chapters.js';
 import { moveOps, payOps, sendTextOps } from '../src/dashboard.js';
@@ -211,6 +213,8 @@ export function view(db, user, chatId, { last = 60 } = {}) {
         return {
             id: chat.id, title: chat.title, character: chat.character, persona: s.persona?.name ?? chat.persona, personaId: s.persona?.id ?? null, count: s.messages.length, from,
             campaign: store.meta()?.campaign?.title ?? null,
+            // v0.99.22: a newer copy of this story's campaign (or its world) waits in the library.
+            campaignUpdate: state ? campaignUpdateFor(db, user, state) : null,
             // A chat continued from another: which one (if it is still here), and whether the handoff is still in use.
             continued: (() => {
                 const m = store.meta();
@@ -226,6 +230,44 @@ export function view(db, user, chatId, { last = 60 } = {}) {
             messages: s.messages.slice(from).map((m, k) => viewOf(m, from + k)),
             engine: !!state, overview: state ? storyOverview(state, s.messages) : null, ms: Date.now() - t0,
         };
+    });
+}
+
+// ---------- the campaign: newer copies from the library (v0.99.22) ----------
+/** What the library has that is newer than the chat's campaign or world: { title, from, to, world? }, or null. */
+function campaignUpdateFor(db, user, state) {
+    const had = state.campaign;
+    if (!had?.id) return null;
+    const items = libraryItems(db, user.id);
+    const c = items.find(x => x.kind === 'campaign' && x.id === had.id);
+    const w = had.world?.id ? items.find(x => x.kind === 'world' && x.id === had.world.id) : null;
+    const newer = (a, b) => a && b && compareVersions(a, b) > 0;
+    const campaign = newer(c?.version, had.version), world = newer(w?.version, had.world?.version);
+    if (!campaign && !world) return null;
+    return { title: had.title ?? c?.title, from: had.version, to: campaign ? c.version : had.version, ...(world ? { world: { title: w.title, from: had.world.version, to: w.version } } : {}) };
+}
+
+/**
+ * Bring the chat up to the library's copy of its campaign, as SillyTavern's "Update rules and buttons":
+ * rules, buttons, tracker guidance, packs and what the campaign adds, keeping everything played.
+ */
+export function updateCampaign(db, user, chatId) {
+    return exclusive(async () => {
+        const chat = getChat(db, user.id, chatId);
+        if (!chat) throw Object.assign(new Error('No such chat'), { code: 404 });
+        const s = open(db, user, chat);
+        const state = store.isActive() ? store.current()?.state : null;
+        if (!state?.campaign?.id) return { error: 'This story has no campaign to update.' };
+        const before = { version: state.campaign.version, world: state.campaign.world?.version ?? null };
+        let c;
+        try { c = playable(db, user.id, state.campaign.id); } catch (e) { return { error: String(e.message ?? e) }; }
+        if (!c) return { error: `${state.campaign.title} is not in your library.` };
+        try { await store.refreshCampaign(c); } catch (e) { return { error: String(e.message ?? e) }; }
+        store.invalidate();
+        persist(s);
+        const now = store.current()?.state;
+        saveReplay(s);
+        return { ok: true, title: now?.campaign?.title, from: before.version, to: now?.campaign?.version, world: now?.campaign?.world?.version ?? null, overview: storyOverview(now, s.messages) };
     });
 }
 

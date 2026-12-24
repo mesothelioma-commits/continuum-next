@@ -713,6 +713,7 @@ async function chatPage(id, last = 60) {
             v.engine && v.canPlay ? h('button', { role: 'menuitem', type: 'button', onclick: continueNew }, 'Continue in a new chat') : null,
             h('button', { role: 'menuitem', type: 'button', onclick: whoChooser }, 'Who you play…'),
             v.engine ? h('a', { role: 'menuitem', class: 'menu-link', href: `#/chat/${id}/review` }, 'Review tracking…') : null,
+            v.campaignUpdate && v.canPlay ? h('button', { role: 'menuitem', type: 'button', onclick: updateCampaign }, `Update to ${v.campaignUpdate.title ?? 'the campaign'} ${v.campaignUpdate.to}…`) : null,
             h('button', { role: 'menuitem', type: 'button', onclick: rename }, 'Rename'),
             h('a', { role: 'menuitem', class: 'menu-link', href: `/api/chats/${id}/export` }, 'Save as a SillyTavern file'));
         const btn = h('button', { class: `round ${cls}`, type: 'button', 'aria-label': 'Story options', 'aria-haspopup': 'menu', onclick: e => { e.stopPropagation(); const open = menu.hidden; document.querySelectorAll('.menu').forEach(x => { x.hidden = true; }); menu.hidden = !open; } }, icon('more'));
@@ -757,6 +758,20 @@ async function chatPage(id, last = 60) {
             h('button', { class: 'chip', type: 'button', onclick: () => card.remove() }, 'Cancel')));
         notes.append(card);
         card.scrollIntoView({ block: 'nearest' });
+    }
+    // v0.99.22: the library has a newer copy of this story's campaign (or its world).
+    async function updateCampaign() {
+        document.querySelectorAll('.menu').forEach(x => { x.hidden = true; });
+        if (busy) return note('Wait for the story to finish this turn.');
+        const u = v.campaignUpdate;
+        const what = `${u.title ?? 'the campaign'} ${u.from} → ${u.to}${u.world ? ` (${u.world.title} ${u.world.from} → ${u.world.to})` : ''}`;
+        if (!confirm(`Update this story to ${what}?\n\nIts rules, buttons, tracker guidance and packs follow the newer copy, and what the campaign adds (people, places, things, facts) joins the story. Everything that happened in play stays. The next reply reads it.`)) return;
+        try {
+            const r = await call(`/api/chats/${id}/update-campaign`, { method: 'POST' });
+            v.campaignUpdate = null;
+            if (r.overview) { o = r.overview; paintStatus({ keep: false }); }
+            note(`Updated to ${r.title ?? 'the campaign'} ${r.to}${r.world ? `, world ${r.world}` : ''}.`);
+        } catch (x) { note(x.message, 'error'); }
     }
     async function rename() {
         const title = prompt('Name this story', v.title);
@@ -1134,7 +1149,45 @@ async function settingsPage() {
         h('div', { class: 'top' }, h('h1', {}, 'Settings'), linkBtn('#/', '‹ Stories')),
         status,
         groups.map(g => h('section', { class: 'card' }, h('div', { class: 'lbl' }, g), v.fields.filter(f => f.group === g).map(field))),
+        await libraryCard(),
         conns));
+}
+// v0.99.22: the campaign library: what it holds, newer copies from a file or from SillyTavern's library.
+async function libraryCard() {
+    const box = h('section', { class: 'card lib' });
+    const said = h('div', { class: 'muted small', role: 'status', 'aria-live': 'polite' });
+    const tell = r => {
+        const parts = [];
+        if (r.added?.length) parts.push(`Added: ${r.added.join(', ')}.`);
+        if (r.kept?.length && !r.added?.length) parts.push(`Already up to date (${[...new Set(r.kept)].join(', ')}).`);
+        if (r.refused?.length) parts.push(`Not added: ${r.refused.join(' ')}`);
+        said.textContent = parts.join(' ') || 'Nothing changed.';
+    };
+    const paint = async (r = null) => {
+        let lib;
+        try { lib = await call('/api/campaign-library'); } catch (x) { fill(box, h('p', { class: 'muted small' }, x.message)); return; }
+        const kinds = [['campaign', 'Campaigns'], ['world', 'Worlds'], ['pack', 'Packs']];
+        const file = h('input', { type: 'file', accept: '.json,application/json', class: 'sr-file', id: 'lib-file' });
+        file.addEventListener('change', async () => {
+            const f = file.files?.[0];
+            if (!f) return;
+            said.textContent = 'Adding…';
+            try { const x = await call('/api/campaign-library', { method: 'POST', raw: await f.text() }); await paint(x); } catch (x) { said.textContent = x.message; }
+        });
+        const pull = lib.canPull ? h('button', { class: 'btn small', type: 'button', onclick: async e => {
+            e.currentTarget.disabled = true; said.textContent = 'Looking in SillyTavern\'s library…';
+            try { const x = await call('/api/campaign-library/sillytavern', { method: 'POST' }); await paint(x); } catch (x) { said.textContent = x.message; e.currentTarget.disabled = false; }
+        } }, 'Get newer from SillyTavern') : null;
+        fill(box, h('div', { class: 'lbl' }, 'Campaign library'),
+            h('p', { class: 'muted small' }, 'New stories start from these. A story already going keeps its copy until you choose "Update to …" in its ⋯ menu. A newer version always wins; an older one is never put back.'),
+            kinds.map(([k, label]) => { const list = lib.items.filter(x => x.kind === k); return list.length ? h('div', { class: 'lib-group' }, h('div', { class: 'small muted' }, label), list.map(x => h('div', { class: 'lib-row' }, h('span', {}, x.title), h('span', { class: 'muted small' }, x.version)))) : null; }),
+            lib.items.length ? null : h('p', { class: 'muted small' }, 'The library is empty.'),
+            h('div', { class: 'row-btns' }, pull, h('label', { class: 'btn small', for: 'lib-file' }, 'Add a file…'), file),
+            said);
+        if (r) tell(r);
+    };
+    await paint();
+    return box;
 }
 // ---------- review: what the tracker could not apply, repairs, slips, the player's own fixes ----------
 async function reviewPage(id, said = '') {
