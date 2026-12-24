@@ -2,6 +2,7 @@
 
 ## 0.99.11 (2026-12-24)
 - Less clutter on the app's story screen: the top bar is solid, so the story no longer shows through it. A reply's fixes fold into one "Fixed in this reply" line you can open, plain notices fade after ten seconds, and every notice can be dismissed. The objective chip (rent) shows only when it is due within three days or overdue. The phone bar names a fan once.
+- You can leave the app while a reply is written: the server finishes and saves it either way. If the connection drops (the phone sleeps, you switch apps), the page now catches up from the server when it can, instead of reporting an error and putting your sent message back in the box.
 - SillyTavern's "?" silhouette placeholder no longer shows as a character's or persona's picture; the app shows their initial instead.
 
 ## 0.99.10 (2026-12-24)

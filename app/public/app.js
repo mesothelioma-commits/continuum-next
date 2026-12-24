@@ -640,7 +640,7 @@ async function chatPage(id, last = 60) {
         if (kind === 'send' && !text) return;
         fill(notes);
         setBusy(true, tracking ? 'Waiting for the world to catch up…' : kind === 'send' ? 'Reading the story…' : 'Writing a new version…');
-        let live = null, liveBody = null, raw = '', released = false;
+        let live = null, liveBody = null, raw = '', released = false, lost = null;
         // The reply is in: the player can read on and write the next move while the world catches up.
         const release = () => { if (released) return; released = true; tracking++; setBusy(false, 'Updating the world…'); };
         // The player's message shows at once; the saved one replaces it when the server has it.
@@ -667,7 +667,23 @@ async function chatPage(id, last = 60) {
                 else if (ev === 'done') { if (d.message && live) { const el = messageEl(d.message); live.replaceWith(el); live = el; } if (d.overview) { o = d.overview; paintStatus(); } }
                 else if (ev === 'error') note(d.error, 'error');
             });
-        } catch (x) { note(x.message, 'error'); }
+        } catch (x) { lost = x; }
+        if (lost) {
+            // The connection dropped (the phone slept, the app was switched away): the server goes on
+            // writing and saves the reply, so catch up from it instead of treating the turn as failed.
+            const n = note('The connection dropped. The reply goes on on the server: catching up…', 'warning');
+            stateTxt.textContent = 'Catching up…';
+            let caught = false;
+            for (let i = 0; i < 20 && !caught; i++) {
+                try { await reload(); caught = true; } catch { await new Promise(r => setTimeout(r, 3000)); }
+            }
+            n.remove();
+            if (!caught) note(lost.message, 'error');
+            live = null;
+            const mine = String((v.messages ?? []).filter(m => m.user).at(-1)?.text ?? '');
+            // Saved on the server: nothing to give back. Not saved: the words go back in the box.
+            if (caught && kind === 'send' && mine.trim() === text) pending = null;
+        }
         if (live?.classList.contains('live')) live.remove();
         // Not saved: the words go back in the box to try again.
         if (pending) { pending.remove(); if (!input.value.trim()) { input.value = text; grow(); } }
