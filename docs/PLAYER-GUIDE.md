@@ -48,6 +48,7 @@ The engine knows what someone wears only from garments it can name, and knows a 
 - **Stripping everything:** "She strips naked" or "we get in the shower" takes off everything they wear.
 - **Oral and sex take the underwear in the way off.** Still, say it if it matters where it went.
 - **Check:** the dashboard portrait and People tab list "wearing:". "wearing: nothing (naked)" means the engine knows they are naked.
+- **In the Continuum app:** phone → People lists everyone, you first, with "wearing:". Tap a person for each piece they have on (with notes like "open at the front"), what they carry, and what is bare. "Nothing recorded" means the story decides; name the clothes in a message to set them.
 
 **Come and other fluids**
 

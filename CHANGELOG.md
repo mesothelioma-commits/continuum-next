@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.99.34
+
+- The Continuum app's People screen shows what everyone is wearing. The list gives each person a "wearing:" line, you included (you are always listed first now). Tapping someone shows each piece they have on with its notes, what they carry, and which parts are bare or see-through. "Nothing recorded" means the story decides.
+- When a story has no scene set, the app and the prompt count the player's own place as where the story is.
+
 ## 0.99.33
 
 Fixes from an audit of a long story (1,381 messages):

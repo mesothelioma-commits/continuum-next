@@ -825,11 +825,21 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
                     act ? busyForm('ph-love', [...slots('receives', 'Feels loved:'), ...slots('gives', 'Shows it:')], 'Save',
                         async f => { const r = await act({ kind: 'loveSet', who: p.id, receives: [0, 1, 2].map(i => f.elements[`receives${i}`].value).filter(Boolean), gives: [0, 1, 2].map(i => f.elements[`gives${i}`].value).filter(Boolean) }); if (!r?.error) render('people', sub); return r; }) : null];
             };
-            if (p0 && !p0.npc && p0.love) return h('div', { class: 'app-scr' }, bar(p0.you ? `${p0.name} (you)` : p0.name, () => render('people')), loveBox(p0));
+            // v0.99.34: what they have on, and what shows.
+            const wearBox = p => {
+                const w = p?.wear;
+                if (!w) return null;
+                const list = items => h('div', { class: 'rows' }, items.map(i => h('div', { class: 'row' }, h('div', { class: 'grow' }, h('div', { class: 'nm' }, i.name), i.note ? h('div', { class: 'tx' }, i.note) : null))));
+                return [h('div', { class: 'cap' }, 'Wearing'),
+                    w.state === 'naked' ? h('p', {}, 'Nothing: naked.') : w.worn.length ? list(w.worn) : h('p', { class: 'muted' }, 'Nothing recorded, so the story decides.'),
+                    w.bare.length || w.sheer.length ? h('p', { class: 'muted small' }, [w.bare.length ? `Bare: ${w.bare.join(', ')}.` : '', w.sheer.length ? `See-through: ${w.sheer.join(', ')}.` : ''].filter(Boolean).join(' ')) : null,
+                    w.carried.length ? [h('div', { class: 'cap' }, 'Carrying'), list(w.carried)] : null];
+            };
+            if (p0 && !p0.npc) return h('div', { class: 'app-scr' }, bar(p0.you ? `${p0.name} (you)` : p0.name, () => render('people')), wearBox(p0), loveBox(p0));
             if (p0?.npc) {
                 const n = p0.npc;
                 const text = (name, label, value) => h('label', { class: 'ph-field' }, h('span', { class: 'lbl' }, label), h('input', { name, class: 'ph-input', autocomplete: 'off', value: value ?? '' }));
-                return h('div', { class: 'app-scr' }, bar(p0.name, () => render('people')),
+                return h('div', { class: 'app-scr' }, bar(p0.name, () => render('people')), wearBox(p0),
                     n.has ? [h('p', {}, n.line), n.about && h('p', { class: 'muted' }, n.about), n.looks && h('p', { class: 'muted' }, n.looks),
                         h('p', { class: 'muted small' }, n.bed ? 'Has an In bed profile, used only during sex.' : 'No In bed profile yet.'),
                         n.conflicts?.length ? [h('div', { class: 'cap' }, 'The story contradicted itself'), n.conflicts.map(x => h('p', { class: 'muted small' }, x))] : null]
@@ -840,10 +850,11 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
                             async f => { const r = await act({ kind: 'npcSet', who: p0.id, ...Object.fromEntries(['age', 'pronouns', 'from', 'job', 'home'].map(k => [k, f.elements[k].value])) }); if (!r?.error) render('people', sub); return r; })] : null,
                     loveBox(p0));
             }
-            const open = p => !!(p.npc || p.love);
+            const open = p => !!(p.npc || p.love || p.wear);
             return h('div', { class: 'app-scr' }, bar('People'), h('div', { class: 'rows' }, a.people.map(p => h(open(p) ? 'button' : 'div', { class: `row${open(p) ? ' kv-btn' : ''}`, ...(open(p) ? { type: 'button', onclick: () => render('people', `p:${p.id}`) } : {}) },
                 h('span', { class: 'av' }, initial(p.name)), h('div', { class: 'grow' }, h('div', { class: 'nm' }, p.name, p.you ? h('span', { class: 'muted' }, ' · you') : p.here && h('span', { class: 'muted' }, ' · here')),
-                    h('div', { class: 'tx' }, [p.npc?.has ? p.npc.line.split(';')[0] : p.npc ? 'no profile yet' : '', p.love?.receives?.length ? `loved through ${loveNames(p.love.receives.slice(0, 2))}` : '', p.where, p.mood].filter(Boolean).join(' · ')))))));
+                    h('div', { class: 'tx' }, [p.npc?.has ? p.npc.line.split(';')[0] : p.npc ? 'no profile yet' : '', p.love?.receives?.length ? `loved through ${loveNames(p.love.receives.slice(0, 2))}` : '', p.where, p.mood].filter(Boolean).join(' · ')),
+                    p.wear ? h('div', { class: 'tx' }, `wearing: ${p.wear.line}`) : null)))));
         }
         if (a.id === 'map') {
             const groups = new Map();

@@ -5,6 +5,7 @@
 import { diffMinutes, formatClock, formatLong, toMs } from './clock.js';
 import { statusText } from './state/bonds.js';
 import { herePlace, playerId } from './state/model.js';
+import { ZONES, exposure } from './state/physical.js';
 import { dealStatus, factLive } from './state/ops.js';
 import { arrivedTexts, habitNow, habitWhen, openAwaits, partyName } from './state/life.js';
 import { isPermission } from './render.js';
@@ -959,4 +960,22 @@ export function channelModel(s, about = {}) {
         prices: { video: o.priceCents ?? 0, sub: o.audience ? o.audience.subPriceCents ?? 0 : null, open: unchosenPrices(o) },
         videos, unposted,
     };
+}
+
+/**
+ * v0.99.34: what someone has on, for a quick look (the People app): worn things with their notes,
+ * what they carry, and which parts are bare or see-through when clothing is tracked at all.
+ * state: 'dressed', 'naked' or 'unknown' (nothing recorded, so the story decides).
+ */
+export function wearModel(s, id) {
+    const c = s.characters?.[id];
+    if (!c) return null;
+    const held = type => Object.values(s.items ?? {}).filter(i => i.holder?.type === type && i.holder.ref === id)
+        .map(i => ({ name: i.name, note: [i.condition, i.detail].filter(Boolean).join(' · ').slice(0, 140) }));
+    const worn = held('worn'), carried = held('carried');
+    const ex = exposure(s, id);
+    const bare = ex ? ZONES.filter(z => ex[z] === 'bare' && !['head', 'arms', 'hands', 'feet'].includes(z)) : [];
+    const sheer = ex ? ZONES.filter(z => ex[z] === 'sheer') : [];
+    const state = worn.length ? 'dressed' : ex ? 'naked' : 'unknown';
+    return { state, worn, carried, bare, sheer, line: state === 'naked' ? 'naked' : worn.length ? worn.map(w => w.name).join(', ') : 'nothing recorded' };
 }

@@ -108,6 +108,8 @@ test('the People app lists everyone with their love languages (you first) and se
     for (const o of r.ops) ok(s, o);
     assert.deepEqual(phoneModel(s).apps.find(a => a.id === 'people').people[1].love, { receives: ['touch', 'time'], gives: ['words'] });
     assert.deepEqual(PHONE.loveSet(s, { who: 'robin-hale' }).ops, [{ op: 'love.set', who: 'Robin Hale', clear: true }]);
-    // Pack off: no love languages, and only made-up people open.
-    assert.equal(phoneModel(base({})).apps.find(a => a.id === 'people').people.some(p => p.love || p.you), false);
+    // Pack off: no love languages (you are still listed first, for what you wear, v0.99.34).
+    const off = phoneModel(base({})).apps.find(a => a.id === 'people').people;
+    assert.equal(off.some(p => p.love), false);
+    assert.equal(off[0].you, true);
 });

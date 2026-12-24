@@ -172,7 +172,7 @@ export function isPlayer(state, id) {
 export function herePlace(state) {
     // A scene set after the player's last move (a cutaway to someone else) stands.
     const p = Object.values(state.characters ?? {}).find(c => c.player);
-    const moved = p?.location && state.places?.[p.location] && (p.movedN ?? 0) > (state.scene?.setN ?? 0);
+    const moved = p?.location && state.places?.[p.location] && ((p.movedN ?? 0) > (state.scene?.setN ?? 0) || !state.scene?.location);
     return (moved ? p.location : null) ?? state.scene?.location ?? null;
 }
 
