@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.99.39
+
+- New switchable pack **Complete people** (`packs/complete-people.pack.json`, off until switched on per chat). Everyone in the scene has the basics: gender, pronouns, age, anatomy and looks. Each is read from wherever the chat keeps it (set by hand, an NPC profile, the campaign's cast values, body measurements and facts). What is missing is filled after a reply: first from the chat's own text (an age written out, pronouns from how the description and facts refer to them, anatomy from gender, marked assumed), then with one background model call for what is left. Saved as the player's `person.set` and `anatomy.set`, so tracking cannot change them; the prompt shows them as a "who:" line. People the NPC pack will profile wait for it.
+- Continuum app: People marks "missing: …" on each person (also clothes, an In bed profile or love languages when those packs are on); each person has **Basics**: what is known, **Fill in now**, and a form for age, gender, pronouns and anatomy.
+- A campaign update now adds In bed profiles the campaign writes to a chat that lacks them (a chat begun before the campaign had them); a profile the chat already has stays.
+- New ops `person.config`, `person.set`, `person.tried`.
+
 ## 0.99.38
 
 - Outfits pack: no outfit is picked on its own while sex is happening (recorded touching or an act, or explicit words in the latest two story lines); only the People buttons pick then. The pick prompt now says anyone shown having sex or bared for it is naked, and asks for clothes only: a made-up piece that covers nothing (jewelry, a piercing) is dropped. Re-picking (or picking "naked") now also takes off picked jewelry. A pick had dressed someone mid-scene in lingerie and a second copy of their piercing.

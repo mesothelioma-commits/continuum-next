@@ -39,6 +39,7 @@ import { playerId } from './state/model.js';
 import { galleryLines } from './state/gallery.js';
 import { encounterLines } from './state/encounters.js';
 import { identityLine, npcOf, shortIdentity } from './state/npc.js';
+import { personLine } from './state/people.js';
 import { loveLine } from './state/love.js';
 import { activeShoot, shootLines } from './state/shoot.js';
 import { stashLabel, substanceLines, substanceReadings } from './state/substances.js';
@@ -231,6 +232,8 @@ export function sections(s, opts = {}) {
         const bits = [
             // v0.99.26: a made-up person's locked identity (NPC pack), so their age and background hold.
             npcOf(s, c.id) && `who: ${identityLine(npcOf(s, c.id))}`,
+            // v0.99.39: age, gender and pronouns set by hand or filled by the people check (locked).
+            !npcOf(s, c.id) && personLine(s, c.id) && `who: ${personLine(s, c.id)}`,
             // Posture and activity not updated for a while may be out of date; say when they were true.
             ...(() => {
                 const old = c.doingAt && diffMinutes(c.doingAt, now) >= 6 ? ` (as of ${formatClock(c.doingAt)}; may have changed since)` : '';

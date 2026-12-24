@@ -16,6 +16,8 @@ import { MAX_SKIP_MINUTES, acceptPlan, deliverPlan, nextStop, payPlan, skipLine 
 import { addMinutes, diffMinutes } from '../src/clock.js';
 import { profileNpc, writeNpcs } from '../src/npcwriter.js';
 import { pickOutfits, writeOutfits } from '../src/outfitwriter.js';
+import { checkPeople, fillPeople } from '../src/peoplewriter.js';
+import { peopleConfig } from '../src/state/people.js';
 import { outfitConfig } from '../src/state/outfits.js';
 import { loadNews, writeNews } from '../src/newswriter.js';
 import { loadWorld, publishWorld } from '../src/worldsync.js';
@@ -381,6 +383,7 @@ export function playTurn(db, user, chatId, { kind = 'send', text = '' } = {}, em
                 await writeFans();
                 await writeNpcs();
                 await writeOutfits();
+                await checkPeople();
                 await writeNews();
                 await publishWorld().catch(() => {});
             } catch (e) {
@@ -500,6 +503,17 @@ export const PHONE = {
         for (const k of ['pronouns', 'from', 'job', 'home']) if (a[k] !== undefined) op[k] = String(a[k]);
         return { ops: [op] };
     },
+    // v0.99.39: someone's age, gender, pronouns and anatomy, set by the player (locked against tracking).
+    personSet: (s, a) => {
+        const c = s.characters?.[a.who];
+        if (!c) return { error: 'Nobody by that name.' };
+        const op = { op: 'person.set', who: c.name, by: 'you' };
+        for (const k of ['age', 'gender', 'pronouns']) if (a[k] !== undefined && String(a[k]).trim() !== '') op[k] = k === 'age' ? Math.round(Number(a[k])) : String(a[k]).trim();
+        const ops = [op];
+        const has = String(a.anatomy ?? '').split(',').map(x => x.trim()).filter(Boolean);
+        if (has.length) { ops.push({ op: 'anatomy.set', who: c.name, has }); op.notAssumed = ['anatomy']; }
+        return { ops };
+    },
     // v0.99.32: someone's love languages, set by the player (Love languages pack).
     loveSet: (s, a) => {
         const c = s.characters?.[a.who];
@@ -551,6 +565,16 @@ export function phoneAction(db, user, chatId, action = {}) {
             const now = store.current()?.state;
             if (!names.length) return { error: 'The model gave no usable outfit; try again.', overview: storyOverview(now, s.messages) };
             return { ok: true, note: `Dressed: ${names.join(', ')}.`, overview: storyOverview(now, s.messages) };
+        }
+        // v0.99.39: fill someone's missing basics now (Complete people pack).
+        if (action.kind === 'peopleFill') {
+            if (!peopleConfig(state)) return { error: 'Switch on the Complete people pack first.' };
+            if (!state.characters?.[action.who]) return { error: 'Nobody by that name.' };
+            const names = await fillPeople({ who: action.who }).catch(e => { throw Object.assign(new Error(`It could not be filled in: ${e.message}`), { code: 502 }); });
+            persist(s);
+            saveReplay(s);
+            const now = store.current()?.state;
+            return names.length ? { ok: true, overview: storyOverview(now, s.messages) } : { error: 'Some of it is still missing; the model gave nothing usable. Set it below.', overview: storyOverview(now, s.messages) };
         }
         // v0.99.29: the fan desk's model work: draft the person behind a fan, save them, auto-reply.
         if (action.kind === 'fanMeet') {

@@ -11,6 +11,8 @@ import { DEFAULT_SETTINGS, META_KEY } from '../src/store.js';
 import * as dash from '../src/dashboard.js';
 import { herePlace, playerId } from '../src/state/model.js';
 import { outfitConfig } from '../src/state/outfits.js';
+import { identityOf, peopleConfig, peopleGaps } from '../src/state/people.js';
+import { anatomyOf } from '../src/state/acts.js';
 import { formatClock, toMs } from '../src/clock.js';
 import { identityLine, npcConfig, npcOf } from '../src/state/npc.js';
 import { LOVE_KINDS, loveConfig, loveOf } from '../src/state/love.js';
@@ -104,7 +106,14 @@ export function phoneModel(s, story = []) {
     const loveOn = !!loveConfig(s);
     const love = id => (loveOn ? { love: { receives: loveOf(s, id)?.receives ?? [], gives: loveOf(s, id)?.gives ?? [] } } : {});
     // v0.99.34: everyone, you first, carries what they have on (worn, carried, what shows).
-    const wear = id => ({ wear: safe(() => dash.wearModel(s, id)) });
+    const wear = id => ({ wear: safe(() => dash.wearModel(s, id)), ...basics(id) });
+    // v0.99.39: with the Complete people pack on, everyone's basics and what is missing.
+    const peopleOn = !!peopleConfig(s);
+    const basics = id => {
+        if (!peopleOn) return {};
+        const w = identityOf(s, id) ?? {}, ana = anatomyOf(s, id);
+        return { basics: { age: w.age, gender: w.gender, pronouns: w.pronouns, from: w.from, anatomy: ana ? [...ana] : [], assumed: s.people?.[id]?.assumed ?? [], missing: peopleGaps(s, id) } };
+    };
     const herePl = herePlace(s);
     const people = Object.values(s.characters ?? {}).filter(c => c.id !== pid).map(c => ({ id: c.id, name: c.name, where: s.places?.[c.location]?.name ?? '', here: !!herePl && c.location === herePl, mood: c.mood ?? '', ...wear(c.id),
         ...(npcOn && !campaignPeople.has(c.id) ? { npc: { ...(npcOf(s, c.id) ?? {}), line: identityLine(npcOf(s, c.id)), about: c.description ?? '', looks: c.appearanceAt ? '' : c.appearance ?? '', has: !!npcOf(s, c.id), bed: !!s.bed?.profiles?.[c.id] } } : {}), ...love(c.id) }));

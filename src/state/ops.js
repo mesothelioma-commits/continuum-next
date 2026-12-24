@@ -33,6 +33,7 @@ import { ACT_MODEL_OPS, ACT_OPS } from './acts.js';
 import { BED_OPS } from './bed.js';
 import { NPC_OPS } from './npc.js';
 import { OUTFIT_MODEL_OPS, OUTFIT_OPS, storyDresses } from './outfits.js';
+import { PEOPLE_OPS } from './people.js';
 import { LOVE_OPS } from './love.js';
 import { PERMIT_MODEL_OPS, PERMIT_OPS } from './permits.js';
 import { STANCE_MODEL_OPS, STANCE_OPS } from './stances.js';
@@ -914,7 +915,7 @@ export const MODEL_OPS = new Set([
 ]);
 
 for (const [k, fn] of Object.entries(PRODUCTION_OPS)) OPS[k] = (s, op, ctx) => fn(s, op, ctx, { dealStatus });
-Object.assign(OPS, STANCE_OPS, PERMIT_OPS, KNOWLEDGE_OPS, BOND_OPS, MARKETING_OPS, UPKEEP_OPS, GAME_OPS, WORLD_OPS, RESIDENT_OPS, ECONOMY_OPS, CALENDAR_OPS, CITYLIFE_OPS, FLUID_OPS, VOICE_OPS, GEAR_OPS, TASK_OPS, BED_OPS, NPC_OPS, LOVE_OPS, OUTFIT_OPS);
+Object.assign(OPS, STANCE_OPS, PERMIT_OPS, KNOWLEDGE_OPS, BOND_OPS, MARKETING_OPS, UPKEEP_OPS, GAME_OPS, WORLD_OPS, RESIDENT_OPS, ECONOMY_OPS, CALENDAR_OPS, CITYLIFE_OPS, FLUID_OPS, VOICE_OPS, GEAR_OPS, TASK_OPS, BED_OPS, NPC_OPS, LOVE_OPS, OUTFIT_OPS, PEOPLE_OPS);
 bindGearOps(OPS);
 for (const [k, fn] of Object.entries(SERVICE_OPS)) OPS[k] = (s, op, ctx) => fn(s, op, ctx, { OPS });
 for (const [k, fn] of Object.entries(PHYSICAL_OPS)) OPS[k] = (s, op, ctx) => fn(s, op, ctx, { OPS });

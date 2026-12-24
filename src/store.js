@@ -447,6 +447,12 @@ export async function refreshCampaign(c) {
                 ((base.fluids ??= {})[who] ??= {})[k] = { ...p, last: mine?.last ?? null };
             }
         }
+        // v0.99.39: In bed profiles the campaign now writes for its people are added to a chat that lacks them
+        // (a chat begun before the campaign had them); a profile the chat has, its own or written for it, stays.
+        for (const [who, p] of Object.entries(fresh.bed?.profiles ?? {})) {
+            if (!base.characters?.[who] || base.bed?.profiles?.[who]) continue;
+            ((base.bed ??= {}).profiles ??= {})[who] = structuredClone(p);
+        }
         // The city's life (v0.35): the world's start date and trips; residents marked as the world's own.
         if (fresh.citylife?.since && !base.citylife?.since) base.citylife = { since: fresh.citylife.since, ...(fresh.citylife.trips ? { trips: fresh.citylife.trips } : {}) };
         for (const [id, r] of Object.entries(fresh.residents ?? {})) if (r.inWorld && base.residents?.[id] && !base.residents[id].inWorld) base.residents[id].inWorld = true;
