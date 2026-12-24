@@ -1,6 +1,6 @@
 # Operation reference
 
-Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.99.48). Do not edit by hand: change the code or its doc comments and regenerate.
+Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.99.51). Do not edit by hand: change the code or its doc comments and regenerate.
 
 Every change to the story state is an **op**: a JSON object with an `"op"` name and fields. Campaigns, packs, buttons, hand edits and the AI tracker all send ops, and `applyOp` in `src/state/ops.js` validates each one before it changes anything. See [ARCHITECTURE.md](ARCHITECTURE.md) for how ops flow, and [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) for worked examples of most of them.
 
@@ -25,7 +25,7 @@ Columns:
 | `scene.set` | `location`, `summary` | yes | yes |  |
 | `char.add` | `name`, `id`, `player`, `location` | yes | yes |  |
 | `char.set` | `char`, `name`, `player`, `appearance`, `posture`, `activity`, `location` | yes | yes |  |
-| `char.move` | `char`, `to`, `posture` | yes | yes |  |
+| `char.move` | `char`, `to`, `activity`, `posture` | yes | yes |  |
 | `char.remove` | `char` | no | yes |  |
 | `item.add` | `name`, `wornBy`, `carriedBy`, `condition`, `id`, `kind`, `detail`, `owner`, `qty` | yes | yes |  |
 | `item.move` | `from`, `wornBy`, `carriedBy`, `item` | yes | yes |  |

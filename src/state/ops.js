@@ -390,13 +390,20 @@ export const OPS = {
     },
     'char.move'(s, op) {
         const c = s.characters[charId(s, op.char)];
+        // v0.99.51: the tracker once moved someone asleep on the couch to nowhere ("to": null), so the
+        // story stopped seeing her there and invented her waking in her room. A move says where to.
+        if (!op.to && op._src === 'model') fail(`Say where ${c.name.split(' ')[0]} goes (to)`);
         const to = op.to ? ensurePlace(s, op.to, op._src) : null;
         // Positions relative to others do not survive a change of room.
         if (to !== c.location && c.position) c.position = c.position.pose ? { pose: c.position.pose } : undefined;
         // v0.99.33: a delivery waiting where the player was is collected when they leave.
         if (c.player && to !== c.location) c.movedN = s.moveN = (s.moveN ?? 0) + 1;
         if (c.player && c.location && to !== c.location) for (const o of Object.values(s.orders ?? {})) if (o.status === 'arrived' && o.to === c.location) o.status = 'received';
+        // v0.99.51: what someone was doing stays in the room they left ("sleeping" on the couch is not
+        // what they are doing at the breakfast counter); the tracker says what they do next.
+        if (to !== c.location && c.activity && op.activity === undefined) c.activity = '';
         c.location = to;
+        if (op.activity !== undefined) { c.activity = text(op.activity, 'activity', { optional: true }) ?? ''; c.doingAt = s.clock.now; }
         const before = c.posture;
         if (op.posture !== undefined) { c.posture = text(op.posture, 'posture', { optional: true }) ?? ''; c.doingAt = s.clock.now; }
         syncPose(c, before);
