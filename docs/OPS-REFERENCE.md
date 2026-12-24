@@ -1,6 +1,6 @@
 # Operation reference
 
-Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.99.47). Do not edit by hand: change the code or its doc comments and regenerate.
+Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.99.48). Do not edit by hand: change the code or its doc comments and regenerate.
 
 Every change to the story state is an **op**: a JSON object with an `"op"` name and fields. Campaigns, packs, buttons, hand edits and the AI tracker all send ops, and `applyOp` in `src/state/ops.js` validates each one before it changes anything. See [ARCHITECTURE.md](ARCHITECTURE.md) for how ops flow, and [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) for worked examples of most of them.
 
@@ -9,7 +9,7 @@ Columns:
 - **AI may send**: whether the tracking model may propose it. Ops marked "no" are for campaigns, packs, buttons and hand edits only; the tracker's proposals of them are refused.
 - **Guide**: whether [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) has an example.
 
-226 ops in 39 modules; 147 may be sent by the AI tracker.
+232 ops in 40 modules; 151 may be sent by the AI tracker.
 
 ## `src/state/ops.js`
 
@@ -280,6 +280,17 @@ Columns:
 |---|---|---|---|---|
 | `kit.buy` | `item`, `place`, `qty`, `owner`, `account` | yes | — | { item (as on the price list), place? (the shop; default where they are), account?, owner?, qty? } Pays the listed price from the account and puts the item in the story; a priced piece of creator gear joins their kit. |
 | `kit.set` | `item`, `off` | no | — | By hand: { item, role, grade } marks something they own as creator gear; { item, off } unmarks it. |
+
+## `src/state/deals.js`
+
+| Op | Fields | AI may send | Guide | What it does |
+|---|---|---|---|---|
+| `sponsor.add` | `name`, `place`, `pay`, `rate`, `deliver`, `id`, `local`, `business`, `person`, `category`, `about`, `minFollowers`, `minCents`, `maxCents`, `days` | no | — | A business that sponsors creators: { name, local?, place? (its shop: credit is spent there), business?, person? (who writes), category?, about?, minFollowers? (200), pay? 'cash'\|'credit', rate? [lo, hi] cents per follower, minCents?, maxCents?, deliver?: { kind: photos\|video, text }, days? (14) } |
+| `sponsor.offer` | `sponsor`, `outlet`, `to`, `pay`, `deliver`, `at`, `id`, `respondDays`, `who`, `days`, `text` | no | — | An offer: { sponsor, to (who it's for), pay: { kind: cash\|credit, cents }, deliver?: { kind, text }, who? (who takes part), days? (due after accepting), respondDays? (5), at? (a later time: it arrives then), text?, id? } |
+| `sponsor.accept` | `deal` | yes | — | { deal } They say yes: the clock to deliver starts; store credit is theirs to spend. |
+| `sponsor.decline` | `deal` | yes | — | { deal } They turn it down. |
+| `sponsor.counter` | `deal`, `cents` | yes | — | { deal } They turn it down. */ 'sponsor.decline'(s, op) { const d = dealOf(s, op.deal); if (d.status !== 'offered') fail(`That deal is ${d.status}`); d.status = 'declined'; d.closed = s.clock.now; }, /** { deal, cents } Ask for more, once: the sponsor agrees up to its ceiling, else meets it there. |
+| `sponsor.deliver` | `deal`, `project` | yes | — | { deal, project } The sponsored post is up: the released project it was. Cash is paid now. |
 
 ## `src/state/services.js`
 

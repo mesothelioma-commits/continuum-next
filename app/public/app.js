@@ -585,7 +585,7 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
     const fanTabs = (a, tab) => {
         const reqs = a.inbox.filter(m => m.request && !m.outbound);
         const list = [['messages', 'Fans', a.threads.filter(t => t.waiting).length], ['requests', 'Requests', reqs.filter(m => m.open).length], ['comments', 'Comments', a.comments.filter(c => !c.read).length],
-            ...(a.studio ? [['stats', 'Stats', 0]] : []), ...(a.shops?.length ? [['shops', 'Shops', 0]] : [])];
+            ...(a.studio ? [['stats', 'Stats', 0]] : []), ...(a.deals ? [['deals', 'Deals', a.deals.open]] : []), ...(a.shops?.length ? [['shops', 'Shops', 0]] : [])];
         return h('div', { class: 'tabs', role: 'tablist' }, list.map(([k, label, n]) =>
             h('button', { class: `tab${k === tab ? ' on' : ''}`, type: 'button', role: 'tab', 'aria-selected': String(k === tab), onclick: () => render('fans', k) }, n ? `${label} ${n}` : label)));
     };
@@ -692,6 +692,28 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
     }
 
     // v0.99.29: the businesses the channel can name: referrals, perks, and tagging a release.
+    // v0.99.48: sponsorships: offers to answer, deals on (credit left, due date), and how each ended.
+    function dealsScreen(a) {
+        const D = a.deals;
+        const label = { offered: 'Offer', accepted: 'On', done: 'Delivered', declined: 'Turned down', expired: 'Expired', lapsed: 'Fell through' };
+        const card = d => h('div', { class: 'card' },
+            h('div', { class: 'nm' }, d.sponsor, h('span', { class: 'muted' }, ` · ${d.local ? 'local' : 'brand'} · ${label[d.status] ?? d.status}`)),
+            h('div', { class: 'tx' }, `To ${d.to}: ${d.terms}.`),
+            d.who ? h('div', { class: 'small muted' }, d.who) : null,
+            d.status === 'offered' ? h('div', { class: 'small' }, `Answer by ${d.respondBy}; ${d.days} days to post once accepted.`) : null,
+            d.status === 'accepted' ? h('div', { class: 'small' }, `Due ${d.due}.`) : null,
+            d.credit ? h('div', { class: 'small c-gold' }, `Store credit at ${d.shop}: ${money(d.credit.left)} left of ${money(d.pay.cents)}`) : null,
+            d.spent?.length ? h('div', { class: 'small muted' }, d.spent.map(x => `${x.what} ${money(x.cents)}`).join(' · ')) : null,
+            d.project ? h('div', { class: 'small muted' }, `Delivered with "${d.project}"`) : null,
+            act && d.status === 'offered' ? h('div', { class: 'ph-row' }, quick('Accept', { kind: 'dealAccept', deal: d.id }, 'btn small gold'), quick('Decline', { kind: 'dealDecline', deal: d.id }),
+                d.countered ? null : h('button', { class: 'btn small', type: 'button', onclick: async e => { const v = prompt(`Ask ${d.sponsor} for how much? (now ${money(d.pay.cents)})`); const c = Math.round(Number(String(v ?? '').replace(/[$,]/g, '')) * 100); if (!(c > d.pay.cents)) return; e.currentTarget.disabled = true; await act({ kind: 'dealCounter', deal: d.id, cents: c }); } }, 'Ask for more')) : null,
+            act && d.status === 'accepted' && D.released.length ? busyForm(`ph-deal-${d.id}`, [pick('project', 'The post that delivers it', D.released.map(p => [p.id, p.title]), D.released[0].id)], 'Mark delivered',
+                async f => { const r = await act({ kind: 'dealDeliver', deal: d.id, project: f.elements.project.value }); if (!r?.error) render('fans', 'deals'); return r; }) : null);
+        return h('div', { class: 'app-scr' }, bar('Deals', () => render('fans')), fanTabs(a, 'deals'),
+            h('p', { class: 'muted small' }, 'Businesses pay to be featured: cash when the post goes up, or store credit that buying from their price list spends. Miss the due date and they drop you, and unspent credit is cancelled.'),
+            D.deals.length ? D.deals.map(card) : h('p', { class: 'muted' }, 'No offers yet. They come as the channel grows.'));
+    }
+
     function shopsScreen(a) {
         return h('div', { class: 'app-scr' }, bar(a.name), fanTabs(a, 'shops'),
             a.shops.map(b => h('div', { class: 'card' },
@@ -756,6 +778,7 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
             if (tab === 'stats') return statsScreen(a, st);
             if (tab === 'schedule' && a.schedule) return scheduleScreen(a);
             if (tab === 'shops' && a.shops?.length) return shopsScreen(a);
+            if (tab === 'deals' && a.deals) return dealsScreen(a);
             const note = fanNote; fanNote = null;
             const items = tab === 'requests' ? reqs : tab === 'comments' ? a.comments : [];
             const waiting = a.threads.filter(t => t.waiting).length;

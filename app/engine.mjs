@@ -16,6 +16,7 @@ import { anatomyOf } from '../src/state/acts.js';
 import { formatClock, toMs } from '../src/clock.js';
 import { postPlanModel } from '../src/state/postplan.js';
 import { billReserve } from '../src/state/split.js';
+import { dealsModel } from '../src/state/deals.js';
 import { identityLine, npcConfig, npcOf } from '../src/state/npc.js';
 import { LOVE_KINDS, loveConfig, loveOf } from '../src/state/love.js';
 
@@ -92,7 +93,7 @@ export function phoneModel(s, story = []) {
     const fm = o ? safe(() => fansModel(s, o)) : null;
     if (fm) {
         const studio = safe(() => dash.studioModel(s));
-        apps.push({ id: 'fans', name: o.name, badge: fm.inbox.filter(m => !m.read).length + fm.comments.filter(c => !c.read).length, studio, schedule: safe(() => postPlanModel(s, o.id)), ...fm });
+        apps.push({ id: 'fans', name: o.name, badge: fm.inbox.filter(m => !m.read).length + fm.comments.filter(c => !c.read).length, studio, schedule: safe(() => postPlanModel(s, o.id)), deals: Object.keys(s.sponsors ?? {}).length ? safe(() => dealsModel(s)) : null, ...fm });
     }
     const texts = safe(() => dash.textsModel(s));
     if (texts && (texts.threads.length || texts.contacts.length)) apps.push({ id: 'texts', name: 'Texts', badge: texts.unread, ...texts });

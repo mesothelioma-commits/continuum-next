@@ -3,6 +3,7 @@
 // built-in mic and a basic light give; buying is priced by the list, never by the story.
 
 import { fail, lookup, charId, playerId } from './model.js';
+import { creditAt, spendCredit } from './deals.js';
 
 export const KIT_ROLES = {
     camera: { max: 5, base: 3, label: 'camera' },
@@ -74,13 +75,17 @@ export const KIT_OPS = {
         if (op.account) acct = lookup(s.accounts ?? {}, op.account) ?? fail(`Unknown account "${op.account}"`);
         else acct = Object.values(s.accounts ?? {}).filter(a => a.owner === owner || a.owner === s.characters[owner]?.name).sort((a, b) => b.cents - a.cents)[0]?.id
             ?? Object.values(s.accounts ?? {}).sort((a, b) => b.cents - a.cents)[0]?.id;
-        if (cents > 0) {
+        // v0.99.48: sponsor store credit at this shop pays first; the account only the rest.
+        const credit = Math.min(creditAt(s, place)?.left ?? 0, cents);
+        const owe = cents - credit;
+        if (owe > 0) {
             if (!acct) fail('No account to pay from');
-            if (s.accounts[acct].cents < cents) fail(`${s.accounts[acct].name} has $${(s.accounts[acct].cents / 100).toFixed(2)}; ${offer.item} costs $${(cents / 100).toFixed(2)}`);
+            if (s.accounts[acct].cents < owe) fail(`${s.accounts[acct].name} has $${(s.accounts[acct].cents / 100).toFixed(2)}; ${offer.item} costs $${(owe / 100).toFixed(2)}${credit ? ' after the store credit' : ''}`);
         }
         const name = offer.item.replace(/\s*[:(].*$/, '').trim() || offer.item;
         const id = OPS['item.add'](s, { op: 'item.add', name, kind: offer.kit ? 'equipment' : 'purchase', owner, carriedBy: owner, ...(qty > 1 ? { qty } : {}), detail: `Bought at ${s.places[place].name}` }, { src: 'campaign' }, { OPS });
-        if (cents > 0) OPS['money.tx'](s, { op: 'money.tx', account: acct, cents: -cents, memo: `${qty > 1 ? `${qty}× ` : ''}${name} (${s.places[place].name})` }, { src: 'campaign' }, { OPS });
+        if (credit) spendCredit(s, place, credit, `${qty > 1 ? `${qty}× ` : ''}${name}${s.characters[owner] ? ` (${s.characters[owner].name.split(' ')[0]})` : ''}`);
+        if (owe > 0) OPS['money.tx'](s, { op: 'money.tx', account: acct, cents: -owe, memo: `${qty > 1 ? `${qty}× ` : ''}${name} (${s.places[place].name})` }, { src: 'campaign' }, { OPS });
         if (offer.kit && s.items[id]) (s.kit ??= {})[id] = { role: offer.kit.role, grade: offer.kit.grade, cents: offer.cents, at: s.clock.now };
         return id;
     },

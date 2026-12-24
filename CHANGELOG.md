@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.99.48
+
+- **Sponsorships.** Businesses pay a channel to feature them. A world or campaign defines sponsors (`sponsor.add`: local, with a shop, or an outside brand; the channel size it waits for; its pay rate; what it wants posted). An offer (`sponsor.offer`, by hand or from the sponsor) arrives as a text from the business, now or at a later time: cash when the post goes up, or store credit at its shop. The characters (or the phone) answer it: `sponsor.accept`, `sponsor.decline`, or `sponsor.counter` once for more (the sponsor agrees up to its own ceiling). Store credit pays first when anyone buys off that shop's price list (`kit.buy`), and what's unspent stays for later visits.
+- Accepted deals have a due date; the sponsor nudges three days and one day before it. Missed, the deal falls through, unspent credit is cancelled and that sponsor never offers again. The post that delivers it is `sponsor.deliver` (the tracker or the phone); cash goes to the channel's payout account (an income split shares it out).
+- As a channel grows, sponsors whose bar it clears send offers on their own: one chance a day, larger for bigger channels, at most two open at once, offers sized by followers.
+- Phone: a **Deals** tab in the channel app (Accept, Decline, Ask for more, Mark delivered; credit left and what it bought). The prompt lists offers and deals on.
+
 ## 0.99.47
 
 - **Creator gear that counts.** A price list item can carry a gear role and grade (`venue.offer` `kit: { role: camera | audio | light, grade 1–10 }`, set by the world, never by the story). Buying it (`kit.buy`, from the tracker or by hand) charges the listed price, puts it in the story and adds it to their kit; `kit.set` grades something they own by hand.

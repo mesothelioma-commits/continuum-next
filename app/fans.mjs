@@ -92,6 +92,11 @@ const need = (s, id) => itemOf(s, String(id ?? '')) ?? { error: 'That fan item i
 
 /** The fan app's actions, by kind. Each gives { ops, line? } or { line, dealt } or { error }. */
 export const FANS = {
+    // v0.99.48: sponsorship deals (accept, decline, ask for more, mark the post that delivered it).
+    dealAccept: (s, a) => ({ ops: [{ op: 'sponsor.accept', deal: String(a.deal ?? '') }] }),
+    dealDecline: (s, a) => ({ ops: [{ op: 'sponsor.decline', deal: String(a.deal ?? '') }] }),
+    dealCounter: (s, a) => ({ ops: [{ op: 'sponsor.counter', deal: String(a.deal ?? ''), cents: Math.round(Number(a.cents)) }] }),
+    dealDeliver: (s, a) => ({ ops: [{ op: 'sponsor.deliver', deal: String(a.deal ?? ''), project: String(a.project ?? '') }] }),
     // v0.99.44: the posting schedule (how many videos a week, which days, by when, who is in them).
     postPlan: (s, a) => {
         const o = fanOutlet(s);

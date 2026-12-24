@@ -116,6 +116,7 @@ import { STOP, sigWords } from './state/words.js';
 import { postPlanLines } from './state/postplan.js';
 import { splitLines } from './state/split.js';
 import { kitLines } from './state/kit.js';
+import { dealLines } from './state/deals.js';
 export { sigWords };
 
 /**
@@ -455,6 +456,7 @@ export function sections(s, opts = {}) {
     // v0.99.44: the player's posting schedule; kept near the top so a video due today is never trimmed.
     add(1, 'Posting schedule', postPlanLines(s));
     add(2, 'Creator gear', kitLines(s));
+    add(1, 'Sponsorships', dealLines(s));
     // v0.99.36: the count said outright. A story that lists each video but never totals them drifted into calling
     // the next shoot their first, once a guest's first time on set was mentioned.
     function madeSoFar() {
