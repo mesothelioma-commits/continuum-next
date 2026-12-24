@@ -216,6 +216,23 @@ function derived(chat) {
     return result;
 }
 
+/**
+ * Use replay points kept elsewhere for the open chat (the app keeps them in its database, so a
+ * chat opened again does not replay every message). `cache` is changed in place as the chat grows.
+ */
+export function adoptSnapshots(points) {
+    const m = meta();
+    snapshots = { chat: chatId(), packs: chatPacksSig(m?.packs), cache: points && typeof points === 'object' ? points : {} };
+    recent = [];
+    cache = null;
+    return snapshots.cache;
+}
+
+/** The open chat's replay points now (to keep them for next time). */
+export function snapshotPoints() {
+    return snapshots.cache;
+}
+
 export function invalidate() {
     bump();
     cache = null;

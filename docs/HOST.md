@@ -12,6 +12,8 @@ host().changed();             // state changed outside a turn: panels redraw
 await host().newChat();       // open a new, empty chat with the same character
 await host().hideMessage(0);  // keep a message out of what the model reads
 await host().imagine(cmd);    // make a picture; returns its url
+await host().readFile(name);  // a shared file of this user's (world history, news, library): text or null
+await host().writeFile(name, text);
 ```
 
 `host()` defaults to SillyTavern. Another host calls `setHost(h)` once at startup.
@@ -37,6 +39,10 @@ await host().imagine(cmd);    // make a picture; returns its url
 | `getRequestHeaders()` | Headers for calls to the host's own server |
 
 A field a host lacks makes the engine fall back where it can (for example, no `getTokenCountAsync` means a character estimate).
+
+## The app's host
+
+`app/play.mjs` is the Continuum app's host. It keeps one chat open in the engine at a time (turns wait in one queue), builds `ctx()` from the chat in its database, keeps shared files in the database, and calls the model services itself. It builds the story prompt the way SillyTavern does (`app/prompt.mjs`), from the notes the engine leaves with `setExtensionPrompt`.
 
 ## The test host
 

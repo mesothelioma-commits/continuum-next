@@ -1,7 +1,7 @@
 // Chats in the app's database: import from SillyTavern's chat files, list, read, export, and the
 // state with its replay points.
 import { inTransaction } from './db.mjs';
-import { deriveChat, engineMeta, overview, trimCache } from './engine.mjs';
+import { deriveChat, engineMeta, trimCache } from './engine.mjs';
 
 /** A SillyTavern chat file (.jsonl): its header line and its messages. */
 export function parseStChat(text) {
@@ -23,9 +23,19 @@ export function toStChat(header, messages) {
 export function importChat(db, userId, text, { title = null, source = null } = {}) {
     const { header, messages } = parseStChat(text);
     const now = Date.now();
+    // Newer SillyTavern writes "unused" for both names in the header: the character is the chat's
+    // folder, or whoever speaks most; the player is whoever writes the player's messages.
+    const most = list => Object.entries(list.reduce((n, x) => ((n[x] = (n[x] ?? 0) + 1), n), {})).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+    const real = v => (v && v !== 'unused' ? v : null);
+    const folder = String(source ?? '').startsWith('sillytavern:') ? String(source).split('/').at(-2) : null;
+    const character = real(header.character_name) ?? folder ?? most(messages.filter(m => !m.is_user && !m.is_system).map(m => m.name));
+    const player = real(header.user_name) ?? most(messages.filter(m => m.is_user).map(m => m.name));
     return inTransaction(db, () => {
-        const r = db.prepare('INSERT INTO chats (user_id, title, character, persona, header, source, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-            .run(userId, String(title || header.character_name || 'Imported chat').slice(0, 200), header.character_name ?? null, header.user_name ?? null, JSON.stringify(header), source, now, now);
+        // The engine knows a chat by SillyTavern's chat name (its file name): entries it wrote into a
+        // shared world's history carry it, so a copy keeps it to recognize them as its own.
+        const engineId = String(source ?? '').startsWith('sillytavern:') ? String(source).split('/').at(-1).replace(/\.jsonl$/, '') : title || null;
+        const r = db.prepare('INSERT INTO chats (user_id, title, character, persona, header, source, created, updated, engine_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+            .run(userId, String(title || character || 'Imported chat').slice(0, 200), character ?? null, player ?? null, JSON.stringify(header), source, now, now, engineId);
         const id = Number(r.lastInsertRowid);
         const put = db.prepare('INSERT INTO messages (chat_id, idx, data) VALUES (?, ?, ?)');
         messages.forEach((m, i) => put.run(id, i, JSON.stringify(m)));
@@ -64,17 +74,4 @@ export function chatState(db, chat) {
     const ms = Date.now() - t0;
     db.prepare('INSERT INTO replay (chat_id, cache) VALUES (?, ?) ON CONFLICT(chat_id) DO UPDATE SET cache = excluded.cache').run(chat.id, JSON.stringify(trimCache(cache)));
     return { state: result.state, rows: result.rows, ms, messages };
-}
-
-/** What a chat screen needs: the newest messages and the overview of the state. */
-export function chatView(db, chat, { last = 60 } = {}) {
-    const st = chatState(db, chat);
-    const count = db.prepare('SELECT COUNT(*) AS n FROM messages WHERE chat_id = ?').get(chat.id).n;
-    const from = Math.max(0, count - last);
-    const messages = st ? st.messages.slice(from) : messagesOf(db, chat.id, { from });
-    return {
-        id: chat.id, title: chat.title, character: chat.character, persona: chat.persona, count, from,
-        messages: messages.map((m, i) => ({ i: from + i, name: m.name, user: !!m.is_user, system: !!m.is_system, text: m.mes })),
-        engine: !!st, overview: st ? overview(st.state, st.messages) : null, ms: st?.ms ?? null,
-    };
 }

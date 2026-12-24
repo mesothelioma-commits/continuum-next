@@ -1,0 +1,131 @@
+// The Continuum app's play loop: SillyTavern setup import, the prompt as SillyTavern builds it, and a
+// turn (send, stream, track, regenerate) against a fake model service.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { deflateSync } from 'node:zlib';
+import { openDb } from '../app/db.mjs';
+import { createUser } from '../app/auth.mjs';
+import { importChat, messagesOf, getChat, toStChat } from '../app/chats.mjs';
+import { saveCharacter, saveConnection } from '../app/setup.mjs';
+import { buildPrompt, exampleBlocks, macros, requestBody } from '../app/prompt.mjs';
+import { parseYamlish, readCard, readPreset, readStSetup } from '../app/stimport.mjs';
+import { closeSession, playTurn, pickVersion, useModel, view } from '../app/play.mjs';
+import { buildBase } from '../src/campaign.js';
+
+const PRESET = readPreset({
+    temp_openai: 0.7, openai_max_context: 4000, openai_max_tokens: 200, new_chat_prompt: '[Start a new Chat]', new_example_chat_prompt: '[Example Chat]',
+    custom_include_body: 'min_p: 0.05\nvenice_parameters:\n  include_venice_system_prompt: false\nstop_list: ["\\n", ":"]',
+    prompts: [
+        { identifier: 'main', role: 'system', content: "Write {{char}}'s next reply in a fictional chat between {{char}} and {{user}}." },
+        { identifier: 'personaDescription', marker: true }, { identifier: 'charDescription', marker: true }, { identifier: 'charPersonality', marker: true },
+        { identifier: 'dialogueExamples', marker: true }, { identifier: 'chatHistory', marker: true },
+        { identifier: 'jailbreak', role: 'system', content: 'Stay in the present tense.' },
+    ],
+    prompt_order: [{ character_id: 100001, order: ['main', 'personaDescription', 'charDescription', 'charPersonality', 'dialogueExamples', 'chatHistory', 'jailbreak'].map(identifier => ({ identifier, enabled: true })) }],
+});
+const CARD = { name: 'Robin Hale', description: 'Robin runs the cafe at Harbor View.', personality: 'Warm and quick.', scenario: '', first_mes: '', mes_example: '<START>\n{{user}}: "Hi."\n{{char}}: "Hello there."\r\nShe waves.', system_prompt: '', post_history_instructions: '', depth_prompt: { prompt: 'Keep Robin cheerful.', depth: 1, role: 'system' } };
+const PERSONA = { name: 'Sam Carter', description: 'I am {{user}}, a regular at the cafe.', position: 0, depth: 2, role: 0 };
+
+function chatFile() {
+    const camp = { format: 'continuum-next/campaign@1', id: 'app-test', title: 'App test', version: '1.0.0', start: { time: '2026-10-05T09:00', ops: [
+        { op: 'place.add', name: 'Harbor View' }, { op: 'char.add', name: 'Sam Carter', player: true, location: 'Harbor View' },
+        { op: 'char.add', name: 'Robin Hale', location: 'Harbor View' }, { op: 'scene.set', location: 'Harbor View' }] } };
+    const header = { chat_metadata: { continuumNext: { v: 1, enabled: true, base: buildBase(camp), turns: {}, review: [] } }, user_name: 'unused', character_name: 'unused' };
+    return toStChat(header, [{ name: 'Robin Hale', is_user: false, mes: 'Morning. *She hands over a mug.*', swipes: ['Morning. *She hands over a mug.*'], swipe_id: 0 }]);
+}
+
+test('a character card reads from its PNG text chunk; the include-body YAML and live sampler names read', () => {
+    const json = Buffer.from(JSON.stringify({ spec: 'chara_card_v2', data: { name: 'Robin Hale', description: 'd', extensions: { depth_prompt: { prompt: 'p', depth: 2, role: 'system' } } } })).toString('base64');
+    const chunk = (type, data) => { const b = Buffer.alloc(12 + data.length); b.writeUInt32BE(data.length, 0); b.write(type, 4, 'latin1'); data.copy(b, 8); return b; };
+    const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', Buffer.alloc(13)), chunk('tEXt', Buffer.from(`chara\0${json}`, 'latin1')), chunk('IDAT', deflateSync(Buffer.alloc(1))), chunk('IEND', Buffer.alloc(0))]);
+    const card = readCard(png);
+    assert.equal(card.name, 'Robin Hale');
+    assert.deepEqual(card.depth_prompt, { prompt: 'p', depth: 2, role: 'system' });
+    assert.deepEqual(parseYamlish('a: 1\nb:\n  c: "x"\n  d: false\ne: ["\\n", "*"]'), { a: 1, b: { c: 'x', d: false }, e: ['\n', '*'] });
+    assert.equal(PRESET.temperature, 0.7);
+    const setup = readStSetup({ oai_settings: { chat_completion_source: 'custom', custom_url: 'https://api.example/v1', custom_model: 'm1', prompts: [], prompt_order: [] }, power_user: { custom_stopping_strings: '["\\nOOC:"]', personas: { 'a.png': 'Sam Carter' }, persona_descriptions: { 'a.png': { description: 'x', connections: [{ type: 'character', id: 'Robin Hale.png' }] } } } }, { api_key_custom: [{ value: 'k', active: true }] });
+    assert.equal(setup.story.key, 'k');
+    assert.deepEqual(setup.story.stop, ['\nOOC:']);
+    assert.deepEqual(setup.personas[0].characters, ['Robin Hale.png']);
+});
+
+test('the prompt follows SillyTavern: preset order, persona and card in their slots, examples, notes at a depth, history that fits', () => {
+    assert.equal(macros('{{char}} and {{user}}{{// gone}}', { char: 'A', user: 'B' }), 'A and B');
+    assert.deepEqual(exampleBlocks('<START>\nB: "hi"\nA: "yo"\nmore', 'B', 'A')[0].map(x => x.name), ['example_user', 'example_assistant']);
+    const chat = Array.from({ length: 40 }, (_, i) => ({ name: i % 2 ? 'Sam Carter' : 'Robin Hale', is_user: !!(i % 2), mes: `Message ${i} ${'words '.repeat(60)}` }));
+    const ext = { 'continuum-next': { value: 'Story notes', position: 1, depth: 1, role: 0 }, 'continuum-next-style': { value: 'Your turn', position: 1, depth: 0, role: 0 }, DEPTH_PROMPT: { value: 'Keep Robin cheerful.', position: 1, depth: 1, role: 0 } };
+    const { messages, first } = buildPrompt({ preset: PRESET, card: CARD, persona: PERSONA, chat, ext });
+    assert.equal(messages[0].content, "Write Robin Hale's next reply in a fictional chat between Robin Hale and Sam Carter.");
+    assert.equal(messages[1].content, 'I am Sam Carter, a regular at the cafe.');
+    assert.equal(messages[2].content, CARD.description);
+    assert.deepEqual(messages.slice(4, 7).map(m => [m.content, m.name]), [['[Example Chat]', undefined], ['"Hi."', 'example_user'], ['"Hello there."\nShe waves.', 'example_assistant']]);
+    assert.equal(messages.at(-1).content, 'Stay in the present tense.');
+    assert.equal(messages.at(-2).content, 'Your turn');
+    assert.equal(messages.at(-3).content, chat.at(-1).mes);
+    assert.equal(messages.at(-4).content, 'Keep Robin cheerful.\nStory notes', 'same depth and role: joined, in key order');
+    assert.ok(first > 0 && first < 40, 'older messages that do not fit are left out');
+    assert.equal(messages.find(m => m.content === '[Start a new Chat]') ? 1 : 0, 1);
+    const body = requestBody({ model: 'm1', preset: PRESET, stop: ['\nOOC:'] }, messages, { stream: true });
+    assert.equal(body.temperature, 0.7);
+    assert.equal(body.min_p, 0.05);
+    assert.deepEqual(body.venice_parameters, { include_venice_system_prompt: false });
+    assert.deepEqual(body.stop, ['\nOOC:']);
+});
+
+test('a turn: the player writes, the reply streams in and is tracked; Regenerate keeps the old reply as a version', async () => {
+    const db = openDb(':memory:');
+    const u = createUser(db, { name: 'sam', password: 'correct horse' });
+    const user = { id: u, name: 'sam', admin: false };
+    saveConnection(db, { id: 'main', name: 'Story', url: 'https://api.example/v1', model: 'story-1', key: 'secret', preset: PRESET, stop: [] });
+    saveCharacter(db, u, CARD);
+    db.prepare('INSERT INTO personas (user_id, name, data) VALUES (?, ?, ?)').run(u, 'Sam Carter', JSON.stringify({ description: PERSONA.description, position: 0, depth: 2, role: 0, characters: ['Robin Hale.png'] }));
+    const id = importChat(db, u, chatFile(), { source: 'sillytavern:default-user/chats/Robin Hale/Robin - 1.jsonl' });
+    assert.equal(getChat(db, u, id).character, 'Robin Hale', 'the character comes from the folder when the header says "unused"');
+
+    const sent = [];
+    let n = 0;
+    useModel({
+        async stream(conn, messages, _o, { onText }) {
+            sent.push({ conn, messages });
+            n++;
+            for (const piece of [`Reply ${n}: `, '*She smiles.* ', '"Twenty minutes later, then."']) onText(piece);
+            return { text: `Reply ${n}: *She smiles.* "Twenty minutes later, then."`, usage: null };
+        },
+        async complete(conn, messages) {
+            const sys = messages[0]?.content ?? '';
+            // The tracker gets ops; any other background call gets a plain answer.
+            const content = /ops/i.test(sys) ? '{"ops":[{"op":"clock.advance","minutes":20}]}' : 'OK';
+            return { choices: [{ message: { content } }] };
+        },
+    });
+    try {
+        const events = [];
+        const r = await playTurn(db, user, id, { kind: 'send', text: 'I sip the coffee.' }, (e, d) => events.push([e, d]));
+        assert.deepEqual(events.filter(([e]) => e === 'text').map(([, d]) => d).join(''), 'Reply 1: *She smiles.* "Twenty minutes later, then."');
+        assert.deepEqual(events.map(([e]) => e).filter(e => e !== 'text' && e !== 'note'), ['user', 'reply', 'tracking']);
+        assert.equal(r.message.text, 'Reply 1: *She smiles.* "Twenty minutes later, then."');
+        assert.equal(sent[0].conn.key, 'secret');
+        assert.equal(sent[0].messages.at(-3).content, 'I sip the coffee.', 'the player\u2019s message, the engine\u2019s closing note, the preset\u2019s last word');
+        assert.ok(sent[0].messages.some(m => /Harbor View/.test(m.content)), 'the engine\u2019s notes are in the prompt');
+        let msgs = messagesOf(db, id);
+        assert.equal(msgs.length, 3);
+        assert.equal(msgs[1].name, 'Sam Carter');
+        assert.equal(r.overview.clock, '2026-10-05T09:20:00', 'the tracker\u2019s ops are kept and replayed');
+
+        await playTurn(db, user, id, { kind: 'regenerate' });
+        msgs = messagesOf(db, id);
+        assert.equal(msgs.length, 3);
+        assert.deepEqual(msgs[2].swipes.map(t => t.slice(0, 7)), ['Reply 1', 'Reply 2']);
+        assert.equal(msgs[2].swipe_id, 1);
+        assert.equal(sent[1].messages.filter(m => /^Reply/.test(m.content)).length, 0, 'a regenerate does not show the model the reply it replaces');
+        await pickVersion(db, user, id, 2, 1);
+        assert.equal(messagesOf(db, id)[2].mes.slice(0, 7), 'Reply 1');
+        const v = await view(db, user, id);
+        assert.equal(v.messages.at(-1).versions, 2);
+        assert.equal(v.persona, 'Sam Carter');
+        assert.equal(v.canPlay, true);
+    } finally {
+        useModel(null);
+        closeSession();
+    }
+});

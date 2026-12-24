@@ -1,14 +1,19 @@
 # Continuum (the app)
 
-A web app that runs the Continuum Next engine on its own server instead of inside SillyTavern. Several people can sign in, and each has their own chats. It is being built in steps; this step reads stories:
+A web app that runs the Continuum Next engine on its own server instead of inside SillyTavern. Several people can sign in, and each has their own chats. It is being built in steps; so far:
 
 - accounts: the first one (the admin) is made in the browser with a setup code from the server's log; the admin adds everyone else
 - import a SillyTavern chat file (.jsonl) by upload, or, for the admin, straight from a SillyTavern data folder mounted read-only
 - export a chat back to SillyTavern's format, byte for byte
 - read a chat in the story view, with the world's clock, place, objective, money and what needs you
 - the world is rebuilt on the server, and replay points are saved so a long chat opens fast after the first time
+- play: write, and the reply streams in; Regenerate writes a new version and keeps the old ones (switch between them with the arrows); Stop keeps what was written
+- after each reply the engine tracks it, writes summaries, fans and news, and updates the shared world's history, as in SillyTavern
+- bring over a SillyTavern setup (admin): characters, personas, model connections with their prompt presets and samplers, the engine's settings, and the shared world's history and news. Keys stay on the server
 
-Writing, regenerating, characters and personas, and the full screens come next.
+The story prompt is built the way SillyTavern builds a chat-completion prompt (`app/prompt.mjs`): the preset's prompts in order, persona and card in their slots, example dialogues, the engine's notes at their depth, and as much history as the context holds. Model services must speak the OpenAI chat-completion API (Venice, OpenRouter, a local server).
+
+Still to come: starting a new chat, editing and deleting messages, pictures, continuing a story in a new chat, and the full screens.
 
 ## Run it
 

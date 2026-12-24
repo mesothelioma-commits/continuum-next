@@ -17,23 +17,14 @@ const generating = () => { const sp = ctx().streamingProcessor; return !!(sp && 
 const fileName = id => `continuum-news-${String(id).replace(/[^a-z0-9-]/gi, '-')}.json`;
 const worldOf = () => (meta()?.enabled ? meta()?.base?.campaign?.world ?? null : null);
 
-function headers() {
-    const c = ctx();
-    return typeof c.getRequestHeaders === 'function' ? c.getRequestHeaders() : { 'Content-Type': 'application/json' };
-}
 async function readFile(id) {
-    const res = await fetch(`/user/files/${fileName(id)}?t=${Date.now()}`, { cache: 'no-store' });
-    if (res.status === 404) return { format: FORMAT, world: id, articles: {} };
-    if (!res.ok) throw new Error(`news file: ${res.status}`);
-    const j = await res.json();
+    const text = await host().readFile(fileName(id));
+    if (text == null) return { format: FORMAT, world: id, articles: {} };
+    const j = JSON.parse(text);
     return j?.format === FORMAT && j.articles ? j : { format: FORMAT, world: id, articles: {} };
 }
 async function writeFile(id, data) {
-    const bytes = new TextEncoder().encode(JSON.stringify(data));
-    let bin = '';
-    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-    const res = await fetch('/api/files/upload', { method: 'POST', headers: headers(), body: JSON.stringify({ name: fileName(id), data: btoa(bin) }) });
-    if (!res.ok) throw new Error(`news upload: ${res.status}`);
+    await host().writeFile(fileName(id), JSON.stringify(data));
 }
 
 /** Read the world's articles (for the prompt's ledes and the City tab). */

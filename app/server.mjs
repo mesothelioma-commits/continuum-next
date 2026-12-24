@@ -8,7 +8,9 @@ import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { openDb } from './db.mjs';
 import { createUser, listUsers, makeThrottle, setPassword, signIn, signOut, userCount, userFor } from './auth.mjs';
-import { chatView, deleteChat, getChat, importChat, listChats, messagesOf, toStChat } from './chats.mjs';
+import { deleteChat, getChat, importChat, listChats, messagesOf, toStChat } from './chats.mjs';
+import { pickVersion, playTurn, view } from './play.mjs';
+import { avatarOf, importStSetup, listCharacters, listConnections, listPersonas } from './setup.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const PUBLIC = join(HERE, 'public');
@@ -66,6 +68,25 @@ export function makeApp({ db, stData = null, secureCookies = false, setupCode = 
         return out.sort((a, b) => b.modified - a.modified);
     }
 
+    // A turn streams its progress as server-sent events: user, text (pieces), reply, tracking, note, done or error.
+    const running = new Map();
+    async function turn(res, user, chatId, args) {
+        res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
+        const emit = (event, data) => { if (!res.writableEnded) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); };
+        const ac = new AbortController();
+        running.get(chatId)?.abort();
+        running.set(chatId, ac);
+        try {
+            const r = await playTurn(db, user, chatId, args, emit, ac.signal);
+            emit('done', r);
+        } catch (e) {
+            emit('error', { error: e?.name === 'AbortError' ? 'Stopped' : e?.message ?? String(e) });
+        } finally {
+            if (running.get(chatId) === ac) running.delete(chatId);
+            res.end();
+        }
+    }
+
     async function api(req, res, url, user) {
         const p = url.pathname, m = req.method;
         const chatMatch = p.match(/^\/api\/chats\/(\d+)(\/[a-z]+)?$/);
@@ -75,7 +96,16 @@ export function makeApp({ db, stData = null, secureCookies = false, setupCode = 
             const chat = getChat(db, user.id, chatMatch[1]);
             if (!chat) return fail(res, 404, 'No such chat');
             const sub = chatMatch[2];
-            if (!sub && m === 'GET') return send(res, 200, chatView(db, chat, { last: Math.min(500, Number(url.searchParams.get('last')) || 60) }));
+            if (!sub && m === 'GET') return send(res, 200, await view(db, user, chat.id, { last: Math.min(500, Number(url.searchParams.get('last')) || 60) }));
+            if ((sub === '/send' || sub === '/regenerate') && m === 'POST') {
+                const { text } = sub === '/send' ? await body(req) : {};
+                return turn(res, user, chat.id, { kind: sub.slice(1), text });
+            }
+            if (sub === '/stop' && m === 'POST') { running.get(chat.id)?.abort(); return send(res, 200, { ok: true }); }
+            if (sub === '/version' && m === 'POST') {
+                const { index, version } = await body(req);
+                return send(res, 200, await pickVersion(db, user, chat.id, index, version));
+            }
             if (!sub && m === 'DELETE') { deleteChat(db, user.id, chat.id); return send(res, 200, { ok: true }); }
             if (sub === '/export' && m === 'GET') {
                 const name = String(chat.title).replace(/[^\w .-]+/g, '_').slice(0, 80) || 'chat';
@@ -83,13 +113,27 @@ export function makeApp({ db, stData = null, secureCookies = false, setupCode = 
             }
             return fail(res, 404, 'Not found');
         }
+        if (p === '/api/library' && m === 'GET') return send(res, 200, { characters: listCharacters(db, user.id), personas: listPersonas(db, user.id), connections: user.admin ? listConnections(db) : [] });
+        const av = p.match(/^\/api\/avatar\/(character|persona)\/(\d+)$/);
+        if (av && m === 'GET') {
+            const img = avatarOf(db, user.id, av[1], av[2]);
+            if (!img) return fail(res, 404, 'No picture');
+            res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'private, max-age=3600' });
+            return res.end(Buffer.from(img));
+        }
         if (p === '/api/import/upload' && m === 'POST') {
             const text = await body(req, { raw: true });
             const id = importChat(db, user.id, text, { title: url.searchParams.get('title'), source: 'upload' });
             return send(res, 200, { id });
         }
         if (p.startsWith('/api/import/sillytavern') && !user.admin) return fail(res, 403, 'Only an admin can import from SillyTavern');
-        if (p === '/api/import/sillytavern' && m === 'GET') return send(res, 200, { available: !!stData, chats: await stChats() });
+        if (p === '/api/import/sillytavern' && m === 'GET') return send(res, 200, { available: !!stData, users: stData ? (await readdir(stData, { withFileTypes: true }).catch(() => [])).filter(d => d.isDirectory() && !d.name.startsWith('_')).map(d => d.name) : [], chats: await stChats() });
+        if (p === '/api/import/sillytavern/setup' && m === 'POST') {
+            // Characters, personas, settings and the world's files for this user; connections for everyone.
+            const { stUser } = await body(req);
+            if (!stData || !/^[\w.-]+$/.test(String(stUser ?? ''))) return fail(res, 400, 'Pick a SillyTavern user');
+            return send(res, 200, await importStSetup(db, user.id, join(stData, stUser)));
+        }
         if (p === '/api/import/sillytavern' && m === 'POST') {
             const { path, title } = await body(req);
             const text = await readFile(stPath(path), 'utf8');

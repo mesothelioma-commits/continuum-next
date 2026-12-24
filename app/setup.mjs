@@ -1,0 +1,131 @@
+// What a story is played with: model connections (shared by everyone; keys never leave the
+// server), each user's engine settings, characters, personas and shared files (world history,
+// news), and taking all of it over from a SillyTavern user folder.
+import { readFile, readdir } from 'node:fs/promises';
+import { extname, join } from 'node:path';
+import { inTransaction } from './db.mjs';
+import { readCard, readStSetup } from './stimport.mjs';
+
+// ---------- connections ----------
+/** A connection with its key, for calls on the server only. */
+export function connection(db, id) {
+    const r = db.prepare('SELECT * FROM connections WHERE id = ?').get(String(id));
+    return r ? { ...JSON.parse(r.data), id: r.id, name: r.name, key: r.secret } : null;
+}
+/** Connections for screens: no keys, only whether one is set. */
+export function listConnections(db) {
+    return db.prepare('SELECT * FROM connections ORDER BY id = \'main\' DESC, name').all().map(r => {
+        const d = JSON.parse(r.data);
+        return { id: r.id, name: r.name, url: d.url, model: d.model, preset: d.preset?.name ?? '', hasKey: !!r.secret };
+    });
+}
+export function saveConnection(db, c) {
+    const { id, name, key, ...data } = c;
+    db.prepare(`INSERT INTO connections (id, name, data, secret) VALUES (?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET name = excluded.name, data = excluded.data, secret = CASE WHEN excluded.secret = '' THEN connections.secret ELSE excluded.secret END`)
+        .run(String(id), String(name ?? id), JSON.stringify(data), String(key ?? ''));
+}
+
+// ---------- the engine's settings, per user ----------
+export function userSettings(db, userId) {
+    const r = db.prepare('SELECT data FROM user_settings WHERE user_id = ?').get(userId);
+    return r ? JSON.parse(r.data) : {};
+}
+export function saveUserSettings(db, userId, data) {
+    db.prepare('INSERT INTO user_settings (user_id, data) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET data = excluded.data').run(userId, JSON.stringify(data ?? {}));
+}
+
+// ---------- characters and personas ----------
+export function listCharacters(db, userId) {
+    return db.prepare('SELECT id, name, avatar IS NOT NULL AS hasAvatar FROM characters WHERE user_id = ? ORDER BY name').all(userId).map(r => ({ ...r, hasAvatar: !!r.hasAvatar }));
+}
+export function characterByName(db, userId, name) {
+    const r = db.prepare('SELECT id, name, card FROM characters WHERE user_id = ? AND name = ?').get(userId, String(name ?? ''));
+    return r ? { id: r.id, ...JSON.parse(r.card) } : null;
+}
+export function saveCharacter(db, userId, card, avatar = null) {
+    db.prepare(`INSERT INTO characters (user_id, name, card, avatar) VALUES (?, ?, ?, ?)
+        ON CONFLICT(user_id, name) DO UPDATE SET card = excluded.card, avatar = COALESCE(excluded.avatar, characters.avatar)`).run(userId, card.name, JSON.stringify(card), avatar);
+}
+export function listPersonas(db, userId) {
+    return db.prepare('SELECT id, name, data, avatar IS NOT NULL AS hasAvatar FROM personas WHERE user_id = ? ORDER BY name, id').all(userId)
+        .map(r => { const d = JSON.parse(r.data); return { id: r.id, name: r.name, description: d.description ?? '', characters: d.characters ?? [], hasAvatar: !!r.hasAvatar }; });
+}
+export function persona(db, userId, id) {
+    const r = db.prepare('SELECT id, name, data FROM personas WHERE user_id = ? AND id = ?').get(userId, Number(id));
+    return r ? { id: r.id, name: r.name, ...JSON.parse(r.data) } : null;
+}
+/**
+ * The persona a chat plays as: the one picked for it, else the one tied to its character with a
+ * description, else any with the chat's player name and a description.
+ */
+export function personaFor(db, userId, chat) {
+    if (chat.persona_id) { const p = persona(db, userId, chat.persona_id); if (p) return p; }
+    const every = db.prepare('SELECT id, name, data FROM personas WHERE user_id = ?').all(userId).map(r => ({ id: r.id, name: r.name, ...JSON.parse(r.data) }));
+    const tied = p => (p.characters ?? []).some(c => c.replace(/\.png$/, '') === chat.character);
+    const named = chat.persona ? every.filter(p => p.name === chat.persona) : every.filter(tied);
+    return named.find(p => p.description && tied(p)) ?? named.find(p => p.description) ?? named[0]
+        ?? (chat.persona ? { name: chat.persona, description: '', position: 0, depth: 2, role: 0 } : null);
+}
+export function avatarOf(db, userId, kind, id) {
+    const table = kind === 'persona' ? 'personas' : 'characters';
+    return db.prepare(`SELECT avatar FROM ${table} WHERE user_id = ? AND id = ?`).get(userId, Number(id))?.avatar ?? null;
+}
+
+// ---------- shared files (world history, news, library) ----------
+export function readUserFile(db, userId, name) {
+    return db.prepare('SELECT text FROM files WHERE user_id = ? AND name = ?').get(userId, String(name))?.text ?? null;
+}
+export function writeUserFile(db, userId, name, text) {
+    db.prepare('INSERT INTO files (user_id, name, text) VALUES (?, ?, ?) ON CONFLICT(user_id, name) DO UPDATE SET text = excluded.text').run(userId, String(name), String(text));
+}
+
+// ---------- from SillyTavern ----------
+const readJson = async p => JSON.parse(await readFile(p, 'utf8'));
+
+/**
+ * Take over a SillyTavern user's setup: connections (shared), and for this app user the engine's
+ * settings, characters, personas and the world and news files. Running it again updates them;
+ * chats are imported one by one, separately.
+ */
+export async function importStSetup(db, userId, dir, { connections = true } = {}) {
+    const settings = await readJson(join(dir, 'settings.json'));
+    const secrets = await readJson(join(dir, 'secrets.json')).catch(() => ({}));
+    const presetFiles = {};
+    for (const f of await readdir(join(dir, 'OpenAI Settings')).catch(() => [])) {
+        if (extname(f) === '.json') presetFiles[f.replace(/\.json$/, '')] = await readJson(join(dir, 'OpenAI Settings', f)).catch(() => null);
+    }
+    const st = readStSetup(settings, secrets, presetFiles);
+    const cards = [];
+    for (const f of await readdir(join(dir, 'characters')).catch(() => [])) {
+        if (extname(f) !== '.png') continue;
+        const buf = await readFile(join(dir, 'characters', f));
+        const card = readCard(buf);
+        if (card) cards.push({ card, buf });
+    }
+    const avatars = {};
+    for (const p of st.personas) avatars[p.avatar] = await readFile(join(dir, 'User Avatars', p.avatar)).catch(() => null);
+    const files = {};
+    for (const f of await readdir(join(dir, 'user', 'files')).catch(() => [])) {
+        if (/^continuum-(world|news|lib)-.*\.json$|^continuum-library\.json$/.test(f)) files[f] = await readFile(join(dir, 'user', 'files', f), 'utf8');
+    }
+    inTransaction(db, () => {
+        if (connections) {
+            saveConnection(db, st.story);
+            for (const p of st.profiles) saveConnection(db, p);
+        }
+        const engine = { ...userSettings(db, userId), ...st.engine, prefer: st.prefer };
+        delete engine.usageTotals;
+        saveUserSettings(db, userId, engine);
+        for (const { card, buf } of cards) saveCharacter(db, userId, card, buf);
+        const known = db.prepare('SELECT id, data FROM personas WHERE user_id = ?').all(userId).map(r => ({ id: r.id, d: JSON.parse(r.data) }));
+        for (const p of st.personas) {
+            const data = JSON.stringify({ description: p.description, position: p.position, depth: p.depth, role: p.role, characters: p.characters, stAvatar: p.avatar });
+            const had = known.find(k => k.d.stAvatar === p.avatar);
+            if (had) db.prepare('UPDATE personas SET name = ?, data = ?, avatar = COALESCE(?, avatar) WHERE id = ?').run(p.name, data, avatars[p.avatar], had.id);
+            else db.prepare('INSERT INTO personas (user_id, name, data, avatar) VALUES (?, ?, ?, ?)').run(userId, p.name, data, avatars[p.avatar]);
+        }
+        for (const [name, text] of Object.entries(files)) writeUserFile(db, userId, name, text);
+    });
+    return { connections: connections ? 1 + st.profiles.length : 0, characters: cards.length, personas: st.personas.length, files: Object.keys(files).length, keySet: !!st.story.key };
+}

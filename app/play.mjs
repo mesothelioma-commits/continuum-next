@@ -1,0 +1,297 @@
+// The play loop on the server: the engine runs here with the app as its host (src/host.js). A
+// turn is: the player's message, the engine's notes, the story model's reply streamed back, then
+// tracking, summaries, fans and news, all saved to the database. The engine keeps one open chat
+// at a time, so turns (and opening a chat) take their place in one queue.
+import { setHost } from '../src/host.js';
+import * as store from '../src/store.js';
+import { applyInjection, setContextSize } from '../src/inject.js';
+import { maintainChapters, recordActions, track } from '../src/tracker.js';
+import { writeFans } from '../src/fanwriter.js';
+import { loadNews, writeNews } from '../src/newswriter.js';
+import { loadWorld, publishWorld } from '../src/worldsync.js';
+import { checkHandoff } from '../src/continue.js';
+import { autoSkip } from '../src/turnprep.js';
+import { inTransaction } from './db.mjs';
+import { getChat, messagesOf } from './chats.mjs';
+import { overview, trimCache } from './engine.mjs';
+import { buildPrompt, estimateTokens } from './prompt.mjs';
+import { complete, stream } from './llm.mjs';
+import { characterByName, connection, personaFor, readUserFile, saveUserSettings, userSettings, writeUserFile } from './setup.mjs';
+
+let session = null; // the chat open in the engine
+let queue = Promise.resolve();
+let llm = { complete, stream }; // tests swap in a fake model
+
+/** Run `fn` after everything already queued; one at a time. */
+export function exclusive(fn) {
+    const run = queue.then(fn, fn);
+    queue = run.catch(() => {});
+    return run;
+}
+
+export function useModel(fake) { llm = fake ?? { complete, stream }; }
+
+const nowIso = () => new Date().toISOString();
+
+// ---------- the host the engine sees ----------
+function ctxOf(s) {
+    const main = () => connection(s.db, 'main');
+    const profiles = () => s.db.prepare('SELECT id, name, data FROM connections WHERE id != \'main\'').all().map(r => ({ id: r.id, name: r.name, api: 'custom', model: JSON.parse(r.data).model }));
+    return {
+        chat: s.messages,
+        chatMetadata: s.header.chat_metadata ??= {},
+        name1: s.persona?.name ?? 'User',
+        name2: s.card?.name ?? s.characterName ?? '',
+        extensionSettings: s.ext,
+        saveSettingsDebounced: () => { s.settingsDirty = true; },
+        getCurrentChatId: () => s.engineId,
+        saveMetadata: async () => persist(s),
+        saveChat: async () => persist(s),
+        setExtensionPrompt: (key, value, position, depth, _scan, role) => { s.prompts[key] = { value: String(value ?? ''), position, depth, role }; },
+        streamingProcessor: s.streaming ? { isFinished: false } : null,
+        async generateRaw({ systemPrompt, prompt, responseLength }) {
+            const j = await llm.complete(main(), [{ role: 'system', content: systemPrompt }, { role: 'user', content: prompt }], { maxTokens: responseLength, stream: false });
+            return String(j?.choices?.[0]?.message?.content ?? '');
+        },
+        ConnectionManagerRequestService: {
+            getSupportedProfiles: profiles,
+            async sendRequest(id, messages, maxTokens) {
+                const conn = connection(s.db, id);
+                if (!conn) throw new Error('No such connection');
+                return llm.complete(conn, messages, { maxTokens, stream: false });
+            },
+        },
+        getTokenCountAsync: async text => estimateTokens(text),
+    };
+}
+
+function appHost() {
+    return {
+        name: 'continuum-app',
+        ctx: () => {
+            if (!session) throw new Error('No chat is open');
+            return session.ctx ??= ctxOf(session);
+        },
+        notify(level, text) { session?.emit?.('note', { level, text }); },
+        changed() {},
+        async newChat() { throw new Error('Continuing in a new chat is not in the app yet'); },
+        async hideMessage(i) { if (session?.messages[i]) { session.messages[i].is_system = true; await persist(session); } },
+        async imagine() { throw new Error('Pictures are not in the app yet'); },
+        async readFile(name) { return readUserFile(session.db, session.user.id, name); },
+        async writeFile(name, text) { writeUserFile(session.db, session.user.id, name, text); },
+    };
+}
+setHost(appHost());
+
+// ---------- opening and saving a chat ----------
+function open(db, user, chat, emit = () => {}) {
+    if (session && session.chatId === chat.id && session.user.id === user.id && session.updated === chat.updated) { session.emit = emit; return session; }
+    if (session) persist(session);
+    const messages = messagesOf(db, chat.id);
+    const s = {
+        db, user, chatId: chat.id, engineId: chat.engine_id || `app-${chat.id}`, updated: chat.updated, header: chat.header, messages, emit,
+        saved: new Map(messages.map((m, i) => [i, JSON.stringify(m)])), headerJson: JSON.stringify(chat.header),
+        ext: { continuumNext: userSettings(db, user.id) }, prompts: {}, streaming: false,
+        characterName: chat.character, card: characterByName(db, user.id, chat.character), persona: personaFor(db, user.id, chat),
+    };
+    session = s;
+    store.invalidate();
+    let points = {};
+    const row = db.prepare('SELECT cache FROM replay WHERE chat_id = ?').get(chat.id);
+    if (row) { try { points = JSON.parse(row.cache); } catch { points = {}; } }
+    store.adoptSnapshots(points);
+    return s;
+}
+
+/** Save what changed: messages, the header (the engine's record), settings, replay points. */
+function persist(s) {
+    const { db } = s;
+    const headerJson = JSON.stringify(s.header);
+    inTransaction(db, () => {
+        const put = db.prepare('INSERT INTO messages (chat_id, idx, data) VALUES (?, ?, ?) ON CONFLICT(chat_id, idx) DO UPDATE SET data = excluded.data');
+        s.messages.forEach((m, i) => {
+            const j = JSON.stringify(m);
+            if (s.saved.get(i) !== j) { put.run(s.chatId, i, j); s.saved.set(i, j); }
+        });
+        db.prepare('DELETE FROM messages WHERE chat_id = ? AND idx >= ?').run(s.chatId, s.messages.length);
+        for (const i of [...s.saved.keys()]) if (i >= s.messages.length) s.saved.delete(i);
+        s.updated = Date.now();
+        if (headerJson !== s.headerJson) {
+            db.prepare('UPDATE chats SET header = ?, updated = ? WHERE id = ?').run(headerJson, s.updated, s.chatId);
+            s.headerJson = headerJson;
+        } else db.prepare('UPDATE chats SET updated = ? WHERE id = ?').run(s.updated, s.chatId);
+        if (s.settingsDirty) { saveUserSettings(db, s.user.id, s.ext.continuumNext); s.settingsDirty = false; }
+    });
+}
+function saveReplay(s) {
+    const points = store.snapshotPoints();
+    if (points?.points?.length) s.db.prepare('INSERT INTO replay (chat_id, cache) VALUES (?, ?) ON CONFLICT(chat_id) DO UPDATE SET cache = excluded.cache').run(s.chatId, JSON.stringify(trimCache(points)));
+}
+
+/** A message as the screens get it. */
+export const viewOf = (m, i) => ({ i, name: m.name, user: !!m.is_user, system: !!m.is_system, text: m.mes, versions: m.swipes?.length ?? 1, version: (m.swipe_id ?? 0) + 1 });
+
+/** The chat's newest messages and the state's overview (the engine's own state, world history included). */
+export function view(db, user, chatId, { last = 60 } = {}) {
+    return exclusive(async () => {
+        const chat = getChat(db, user.id, chatId);
+        if (!chat) throw Object.assign(new Error('No such chat'), { code: 404 });
+        const s = open(db, user, chat);
+        const t0 = Date.now();
+        let state = null;
+        if (store.isActive()) {
+            await loadWorld().catch(() => {});
+            await loadNews().catch(() => {});
+            state = store.current()?.state ?? null;
+            saveReplay(s);
+        }
+        const from = Math.max(0, s.messages.length - last);
+        return {
+            id: chat.id, title: chat.title, character: chat.character, persona: s.persona?.name ?? chat.persona, count: s.messages.length, from,
+            canPlay: !!s.card, needs: s.card ? null : `The character ${chat.character} is not in the app yet. Import your SillyTavern setup first.`,
+            messages: s.messages.slice(from).map((m, k) => viewOf(m, from + k)),
+            engine: !!state, overview: state ? overview(state, s.messages) : null, ms: Date.now() - t0,
+        };
+    });
+}
+
+// ---------- a turn ----------
+const roleIndex = r => ({ system: 0, user: 1, assistant: 2 }[r] ?? 0);
+
+/** The notes and prompt for a reply to `upto` messages (a regenerate leaves out the reply it replaces). */
+async function preparePrompt(s, upto) {
+    const settings = s.ext.continuumNext;
+    const conn = connection(s.db, 'main');
+    if (!conn) throw new Error('No story model is set up. Import your SillyTavern setup first.');
+    if (!s.card) throw new Error(`The character ${s.characterName} is not in the app yet. Import your SillyTavern setup first.`);
+    const maxContext = conn.preset?.openai_max_context ?? 32768;
+    // What the model reads: the story's messages (hidden ones left out), as copies the engine may reword.
+    const chat = s.messages.slice(0, upto).map((m, i) => ({ ...structuredClone(m), _i: i })).filter(m => !m.is_system);
+    s.prompts = {};
+    if (store.isActive()) {
+        setContextSize(maxContext);
+        await checkHandoff(chat).catch(() => {});
+        await loadWorld().catch(() => {});
+        await loadNews().catch(() => {});
+        await autoSkip(chat).catch(e => s.emit('note', { level: 'warning', text: `Time skip: ${e.message}` }));
+        applyInjection(chat);
+    }
+    if (s.card.depth_prompt?.prompt) s.prompts.DEPTH_PROMPT = { value: s.card.depth_prompt.prompt, position: 1, depth: s.card.depth_prompt.depth, role: roleIndex(s.card.depth_prompt.role) };
+    const built = buildPrompt({ preset: conn.preset, card: s.card, persona: s.persona, chat, ext: s.prompts, prefer: settings.prefer, maxContext, maxTokens: conn.preset?.openai_max_tokens });
+    return { conn, ...built };
+}
+
+/**
+ * Play one turn. kind: 'send' (the player's `text`, then a reply) or 'regenerate' (a new version of
+ * the last reply, the old one kept). emit(event, data) streams progress: user, text, reply, tracking,
+ * note, done. A turn waits for the one before it.
+ */
+export function playTurn(db, user, chatId, { kind = 'send', text = '' } = {}, emit = () => {}, signal = null) {
+    return exclusive(async () => {
+        const chat = getChat(db, user.id, chatId);
+        if (!chat) throw Object.assign(new Error('No such chat'), { code: 404 });
+        const s = open(db, user, chat, emit);
+        const live = s.messages;
+        let replaceAt = null;
+        if (kind === 'send') {
+            const mes = String(text ?? '').trim();
+            if (!mes) throw new Error('Write something first');
+            const msg = { name: s.persona?.name ?? chat.persona ?? 'User', is_user: true, is_system: false, send_date: nowIso(), mes, extra: { isSmallSys: false, reasoning: '' } };
+            live.push(msg);
+            persist(s);
+            await recordActions(live.length - 1);
+            persist(s);
+            emit('user', viewOf(msg, live.length - 1));
+        } else if (kind === 'regenerate') {
+            const last = live.length - 1;
+            if (last >= 0 && !live[last].is_user && !live[last].is_system) replaceAt = last;
+        } else throw new Error('Unknown turn');
+
+        const genStarted = nowIso();
+        const { conn, messages, first } = await preparePrompt(s, replaceAt ?? live.length);
+        s.header.chat_metadata.lastInContextMessageId = first;
+        s.streaming = true;
+        s.ctx = null;
+        let firstAt = null;
+        const t0 = Date.now();
+        let out;
+        try {
+            out = await llm.stream(conn, messages, {}, { signal, onText: piece => { firstAt ??= Date.now(); emit('text', piece); } });
+        } finally {
+            s.streaming = false;
+            s.ctx = null;
+        }
+        const reply = String(out.text ?? '').trim();
+        if (!reply) throw new Error(signal?.aborted ? 'Stopped before any text came' : 'The model sent back nothing. Try Regenerate.');
+        const extra = { api: 'custom', model: conn.model, reasoning: '', reasoning_duration: null, reasoning_signature: null, time_to_first_token: firstAt ? firstAt - t0 : null };
+        const info = { send_date: nowIso(), gen_started: genStarted, gen_finished: nowIso(), extra };
+        let idx;
+        if (replaceAt != null) {
+            const m = live[replaceAt];
+            m.swipes = Array.isArray(m.swipes) && m.swipes.length ? m.swipes : [m.mes];
+            m.swipe_info = Array.isArray(m.swipe_info) ? m.swipe_info : [];
+            while (m.swipe_info.length < m.swipes.length) m.swipe_info.push({});
+            m.swipes.push(reply);
+            m.swipe_info.push(info);
+            m.swipe_id = m.swipes.length - 1;
+            Object.assign(m, { mes: reply, send_date: info.send_date, gen_started: info.gen_started, gen_finished: info.gen_finished, extra });
+            idx = replaceAt;
+        } else {
+            live.push({ extra, name: s.card.name, is_user: false, send_date: info.send_date, mes: reply, title: '', gen_started: info.gen_started, gen_finished: info.gen_finished, swipes: [reply], swipe_id: 0, swipe_info: [info] });
+            idx = live.length - 1;
+        }
+        store.invalidate();
+        persist(s);
+        emit('reply', viewOf(live[idx], idx));
+
+        // After the reply, as SillyTavern does when a message arrives: track it, then the background writers.
+        if (store.isActive() && s.ext.continuumNext.autoTrack !== false && idx > 0) {
+            emit('tracking', { i: idx });
+            try {
+                await track(idx);
+                await maintainChapters();
+                await writeFans();
+                await writeNews();
+                await publishWorld().catch(() => {});
+            } catch (e) {
+                emit('note', { level: 'warning', text: `Tracking: ${e.message}` });
+            }
+            persist(s);
+        }
+        const state = store.isActive() ? store.current()?.state : null;
+        saveReplay(s);
+        return { message: viewOf(live[idx], idx), overview: state ? overview(state, live) : null };
+    });
+}
+
+/** Show an earlier version of the last reply (or a later one): the engine follows the shown text. */
+export function pickVersion(db, user, chatId, index, version) {
+    return exclusive(async () => {
+        const chat = getChat(db, user.id, chatId);
+        if (!chat) throw Object.assign(new Error('No such chat'), { code: 404 });
+        const s = open(db, user, chat);
+        const m = s.messages[Number(index)];
+        const k = Number(version) - 1;
+        if (!m?.swipes?.[k] && m?.swipes?.[k] !== '') throw new Error('No such version');
+        m.swipe_id = k;
+        m.mes = m.swipes[k];
+        store.invalidate();
+        persist(s);
+        return viewOf(m, Number(index));
+    });
+}
+
+/** For the prompt check: the messages a reply to the chat's first `upto` messages would send. */
+export function dryRun(db, user, chatId, upto = null) {
+    return exclusive(async () => {
+        const chat = getChat(db, user.id, chatId);
+        const s = open(db, user, chat);
+        return preparePrompt(s, upto ?? s.messages.length);
+    });
+}
+
+/** Close the open chat (tests, shutdown). */
+export function closeSession() {
+    if (session) persist(session);
+    session = null;
+}

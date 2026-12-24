@@ -9,28 +9,19 @@
 
 import { WORLD_FORMAT, composeCampaign, compareVersions } from './campaign.js';
 import { isNarration } from './packs.js';
+import { host } from './host.js';
 
 const INDEX = 'continuum-library.json';
 const INDEX_FORMAT = 'continuum-next/library@1';
 const fileOf = key => `continuum-lib-${key.replace(/[^a-z0-9-]/gi, '-').replace(/^world-?/, 'world-')}.json`;
 let shared = { ok: null, error: '', at: 0, pulled: [], pushed: [] };
 
-function headers() {
-    const c = globalThis.SillyTavern?.getContext?.();
-    return typeof c?.getRequestHeaders === 'function' ? c.getRequestHeaders() : { 'Content-Type': 'application/json' };
-}
 async function readJson(name) {
-    const res = await fetch(`/user/files/${name}?t=${Date.now()}`, { cache: 'no-store' });
-    if (res.status === 404) return null;
-    if (!res.ok) throw new Error(`Could not read ${name} (${res.status})`);
-    return res.json();
+    const text = await host().readFile(name);
+    return text == null ? null : JSON.parse(text);
 }
 async function writeJson(name, data) {
-    const bytes = new TextEncoder().encode(JSON.stringify(data));
-    let bin = '';
-    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-    const res = await fetch('/api/files/upload', { method: 'POST', headers: headers(), body: JSON.stringify({ name, data: btoa(bin) }) });
-    if (!res.ok) throw new Error(`Could not save ${name} (${res.status})`);
+    await host().writeFile(name, JSON.stringify(data));
 }
 // Worlds and narration packs (v0.67) share the store under "world:<id>" and "pack:<id>" keys.
 const keyOf = c => (c.format === WORLD_FORMAT ? `world:${c.id}` : isNarration(c) ? `pack:${c.id}` : c.id);

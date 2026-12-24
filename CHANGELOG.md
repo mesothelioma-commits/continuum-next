@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.99.2 (2026-12-24)
+- The Continuum app can play: write a message and the reply streams in; Regenerate keeps the old reply as a version you can go back to; Stop keeps what was written. After each reply the engine tracks it and runs summaries, fans, news and the shared world's history on the server, as it does in SillyTavern. The story prompt is built as SillyTavern builds it (checked against a real request: the same instructions in the same order and the same recent history word for word). An admin brings over the SillyTavern setup in one step: characters, personas, model connections with their presets, the engine's settings, and the world's history and news; keys stay on the server.
+- The extension reads and writes the shared world, news and library files through its host, and the time-skip step before a reply lives in src/turnprep.js, so SillyTavern and the app run the same code. Nothing changes in play.
+
 ## 0.99.1 (2026-12-24)
 - First step of the Continuum app (app/, see app/README.md): a web server that runs the engine itself, with accounts for several people, chat import from SillyTavern (upload, or from its data folder) and export back byte for byte, and a read-only story view with the world's clock, place, objective, money and what needs you. Replay points are saved in the app's database, so a long chat opens fast after the first time. The SillyTavern extension is unchanged.
 

@@ -29,7 +29,7 @@ How Continuum Next works inside: the data model, the path of a change from the A
 | Layer | Files | Rule |
 |---|---|---|
 | **Pure engine** | `src/state/*`, `src/clock.js`, `src/render.js`, `src/extract.js`, `src/campaign.js`, `src/cast.js`, `src/rules.js`, `src/packs.js`, `src/attempts.js`, `src/author.js`, `src/director.js`, `src/handoff.js`, `src/actions.js`, `src/dates.js`, `src/dashboard.js` | No SillyTavern, no DOM, no network. Runs in Node for the tests. |
-| **Host glue** | `src/host.js` (the only door to the host: SillyTavern today, the Continuum app later; see [HOST.md](HOST.md)), `index.js`, `src/store.js`, `src/tracker.js`, `src/inject.js`, `src/model.js`, `src/library.js`, `src/worldsync.js`, `src/chapters.js`, `src/continue.js`, `src/fanwriter.js`, `src/newswriter.js`, `src/health.js`, `src/style.js`, `src/ui/*` | Reads and writes chat metadata, calls models, draws the panel. |
+| **Host glue** | `src/host.js` (the only door to the host: SillyTavern today, the Continuum app later; see [HOST.md](HOST.md)), `index.js`, `src/store.js`, `src/tracker.js`, `src/inject.js`, `src/model.js`, `src/library.js`, `src/worldsync.js`, `src/chapters.js`, `src/continue.js`, `src/turnprep.js`, `src/fanwriter.js`, `src/newswriter.js`, `src/health.js`, `src/style.js`, `src/ui/*` | Reads and writes chat metadata, calls models, draws the panel. |
 
 Keep new logic in the pure layer whenever possible. It can then be tested with `node --test`.
 
@@ -252,7 +252,8 @@ They never decide outcomes; they only put decided things into words.
 | `src/chapters.js`, `src/continue.js` | Summaries; continuing in a new chat |
 | `src/style.js` | Reply style presets and measurement |
 | `src/tics.js` | Pet phrases a character repeats over their last 50 replies, one-word sentences included ("Right."), and gestures the narration keeps giving them over the last 30, and `untic`, which takes the one-word tics and gestures out of the copy of earlier replies the model reads (pure: text in, phrases out) |
-| `src/timeskip.js` | v0.93: the minutes the player's newest message skips ("two hours later", an activity told as done), put on the clock before the reply by the generation interceptor in `index.js` (pure: text in, minutes out) |
+| `src/timeskip.js` | v0.93: the minutes the player's newest message skips ("two hours later", an activity told as done), put on the clock before the reply by `src/turnprep.js` (pure: text in, minutes out) |
+| `src/turnprep.js` | What happens before a story reply in any host: the skip goes on the clock (called by SillyTavern's generation interceptor and the app's play loop) |
 | `src/fansend.js` | v0.98.4: words a character types out for the fan in focus become a draft (or are sent, when the reply shows them going out), and the player saying they send it sends the draft (pure) |
 | `src/fanquote.js` | v0.98: fan quote check (a quote checked against what the fan wrote) and filing a comment answer under the fan the reply names (pure) |
 | `src/repair.js` | v0.97: reply repair, swapping a slip's exact wrong words in a reply for the true ones; v0.98: the separate continuity check's prompt and answer (pure: text in, text out) |

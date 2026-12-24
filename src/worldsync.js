@@ -28,16 +28,9 @@ function worldOf() {
     return store.meta()?.base?.campaign?.world ?? null;
 }
 
-function headers() {
-    const c = store.ctx();
-    return typeof c.getRequestHeaders === 'function' ? c.getRequestHeaders() : { 'Content-Type': 'application/json' };
-}
-
 async function readFile(id) {
-    const res = await fetch(`/user/files/${fileName(id)}?t=${Date.now()}`, { cache: 'no-store' });
-    if (res.status === 404) return { text: '', data: { format: FORMAT, world: id, entries: [] } };
-    if (!res.ok) throw new Error(`Could not read the ${id} history (${res.status})`);
-    const text = await res.text();
+    const text = await host().readFile(fileName(id));
+    if (text == null) return { text: '', data: { format: FORMAT, world: id, entries: [] } };
     const data = JSON.parse(text);
     if (data?.format !== FORMAT || !Array.isArray(data.entries)) throw new Error(`The ${id} history file is not readable`);
     return { text, data };
@@ -45,11 +38,7 @@ async function readFile(id) {
 
 async function writeFile(id, data) {
     const json = JSON.stringify(data);
-    const bytes = new TextEncoder().encode(json);
-    let bin = '';
-    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-    const res = await fetch('/api/files/upload', { method: 'POST', headers: headers(), body: JSON.stringify({ name: fileName(id), data: btoa(bin) }) });
-    if (!res.ok) throw new Error(`Could not save the ${id} history (${res.status})`);
+    await host().writeFile(fileName(id), json);
     return json;
 }
 

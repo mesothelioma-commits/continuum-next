@@ -91,9 +91,18 @@ async function chatsPage() {
         } }, 'Import'), status);
 
     const fromSt = h('div', { class: 'card' }, h('div', { class: 'lbl' }, 'From SillyTavern'), h('p', { class: 'muted', style: 'margin:0' }, 'Loading…'));
-    if (me.admin) call('/api/import/sillytavern').then(({ available, chats: st }) => {
+    if (me.admin) call('/api/import/sillytavern').then(({ available, users, chats: st }) => {
         if (!available) { fromSt.lastChild.textContent = 'This server has no SillyTavern folder set.'; return; }
         fromSt.lastChild.remove();
+        const pick = h('select', { 'aria-label': 'SillyTavern user', class: 'select' }, users.map(u => h('option', { value: u, selected: u === 'default-user' }, u)));
+        const out = h('span', { class: 'muted', role: 'status' });
+        fromSt.append(h('p', { class: 'muted', style: 'margin:0' }, 'To play here, first bring over your setup: characters, personas, the model connections and their settings, and the shared world\u2019s history and news. Running it again updates them.'),
+            h('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, pick, h('button', { class: 'btn small gold', onclick: async e => {
+                e.target.disabled = true; out.textContent = 'Bringing it over…';
+                try { const r = await call('/api/import/sillytavern/setup', { method: 'POST', json: { stUser: pick.value } }); out.textContent = `Done: ${r.characters} characters, ${r.personas} personas, ${r.connections} model connections${r.keySet ? ' (with the key)' : ' (no key found)'}, ${r.files} world files.`; } catch (x) { out.textContent = x.message; }
+                e.target.disabled = false;
+            } }, 'Bring over my setup'), out),
+            h('div', { class: 'lbl', style: 'margin-top:8px' }, 'Chats'));
         const byChar = new Map();
         for (const c of st) (byChar.get(c.character) ?? byChar.set(c.character, []).get(c.character)).push(c);
         for (const [ch, files] of byChar) fromSt.append(h('details', {}, h('summary', {}, `${ch} (${files.length})`),
@@ -112,14 +121,37 @@ async function chatsPage() {
         list, upload, me.admin && fromSt));
 }
 
-// ---------- one chat (read-only for now) ----------
-async function chatPage(id, last = 60) {
-    const v = await call(`/api/chats/${id}?last=${last}`);
-    const o = v.overview;
-    const msgs = h('div', { class: 'msgs' },
-        v.from > 0 && h('button', { class: 'btn small more', onclick: () => chatPage(id, last + 100) }, `Show earlier (${v.from} more)`),
-        v.messages.map(m => h('article', { class: `msg ${m.system ? 'sys' : m.user ? 'user' : 'ai'}` },
-            h('div', { class: 'lbl who' }, m.user ? `You · ${m.name}` : m.name), storyBody(m.text))));
+// ---------- one chat: read and play ----------
+/** POST that answers with server-sent events; calls on(event, data) for each. */
+async function streamCall(path, json, on) {
+    const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(json ?? {}) });
+    if (!r.ok || !r.body) { let e = `Error ${r.status}`; try { e = (await r.json()).error ?? e; } catch { /* no body */ } throw new Error(e); }
+    const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buf = '';
+    for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += value;
+        let cut;
+        while ((cut = buf.indexOf('\n\n')) >= 0) {
+            const block = buf.slice(0, cut); buf = buf.slice(cut + 2);
+            const ev = block.match(/^event: (.*)$/m)?.[1], data = block.match(/^data: (.*)$/m)?.[1];
+            if (ev) on(ev, data ? JSON.parse(data) : null);
+        }
+    }
+}
+
+function messageEl(m, { onVersion } = {}) {
+    const el = h('article', { class: `msg ${m.system ? 'sys' : m.user ? 'user' : 'ai'}`, 'data-i': m.i },
+        h('div', { class: 'lbl who' }, m.user ? `You · ${m.name}` : m.name), storyBody(m.text));
+    if (!m.user && !m.system && m.versions > 1 && onVersion) el.append(h('div', { class: 'versions' },
+        h('button', { class: 'btn small', 'aria-label': 'Earlier version', disabled: m.version <= 1, onclick: () => onVersion(m.i, m.version - 1) }, '‹'),
+        h('span', { class: 'muted' }, `${m.version} of ${m.versions}`),
+        h('button', { class: 'btn small', 'aria-label': 'Later version', disabled: m.version >= m.versions, onclick: () => onVersion(m.i, m.version + 1) }, '›')));
+    return el;
+}
+
+function sidePanel(v, o) {
     const side = h('aside', { class: 'side' });
     if (!v.engine) side.append(h('p', { class: 'muted' }, 'Continuum Next is not on in this chat, so there is no world to show.'));
     if (o?.objective) side.append(h('div', { class: 'lbl' }, o.objective.label ?? 'Objective'), h('div', { class: 'card' },
@@ -130,15 +162,71 @@ async function chatPage(id, last = 60) {
     if (o?.needs?.items?.length) side.append(h('div', { class: 'lbl' }, 'Needs you'), o.needs.items.map(n => h('div', { class: 'note' }, h('div', { style: 'font-weight:600' }, n.text), n.detail && h('div', { class: 'muted' }, n.detail))));
     if (o?.money) side.append(h('div', { class: 'lbl' }, 'Money'), h('div', { class: 'card' },
         [...(o.money.shared ?? []), ...(o.money.people ?? []).flatMap(p => p.accounts)].map(a => h('div', { class: 'row' }, h('span', {}, a.name), h('span', { style: 'color:var(--text)' }, money(a.cents))))));
-    if (v.ms != null) side.append(h('div', { class: 'muted', style: 'font-size:12px' }, `World rebuilt in ${v.ms} ms`));
+    return side;
+}
+
+async function chatPage(id, last = 60) {
+    let v = await call(`/api/chats/${id}?last=${last}`);
+    let busy = false;
+    const when = h('div', { class: 'when' }), where = h('div', { class: 'where' });
+    const setStatus = o => { when.textContent = o?.scene ? `${o.scene.date} · ${o.scene.time}` : v.title; where.textContent = o?.scene?.place ?? v.character ?? ''; };
+    setStatus(v.overview);
+    let side = sidePanel(v, v.overview);
+    const notes = h('div', { class: 'notes', role: 'status', 'aria-live': 'polite' });
+    const note = (text, level = 'info') => { notes.append(h('div', { class: `note ${level}` }, text)); };
+
+    const onVersion = async (i, version) => {
+        if (busy) return;
+        try { const m = await call(`/api/chats/${id}/version`, { method: 'POST', json: { index: i, version } }); msgs.querySelector(`[data-i="${i}"]`)?.replaceWith(messageEl(m, { onVersion })); } catch (x) { note(x.message, 'error'); }
+    };
+    const msgs = h('div', { class: 'msgs' },
+        v.from > 0 && h('button', { class: 'btn small more', onclick: () => chatPage(id, last + 100) }, `Show earlier (${v.from} more)`),
+        v.messages.map(m => messageEl(m, { onVersion })));
+
+    const input = h('textarea', { class: 'composer-input', rows: 3, 'aria-label': `What ${v.persona ?? 'you'} says or does`, placeholder: `What ${v.persona ?? 'you'} says or does…` });
+    const sendBtn = h('button', { class: 'btn gold', type: 'submit' }, 'Send');
+    const regenBtn = h('button', { class: 'btn', type: 'button', onclick: () => run('regenerate') }, 'Regenerate');
+    const stopBtn = h('button', { class: 'btn', type: 'button', hidden: true, onclick: () => call(`/api/chats/${id}/stop`, { method: 'POST' }).catch(() => {}) }, 'Stop');
+    const state = h('span', { class: 'muted composer-state' });
+    const setBusy = (b, label = '') => { busy = b; sendBtn.disabled = b; regenBtn.disabled = b; stopBtn.hidden = !b; state.textContent = label; };
+
+    async function run(kind) {
+        if (busy || !v.canPlay) return;
+        const text = input.value.trim();
+        if (kind === 'send' && !text) return;
+        notes.replaceChildren();
+        setBusy(true, 'Writing…');
+        let live = null, liveBody = null, raw = '';
+        const startLive = () => {
+            if (kind === 'regenerate') { const lastAi = [...msgs.querySelectorAll('article.msg')].at(-1); if (lastAi?.classList.contains('ai')) lastAi.remove(); }
+            live = h('article', { class: 'msg ai live' }, h('div', { class: 'lbl who' }, v.character), liveBody = h('div', { class: 'body' }));
+            msgs.append(live);
+        };
+        try {
+            await streamCall(`/api/chats/${id}/${kind}`, kind === 'send' ? { text } : {}, (ev, d) => {
+                if (ev === 'user') { input.value = ''; msgs.append(messageEl(d)); startLive(); }
+                else if (ev === 'text') { if (!live) startLive(); raw += d; liveBody.replaceWith(liveBody = storyBody(raw)); live.append(liveBody); window.scrollTo(0, document.body.scrollHeight); }
+                else if (ev === 'reply') { const el = messageEl(d, { onVersion }); live ? live.replaceWith(el) : msgs.append(el); live = el; setBusy(true, 'Updating the world…'); }
+                else if (ev === 'note') note(d.text, d.level);
+                else if (ev === 'done') { if (d.message && live) live.replaceWith(live = messageEl(d.message, { onVersion })); if (d.overview) { setStatus(d.overview); const s2 = sidePanel(v, d.overview); side.replaceWith(s2); side = s2; } }
+                else if (ev === 'error') note(d.error, 'error');
+            });
+        } catch (x) { note(x.message, 'error'); }
+        if (live?.classList.contains('live') && !raw) live.remove();
+        setBusy(false);
+        input.focus();
+    }
+
+    const composer = h('form', { class: 'composer', onsubmit: e => { e.preventDefault(); run('send'); } },
+        v.canPlay ? [input, h('div', { class: 'composer-row' }, state, h('div', { style: 'display:flex;gap:8px' }, stopBtn, regenBtn, sendBtn))] : h('p', { class: 'muted' }, v.needs));
+    input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); run('send'); } });
 
     show(h('div', { class: 'stage' },
         h('section', { class: 'story' },
             h('header', { class: 'status' },
                 h('a', { href: '#/', class: 'btn small', style: 'display:inline-flex;align-items:center;text-decoration:none;color:inherit', 'aria-label': 'Back to your stories' }, '‹ Stories'),
-                h('div', { style: 'text-align:right' }, h('div', { class: 'when' }, o?.scene ? `${o.scene.date} · ${o.scene.time}` : v.title), h('div', { class: 'where' }, o?.scene?.place ?? v.character ?? ''))),
-            msgs,
-            h('div', { class: 'muted', style: 'text-align:center;padding:0 20px 32px' }, 'Reading only for now: writing and regenerating come in the next step.')),
+                h('div', { style: 'text-align:right' }, when, where)),
+            msgs, notes, composer),
         side));
     window.scrollTo(0, document.body.scrollHeight);
 }
