@@ -1,6 +1,18 @@
 # Continuum (the app)
 
-A web app that runs the Continuum Next engine on its own server instead of inside SillyTavern. Several people can sign in, and each has their own chats. It is being built in steps; so far:
+A web app that runs the Continuum Next engine on its own server instead of inside SillyTavern. Several people can sign in, and each has their own chats.
+
+## Why it exists
+
+Some of what the engine needed was hard to do inside SillyTavern:
+
+- A reply stopped when the phone slept or the browser tab closed. Here the server writes the reply and tracks it whatever the page does; the page catches up when you come back.
+- SillyTavern's chat screen was not designed around a world tracker. Here the story takes the whole screen, with the clock, the place and who is here on top.
+- The story's systems (fans, money, texts, filming) had no natural place. Here they are apps on the player character's in-story phone, and the phone acts in the story for you.
+
+SillyTavern stays usable: chats move between the two, and the engine is the same in both. Play a chat in one place at a time.
+
+## What it does
 
 - accounts: the first one (the admin) is made in the browser with a setup code from the server's log; the admin adds everyone else
 - import a SillyTavern chat file (.jsonl) by upload, or, for the admin, straight from a SillyTavern data folder mounted read-only
@@ -25,6 +37,13 @@ The story prompt is built the way SillyTavern builds a chat-completion prompt (`
 - add it to a phone's home screen (manifest and icon; full screen once served over HTTPS)
 - the phone acts as the player: pay a debt, move money, send a text (also put in the next message), answer fans and their requests
 - continue a story in a new chat (the story's … menu), rename it, or save it as a SillyTavern file
+- the campaign library: Continuum's own, with campaigns, worlds and packs added from a file or pulled from SillyTavern's library; a story is updated to a newer campaign version from its … menu
+- Shoots: plan, film, edit and post a video from the phone, with a director bar while filming
+- the fan desk: conversations with each fan, requests (accept, counter, deliver, book calls and meetups), comments, Stats (each video's views, sales and new subscribers, and **Bring it up** to talk about them in the story), **Meet this fan** (draft the person behind a handle), **Auto-reply** to comments in the creators' voices, business tags and a Shops tab
+- People: profiles of people the story made up (with the NPC profiles pack) and everyone's love languages (with the Love languages pack)
+- **Skip ahead** (for testing): moves the story clock by hours or days and does the minimum on the fan page along the way (accepts requests, delivers, holds booked calls and meetups at their time, pays bills that come due, answers comments), then puts a summary in your message box; after any long skip the phone shows **While you were away**
+- **Write the reply**: when your message has no reply after it (the reply failed), the button under the story writes one
+- Review: what the tracker refused or the continuity check flagged, with your own fixes
 
 Still to come: more background work between sessions.
 

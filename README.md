@@ -19,10 +19,11 @@ Continuum Next is a [SillyTavern](https://github.com/SillyTavern/SillyTavern) ex
 
 Before every AI reply it adds a compact, relevance-ranked summary of that state to the prompt. After every AI reply it asks a model what changed. It validates every proposed change in code before accepting it.
 
-Everything is client-side: no server plugin, no restart.
+The extension is entirely client-side: no server plugin, no restart. The same engine also runs in [Continuum](#continuum-the-app), its own web app.
 
 ## Contents
 
+- [Continuum, the app](#continuum-the-app)
 - [How it works](#how-it-works)
 - [Install](#install)
 - [Quick start](#quick-start)
@@ -33,6 +34,24 @@ Everything is client-side: no server plugin, no restart.
 - [Develop](#develop)
 - [AI generation](#ai-generation)
 - [License](#license)
+
+## Continuum, the app
+
+Continuum Next also runs outside SillyTavern, in **Continuum**, its own web app ([`app/`](app/)). It was built because some of what the engine needed was hard to do inside SillyTavern:
+
+- a reply stopped when the phone slept or you switched apps
+- the chat screen was not designed around a world tracker
+- there was no place for in-story tools such as a phone, a fan page or a bank
+
+In Continuum:
+
+- **The server writes and tracks each reply**, even if you close the page.
+- **The story takes the whole screen.** The clock, the place and who is here sit on top.
+- **Your character's phone holds the story's systems as apps:** fans, texts, bank, calendar, people, map, shoots and more, only those the story uses. The phone acts in the story for you: pay a bill, answer a fan, deliver a request, skip ahead. A story without phones gets a journal instead.
+- **Several people can sign in**, each with their own chats.
+- **It brings over a SillyTavern setup:** chats, characters, personas and model connections. It exports a chat back to SillyTavern's format, byte for byte.
+
+It runs as a Docker container beside SillyTavern. See [app/README.md](app/README.md) to set it up.
 
 ## How it works
 
