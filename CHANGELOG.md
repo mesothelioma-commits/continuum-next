@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.99.49
+
+- A campaign update now brings the world's sponsors into a chat that started before them (a sponsor that dropped the chat stays dropped), and adds gear grades to prices the chat already had.
+
 ## 0.99.48
 
 - **Sponsorships.** Businesses pay a channel to feature them. A world or campaign defines sponsors (`sponsor.add`: local, with a shop, or an outside brand; the channel size it waits for; its pay rate; what it wants posted). An offer (`sponsor.offer`, by hand or from the sponsor) arrives as a text from the business, now or at a later time: cash when the post goes up, or store credit at its shop. The characters (or the phone) answer it: `sponsor.accept`, `sponsor.decline`, or `sponsor.counter` once for more (the sponsor agrees up to its own ceiling). Store credit pays first when anyone buys off that shop's price list (`kit.buy`), and what's unspent stays for later visits.

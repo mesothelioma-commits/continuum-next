@@ -389,7 +389,12 @@ export async function refreshCampaign(c) {
             if (!mine) continue;
             if (p.detail && !mine.detail) mine.detail = p.detail;
             if (p.priceLevel && !mine.priceLevel) mine.priceLevel = p.priceLevel;
-            if (p.offers) { mine.offers ??= {}; for (const [k, o] of Object.entries(p.offers)) if (!mine.offers[k]) mine.offers[k] = o; }
+            if (p.offers) { mine.offers ??= {}; for (const [k, o] of Object.entries(p.offers)) if (!mine.offers[k]) mine.offers[k] = o; else if (o.kit && !mine.offers[k].kit) mine.offers[k].kit = clone(o.kit); }
+        }
+        // v0.99.49: sponsors follow the world and campaign (terms, bars, rates); whether one has dropped the chat stays the chat's.
+        for (const sp of Object.values(fresh.sponsors ?? {})) {
+            const mine = base.sponsors?.[sp.id];
+            (base.sponsors ??= {})[sp.id] = { ...clone(sp), burned: mine?.burned ?? false };
         }
         // Starting facts (v0.45.4): new ones join the chat; ones the campaign has reworded since take
         // its current text. Facts learned in play are ops on messages and are untouched.

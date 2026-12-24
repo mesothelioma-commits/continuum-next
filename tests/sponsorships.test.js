@@ -81,3 +81,19 @@ test('v0.99.48: a channel past a sponsor\'s bar gets offers on its own; cash is 
     ok(s, { op: 'sponsor.deliver', deal: d.id, project: 'v1' });
     assert.equal(s.accounts.biz.cents, d.pay.cents);
 });
+
+test('v0.99.49: a campaign update brings its sponsors and new gear grades on prices the chat already had (store)', async () => {
+    const md = {};
+    globalThis.SillyTavern = { getContext: () => ({ chatMetadata: md, chat: [], extensionSettings: {}, saveSettingsDebounced() {}, saveMetadata: async () => {}, getCurrentChatId: () => 'sp-refresh' }) };
+    const store = await import('../src/store.js');
+    const camp = extra => ({ format: CAMPAIGN_FORMAT, id: 'sp-refresh', title: 'S', version: '1.0.0', start: { time: '2026-10-05T09:00', ops: [
+        { op: 'place.add', name: 'Harbor View' }, { op: 'place.add', name: 'Harbor Camera', parent: 'Harbor View', kind: 'shop' },
+        { op: 'char.add', name: 'Sam Carter', player: true }, ...extra] } });
+    const old = camp([{ op: 'venue.offer', place: 'Harbor Camera', item: 'Used camera', cents: 50000 }]);
+    store.enable({ base: buildBase(old), campaign: old });
+    await store.refreshCampaign({ ...camp([{ op: 'venue.offer', place: 'Harbor Camera', item: 'Used camera', cents: 50000, kit: { role: 'camera', grade: 5 } },
+        { op: 'sponsor.add', name: 'Harbor Camera', place: 'Harbor Camera', minFollowers: 10 }]), version: '1.0.1' });
+    const s = store.current().state;
+    assert.equal(s.sponsors['harbor-camera'].place, 'harbor-camera');
+    assert.deepEqual(s.places['harbor-camera'].offers['used camera'].kit, { role: 'camera', grade: 5 });
+});
