@@ -4,7 +4,7 @@
 
 import { addMinutes, diffMinutes, formatLong, toMs } from '../clock.js';
 import { charId, fail, lookup } from './model.js';
-import { kitBonus } from './kit.js';
+import { kitBonus, operatorBonus } from './kit.js';
 
 export const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 const DAY_NAMES = { sun: 'Sunday', mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday' };
@@ -156,7 +156,10 @@ export function videoOps(s, plan, idea, slot) {
     // v0.99.47: their usual filming (gear taken out), plus what the gear they own now adds.
     const past = Object.values(s.projects ?? {}).filter(p => p.release?.outlet === plan.outlet && Number.isFinite(p.quality)).map(p => p.quality - (p.gear ?? 0) / 10);
     const base = past.length ? Math.round(past.reduce((a, b) => a + b, 0) / past.length) : 5;
-    const gear = kitBonus(s).points;
+    // v0.99.52: whoever films it (the best camera operator not in front of the camera) adds theirs too;
+    // it is stored with the gear points, as what the base leaves out.
+    const crew = Object.values(s.characters ?? {}).filter(c => !c.npc && !plan.cast.includes(c.id)).map(c => c.id);
+    const gear = Math.round((kitBonus(s).points + operatorBonus(s, crew).points) * 10) / 10;
     const quality = Math.min(10, Math.round((base + gear / 10) * 10) / 10);
     return [
         { op: 'project.add', id, title: idea.title, kind: 'video', stage: 'ready', participants: names, notes: `Filmed and posted on the posting schedule (${formatLong(slot)}).${idea.idea ? ` ${idea.idea}` : ''}` },

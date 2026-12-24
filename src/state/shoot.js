@@ -13,7 +13,7 @@ import { diffMinutes, formatClock } from '../clock.js';
 import { charId, fail, lookup, newId, playerId } from './model.js';
 import { cameraPlace, frame } from './media.js';
 import { skillLevel } from './gear.js';
-import { KIT_ROLES, kitBonus } from './kit.js';
+import { KIT_ROLES, kitBonus, operatorBonus, OPERATOR_MAX } from './kit.js';
 import { projectOf } from './production.js';
 
 export const BEAT_MINUTES = 3;          // a beat with no length of its own
@@ -405,6 +405,9 @@ export function shootScore(s, sh, { by = null, thumb = null } = {}) {
     // v0.99.47: gear better than a phone, its mic and a basic light adds up to 12 points (capped at 100).
     const kb = kitBonus(s);
     if (kb.points > 0) parts.push({ key: 'gear', label: 'Gear', max: 12, points: kb.points, tip: kb.parts.filter(p => p.points < KIT_ROLES[p.role].max).map(p => `better ${KIT_ROLES[p.role].label}`).join(', ').replace(/^./, c => c.toUpperCase()) + (kb.points < 12 ? ' would lift it further.' : '') || null });
+    // v0.99.52: a skilled camera operator in the crew.
+    const op = operatorBonus(s, sh.crew);
+    if (op.points > 0) parts.push({ key: 'operator', label: 'Camera work', max: OPERATOR_MAX, points: op.points, tip: op.points < OPERATOR_MAX ? `${first(s, op.who)}'s camerawork is still growing; practice lifts it.` : null });
     const score = Math.min(100, Math.round(parts.reduce((a, p) => a + p.points, 0)));
     return { score, quality: Math.round(score) / 10, final, editMinutes: Math.round(final * (20 - 12 * Math.min(100, skill) / 100)), parts };
 }

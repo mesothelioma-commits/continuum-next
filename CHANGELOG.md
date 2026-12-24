@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.99.52
+
+- Camera work counts: someone in a shoot's crew with the `camerawork` skill (set by hand with `skill.set`) adds up to 8 points to its score, as a "Camera work" line. Videos made by the posting schedule during a skip get the same lift from the best camera operator who isn't in them.
+
 ## 0.99.51
 
 - The tracker can no longer move someone to nowhere (`char.move` with no `to`): it once did that to a character asleep on the couch, the story stopped seeing her there, and it had her wake up in her own room.

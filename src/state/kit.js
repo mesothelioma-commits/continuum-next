@@ -4,6 +4,22 @@
 
 import { fail, lookup, charId, playerId } from './model.js';
 import { creditAt, spendCredit } from './deals.js';
+import { skillLevel } from './gear.js';
+
+/**
+ * v0.99.52: someone skilled behind the camera (framing, angles, focus, moving with the action) lifts a
+ * video by up to 8 points. The best camerawork among `ids`; nothing under 20.
+ */
+export const OPERATOR_MAX = 8;
+export function operatorBonus(s, ids) {
+    let best = null;
+    for (const id of ids ?? []) {
+        const skill = skillLevel(s, id, 'camerawork');
+        if (skill >= 20 && (!best || skill > best.skill)) best = { who: id, skill };
+    }
+    if (!best) return { points: 0, who: null, skill: 0 };
+    return { ...best, points: Math.round(OPERATOR_MAX * Math.min(1, best.skill / 90) * 10) / 10 };
+}
 
 export const KIT_ROLES = {
     camera: { max: 5, base: 3, label: 'camera' },
