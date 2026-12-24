@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.99.11 (2026-12-24)
+- Less clutter on the app's story screen: the top bar is solid, so the story no longer shows through it. A reply's fixes fold into one "Fixed in this reply" line you can open, plain notices fade after ten seconds, and every notice can be dismissed. The objective chip (rent) shows only when it is due within three days or overdue. The phone bar names a fan once.
+- SillyTavern's "?" silhouette placeholder no longer shows as a character's or persona's picture; the app shows their initial instead.
+
 ## 0.99.10 (2026-12-24)
 - The Continuum app has a Personas page: make a persona, or change one's name and description (what the story model reads about who you play). Other fields brought over from SillyTavern stay, and stories playing as it follow its new name.
 - A story's menu has "Who you play…": switch the persona for that story from the next turn. Personas that share a name show the start of their description.

@@ -77,6 +77,11 @@ const initial = name => String(name ?? '?').trim().charAt(0).toUpperCase();
 let me = null;
 
 /** A round portrait: the picture when there is one, else the initial on a warm tint. */
+// A fan request's text already starts with the fan's name ("sparrow: photo set…"): say it once.
+function unprefix(text, who) {
+    const t = String(text ?? '');
+    return who && t.toLowerCase().startsWith(`${String(who).toLowerCase()}:`) ? t.slice(String(who).length + 1).trim() : t;
+}
 function face(name, art, size = 32) {
     const url = art?.[name];
     const style = `width:${size}px;height:${size}px;font-size:${Math.round(size * 0.42)}px`;
@@ -403,7 +408,18 @@ async function chatPage(id, last = 60) {
     let busy = false;
 
     const notes = h('div', { class: 'notes', role: 'status', 'aria-live': 'polite' });
-    const note = (text, level = 'info') => notes.append(h('div', { class: `note ${level}` }, text));
+    // Notes stay small: a titled one (fixes made to a reply) folds to its title; plain info fades away.
+    const note = (text, level = 'info', title = '') => {
+        const close = h('button', { class: 'note-x', type: 'button', 'aria-label': 'Dismiss' }, '×');
+        const el = title
+            ? h('details', { class: `note ${level} fold` }, h('summary', {}, title), h('div', { class: 'note-body' }, text))
+            : h('div', { class: `note ${level}` }, h('span', { class: 'note-t' }, text));
+        (title ? el.querySelector('summary') : el).append(close);
+        close.addEventListener('click', e => { e.preventDefault(); el.remove(); });
+        notes.append(el);
+        if (level === 'info' && !title) setTimeout(() => el.remove(), 10000);
+        return el;
+    };
 
     const pill = h('div', { class: 'pill' });
     const hereBtn = h('div', { class: 'here' });
@@ -502,7 +518,8 @@ async function chatPage(id, last = 60) {
             linkBtn('#/', '‹ Your stories'));
         fill(chips, 
             o?.next ? h('div', { class: 'chip warm' }, icon('clock', 14), `${o.next.title} · ${o.next.at}${o.next.left != null && o.next.left < 48 * 60 ? `, in ${o.next.big}${o.next.unit ? ` ${o.next.unit}` : ''}` : ''}`) : null,
-            o?.objective ? h('div', { class: 'chip' }, `${o.objective.title} ${money(o.objective.owed ?? 0)}${o.objective.dueText ? ` · ${o.objective.dueText}` : ''}`) : null);
+            // The objective joins the chips only when it is close: overdue or due within three days.
+            o?.objective && !o.objective.paid && o.objective.left != null && o.objective.left < 72 * 60 ? h('div', { class: `chip${o.objective.overdue ? ' warm' : ''}` }, `${o.objective.title} ${money(o.objective.owed ?? 0)}${o.objective.dueText ? ` · ${o.objective.dueText}` : ''}`) : null);
         const fans = o?.phone?.apps?.find(a => a.id === 'fans');
         const badge = (o?.phone?.apps ?? []).reduce((n, a) => n + (a.badge || 0), 0);
         const top = fans?.inbox?.find(m => m.open) ?? fans?.inbox?.find(m => !m.read);
@@ -511,7 +528,7 @@ async function chatPage(id, last = 60) {
         phoneBox.setAttribute('aria-label', book ? 'Journal' : 'Phone');
         fill(phoneTab, h('span', { class: 'grab', 'aria-hidden': 'true' }),
             h('span', { class: 'pt-ic' }, icon(o?.phone?.kind === 'journal' ? 'book' : 'phone'), badge ? h('span', { class: 'badge' }, badge) : null),
-            h('span', { class: 'grow' }, h('span', { class: 'pt-t' }, `${first(owner())}'s ${o?.phone?.kind === 'journal' ? 'journal' : 'phone'}`), h('span', { class: 'pt-x' }, top ? `${fans.name} · ${top.user}: ${top.request ?? top.text}` : o?.next ? `Next: ${o.next.title} at ${o.next.at}` : 'Nothing new')),
+            h('span', { class: 'grow' }, h('span', { class: 'pt-t' }, `${first(owner())}'s ${o?.phone?.kind === 'journal' ? 'journal' : 'phone'}`), h('span', { class: 'pt-x' }, top ? `${fans.name} · ${top.user}: ${unprefix(top.request ?? top.text, top.user)}}` : o?.next ? `Next: ${o.next.title} at ${o.next.at}` : 'Nothing new')),
             icon('up'));
         phoneTab.hidden = !o?.phone?.apps?.length;
         phoneBox.hidden = !o?.phone?.apps?.length;
@@ -646,7 +663,7 @@ async function chatPage(id, last = 60) {
                 if (ev === 'user') { const el = messageEl(d); if (pending) pending.replaceWith(el); else msgs.append(el); pending = null; startLive(); window.scrollTo(0, document.body.scrollHeight); }
                 else if (ev === 'text') { const stick = atBottom(); if (!live) startLive(); if (!raw) stateTxt.textContent = 'Writing…'; raw += d; const nb = storyBody(raw); liveBody.replaceWith(nb); liveBody = nb; if (stick) window.scrollTo(0, document.body.scrollHeight); }
                 else if (ev === 'reply') { const el = messageEl(d); if (live) live.replaceWith(el); else msgs.append(el); live = el; release(); }
-                else if (ev === 'note') note(d.text, d.level);
+                else if (ev === 'note') note(d.text, d.level, d.title);
                 else if (ev === 'done') { if (d.message && live) { const el = messageEl(d.message); live.replaceWith(el); live = el; } if (d.overview) { o = d.overview; paintStatus(); } }
                 else if (ev === 'error') note(d.error, 'error');
             });

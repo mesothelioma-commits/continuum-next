@@ -462,3 +462,21 @@ test('personas: made and edited in the app, other SillyTavern fields kept; a sto
     assert.equal(persona(db, other, p.id), null);
     assert.deepEqual(listPersonas(db, u).map(x => x.name), ['Sam C.']);
 });
+
+test('a SillyTavern "?" silhouette counts as no picture; a real picture does not', async () => {
+    const { isPlaceholderPicture, flatness } = await import('../app/avatars.mjs');
+    const png = (w, h, px) => {
+        const raw = Buffer.alloc(h * (w * 3 + 1));
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) raw.set(px(x, y), y * (w * 3 + 1) + 1 + x * 3);
+        const chunk = (t, d) => { const len = Buffer.alloc(4); len.writeUInt32BE(d.length); return Buffer.concat([len, Buffer.from(t, 'latin1'), d, Buffer.alloc(4)]); };
+        const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
+        return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+    };
+    const silhouette = png(64, 96, (x, y) => ((x - 32) ** 2 + (y - 40) ** 2 < 400 || y > 70 ? [0, 0, 0] : [150, 128, 145]));
+    const photo = png(64, 96, (x, y) => [(x * 7 + y * 3) % 256, (x * y) % 256, (y * 11) % 256]);
+    assert.ok(flatness(silhouette) > 0.97);
+    assert.equal(isPlaceholderPicture(silhouette), true);
+    assert.equal(isPlaceholderPicture(photo), false);
+    assert.equal(isPlaceholderPicture(Buffer.from('RIFF....WEBP')), false, 'not a PNG: kept as a picture');
+    assert.equal(isPlaceholderPicture(null), true);
+});

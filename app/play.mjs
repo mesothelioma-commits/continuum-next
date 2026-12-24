@@ -3,6 +3,7 @@
 // tracking, summaries, fans and news, all saved to the database. The engine keeps one open chat
 // at a time, so turns (and opening a chat) take their place in one queue.
 import { setHost } from '../src/host.js';
+import { isPlaceholderPicture } from './avatars.mjs';
 import * as store from '../src/store.js';
 import { applyInjection, setContextSize } from '../src/inject.js';
 import { maintainChapters, recordActions, track } from '../src/tracker.js';
@@ -78,7 +79,7 @@ function appHost() {
             if (!session) throw new Error('No chat is open');
             return session.ctx ??= ctxOf(session);
         },
-        notify(level, text) { session?.emit?.('note', { level, text }); },
+        notify(level, text, title) { session?.emit?.('note', { level, text, ...(title ? { title: String(title).replace(' (undo in the Review tab)', '') } : {}) }); },
         changed() {},
         // A fresh chat with the same character and persona; the engine then gives it the world.
         async newChat() {
@@ -116,8 +117,9 @@ function open(db, user, chat, emit = () => {}) {
         ext: { continuumNext: userSettings(db, user.id) }, prompts: {}, streaming: false,
         characterName: chat.character, card: characterByName(db, user.id, chat.character), persona: personaFor(db, user.id, chat),
     };
-    s.hasCardArt = !!(s.card && db.prepare('SELECT avatar IS NOT NULL AS a FROM characters WHERE id = ?').get(s.card.id)?.a);
-    s.hasPersonaArt = !!(s.persona?.id && db.prepare('SELECT avatar IS NOT NULL AS a FROM personas WHERE id = ?').get(s.persona.id)?.a);
+    // SillyTavern's "?" silhouette counts as no picture: the page shows an initial instead.
+    s.hasCardArt = !!(s.card && !isPlaceholderPicture(db.prepare('SELECT avatar FROM characters WHERE id = ?').get(s.card.id)?.avatar));
+    s.hasPersonaArt = !!(s.persona?.id && !isPlaceholderPicture(db.prepare('SELECT avatar FROM personas WHERE id = ?').get(s.persona.id)?.avatar));
     session = s;
     store.invalidate();
     let points = {};
