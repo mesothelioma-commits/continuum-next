@@ -78,6 +78,7 @@ Find statements in THE REPLY that are wrong about what is already true:
 - how long ago something happened, a date, a day of the week, a time
 - money, prices, payouts, accounts, bills, due dates
 - a fan, comment, message or text quoted or described differently from the notes, or one that does not exist
+- words or wishes given to the wrong person: something one person said or asked for, put in someone else's mouth (check who actually said it in the earlier messages, above all the player's latest message)
 - someone's job, history, family, home or body contradicting the notes
 - going against what was just settled for right now in the notes or the last messages: whose turn it is, an order they agreed (who showers first, who goes next), what someone said they would do next. A character may change their mind out loud; a reply that simply forgets the plan is a mistake
 Do NOT list: style, new things happening in this reply, plans, feelings, jokes, or details the notes simply don't cover. Never list where people are, their positions, what they are wearing or what their bodies are doing right now (who is on top, mouth or cock, sitting or lying): that changes from message to message, and the reply goes on from the last message. The one exception is a reply that breaks what was just settled (dressed for the day when it was still their turn to shower).

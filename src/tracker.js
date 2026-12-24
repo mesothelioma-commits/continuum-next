@@ -6,6 +6,7 @@ import { applyOp } from './state/ops.js';
 import { clone, messageKey, offStory } from './state/history.js';
 import { chatActions, ctx, meta, settings, setTurn, stateBefore, save, invalidate, turnFor, replaceMessageText } from './store.js';
 import { CHECK_SYSTEM, allFactLines, buildCheckPrompt, parseCheck, redoLines, repairReply } from './repair.js';
+import { echoSlips } from './echo.js';
 import { fanQuoteSlips, refileComment } from './fanquote.js';
 import { composedDrafts, sendDrafts } from './fansend.js';
 import { AGENCY_SYSTEM, agencyFixPrompt, movesToFix, parseAgencyFix, playerPronoun } from './agency.js';
@@ -161,6 +162,14 @@ export async function track(index, { force = false } = {}) {
         // v0.98: slips the engine finds itself (fan quotes) and the separate continuity check's.
         if (!msg.is_user && settings().continuityCheck !== false) {
             const found = [...fanQuoteSlips(scratch, msg.mes)];
+            // v0.99.17: the player's own words, given to someone else.
+            {
+                const i0 = chat.indexOf(msg), upto = i0 < 0 ? index : i0;
+                const story = chat.slice(0, upto).filter(x => !offStory(x));
+                const lastUser = [...story].reverse().find(x => x.is_user)?.mes ?? '';
+                const pl = Object.values(before.characters ?? {}).find(c => c.player);
+                found.push(...echoSlips(msg.mes, lastUser, story.filter(x => !x.is_user).slice(-3).map(x => x.mes), { playerName: pl?.name || ctx().name1 || '', pronoun: playerPronoun(before) ?? '' }));
+            }
             if (settings().continuityCall !== false) {
                 try {
                     const idx = chat.indexOf(msg);

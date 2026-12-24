@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.99.17 (2026-12-24)
+- Continuity: a reply that gives the player's own words to someone else ("She said 'more frequently than Sundays'" when the player had just said it) is caught by the engine itself, not only by the continuity check, and written again like any reply that goes the wrong way. The check also looks for words or wishes given to the wrong person.
+
 ## 0.99.16 (2026-12-24)
 - Continuity: the check now catches a reply that forgets what was just settled for right now (whose turn it is, an agreed order such as who showers first, what someone said they would do next), including someone dressing when it was still their turn to shower.
 - A reply built on a mistake, where changing a few words cannot make it right, is no longer patched word by word. Continuum writes it again at once with the correction ("Writing the reply again: …"; the wrong one stays as an earlier version, and it is tried again only once). In SillyTavern a warning says what went wrong, and the next Regenerate is told what is true.
