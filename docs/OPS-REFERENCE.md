@@ -1,6 +1,6 @@
 # Operation reference
 
-Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.99.15). Do not edit by hand: change the code or its doc comments and regenerate.
+Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.99.25). Do not edit by hand: change the code or its doc comments and regenerate.
 
 Every change to the story state is an **op**: a JSON object with an `"op"` name and fields. Campaigns, packs, buttons, hand edits and the AI tracker all send ops, and `applyOp` in `src/state/ops.js` validates each one before it changes anything. See [ARCHITECTURE.md](ARCHITECTURE.md) for how ops flow, and [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) for worked examples of most of them.
 
@@ -37,7 +37,7 @@ Columns:
 | `account.add` | `name`, `id`, `owner`, `cents` | no | yes |  |
 | `account.set` | `account`, `name`, `cents`, `owner` | no | yes |  |
 | `money.tx` | `account`, `cents`, `memo` | yes | yes |  |
-| `debt.set` | `debt`, `cents`, `due`, `owner`, `name` | yes | yes |  |
+| `debt.set` | `debt`, `cents`, `min`, `due`, `owner`, `name` | yes | yes |  |
 | `debt.remove` | `debt` | no | yes |  |
 | `rel.set` | `from`, `to`, `summary`, `values` | yes | yes |  |
 | `rel.add` | `from`, `to`, `key`, `delta` | yes | yes |  |
@@ -263,7 +263,7 @@ Columns:
 
 | Op | Fields | AI may send | Guide | What it does |
 |---|---|---|---|---|
-| `bill.set` | `name`, `bill`, `id`, `remove`, `cents`, `every`, `day`, `hour`, `account`, `autopay`, `debt`, `graceDays`, `owner`, `next` | no | yes |  |
+| `bill.set` | `name`, `bill`, `id`, `remove`, `cents`, `every`, `day`, `hour`, `account`, `autopay`, `debt`, `graceDays`, `noticeDays`, `min`, `owner`, `next` | no | yes |  |
 | `order.add` | `items`, `item`, `arrives`, `to`, `cents`, `account`, `from` | yes | yes |  |
 | `order.set` | `order`, `status`, `arrives` | yes | yes |  |
 | `text.add` | `from`, `to`, `text`, `at`, `read` | yes | yes |  |

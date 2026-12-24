@@ -477,7 +477,15 @@ export const OPS = {
             s.debts[id] = { id, name, owner: null, cents: 0, due: null };
         }
         const d = s.debts[id];
+        const before = d.cents;
         if (op.cents !== undefined) d.cents = cents(op.cents, 'cents');
+        // v0.99.25 min: the minimum payment due by `due` (a credit card); the balance is still `cents`.
+        // Paying down the balance pays the minimum first; once it is met, nothing is due until the next bill.
+        if (op.min !== undefined) d.min = op.min ? cents(op.min, 'min') : null;
+        else if (d.min > 0 && d.cents < before) {
+            d.min = Math.max(0, d.min - (before - d.cents));
+            if (!d.min) d.due = null;
+        }
         if (op.due !== undefined) d.due = op.due ? time(op.due, 'due') : null;
         if (op.owner !== undefined) d.owner = op.owner ? charId(s, op.owner) : null;
         if (op.name !== undefined) d.name = text(op.name, 'name', { max: 80 });

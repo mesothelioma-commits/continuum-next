@@ -628,7 +628,7 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
                 const d = a.debts.find(x => x.id === sub.slice(4));
                 const from = payable[0];
                 return h('div', { class: 'app-scr' }, bar(`Pay ${d?.name ?? ''}`, () => render('bank')),
-                    d ? [kv('Owed', money(d.cents)), busyForm('ph-pay', [pick('account', 'From', payable.map(x => [x.id, `${x.name} · ${money(x.cents)}`]), from?.id), dollarsIn('amount', 'Amount', Math.min(d.cents, from?.cents ?? 0))], 'Pay',
+                    d ? [kv('Owed', money(d.cents)), d.min ? kv(`Minimum due${d.due ? ` ${String(d.due).slice(5, 10)}` : ''}`, money(d.min)) : null, busyForm('ph-pay', [pick('account', 'From', payable.map(x => [x.id, `${x.name} · ${money(x.cents)}`]), from?.id), dollarsIn('amount', 'Amount', Math.min(d.min ?? d.cents, from?.cents ?? 0))], 'Pay',
                         async f => { const r = await act({ kind: 'pay', debt: d.id, account: f.elements.account.value, cents: cents(f.elements.amount) }); if (!r?.error) render('bank'); return r; })] : h('p', { class: 'muted' }, 'That is paid off.'));
             }
             if (sub === 'move' && act) {
@@ -641,8 +641,8 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
                 a.shared.length ? [h('div', { class: 'cap' }, 'Shared'), a.shared.map(x => kv(x.name, money(x.cents)))] : null,
                 act && payable.length && accounts.length > 1 ? h('div', { class: 'ph-row end' }, h('button', { class: 'btn small', type: 'button', onclick: () => render('bank', 'move') }, 'Move money')) : null,
                 a.debts.length ? [h('div', { class: 'cap' }, 'Owed'), a.debts.map(d => act && payable.length
-                    ? h('button', { class: 'kv kv-btn', type: 'button', onclick: () => render('bank', `pay:${d.id}`) }, h('span', {}, `${d.name}${d.due ? ` · due ${String(d.due).slice(5, 10)}` : ''}`), h('b', {}, money(d.cents), h('span', { class: 'c-gold small' }, ' Pay')))
-                    : kv(`${d.name}${d.due ? ` · due ${String(d.due).slice(5, 10)}` : ''}`, money(d.cents)))] : null,
+                    ? h('button', { class: 'kv kv-btn', type: 'button', onclick: () => render('bank', `pay:${d.id}`) }, h('span', {}, `${d.name}${d.due ? ` · ${d.min ? `min ${money(d.min)} ` : ''}due ${String(d.due).slice(5, 10)}` : ''}`), h('b', {}, money(d.cents), h('span', { class: 'c-gold small' }, ' Pay')))
+                    : kv(`${d.name}${d.due ? ` · ${d.min ? `min ${money(d.min)} ` : ''}due ${String(d.due).slice(5, 10)}` : ''}`, money(d.cents)))] : null,
                 a.ledger.length ? [h('div', { class: 'cap' }, 'Latest'), a.ledger.map(t => kv(`${t.memo ?? ''} · ${t.account}`, money(t.cents), t.cents < 0 ? 'neg' : 'pos'))] : null);
         }
         if (a.id === 'calendar') {

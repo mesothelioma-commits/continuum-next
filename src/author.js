@@ -110,8 +110,8 @@ export function campaignFromState(state, runtime = {}, { title = 'My campaign', 
     }
     if (has('money')) {
         for (const a of Object.values(s.accounts ?? {})) add({ op: 'account.add', id: a.id, name: a.name, owner: a.owner, cents: a.cents });
-        for (const d of Object.values(s.debts ?? {})) add({ op: 'debt.set', debt: d.name, cents: d.cents, due: d.due, owner: d.owner });
-        for (const b of Object.values(s.bills ?? {})) add({ op: 'bill.set', id: b.id, name: b.name, cents: b.cents, every: b.every, day: b.every === 'week' ? DAY[b.day] : b.day, hour: b.hour, account: b.account });
+        for (const d of Object.values(s.debts ?? {})) add({ op: 'debt.set', debt: d.name, cents: d.cents, due: d.due, owner: d.owner, ...(d.min > 0 ? { min: d.min } : {}) });
+        for (const b of Object.values(s.bills ?? {})) add({ op: 'bill.set', id: b.id, name: b.name, cents: b.cents, every: b.every, day: b.every === 'week' ? DAY[b.day] : b.day, hour: b.hour, account: b.account, ...(b.debt && s.debts?.[b.debt] ? { debt: s.debts[b.debt].name } : {}), ...(b.noticeDays ? { noticeDays: b.noticeDays } : {}), ...(b.min ? { min: true } : {}) });
         // Platforms as set up, without their sales or audience history (a new story starts fresh).
         for (const o of Object.values(s.outlets ?? {})) {
             add({ op: 'outlet.add', id: o.id, name: o.name, registered: o.registered || undefined, handle: o.handle, feePct: o.feePct, holdHours: o.holdHours, settleHour: o.settleHour, minPayoutCents: o.minPayoutCents, payoutAccount: o.payoutAccount, priceCents: o.priceCents, detail: o.detail });

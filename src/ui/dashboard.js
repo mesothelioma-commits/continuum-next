@@ -745,11 +745,11 @@ function moneyView(s) {
     const acct = a => `<div class="cn-drow"><span>${esc(a.name)}</span><b class="${a.cents < 0 ? 'cn-neg' : ''}">${esc(dollars(a.cents))}</b></div>`;
     const debts = x.debts.map(d => {
         const open = form.pay === d.id;
-        const due = d.due ? `due ${new Date(toMs(d.due)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}${d.left < 0 ? ' · overdue' : ''}` : 'no due date';
+        const due = d.due ? `${d.min ? `minimum ${dollars(d.min)} ` : ''}due ${new Date(toMs(d.due)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}${d.left < 0 ? ' · overdue' : ''}` : 'no due date';
         return `<div class="cn-debt ${open ? 'open' : ''}"><div class="cn-drow"><span><b>${esc(d.name)}</b><br><span class="cn-dmuted">${esc([d.owner, due].filter(Boolean).join(' · '))}</span></span>
             <b>${esc(dollars(d.cents))}</b><button class="cn-ghost" data-d="pay-open" data-id="${esc(d.id)}" aria-expanded="${open}">${open ? 'Cancel' : 'Pay'}</button></div>
             ${open ? `<div class="cn-dform"><label>From<select data-f="payAccount">${opt(form.payAccount, payable)}</select></label>
-            <label>Amount<input data-f="payAmount" inputmode="decimal" placeholder="${esc((Math.min(d.cents, payable.find(a => a.id === (form.payAccount || payable[0]?.id))?.cents ?? 0) / 100).toFixed(2))}" value="${esc(form.payAmount)}"></label>
+            <label>Amount<input data-f="payAmount" inputmode="decimal" placeholder="${esc((Math.min(d.min ?? d.cents, payable.find(a => a.id === (form.payAccount || payable[0]?.id))?.cents ?? 0) / 100).toFixed(2))}" value="${esc(form.payAmount)}"></label>
             <button class="cn-gold" data-d="pay" ${form.busy ? 'disabled' : ''}>Pay</button>${err('pay')}</div>` : ''}</div>`;
     }).join('');
     const bills = x.bills.map(b => `<div class="cn-drow"><span>${esc(b.name)}<br><span class="cn-dmuted">${b.next ? `next ${esc(new Date(toMs(b.next)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }))}` : ''}${b.auto ? ` · paid automatically from ${esc(b.account)}` : ' · added to what is owed'}</span></span><b>${esc(dollars(b.cents))}</b></div>`).join('');
@@ -778,7 +778,7 @@ async function moneyAction(kind) {
     if (!s || form.busy) return;
     const payable = Object.values(s.accounts).filter(a => a.cents > 0);
     const r = kind === 'pay'
-        ? payOps(s, { debt: form.pay, account: form.payAccount || payable[0]?.id, cents: form.payAmount ? toCents(form.payAmount) : Math.min(s.debts[form.pay]?.cents ?? 0, s.accounts[form.payAccount || payable[0]?.id]?.cents ?? 0) })
+        ? payOps(s, { debt: form.pay, account: form.payAccount || payable[0]?.id, cents: form.payAmount ? toCents(form.payAmount) : Math.min((s.debts[form.pay]?.min > 0 ? Math.min(s.debts[form.pay].min, s.debts[form.pay].cents) : s.debts[form.pay]?.cents) ?? 0, s.accounts[form.payAccount || payable[0]?.id]?.cents ?? 0) })
         : moveOps(s, { from: form.from || payable[0]?.id, to: form.to || Object.keys(s.accounts).find(id => id !== (form.from || payable[0]?.id)), cents: toCents(form.moveAmount) });
     form.error = {};
     if (r.error) { form.error[kind] = r.error; return render(); }

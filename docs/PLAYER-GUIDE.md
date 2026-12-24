@@ -169,7 +169,7 @@ The Continuum app plays the same stories outside SillyTavern, with the same engi
 
 The phone button at the top, beside the people here, opens your character's phone; its red number counts what's new (on a wide screen the phone stays open on the right). It has an app for each kind of thing the story keeps, and only those: the fan page, texts, bank, calendar, people, map, shoots and Story so far.
 
-- **Bank:** tap a debt to pay it from an account; **Move money** between accounts.
+- **Bank:** tap a debt to pay it from an account; **Move money** between accounts. A card shows its minimum payment and when it is due; Pay suggests the minimum, and paying any amount counts toward it. Monthly bills show up as owed a few days before they are due, if the campaign gives them notice.
 - **Texts:** open a thread and write, or start one at the top. The text also goes into your writing box as `*I text Robin: "…"*`, so the story sees it was sent: keep that line in your message.
 - **Fan page:** reply to messages and comments; on **Requests**, Accept or Turn down, then **Delivered: get paid** once it is made; **Mark all read**.
 - **Story so far:** the summaries of this chat's older parts, and of the chat it continues.

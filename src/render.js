@@ -408,7 +408,7 @@ export function sections(s, opts = {}) {
 
     // Money
     const accounts = Object.values(s.accounts).map(a => `- ${a.name}: ${money(a.cents)}`);
-    const debts = Object.values(s.debts).filter(d => d.cents).map(d => `- Owes ${money(d.cents)}: ${d.name}${d.due ? ` (due ${formatLong(d.due)}, ${relative(now, d.due)})` : ''}`);
+    const debts = Object.values(s.debts).filter(d => d.cents).map(d => `- Owes ${money(d.cents)}: ${d.name}${d.due ? ` (${d.min > 0 ? `minimum payment ${money(Math.min(d.min, d.cents))} ` : ''}due ${formatLong(d.due)}, ${relative(now, d.due)})` : ''}`);
     add(2, 'Money', [...accounts, ...debts]);
 
     // Productions

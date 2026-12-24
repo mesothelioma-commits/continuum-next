@@ -77,6 +77,30 @@ test('monthly bills become debts on their day; automatic payments come out of th
     assert.equal(s.accounts['robin-checking'].cents, 13658 - 4500 * 2);
 });
 
+test('bills with notice arrive days ahead; card minimums are due by the date and paying the balance meets them', () => {
+    const s = base();
+    ok(s, { op: 'debt.set', debt: 'Rent', cents: 250000, due: '2026-10-19T17:00' }, 'campaign');
+    ok(s, { op: 'debt.set', debt: 'Robin card', cents: 400000, min: 10000, due: '2026-10-31T09:00' }, 'campaign');
+    ok(s, { op: 'bill.set', name: 'Rent', cents: 250000, day: 19, hour: 17, noticeDays: 7, debt: 'Rent', next: '2026-11-19T17:00' }, 'campaign');
+    ok(s, { op: 'bill.set', name: 'Robin card minimum', cents: 10000, day: 31, min: true, noticeDays: 10, debt: 'Robin card', next: '2026-11-30T09:00' }, 'campaign');
+    assert.match(renderPrompt(s, { budget: 20000 }).text, /Owes \$4,000: Robin card \(minimum payment \$100 due Saturday, October 31/);
+    // Rent paid in October; November's rent arrives a week ahead, due the 19th at 5 PM.
+    ok(s, { op: 'debt.set', debt: 'Rent', cents: 0 }, 'user');
+    ok(s, { op: 'clock.set', time: '2026-11-12T18:00' }, 'user');
+    assert.equal(s.debts.rent.cents, 250000);
+    assert.equal(s.debts.rent.due, '2026-11-19T17:00:00');
+    // Paying $150 on the card meets the $100 minimum: nothing more is due this month.
+    ok(s, { op: 'debt.set', debt: 'Robin card', cents: 385000 }, 'model');
+    assert.equal(s.debts['robin-card'].min, 0);
+    assert.equal(s.debts['robin-card'].due, null);
+    // The next statement (10 days before Nov 30) puts a new minimum on, not more balance.
+    ok(s, { op: 'clock.set', time: '2026-11-21T10:00' }, 'user');
+    assert.equal(s.debts['robin-card'].cents, 385000);
+    assert.equal(s.debts['robin-card'].min, 10000);
+    assert.equal(s.debts['robin-card'].due, '2026-11-30T09:00:00');
+    no(s, { op: 'bill.set', name: 'Loose minimum', cents: 100, day: 1, min: true }, 'user');
+});
+
 test('orders: paid when ordered, arrive on their own as items at the door, then shown until taken in', () => {
     const s = base();
     ok(s, { op: 'order.add', items: ['Waterproof sheets', 'Ring light'], from: 'Byte Market', cents: 6400, account: 'Robin checking', arrives: '2026-10-07T14:00', to: 'Entry hall' });

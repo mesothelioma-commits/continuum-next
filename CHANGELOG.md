@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.99.25
+
+- **Minimum payments:** a debt can have a minimum payment due by its date (`debt.set` `min`), such as a credit card. The story notes, Needs you, the objective bar and the Bank app show the minimum, and Pay suggests it. Paying down the balance counts toward the minimum first; once it is met, nothing more is due until the next bill.
+- **Bill notice:** `bill.set` `noticeDays` adds a bill to its debt that many days before it is due, with the debt's due date set to the bill's day. `min: true` makes a bill add a new minimum to a card instead of adding to the balance.
+- Campaign export keeps a bill's debt, notice and minimum.
+
 ## 0.99.24
 
 - The objective bar (rent, for example) now counts shared accounts, such as a business account that platform payouts go to, as well as each person's own accounts. Accounts whose name says the money is held or set aside (pending payouts, a tax reserve) still don't count. Before, money earned into a shared account never showed against the bill.

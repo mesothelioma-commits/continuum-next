@@ -176,14 +176,14 @@ export function spanText(mins) {
 export function objectiveModel(s, cfg = {}) {
     const o = cfg.objective ?? {};
     const debts = Object.values(s.debts ?? {});
-    const debt = (o.debt && s.debts?.[o.debt]) || debts.filter(d => d.due && d.cents > 0).sort((a, b) => diffMinutes(b.due, a.due))[0];
+    const debt = (o.debt && s.debts?.[o.debt]) || debts.filter(d => d.due && owedNow(d) > 0).sort((a, b) => diffMinutes(b.due, a.due))[0];
     if (!debt) return null;
     const onHand = Object.values(s.accounts ?? {}).filter(a => spendable(s, a)).reduce((t, a) => t + Math.max(0, a.cents), 0);
     const left = debt.due ? diffMinutes(s.clock.now, debt.due) : null;
     return {
         label: o.label ?? 'Objective',
         title: o.title ?? `Pay ${debt.name.toLowerCase()}`,
-        owed: debt.cents, onHand, pct: debt.cents > 0 ? Math.min(100, Math.round((onHand / debt.cents) * 1000) / 10) : 100,
+        owed: owedNow(debt), onHand, pct: owedNow(debt) > 0 ? Math.min(100, Math.round((onHand / owedNow(debt)) * 1000) / 10) : 100,
         due: debt.due, dueText: debt.due ? new Date(toMs(debt.due)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) + ` · ${formatClock(debt.due)}` : '',
         overdue: left != null && left < 0, paid: debt.cents <= 0,
         leftText: left == null ? '' : left < 0 ? `${spanText(-left)} overdue` : `${spanText(left)} left`,
@@ -282,6 +282,9 @@ export function studioModel(s, cfg = {}) {
 
 const owned = (s, a) => !!(a.owner && s.characters?.[a.owner]);
 
+/** What is owed by the due date: the minimum when the debt has one (a card), else all of it. */
+export const owedNow = d => (d.min > 0 ? Math.min(d.min, d.cents) : d.cents);
+
 /**
  * Money that can pay a bill: everyone's own accounts, and shared accounts (a joint or business
  * account) unless the name says the money is held or set aside (pending payouts, a tax reserve).
@@ -301,7 +304,7 @@ export function moneyModel(s) {
     });
     const shared = accounts.filter(a => !owned(s, a)).map(a => ({ id: a.id, name: a.name, cents: a.cents }));
     const debts = Object.values(s.debts ?? {}).filter(d => d.cents > 0)
-        .map(d => ({ id: d.id, name: d.name, cents: d.cents, owner: s.characters?.[d.owner]?.name ?? '', due: d.due, left: d.due ? diffMinutes(now, d.due) : null }))
+        .map(d => ({ id: d.id, name: d.name, cents: d.cents, ...(d.min > 0 ? { min: owedNow(d) } : {}), owner: s.characters?.[d.owner]?.name ?? '', due: d.due, left: d.due ? diffMinutes(now, d.due) : null }))
         .sort((a, b) => (a.left ?? Infinity) - (b.left ?? Infinity));
     const bills = Object.values(s.bills ?? {}).map(b => ({ id: b.id, name: b.name, cents: b.cents, next: b.next, auto: !!b.autopay, account: s.accounts?.[b.account]?.name ?? '' }));
     const ledger = (s.ledger ?? []).slice(-12).reverse().map(t => ({ at: t.at, account: s.accounts?.[t.account]?.name ?? t.account, cents: t.cents, memo: t.memo }));
@@ -372,13 +375,13 @@ export function needsModel(s, max = 6) {
     // The time alone today; with the weekday and date on any other day.
     const when = t => sameDay(t, now) ? formatClock(t) : formatLong(t).replace(/, \d{4},/, ',');
     for (const d of Object.values(s.debts ?? {})) {
-        if (!(d.cents > 0) || !d.due) continue;
+        if (!(owedNow(d) > 0) || !d.due) continue;
         const left = diffMinutes(now, d.due);
         if (left > 7 * 1440) continue;
-        add(left <= 2 * 1440 ? 'urgent' : 'soon', `${d.name}: ${dollars(d.cents)} owed`, `${inDays(left)} · ${when(d.due)}`, 'money', left);
+        add(left <= 2 * 1440 ? 'urgent' : 'soon', `${d.name}: ${dollars(owedNow(d))} ${d.min > 0 ? 'minimum payment' : 'owed'}`, `${inDays(left)} · ${when(d.due)}`, 'money', left);
     }
     for (const b of Object.values(s.bills ?? {})) {
-        if (b.autopay || !b.next) continue;
+        if (b.autopay || !b.next || b.noticeDays) continue; // a bill with notice is already listed as its debt
         const left = diffMinutes(now, b.next);
         if (left > 3 * 1440) continue;
         add(left <= 1440 ? 'urgent' : 'soon', `${b.name}: ${dollars(b.cents)}`, `${inDays(left)} · ${when(b.next)} · not on autopay`, 'money', left);

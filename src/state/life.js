@@ -106,15 +106,20 @@ function nextDue(b, after) {
 export function runBills(s, from, to, OPS) {
     for (const b of Object.values(s.bills ?? {})) {
         let guard = 0;
-        while (b.next && diffMinutes(b.next, to) >= 0 && guard++ < 60) {
+        // noticeDays (v0.99.25): the bill arrives that many days before it is due.
+        while (b.next && diffMinutes(addMinutes(b.next, -(b.noticeDays ?? 0) * 1440), to) >= 0 && guard++ < 60) {
             const due = b.next;
             if (b.autopay && b.account && s.accounts[b.account]) {
                 OPS['money.tx'](s, { account: b.account, cents: -b.cents, memo: `${b.name} (automatic payment)` });
             } else {
                 const id = b.debt && s.debts[b.debt] ? b.debt : (lookup(s.debts, b.name) ?? null);
                 if (id) {
-                    s.debts[id].cents += b.cents;
-                    if (!s.debts[id].due || diffMinutes(s.debts[id].due, due) < 0 || s.debts[id].cents === b.cents) s.debts[id].due = addMinutes(due, (b.graceDays ?? 0) * 1440);
+                    const d = s.debts[id];
+                    // A minimum-payment bill (min: true) puts this month's minimum on the debt, not more balance.
+                    if (b.min) d.min = Math.min(d.cents, (d.min ?? 0) + b.cents);
+                    else d.cents += b.cents;
+                    const fresh = b.min ? d.min === Math.min(d.cents, b.cents) : d.cents === b.cents;
+                    if (!d.due || diffMinutes(d.due, due) < 0 || fresh) d.due = addMinutes(due, (b.graceDays ?? 0) * 1440);
                 } else {
                     const nid = newId(s.debts, b.name);
                     s.debts[nid] = { id: nid, name: b.name, owner: b.owner ?? null, cents: b.cents, due: addMinutes(due, (b.graceDays ?? 0) * 1440) };
@@ -284,6 +289,9 @@ export const LIFE_OPS = {
         if (op.autopay !== undefined) b.autopay = !!op.autopay;
         if (op.debt !== undefined) b.debt = op.debt ? (lookup(s.debts, op.debt) ?? fail(`Unknown debt "${op.debt}"`)) : null;
         if (op.graceDays !== undefined) b.graceDays = Math.max(0, Number(op.graceDays) || 0);
+        if (op.noticeDays !== undefined) b.noticeDays = Math.max(0, Math.min(28, Number(op.noticeDays) || 0));
+        if (op.min !== undefined) b.min = !!op.min;
+        if (b.min && !b.debt) fail('A minimum-payment bill needs its debt');
         if (op.owner !== undefined) b.owner = op.owner ? charId(s, op.owner) : null;
         if (!b.cents) fail('Missing cents');
         b.next = op.next ? normalize(op.next) ?? fail('Bad next time') : nextDue(b, addMinutes(s.clock.now, -1));
