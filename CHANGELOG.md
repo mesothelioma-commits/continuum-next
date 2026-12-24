@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.99.42
+
+- A fan who has become a person in the story and is in it now (met, staying with the cast) no longer writes to the channel as a simulated fan. A fan linked with "Meet this fan" was still picked as a returning regular, so a guest sleeping in the apartment sent a paid birthday request through the inbox. Their simulated messages and comments now go to another regular (or a new fan) while they are in the story. Before they have turned up, their handle still writes, in their voice, as before. Only the messages that would have been theirs change.
+
 ## 0.99.41
 
 - A day-long time skip that ends at dusk stays that evening. A reply's montage opened on "late morning" and ended on the couch at dusk; the waking-up rule (a long skip that mentions the morning lands at 7:30 AM) moved it to the next morning. Now whichever part of the day a reply names last decides: dusk, evening, night or bedtime leaves the clock where the reply put it.

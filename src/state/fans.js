@@ -141,11 +141,26 @@ function fill(t, vars) {
     return String(t).replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m);
 }
 
+/**
+ * v0.99.42: a fan who is a person in the story and is somewhere in it (staying with the cast,
+ * at the table) talks to them in the story, so the simulation never writes as them.
+ */
+function inStory(s, f, user) {
+    const id = f.people?.[String(user ?? '').toLowerCase()];
+    return !!(id && s.characters?.[id]?.location);
+}
+
 /** A fan name: sometimes a regular who has written before. */
 function fanName(s, o, key) {
     const f = o.fans;
     const regulars = f.regulars ?? [];
-    if (regulars.length && rnd(key + 'reg') < 0.3) return pick(regulars, key + 'who');
+    if (regulars.length && rnd(key + 'reg') < 0.3) {
+        const u = pick(regulars, key + 'who');
+        if (!inStory(s, f, u)) return u;
+        // The pick fell on a fan who is in the story: another regular instead, else a new name below.
+        const free = regulars.filter(r => !inStory(s, f, r));
+        if (free.length) return pick(free, key + 'who2');
+    }
     const names = phrases(f, 'names');
     let n = pick(names, key + 'n');
     if (f.variety) {
@@ -312,8 +327,13 @@ function newMessage(s, o, at, OPS) {
     const vars = { name, other, title: p ? (p.release.title ?? p.title) : '', handle: o.handle ?? o.name };
     // Fans who got a reply come back more often, and tip and ask more.
     const loyal = Object.keys(f.loyal ?? {});
-    const isLoyal = loyal.length > 0 && rnd(key + 'loyal') < knob(f, 'loyalPick');
-    const user = isLoyal ? pick(loyal, key + 'lw') : fanName(s, o, key);
+    let isLoyal = loyal.length > 0 && rnd(key + 'loyal') < knob(f, 'loyalPick');
+    let user = isLoyal ? pick(loyal, key + 'lw') : fanName(s, o, key);
+    if (isLoyal && inStory(s, f, user)) {
+        const free = loyal.filter(u => !inStory(s, f, u));
+        if (free.length) user = pick(free, key + 'lw2');
+        else { isLoyal = false; user = fanName(s, o, key); }
+    }
     const lb = isLoyal ? knob(f, 'loyalBoost') : 1;
     if (f.blocked?.[user]) {
         // Blocked: the message is kept (so ids stay put on replay) but never shown, and pays nothing.
