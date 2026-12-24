@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.99.45
+
+- **Income split** (Continuum app, Bank → Income split…; op `money.split`, by hand only): money landing in a shared account (a channel's payouts, cash from a paid meetup, a cash-out) first keeps back what the bills need (bills already arrived and unpaid, plus each bill due within 31 days by default), then moves each set percentage to its account; the rest stays as the account's own share and is never split again. Spending from the account comes out of that share first. Setting it splits what is there now.
+- The story is told the split rule, so it doesn't narrate money moving by hand.
+- Skip ahead pays bills from an account with an income split first, so the bill money comes from where it was kept.
+
 ## 0.99.44
 
 - **Posting schedule** for a channel (Continuum app, channel app → Posting schedule…): how many videos a week (1–7), which days (spread over the week by default), the time they go up by, and who is in them. Set by hand only (op `post.plan`).

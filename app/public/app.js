@@ -811,6 +811,20 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
                     d ? [kv('Owed', money(d.cents)), d.min ? kv(`Minimum due${d.due ? ` ${String(d.due).slice(5, 10)}` : ''}`, money(d.min)) : null, busyForm('ph-pay', [pick('account', 'From', payable.map(x => [x.id, `${x.name} · ${money(x.cents)}`]), from?.id), dollarsIn('amount', 'Amount', Math.min(d.min ?? d.cents, from?.cents ?? 0))], 'Pay',
                         async f => { const r = await act({ kind: 'pay', debt: d.id, account: f.elements.account.value, cents: cents(f.elements.amount) }); if (!r?.error) render('bank'); return r; })] : h('p', { class: 'muted' }, 'That is paid off.'));
             }
+            // v0.99.45: the income split: money landing in a shared account covers the coming bills, then is shared out.
+            if (sub === 'split' && act) {
+                const cur = a.splits?.[0];
+                const src = h('select', { name: 'account', class: 'select' }, accounts.map(x => h('option', { value: x.id, ...(x.id === (cur?.account ?? a.shared[0]?.id) ? { selected: true } : {}) }, x.name)));
+                const pctOf = id => cur?.shares.find(x => x.to === id)?.pct ?? '';
+                return h('div', { class: 'app-scr' }, bar('Income split', () => render('bank')),
+                    h('p', { class: 'muted small' }, 'Whenever money lands in the account (payouts, cash from meetups), it first keeps enough for the bills due in the coming days, then moves each percentage below. The rest stays in it. Clear every box to turn it off.'),
+                    cur ? h('p', {}, `Now: bills reserve ${money(cur.reserve)}; ${cur.name} keeps ${money(cur.kept)} as its own share.`) : null,
+                    busyForm('ph-split', [h('label', { class: 'ph-field' }, h('span', { class: 'lbl' }, 'Money landing in'), src),
+                        h('label', { class: 'ph-field' }, h('span', { class: 'lbl' }, 'Keep for bills due within (days)'), h('input', { name: 'reserveDays', class: 'ph-input', inputmode: 'numeric', value: String(cur?.reserveDays ?? 31) })),
+                        h('div', { class: 'lbl' }, 'Then share out (%)'),
+                        accounts.map(x => h('label', { class: 'ph-field' }, h('span', { class: 'lbl' }, x.name), h('input', { name: `pct-${x.id}`, class: 'ph-input', inputmode: 'numeric', value: String(pctOf(x.id)) })))], 'Save',
+                    async f => { const from = f.elements.account.value; const shares = accounts.filter(x => x.id !== from).map(x => ({ to: x.id, pct: Number(f.elements[`pct-${x.id}`].value) || 0 })); const r = await act({ kind: 'split', account: from, reserveDays: Number(f.elements.reserveDays.value), shares }); if (!r?.error) render('bank'); return r; }));
+            }
             if (sub === 'move' && act) {
                 return h('div', { class: 'app-scr' }, bar('Move money', () => render('bank')),
                     busyForm('ph-move', [pick('from', 'From', payable.map(x => [x.id, `${x.name} · ${money(x.cents)}`]), payable[0]?.id), pick('to', 'To', accounts.map(x => [x.id, x.name]), accounts.find(x => x.id !== payable[0]?.id)?.id), dollarsIn('amount', 'Amount')], 'Move',
@@ -819,7 +833,8 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
             return h('div', { class: 'app-scr' }, bar('Bank'),
                 a.people.map(p => [h('div', { class: 'cap' }, `${p.name} · ${money(p.total)}`), p.accounts.map(x => kv(x.name, money(x.cents)))]),
                 a.shared.length ? [h('div', { class: 'cap' }, 'Shared'), a.shared.map(x => kv(x.name, money(x.cents)))] : null,
-                act && payable.length && accounts.length > 1 ? h('div', { class: 'ph-row end' }, h('button', { class: 'btn small', type: 'button', onclick: () => render('bank', 'move') }, 'Move money')) : null,
+                a.splits?.map(sp => h('p', { class: 'small muted' }, `Income split on ${sp.name}: bills first, then ${sp.shares.map(x => `${x.pct}% to ${x.name}`).join(', ')}; the rest stays.`)),
+                act && accounts.length > 1 ? h('div', { class: 'ph-row end' }, payable.length ? h('button', { class: 'btn small', type: 'button', onclick: () => render('bank', 'move') }, 'Move money') : null, h('button', { class: 'btn small', type: 'button', onclick: () => render('bank', 'split') }, a.splits?.length ? 'Income split' : 'Income split…')) : null,
                 a.debts.length ? [h('div', { class: 'cap' }, 'Owed'), a.debts.map(d => act && payable.length
                     ? h('button', { class: 'kv kv-btn', type: 'button', onclick: () => render('bank', `pay:${d.id}`) }, h('span', {}, `${d.name}${d.due ? ` · ${d.min ? `min ${money(d.min)} ` : ''}due ${String(d.due).slice(5, 10)}` : ''}`), h('b', {}, money(d.cents), h('span', { class: 'c-gold small' }, ' Pay')))
                     : kv(`${d.name}${d.due ? ` · ${d.min ? `min ${money(d.min)} ` : ''}due ${String(d.due).slice(5, 10)}` : ''}`, money(d.cents)))] : null,

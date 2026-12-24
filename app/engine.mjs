@@ -15,6 +15,7 @@ import { identityOf, peopleConfig, peopleGaps } from '../src/state/people.js';
 import { anatomyOf } from '../src/state/acts.js';
 import { formatClock, toMs } from '../src/clock.js';
 import { postPlanModel } from '../src/state/postplan.js';
+import { billReserve } from '../src/state/split.js';
 import { identityLine, npcConfig, npcOf } from '../src/state/npc.js';
 import { LOVE_KINDS, loveConfig, loveOf } from '../src/state/love.js';
 
@@ -96,7 +97,8 @@ export function phoneModel(s, story = []) {
     const texts = safe(() => dash.textsModel(s));
     if (texts && (texts.threads.length || texts.contacts.length)) apps.push({ id: 'texts', name: 'Texts', badge: texts.unread, ...texts });
     const money = safe(() => dash.moneyModel(s));
-    if (money && (money.people.length || money.shared.length || money.debts.length)) apps.push({ id: 'bank', name: 'Bank', badge: 0, ...money });
+    if (money && (money.people.length || money.shared.length || money.debts.length)) apps.push({ id: 'bank', name: 'Bank', badge: 0, ...money,
+        splits: Object.values(s.splits ?? {}).filter(sp => s.accounts?.[sp.account]).map(sp => ({ account: sp.account, name: s.accounts[sp.account].name, shares: sp.shares.map(x => ({ ...x, name: s.accounts[x.to]?.name ?? x.to })), reserveDays: sp.reserveDays, kept: sp.kept, reserve: safe(() => billReserve(s, sp.reserveDays)) ?? 0 })) });
     const today = safe(() => dash.todayModel(s));
     const ahead = Object.values(s.schedule ?? {}).filter(e => ['pending', 'due'].includes(e.status) && toMs(e.at) >= toMs(now)).sort((a, b) => toMs(a.at) - toMs(b.at)).slice(0, 12)
         .map(e => ({ title: e.title, at: formatClock(e.at), day: String(e.at).slice(0, 10) }));

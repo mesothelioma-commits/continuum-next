@@ -9,6 +9,7 @@
 import { addMinutes, diffMinutes, formatLong, relative } from '../clock.js';
 import { hash } from './hash.js';
 import { charId, fail, lookup } from './model.js';
+import { runSplit } from './split.js';
 
 export const REQUEST_KINDS = { video: 'personal video', photos: 'photo set', audio: 'audio clip', message: 'personal message', videoCall: 'video call', audioCall: 'audio call', meet: 'paid meetup' };
 export const CALL_KINDS = ['videoCall', 'audioCall'];
@@ -855,7 +856,7 @@ export const FAN_OPS = {
             gross = Math.round(minutes * r.perMinCents);
         }
         // A meetup is paid in person, not through the platform: no platform fee or hold.
-        if (r.kind === 'meet' && o.payoutAccount) OPS['money.tx'](s, { account: o.payoutAccount, cents: gross, memo: `meetup with ${x.user} (paid in person)` }, { src: 'campaign' });
+        if (r.kind === 'meet' && o.payoutAccount) { OPS['money.tx'](s, { account: o.payoutAccount, cents: gross, memo: `meetup with ${x.user} (paid in person)` }, { src: 'campaign' }); runSplit(s, lookup(s.accounts, o.payoutAccount)); }
         else OPS['sale.record'](s, { outlet: o.id, count: 1, priceCents: gross, memo: `${REQUEST_KINDS[r.kind]} for ${x.user}` }, { src: 'campaign' });
         r.status = 'delivered';
         r.paidCents = gross;

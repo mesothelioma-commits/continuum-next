@@ -493,6 +493,11 @@ export function hideMessage(db, user, chatId, index, hidden = true) {
 export const PHONE = {
     pay: (s, a) => payOps(s, { debt: a.debt, account: a.account, cents: Math.round(Number(a.cents)) }),
     move: (s, a) => moveOps(s, { from: a.from, to: a.to, cents: Math.round(Number(a.cents)) }),
+    // v0.99.45: the income split on a shared account (no shares = off).
+    split: (s, a) => {
+        const shares = [].concat(a.shares ?? []).filter(x => Number(x.pct) > 0).map(x => ({ to: x.to, pct: Number(x.pct) }));
+        return { ops: [shares.length ? { op: 'money.split', account: a.account, shares, reserveDays: Number(a.reserveDays ?? 31) } : { op: 'money.split', account: a.account, off: true }] };
+    },
     text: (s, a) => sendTextOps(s, { to: a.to, text: a.text }),
     textRead: (s, a) => ({ ops: [{ op: 'text.read', who: playerOf(s)?.name, from: String(a.from ?? '') }] }),
     fansRead: (s, a) => ({ ops: [{ op: 'fans.read', what: a.what === 'comments' ? 'comments' : 'inbox' }] }),

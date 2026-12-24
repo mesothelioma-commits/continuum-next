@@ -7,6 +7,7 @@ import { charId, fail, lookup, newId } from './model.js';
 import { ACCESS, SIMULATED, captureNow, capturedText, startPromo, startWave } from './media.js';
 import { commentSummary } from './fans.js';
 import { autoMarketing, checkSites, siteProfile } from './marketing.js';
+import { runSplit } from './split.js';
 
 export const STAGES = ['idea', 'planned', 'recording', 'recorded', 'editing', 'ready', 'released', 'archived'];
 const METRIC_KEYS = /^[a-z][a-z0-9 _-]{0,29}$/;
@@ -56,6 +57,8 @@ function credit(s, accountRef, cents, memo) {
     s.accounts[id].cents += cents;
     s.ledger.push({ at: s.clock.now, account: id, cents, memo });
     if (s.ledger.length > 300) s.ledger.splice(0, s.ledger.length - 300);
+    // v0.99.45: an income split on that account shares it out as it lands.
+    if (cents > 0) runSplit(s, id);
     return true;
 }
 

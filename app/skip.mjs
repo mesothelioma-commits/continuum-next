@@ -48,7 +48,8 @@ export function payPlan(s, until) {
     for (const d of Object.values(s.debts ?? {})) {
         const owe = owedNow(d);
         if (!(owe > 0) || !d.due || diffMinutes(until, d.due) > 0) continue;
-        const from = Object.entries(left).sort((a, b) => b[1] - a[1]).find(([, c]) => c >= owe);
+        // v0.99.45: an account with an income split holds the bill money: it pays first when it can.
+        const from = Object.entries(left).sort((a, b) => (s.splits?.[b[0]] ? 1 : 0) - (s.splits?.[a[0]] ? 1 : 0) || b[1] - a[1]).find(([, c]) => c >= owe);
         if (!from) { out.push({ short: true, d, owe }); continue; }
         left[from[0]] -= owe;
         out.push({ ops: [
