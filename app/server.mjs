@@ -89,6 +89,8 @@ export function makeApp({ db, stData = null, secureCookies = false, setupCode = 
             const r = await run((event, data) => { if (event === 'reply') free(); emit(event, data); }, ac.signal);
             emit('done', r);
         } catch (e) {
+            // v0.99.31: a failed turn is logged too (the message only, short), so it can be looked into later.
+            if (e?.name !== 'AbortError') console.error(`Turn failed in story ${chatId}: ${String(e?.message ?? e).slice(0, 300)}`);
             emit('error', { error: e?.name === 'AbortError' ? 'Stopped' : e?.message ?? String(e) });
         } finally {
             if (running.get(chatId) === ac) running.delete(chatId);

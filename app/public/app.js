@@ -1078,6 +1078,9 @@ async function chatPage(id, last = 60) {
     // Messages.
     const msgs = h('div', { class: 'msgs' });
     const lastIsReply = () => { const l = [...msgs.querySelectorAll('article.msg')].at(-1); return !!l?.classList.contains('ai') && !l.classList.contains('pic'); };
+    // v0.99.31: the player's message is last with no reply after it (the reply failed or was stopped
+    // before any words, or was deleted): the same button writes one.
+    const lastIsMine = () => !![...msgs.querySelectorAll('article.msg')].at(-1)?.classList.contains('user');
     // A picture in the story; one brought over from SillyTavern is read from its images folder.
     function pictureEl(m) {
         const src = String(m.picture).startsWith('/user/images/') ? `/api/st-image?f=${encodeURIComponent((x => { try { return decodeURIComponent(x); } catch { return x; } })(String(m.picture).slice('/user/images/'.length)))}` : m.picture;
@@ -1139,11 +1142,12 @@ async function chatPage(id, last = 60) {
     // Writing.
     const input = h('textarea', { id: 'move', class: 'composer-input', rows: 1, placeholder: `What does ${first(v.persona) || 'your character'} do?` });
     const sendBtn = h('button', { class: 'send', type: 'submit', 'aria-label': 'Send' }, icon('send'));
-    const regenBtn = h('button', { class: 'btn small', type: 'button', onclick: () => run('regenerate') }, icon('redo', 14), 'Regenerate');
+    const regenLabel = h('span', {}, 'Regenerate');
+    const regenBtn = h('button', { class: 'btn small', type: 'button', onclick: () => run('regenerate') }, icon('redo', 14), regenLabel);
     const stopBtn = h('button', { class: 'btn small', type: 'button', hidden: true, onclick: () => call(`/api/chats/${id}/stop`, { method: 'POST' }).catch(() => {}) }, icon('stop', 14), 'Stop');
     const stateTxt = h('span', { class: 'muted small', role: 'status' });
     const actions = h('div', { class: 'actions' }, stateTxt, h('div', { class: 'row-btns' }, stopBtn, regenBtn));
-    const paintActions = () => { regenBtn.hidden = busy || !lastIsReply(); };
+    const paintActions = () => { const mine = lastIsMine(); regenLabel.textContent = mine ? 'Write the reply' : 'Regenerate'; regenBtn.hidden = busy || !(lastIsReply() || mine); };
     let tracking = 0; // turns whose reply is in and whose world update is still running
     const setBusy = (b, label = '') => { busy = b; sendBtn.disabled = b; stopBtn.hidden = !b; stateTxt.textContent = label; paintActions(); };
     const grow = () => { input.style.height = 'auto'; input.style.height = `${Math.min(input.scrollHeight, window.innerHeight * 0.35)}px`; };
@@ -1157,7 +1161,7 @@ async function chatPage(id, last = 60) {
         if (kind === 'send' && !text) return;
         if (kind === 'send') dir.pending = [];
         fill(notes);
-        setBusy(true, tracking ? 'Waiting for the world to catch up…' : kind === 'send' ? 'Reading the story…' : 'Writing a new version…');
+        setBusy(true, tracking ? 'Waiting for the world to catch up…' : kind === 'send' ? 'Reading the story…' : lastIsMine() ? 'Writing the reply…' : 'Writing a new version…');
         let live = null, liveBody = null, raw = '', released = false, lost = null;
         // The reply is in: the player can read on and write the next move while the world catches up.
         const release = () => { if (released) return; released = true; tracking++; setBusy(false, 'Updating the world…'); };

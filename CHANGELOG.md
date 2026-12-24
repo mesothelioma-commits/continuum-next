@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.99.31
+
+- In the Continuum app, when your message is the last one with no reply after it (the reply failed, or you deleted it), the button under the story reads **Write the reply** and writes one. Before, Regenerate only showed under a reply, so there was no way to get one without sending again.
+- The app's server log records why a turn failed.
+
 ## 0.99.30
 
 - A fan request that arrives during a time skip gets its full 72 hours to answer from when the skip ends. A three-day skip used to expire requests you never saw.

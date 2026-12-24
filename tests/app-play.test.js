@@ -124,6 +124,17 @@ test('a turn: the player writes, the reply streams in and is tracked; Regenerate
         assert.equal(v.messages.at(-1).versions, 2);
         assert.equal(v.persona, 'Sam Carter');
         assert.equal(v.canPlay, true);
+        // v0.99.31: the player's message last with no reply after it (the reply failed, or was
+        // deleted): the same turn writes a fresh one after it and keeps the message.
+        const { deleteMessages } = await import('../app/play.mjs');
+        await deleteMessages(db, user, id, 2);
+        assert.equal(messagesOf(db, id).length, 2);
+        await playTurn(db, user, id, { kind: 'regenerate' });
+        msgs = messagesOf(db, id);
+        assert.equal(msgs.length, 3);
+        assert.equal(msgs[1].mes, 'I sip the coffee.');
+        assert.match(msgs[2].mes, /^Reply 3/);
+        assert.equal(sent[2].messages.at(-3).content, 'I sip the coffee.', 'written as the answer to the player’s message');
     } finally {
         useModel(null);
         closeSession();
