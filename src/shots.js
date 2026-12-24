@@ -8,6 +8,7 @@ import { messageKey } from './state/history.js';
 import { frame } from './state/media.js';
 import { directShot, imagineCommand, videoPrompt } from './director.js';
 import { faceWorkflow } from './comfy.js';
+import { host } from './host.js';
 
 const MAX_FRAMES = 12;
 const same = (a, b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
@@ -195,9 +196,7 @@ export async function generatePrompt(owner, key, p, keep = 6, face = null) {
     if (face) url = await faceGenerate(p, face);
     else {
         const cmd = imagineCommand({ prompt: p.prompt, negative: p.negative, width: p.width, height: p.height, quiet: true });
-        const r = await store.ctx().executeSlashCommandsWithOptions(cmd, { handleParserErrors: true, handleExecutionErrors: true, source: 'continuum-next' });
-        if (r?.isError) throw new Error(`Image Generation failed: ${r.errorMessage ?? 'unknown error'}`);
-        url = String(r?.pipe ?? '').trim();
+        try { url = await host().imagine(cmd); } catch (e) { throw new Error(`Image Generation failed: ${e?.message ?? 'unknown error'}`); }
     }
     if (!url) throw new Error('Image Generation returned no picture. Check its settings and the ComfyUI server.');
     const m = store.meta();

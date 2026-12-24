@@ -18,6 +18,7 @@ import { writeFans } from './fanwriter.js';
 import { writeNews } from './newswriter.js';
 import { publicPart } from './state/world.js';
 import { formatClock, formatLong } from './clock.js';
+import { host } from './host.js';
 
 const inFlight = new Set();
 let listeners = [];
@@ -251,8 +252,8 @@ export async function track(index, { force = false } = {}) {
         if (settings().toasts) {
             // v0.70.5: changes left for review wait quietly in the Review tab (its count shows there):
             // most are harmless leftovers, and a pop-up after nearly every reply was noise.
-            if (parseError) toastr.warning(`Tracking failed to read the model's answer: ${parseError}`, 'Continuum Next');
-            if (repaired.length) toastr.info(repaired.map(d => `"${d.find}" → "${d.fix || '(removed)'}"`).join('\n'), `Fixed in this reply (undo in the Review tab)`, { timeOut: 8000 });
+            if (parseError) host().notify('warning', `Tracking failed to read the model's answer: ${parseError}`);
+            if (repaired.length) host().notify('info', repaired.map(d => `"${d.find}" → "${d.fix || '(removed)'}"`).join('\n'), `Fixed in this reply (undo in the Review tab)`, { timeOut: 8000 });
         }
         return { applied: accepted.length, review: review.length };
     } catch (e) {
@@ -261,7 +262,7 @@ export async function track(index, { force = false } = {}) {
             m.lastExtraction = { at: Date.now(), key, raw: '', parseError: String(e?.message || e), accepted: 0, review: 0 };
             await save();
         }
-        if (settings().toasts) toastr.error(`Tracking failed: ${e?.message || e}`, 'Continuum Next');
+        if (settings().toasts) host().notify('error', `Tracking failed: ${e?.message || e}`);
         return null;
     } finally {
         inFlight.delete(key);
@@ -319,7 +320,7 @@ export async function maintainChapters({ maxJobs = 3, force = false } = {}) {
         }
     } catch (e) {
         console.error('[Continuum Next] summary failed', e);
-        if (settings().toasts) toastr.warning(`Story summary failed: ${e?.message || e}`, 'Continuum Next');
+        if (settings().toasts) host().notify('warning', `Story summary failed: ${e?.message || e}`);
     } finally {
         summarizing = false;
         notify();

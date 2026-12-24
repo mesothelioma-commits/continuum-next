@@ -8,6 +8,7 @@
 import * as store from './store.js';
 import { hash } from './state/history.js';
 import { serviceListings } from './state/services.js';
+import { host } from './host.js';
 
 const FORMAT = 'continuum-next/world-history@1';
 const FRESH_MS = 30_000;
@@ -63,7 +64,7 @@ export async function loadWorld({ force = false } = {}) {
         if (loaded.id !== w.id || text !== loaded.text) {
             loaded = { id: w.id, at: Date.now(), text };
             store.setWorldHistory(w.id, data.entries);
-            window.dispatchEvent(new Event('cn:changed'));
+            host().changed();
         } else loaded.at = Date.now();
     } catch (e) {
         status = { ...status, id: w.id, error: String(e.message || e) };

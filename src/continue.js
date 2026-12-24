@@ -7,6 +7,7 @@ import { busy, maintainChapters } from './tracker.js';
 import { budgetChars } from './inject.js';
 import { applyJob, buildJobPrompt, cleanSummary, validChapters } from './chapters.js';
 import { callModel } from './model.js';
+import { host } from './host.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -61,8 +62,7 @@ export async function continueInNewChat({ onStep = () => {} } = {}) {
     await save();
 
     onStep('Opening a new chat…');
-    const r = await c.executeSlashCommandsWithOptions('/newchat', { handleParserErrors: true, handleExecutionErrors: true, source: 'continuum-next' });
-    if (r?.isError) throw new Error(r.errorMessage || 'Could not start a new chat');
+    await host().newChat();
     for (let n = 0; chatId() === fromId && n < 40; n++) await sleep(250);
     const newId = chatId();
     if (!newId || newId === fromId) throw new Error('The new chat did not open');
@@ -74,7 +74,7 @@ export async function continueInNewChat({ onStep = () => {} } = {}) {
     // Hide the greeting from the AI: the story is already past it.
     const first = (c2.chat || [])[0];
     if (first && !first.is_user && !first.is_system) {
-        await c2.executeSlashCommandsWithOptions('/hide 0', { handleParserErrors: true, handleExecutionErrors: true, source: 'continuum-next' });
+        await host().hideMessage(0);
     }
     invalidate();
     return { id: newId, handoff };

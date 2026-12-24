@@ -9,6 +9,7 @@ import { fanPerson, parsePerson, personOps, personPrompt, storyMentions } from '
 import { catalogOf } from './packs.js';
 import { callModel } from './model.js';
 import { describePrompt, parseReplies, parseWriter, replyPicks, replyPrompt, spokenSamples, pendingFanText, recordingMessages, releasesToDescribe, sigOf, writerPrompt } from './state/fantext.js';
+import { host } from './host.js';
 
 let busy = false;
 const generating = () => { const sp = ctx().streamingProcessor; return !!(sp && !sp.isFinished); };
@@ -41,7 +42,7 @@ export async function writeFans({ maxBatches = 2 } = {}) {
             if (ids.length > 600) for (const id of ids.slice(0, ids.length - 600)) delete store.items[id];
             invalidate();
             await save();
-            window.dispatchEvent(new Event('cn:changed'));
+            host().changed();
         }
     } catch (e) {
         console.warn('[Continuum Next] fan writer failed', e);
@@ -90,7 +91,7 @@ export async function autoReply({ n = 5 } = {}) {
         const replies = parseReplies(raw, picks, s);
         if (!replies.length) return { done: 0, reason: 'The model gave no usable replies; try again' };
         const { applied, rejected } = await commitOps(replies.map(r => ({ op: 'comment.set', comment: r.x.id, reply: r.reply, by: r.by })), 'user');
-        window.dispatchEvent(new Event('cn:changed'));
+        host().changed();
         return { done: applied, asked: picks.length, rejected: rejected.length, by: [...new Set(replies.map(r => r.by.split(' ')[0]))] };
     } finally {
         replying = false;
@@ -130,6 +131,6 @@ export async function draftPerson(outletId, user, { gender = null } = {}) {
 export async function savePerson(outletId, user, person) {
     const ops = personOps({ id: outletId }, user, person);
     const r = await commitOps(ops, 'user');
-    window.dispatchEvent(new Event('cn:changed'));
+    host().changed();
     return r;
 }

@@ -6,6 +6,7 @@
 import { ctx, meta, settings, current, invalidate, setNewsArticles } from './store.js';
 import { callModel } from './model.js';
 import { newsPrompt, parseNews, pendingNews } from './state/newstext.js';
+import { host } from './host.js';
 
 const FORMAT = 'continuum-next/news@1';
 const MAX = 400;
@@ -73,7 +74,7 @@ export async function writeNews() {
         await writeFile(w.id, f);
         setNewsArticles(w.id, f.articles);
         invalidate();
-        window.dispatchEvent(new Event('cn:changed'));
+        host().changed();
         return n;
     } catch (e) {
         console.warn('[Continuum Next] news writer failed', e);

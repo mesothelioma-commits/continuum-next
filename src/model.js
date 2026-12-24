@@ -7,6 +7,7 @@
 // prices the user enters per model (USD per million tokens).
 
 import { ctx, meta, settings, saveSettings } from './store.js';
+import { host } from './host.js';
 
 export const MAIN = 'main';
 
@@ -125,7 +126,7 @@ export async function callModel({ systemPrompt, prompt, maxTokens, purpose = 'tr
     const outTok = usage?.out ?? await countTokens(text);
     const r = { ms, in: inTok, out: outTok, cost: costOf(id, inTok, outTok), via: profileName(id), model: id, estimated: !usage, note };
     recordCall(purpose, r);
-    if (note && s.toasts) toastr.warning(note, 'Continuum Next');
+    if (note && s.toasts) host().notify('warning', note);
     return String(text);
 }
 

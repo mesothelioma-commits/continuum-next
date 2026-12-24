@@ -19,6 +19,7 @@ import { checkPack, chatPackActions, chatPacksSig, packOptions, packText, seedPa
 import { enabledPlatforms, lockedPlatforms, platformKey } from './state/platforms.js';
 import { applyFanText } from './state/fantext.js';
 import { applyNews } from './state/newstext.js';
+import { host } from './host.js';
 
 export { messageKey as messageKeyOf };
 
@@ -57,7 +58,7 @@ export const DEFAULT_SETTINGS = {
     fanWriterBatch: 8,
 };
 
-export const ctx = () => SillyTavern.getContext();
+export const ctx = () => host().ctx();
 
 export function settings() {
     const all = ctx().extensionSettings;

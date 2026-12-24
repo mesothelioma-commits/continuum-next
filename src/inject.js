@@ -20,6 +20,7 @@ import { chaptersOutOfView, validChapters } from './chapters.js';
 import { ticCues, ticsToStrip, toneCues, untic } from './tics.js';
 import { agencyCorrection, agencyLine, playerPronoun } from './agency.js';
 import { dayCue, fixToday, weekdayOf } from './weekday.js';
+import { host } from './host.js';
 
 export const PROMPT_KEY = 'continuum-next';
 export const STYLE_KEY = 'continuum-next-style';
@@ -303,6 +304,6 @@ export function applyInjection(chatOverride = null) {
     if (active && chatOverride && set.untic !== false) unticHistory(chatOverride, current(chatOverride)?.state, x => !offStory(x));
     if (active && contextTokens && tokens > contextTokens * 0.35 && !warned.has(id) && set.toasts) {
         warned.add(id);
-        globalThis.toastr?.warning(`Continuum Next notes use about ${Math.round(100 * tokens / contextTokens)}% of the ${contextTokens.toLocaleString()}-token context, leaving less room for the conversation. Lower the budget in settings or use a longer context.`, 'Continuum Next', { timeOut: 12000 });
+        host().notify('warning', `Continuum Next notes use about ${Math.round(100 * tokens / contextTokens)}% of the ${contextTokens.toLocaleString()}-token context, leaving less room for the conversation. Lower the budget in settings or use a longer context.`, 'Continuum Next', { timeOut: 12000 });
     }
 }
