@@ -4,7 +4,7 @@
 
 import { diffMinutes, formatClock, formatLong, toMs } from './clock.js';
 import { statusText } from './state/bonds.js';
-import { playerId } from './state/model.js';
+import { herePlace, playerId } from './state/model.js';
 import { dealStatus, factLive } from './state/ops.js';
 import { arrivedTexts, habitNow, habitWhen, openAwaits, partyName } from './state/life.js';
 import { isPermission } from './render.js';
@@ -210,7 +210,7 @@ export function portraitModel(s, cfg = {}) {
     return {
         name: c.name, first: c.name.split(' ')[0],
         status: c.id === pid ? '' : bond?.status ? statusText(s, bond) : '',
-        here: !!(s.scene?.location && c.location === s.scene.location),
+        here: !!(herePlace(s) && c.location === herePlace(s)),
         meters: bits.join(' · '),
         art: pic.url, y: pic.y, custom: pic.custom,
         next: choices[0]?.name ?? null,

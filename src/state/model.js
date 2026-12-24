@@ -164,6 +164,18 @@ export function isPlayer(state, id) {
     return !!state.characters[id]?.player;
 }
 
+/**
+ * v0.99.33: where the story is now, for the prompt: where the player is. The tracker often moved the
+ * player ("to the bathroom") without moving the scene, and "Present" came out empty while two people
+ * were in the same room. A scene set after the player's last move (a cutaway) is where the story is.
+ */
+export function herePlace(state) {
+    // A scene set after the player's last move (a cutaway to someone else) stands.
+    const p = Object.values(state.characters ?? {}).find(c => c.player);
+    const moved = p?.location && state.places?.[p.location] && (p.movedN ?? 0) > (state.scene?.setN ?? 0);
+    return (moved ? p.location : null) ?? state.scene?.location ?? null;
+}
+
 export function playerId(state) {
     return Object.values(state.characters).find(c => c.player)?.id ?? null;
 }

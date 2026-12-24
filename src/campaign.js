@@ -257,3 +257,40 @@ export function actionOps(action, state) {
     if (action.minutes) ops.unshift({ op: 'clock.advance', minutes: action.minutes });
     return ops;
 }
+
+/**
+ * v0.99.33: a campaign update that renamed a place ("Bathroom" became "Sam's bathroom") used to
+ * be matched by name, so the renamed place was added a second time as "<id>-0" and every move to
+ * it became ambiguous. A place the chat's start already has under the same id takes the campaign's
+ * current name, and copies made that way (same name and parent, id "<id>-<n>") fold back into it:
+ * whatever was there moves to the kept place. Works on a chat's starting state; returns the ids folded.
+ */
+export function tidyPlaces(base, fresh) {
+    const places = base.places ?? {};
+    const low = x => String(x ?? '').toLowerCase().replace(/[’]/g, "'");
+    for (const p of Object.values(fresh?.places ?? {})) {
+        const mine = places[p.id];
+        if (mine && p.name && mine.name !== p.name) mine.name = p.name;
+    }
+    const folded = {};
+    for (const p of Object.values(places)) {
+        const m = /^(.+)-\d+$/.exec(p.id);
+        const keep = m && places[m[1]];
+        if (!keep || keep === p || low(keep.name) !== low(p.name) || (keep.parent ?? null) !== (p.parent ?? null)) continue;
+        folded[p.id] = keep.id;
+    }
+    const to = id => folded[id] ?? id;
+    for (const [dup, keep] of Object.entries(folded)) {
+        const d = places[dup], k = places[keep];
+        for (const f of ['detail', 'hours', 'priceLevel', 'kind']) if (d[f] && !k[f]) k[f] = d[f];
+        delete places[dup];
+    }
+    if (!Object.keys(folded).length) return [];
+    for (const p of Object.values(places)) if (p.parent) p.parent = to(p.parent);
+    for (const c of Object.values(base.characters ?? {})) if (c.location) c.location = to(c.location);
+    for (const i of Object.values(base.items ?? {})) if (i.holder?.type === 'place') i.holder.ref = to(i.holder.ref);
+    for (const h of Object.values(base.habits ?? {})) if (h.place) h.place = to(h.place);
+    for (const o of Object.values(base.orders ?? {})) if (o.to) o.to = to(o.to);
+    if (base.scene?.location) base.scene.location = to(base.scene.location);
+    return Object.keys(folded);
+}

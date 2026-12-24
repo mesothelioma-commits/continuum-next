@@ -13,7 +13,7 @@ import { encounterPass } from './state/encounters.js';
 import { shootPass } from './state/shoot.js';
 import { OPS } from './state/ops.js';
 import { normalizeStyle } from './style.js';
-import { buildBase, castState, compareVersions, withPacks } from './campaign.js';
+import { buildBase, castState, compareVersions, tidyPlaces, withPacks } from './campaign.js';
 import { castCampaign } from './cast.js';
 import { checkPack, chatPackActions, chatPacksSig, packOptions, packText, seedPacks, withChatPacks } from './packs.js';
 import { enabledPlatforms, lockedPlatforms, platformKey } from './state/platforms.js';
@@ -529,6 +529,8 @@ export async function refreshCampaign(c) {
             for (const f of Object.values(base.facts ?? {})) f.text = fix(f.text);
             for (const ch of Object.values(base.characters ?? {})) for (const k of ['notes', 'description', 'appearance']) ch[k] = fix(ch[k]);
         }
+        // v0.99.33: places keep their ids across updates; a renamed one is renamed, not added again.
+        tidyPlaces(base, fresh);
         // Daily life (v0.9): add places the campaign has that this chat lacks (parents first),
         // give known places their opening hours, and add missing habits and bills.
         const byName = new Map(Object.values(base.places).map(p => [p.name.toLowerCase(), p.id]));

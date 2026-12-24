@@ -4,7 +4,7 @@
 // drops whole sections; "Now" is never dropped.
 
 import { diffMinutes, formatClock, formatLong, partOfDay, relative, toMs } from './clock.js';
-import { placePath } from './state/model.js';
+import { herePlace, placePath } from './state/model.js';
 
 const RELATIVE_DAY = /\b(tonight|tomorrow|today|this (?:morning|afternoon|evening)|yesterday|later today)\b/i;
 import { activeNotes } from './rules.js';
@@ -168,7 +168,7 @@ export function sections(s, opts = {}) {
         if (lines.length) out.push({ priority, title, lines, trim, keep });
     };
     const ALL = Infinity;
-    const loc0 = s.scene.location;
+    const loc0 = herePlace(s);
     // The newest message weighs 1.5, the rest of the recent text and the place 1.
     const fw = new Map([...sigWords(`${opts.recentText ?? ''} ${loc0 ? placePath(s, loc0).join(' ') : ''}`)].map(w => [w, 1]));
     for (const w of sigWords(opts.latestText ?? '')) fw.set(w, 1.5);
@@ -179,7 +179,7 @@ export function sections(s, opts = {}) {
     };
 
     // Time & place (always first)
-    const loc = s.scene.location;
+    const loc = herePlace(s);
     add(0, 'Now', [
         `Time: ${formatLong(now)} (${partOfDay(now)})${s.clock.weather ? ` · Weather: ${s.clock.weather}` : ''}`,
         // v0.49.1: the next thing on the clock, at the top. A model once said "forty minutes" with
@@ -360,7 +360,7 @@ export function sections(s, opts = {}) {
             const prices = why ? offerText(s.places[id]) : '';
             lines.push(`- ${why}${s.places[id].name}${s.places[id].parent ? ` (${s.places[s.places[id].parent]?.name})` : ''}: ${st.text}${prices ? `; prices: ${prices}` : ''}`);
         };
-        for (let p = s.scene.location; p; p = s.places[p]?.parent) venue(p, 'Here — ');
+        for (let p = herePlace(s); p; p = s.places[p]?.parent) venue(p, 'Here — ');
         for (const p of Object.values(s.places)) {
             if (seen.size >= 6) break;
             if (p.hours && p.name.length > 3 && recent.includes(p.name.toLowerCase())) venue(p.id, '');
@@ -377,7 +377,9 @@ export function sections(s, opts = {}) {
             if (!unread.length) continue;
             const who = s.characters[id].name.split(' ')[0];
             if (id === player) lines.push(`- ${who}'s phone has ${unread.length} unread text${unread.length > 1 ? 's' : ''} (from ${[...new Set(unread.map(x => partyName(s, x.from)))].join(', ')}); only ${who} decides when to read them`);
-            else lines.push(...unread.slice(-3).map(x => `- Unread text on ${who}'s phone from ${partyName(s, x.from)} (${formatClock(x.at)}): "${x.text}"`));
+            // v0.99.33: a text from days ago showed as "(4:16 PM)" and read as today's. Someone the
+            // player can't speak for has read anything older than two days by now.
+            else lines.push(...unread.filter(x => diffMinutes(x.at, now) <= 48 * 60).slice(-3).map(x => `- Unread text on ${who}'s phone from ${partyName(s, x.from)} (${String(x.at).slice(0, 10) === String(now).slice(0, 10) ? formatClock(x.at) : formatLong(x.at)}): "${x.text}"`));
         }
         // Recent texts someone here sent, or received and has read (last 24 hours).
         const convo = texts.filter(x => diffMinutes(x.at, now) <= 24 * 60 && (herePeople.has(x.from) || (herePeople.has(x.to) && x.read)))
@@ -517,7 +519,17 @@ export function sections(s, opts = {}) {
         const days = Math.round(diffMinutes(`${String(t.at).slice(0, 10)}T00:00:00`, `${String(now).slice(0, 10)}T00:00:00`) / 1440);
         return ` (opened ${formatLong(t.at).split(',').slice(0, 2).join(',')}${days >= 1 ? `, ${days} day${days === 1 ? '' : 's'} ago` : ''})`;
     };
-    add(2, 'Open threads', Object.values(s.threads).filter(t => t.status === 'open').map(t => `- ${t.title}${opened(t)}${t.detail ? `: ${t.detail}` : ''}`), { trim: 'end' });
+    // v0.99.33: a thread tied to its day ("get cuffs before tomorrow's shoot") stayed open for a week
+    // and read as still to do. Once its day has passed it is shown as such.
+    const pastDay = t => {
+        if (!t.at) return false;
+        const days = diffMinutes(`${String(t.at).slice(0, 10)}T00:00:00`, `${String(now).slice(0, 10)}T00:00:00`) / 1440;
+        const words = `${t.title} ${t.detail ?? ''}`;
+        return (days >= 1 && RELATIVE_DAY.test(words)) || (days >= 2 && /\btomorrow\b/i.test(words)) || (days > 7 && /\bthis week(end)?\b/i.test(words));
+    };
+    const openT = Object.values(s.threads).filter(t => t.status === 'open');
+    add(2, 'Open threads', openT.filter(t => !pastDay(t)).map(t => `- ${t.title}${opened(t)}${t.detail ? `: ${t.detail}` : ''}`), { trim: 'end' });
+    add(3, 'Plans whose day has passed (done or dropped off-page unless the story shows otherwise; never bring one up as still to do)', openT.filter(pastDay).map(t => `- ${t.title}${opened(t)}`), { trim: 'end' });
 
     // Facts with visibility
     const ai = aiSide(s);
@@ -633,7 +645,11 @@ export function sections(s, opts = {}) {
     const limits = Object.values(s.limits ?? {}).filter(l => s.characters[l.who]);
     add(1, 'Limits', limits.map(l => `- ${name(l.who)}: ${l.text}${l.firm ? ' (firm)' : ' (soft; may change)'}`), { keep: ALL });
     const LABEL = { agreed: 'AGREED', pending: 'PROPOSED, not agreed yet', recheck: 'AGREED WHILE IMPAIRED, needs a sober re-check', declined: 'DECLINED', withdrawn: 'WITHDRAWN' };
-    const deals = Object.values(s.deals ?? {}).map(d => ({ d, st: dealStatus(d) })).filter(({ st }) => LABEL[st]);
+    // v0.99.33: a proposal nobody answered for a day is old news (one was still "PROPOSED, not
+    // agreed yet" a week after it happened); it is shown as such instead of as an open question.
+    const stale = d => dealStatus(d) === 'pending' && d.at && diffMinutes(d.at, now) > 24 * 60;
+    LABEL.stale = 'OLD PROPOSAL, never formally answered (it may have happened or been dropped since; go by the story)';
+    const deals = Object.values(s.deals ?? {}).map(d => ({ d, st: stale(d) ? 'stale' : dealStatus(d) })).filter(({ st }) => LABEL[st]);
     add(1, 'Agreements', deals.map(({ d, st }) => {
         const who = d.parties.map(p => {
             const r = d.responses[p];

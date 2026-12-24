@@ -13,7 +13,7 @@ import { MODEL_OPS, clockTarget, factLive } from './state/ops.js';
 import { sigWords } from './state/words.js';
 import { statusText } from './state/bonds.js';
 import { fanStateLine } from './state/fans.js';
-import { charId, playerId } from './state/model.js';
+import { charId, herePlace, playerId } from './state/model.js';
 import { lightAt } from './state/physical.js';
 import { offerText } from './state/economy.js';
 import { shootTrackerLine } from './state/shoot.js';
@@ -625,6 +625,15 @@ export function fanClaim(state, text) {
     return who && /\b(offer(ed|s)?|wrote( back)?|writes|messag(ed|es)|replied|repl(y|ies) from|asked|asks|request(ed|s)?|commented|tipped|will pay|would pay|pays)\b/i.test(t);
 }
 
+/** The person a new character's name or description says is a fan who already is someone. */
+function fanTaken(state, o) {
+    const said = `${o.name ?? ''} ${o.description ?? ''} ${o.notes ?? ''}`;
+    return Object.values(state.characters ?? {}).find(c => {
+        const user = c.fan?.user;
+        return user && user.length >= 3 && new RegExp(`(^|[^\\w])@?${user.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\w])`, 'i').test(said);
+    }) ?? null;
+}
+
 export function screen(ops, { timeAlreadySet = false, already = [], state = null } = {}) {
     const keep = [], dropped = [];
     // Meters a happening in this same answer already sets for that person.
@@ -651,6 +660,10 @@ export function screen(ops, { timeAlreadySet = false, already = [], state = null
         // v0.93: nor a summary or to-do saying a fan answered when the page has no such answer.
         else if (o.op === 'thread.add' && state && fanClaim(state, `${o.title ?? ''} ${o.detail ?? ''}`) && !/\b(answer|reply|respond|message|send|write)\b/i.test(String(o.title ?? '').split(/\s+/)[0])) dropped.push({ op: o, reason: 'What fans write or ask lives on the platform page; this to-do described a fan message the page does not have' });
         else if (o.op === 'scene.set' && o.summary && state && fanClaim(state, o.summary)) { const { summary, ...rest } = o; dropped.push({ op: { op: 'scene.set', summary }, reason: 'The summary described a fan message or answer; what fans send lives on the platform page' }); keep.push(rest); }
+        // v0.99.33: a fan the player already made a person ("Meet this fan") was added a second time under a
+        // new name when they turned up, so two people were the same fan. Checked here, when a reply is
+        // tracked, so chats that already have such a person still replay.
+        else if (o.op === 'char.add' && state && fanTaken(state, o)) dropped.push({ op: o, reason: `The fan ${fanTaken(state, o).fan.user} is ${fanTaken(state, o).name}: move ${fanTaken(state, o).name} into the scene instead of adding someone new` });
         else if (o.op === 'fact.add' && state && fanClaim(state, o.text)) dropped.push({ op: o, reason: 'What fans write, offer or ask lives on the platform page, not in facts; the story described a fan message the page does not have' });
         else keep.push(o);
     }
@@ -703,6 +716,38 @@ export function missedFirsts(state, ops) {
         const inThis = [...ops, ...out].some(x => x.op === 'milestone.add' && FIRST_WORDS[o.kind].test(String(x.what)));
         if (recorded || inThis) continue;
         out.push({ op: 'milestone.add', between: [state.characters[a].name, state.characters[b].name], what: item, src: 'model', auto: true });
+    }
+    return out;
+}
+
+/**
+ * v0.99.33: someone the reply shows within reach of the player (a kiss, a hand squeezed, "Robin
+ * emerges pink-faced") while tracking still has them in another room of the same home: tracking
+ * often forgot the move when someone came back in, and the prompt then listed them as elsewhere.
+ * Returns char.move ops to where the player is. Someone calling from another room does not count.
+ */
+const REACH = /\b(kiss(?:es)?|hugs?|squeez(?:es|ing)|grabs|takes (?:his|her|their|my) (?:hand|face|wrist)|climbs (?:into|onto|back)|sits (?:down )?(?:beside|next to|on|across)|settles (?:beside|next to|onto|into|against)|leans (?:in|into|against|over|across)|presses (?:a kiss|herself|himself|themself|close|against)|hands (?:him|her|them|me) |nudges|bumps (?:him|her|them)|cuddles|wraps (?:her|his|their) arms|straddles|lies (?:down )?(?:beside|next)|emerges|walks (?:back )?in|comes (?:back )?in|joins them|returns|steps (?:back )?in|pads (?:back )?in|appears in the doorway|sets (?:a|the|her|his) \w+ down (?:on|beside|in front))\b/i;
+const NOT_HERE = /\bfrom (?:the|her|his|their) (?:\w+ )?(?:bathroom|bedroom|kitchen|hall|hallway|shower|other room|living room|balcony)|\b(?:calls|shouts|yells|hollers|texts|texted)\b|\bon the phone\b|through the (?:wall|door)|\b(?:muffled|distant)\b/i;
+export function cameBack(state, replyText) {
+    const player = Object.values(state.characters ?? {}).find(c => c.player);
+    const here = herePlace(state);
+    if (!player || !here) return [];
+    const P = state.places ?? {};
+    const building = id => { let p = P[id]; while (p && (p.kind === 'room' || !p.kind) && p.parent) p = P[p.parent]; return p?.id ?? null; };
+    const home = building(here);
+    if (!home) return [];
+    const narration = [...String(replyText ?? '').matchAll(/\*([^*]+)\*/g)].map(m => m[1]).join('\n');
+    const sentences = narration.split(/(?<=[.!?…])\s+|\n+/);
+    const out = [];
+    for (const c of Object.values(state.characters)) {
+        if (c.player || !c.location || c.location === here || building(c.location) !== home) continue;
+        // Someone with company where they are may be reaching for them, not coming back.
+        if (Object.values(state.characters).some(o => o !== c && o.location === c.location)) continue;
+        const first = c.name.split(' ')[0];
+        if (first.length < 3) continue;
+        // They are the one acting: the sentence opens with their name and the reaching comes soon after.
+        const re = new RegExp(`^[\\s"“'—–-]*${first.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`);
+        if (sentences.some(x => re.test(x) && REACH.test(x.slice(0, 110)) && !NOT_HERE.test(x))) out.push({ op: 'char.move', char: c.name, to: P[here].name });
     }
     return out;
 }

@@ -123,10 +123,34 @@ function ensurePlace(s, ref, src) {
     const id = placeId(s, ref, { required: false });
     if (id) return id;
     const name = text(ref, 'place');
+    // v0.99.33: "Sam's bedroom doorway" or "... nightstand" is a spot in a room the story has: the room.
+    // "Harbor Grill patio" belongs to the venue it names.
+    const low = x => String(x).toLowerCase().replace(/[’]/g, "'");
+    const named = Object.values(s.places).filter(p => p.name.length >= 4 && low(name).includes(low(p.name)) && low(name) !== low(p.name))
+        .sort((a, b) => b.name.length - a.name.length)[0];
+    if (named && named.kind === 'room' && low(name).startsWith(low(named.name)) && name.length - named.name.length <= 24) return named.id;
     const nid = newId(s.places, name);
-    const parent = s.scene.location ? s.places[s.scene.location]?.parent ?? null : null;
-    s.places[nid] = { id: nid, name, parent, kind: '', detail: '', auto: src === 'model' };
+    s.places[nid] = { id: nid, name, parent: named ? named.id : newPlaceParent(s, name), kind: '', detail: '', auto: src === 'model' };
     return nid;
+}
+
+const ROOM_WORDS = /\b(bedroom|bathroom|kitchen|hall(way)?|closet|wardrobe|laundry|balcony|living room|lounge|study|den|office|pantry|guest room|nursery|attic|basement|cellar|porch|garage|shower|en ?suite|landing|stairs?)\b/i;
+const HOME_KINDS = new Set(['apartment', 'house', 'home', 'flat', 'cabin', 'condo', 'studio apartment']);
+/**
+ * Where a place the story names for the first time goes. It used to take the scene's parent, so a
+ * restaurant named while the scene was still a room at home became a room of the home. Now a room
+ * word keeps it in the home; anything else away from home goes in the town around it.
+ */
+function newPlaceParent(s, name) {
+    const here = s.scene.location ? s.places[s.scene.location] : null;
+    if (!here) return null;
+    if (['city', 'district', 'town', 'region'].includes(here.kind)) return here.id;
+    let home = null;
+    for (let p = here; p; p = s.places[p.parent]) if (HOME_KINDS.has(p.kind)) { home = p; break; }
+    if (!home) return here.parent ?? null;
+    if (ROOM_WORDS.test(name)) return home.id;
+    for (let p = s.places[home.parent]; p; p = s.places[p.parent]) if (p.kind === 'city' || p.kind === 'town') return p.id;
+    return home.parent ?? null;
 }
 
 function meterDef(s, id) {
@@ -222,6 +246,24 @@ function placed(s, it, op) {
  * Someone whose last worn item comes off is known to be bare (not "unknown"); putting
  * anything on again ends that. People who never had clothing tracked stay unknown.
  */
+/**
+ * v0.99.33: the scene is where the player is. A scene moved to brunch, or to the bedroom ("we are now
+ * all in my bedroom"), without moving anyone left everyone "elsewhere", and the prompt said nobody was
+ * present for whole stretches. Everyone in the old scene goes with it, the player included; someone
+ * who stays behind is moved back by the reply's own char.move, which comes after.
+ */
+function sceneCarries(s, was, to) {
+    // A delivery waiting where the scene was went with them (desserts to go stayed "waiting at the
+    // restaurant" for two days after they were eaten at home).
+    for (const o of Object.values(s.orders ?? {})) if (o.status === 'arrived' && o.to === was) o.status = 'received';
+    const player = Object.values(s.characters).find(c => c.player);
+    if (!player || player.location !== was) return;
+    for (const c of Object.values(s.characters)) {
+        if (c.location !== was) continue;
+        if (c.position) c.position = c.position.pose ? { pose: c.position.pose } : undefined;
+        c.location = to;
+    }
+}
 /** Is place `id` the place `outer` or inside it (a chair in the bedroom)? */
 function placeWithin(s, id, outer) {
     const seen = new Set();
@@ -308,7 +350,9 @@ export const OPS = {
         if (op.location !== undefined) {
             const was = s.scene.location;
             s.scene.location = op.location ? ensurePlace(s, op.location, op._src) : null;
+            s.scene.setN = s.moveN = (s.moveN ?? 0) + 1;
             if (s.scene.location !== was) resetVisitLights(s, s.scene.location);
+            if (was && s.scene.location && s.scene.location !== was && op._src !== 'campaign') sceneCarries(s, was, s.scene.location);
         }
         if (op.summary !== undefined) { s.scene.summary = text(op.summary, 'summary', { optional: true }) ?? ''; s.scene.summaryAt = s.clock.now; }
         if (op._src === 'model' && op.summary) undressIfNaked(s, op.summary);
@@ -341,6 +385,9 @@ export const OPS = {
         const to = op.to ? ensurePlace(s, op.to, op._src) : null;
         // Positions relative to others do not survive a change of room.
         if (to !== c.location && c.position) c.position = c.position.pose ? { pose: c.position.pose } : undefined;
+        // v0.99.33: a delivery waiting where the player was is collected when they leave.
+        if (c.player && to !== c.location) c.movedN = s.moveN = (s.moveN ?? 0) + 1;
+        if (c.player && c.location && to !== c.location) for (const o of Object.values(s.orders ?? {})) if (o.status === 'arrived' && o.to === c.location) o.status = 'received';
         c.location = to;
         const before = c.posture;
         if (op.posture !== undefined) { c.posture = text(op.posture, 'posture', { optional: true }) ?? ''; c.doingAt = s.clock.now; }

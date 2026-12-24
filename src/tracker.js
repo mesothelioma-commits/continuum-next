@@ -1,7 +1,7 @@
 // Automatic tracking: after an AI reply, ask the same model for state changes.
 
 import { packText, resolveActs } from './packs.js';
-import { buildExtractionPrompt, morningSync, parseOps, partOfDaySync, screen, sendGuard, skipSync, spokenTimeOff } from './extract.js';
+import { buildExtractionPrompt, cameBack, morningSync, parseOps, partOfDaySync, screen, sendGuard, skipSync, spokenTimeOff } from './extract.js';
 import { applyOp } from './state/ops.js';
 import { clone, messageKey, offStory } from './state/history.js';
 import { chatActions, ctx, meta, settings, setTurn, stateBefore, save, invalidate, turnFor, replaceMessageText } from './store.js';
@@ -158,6 +158,13 @@ export async function track(index, { force = false } = {}) {
         if (!msg.is_user) for (const op of composedDrafts(scratch, msg.mes, msg.name, accepted)) {
             const r = applyOp(scratch, op, { src: 'model', limits });
             if (r.ok) accepted.push({ ...op, src: 'model' });
+        }
+
+        // v0.99.33: someone the reply shows back within reach, left in another room by tracking.
+        if (!msg.is_user) for (const op of cameBack(scratch, msg.mes)) {
+            if (accepted.some(o => o.op === 'char.move' && String(o.char).toLowerCase() === op.char.toLowerCase())) continue;
+            const r = applyOp(scratch, op, { src: 'model', limits });
+            if (r.ok) { accepted.push({ ...op, src: 'model' }); review.push({ op: { ...op, note: 'automatic correction' }, reason: `The reply shows ${op.char.split(' ')[0]} here, within reach; tracking still had them in another room, so they were moved to ${op.to}.` }); }
         }
 
         // v0.98: slips the engine finds itself (fan quotes) and the separate continuity check's.

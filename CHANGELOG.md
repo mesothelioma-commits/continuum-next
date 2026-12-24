@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.99.33
+
+Fixes from an audit of a long story (1,381 messages):
+
+- A campaign update that renamed a room ("Bathroom" to a named person's bathroom) added the room a second time, so every move there failed as ambiguous. Places now keep their ids across updates: a renamed place takes its new name, and copies made this way fold back into the original, with whatever was in them.
+- A place the story names for the first time is filed sensibly. A restaurant named while the scene was a room at home used to become a room of the home; now it goes in the town. "Bedroom doorway" or "bedroom nightstand" is that bedroom, and a venue's patio or parking belongs to the venue.
+- Moving the scene takes the people in it along. A scene moved to brunch, or to the bedroom ("we're all in my bedroom now"), used to leave everyone behind. A reply that leaves someone behind still moves them separately.
+- The prompt's **Present** list follows the player. When tracking moved the player but not the scene, the list came out empty while two people were in the same room. A cutaway the story sets on purpose still stands.
+- When a reply shows someone back within reach (a kiss, leaning over a shoulder) while tracking still has them alone in another room of the home, they are moved to the player. Someone calling from the other room is not moved.
+- When the story turns up, tracking can no longer invent a second person for a fan the player already made a person ("Meet this fan").
+- A plan tied to a day that has passed ("buy cuffs before tomorrow's shoot") is listed under **Plans whose day has passed** instead of as still to do. A proposal nobody answered for a day reads as an old proposal.
+- Something delivered to where they were (desserts to go at a restaurant) counts as collected once they leave, instead of "waiting" for days.
+- An unread text on someone else's phone shows its day when it is not from today. One older than two days is no longer shown, since they would have read it.
+
 ## 0.99.32
 
 - New switchable pack **Love languages** for any story: each person has the love languages they feel most loved through and the ones they show love through, in order (`love.set`, by the campaign or the player, never the tracker). People in the scene carry one short line of them, and a rule has them show love their own way and visibly respond to gestures in their own language. Everyone knows their own. A short reference on the five languages goes to the story only when they come up.
