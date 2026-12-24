@@ -7,6 +7,17 @@ import { diffMinutes, formatClock, formatLong, partOfDay, relative, toMs } from 
 import { herePlace, placePath } from './state/model.js';
 
 const RELATIVE_DAY = /\b(tonight|tomorrow|today|this (?:morning|afternoon|evening)|yesterday|later today)\b/i;
+// v0.99.40: "Saturday's meet" read as this coming Saturday a week after that Saturday had passed.
+const WEEKDAY = /\b(sun|mon|tues|wednes|thurs|fri|satur)day\b/gi;
+const WEEKDAYS = ['sun', 'mon', 'tues', 'wednes', 'thurs', 'fri', 'satur'];
+/** Every weekday named in words, taken as its first date on or after `at`, is before `now`'s day. */
+export function namedDaysPassed(words, at, now) {
+    const names = [...String(words).matchAll(WEEKDAY)].map(m => WEEKDAYS.indexOf(m[1].toLowerCase()));
+    if (!names.length || !at) return false;
+    const day = v => Date.UTC(+String(v).slice(0, 4), +String(v).slice(5, 7) - 1, +String(v).slice(8, 10));
+    const from = day(at), today = day(now), wd = new Date(from).getUTCDay();
+    return names.every(n => from + ((n - wd + 7) % 7) * 864e5 < today);
+}
 import { activeNotes } from './rules.js';
 import { dealStatus, factLive } from './state/ops.js';
 import { outletMoney, outletFigures } from './state/production.js';
@@ -541,7 +552,7 @@ export function sections(s, opts = {}) {
         if (!t.at) return false;
         const days = diffMinutes(`${String(t.at).slice(0, 10)}T00:00:00`, `${String(now).slice(0, 10)}T00:00:00`) / 1440;
         const words = `${t.title} ${t.detail ?? ''}`;
-        return (days >= 1 && RELATIVE_DAY.test(words)) || (days >= 2 && /\btomorrow\b/i.test(words)) || (days > 7 && /\bthis week(end)?\b/i.test(words));
+        return (days >= 1 && RELATIVE_DAY.test(words)) || namedDaysPassed(words, t.at, now) || (days >= 2 && /\btomorrow\b/i.test(words)) || (days > 7 && /\bthis week(end)?\b/i.test(words));
     };
     const openT = Object.values(s.threads).filter(t => t.status === 'open');
     add(2, 'Open threads', openT.filter(t => !pastDay(t)).map(t => `- ${t.title}${opened(t)}${t.detail ? `: ${t.detail}` : ''}`), { trim: 'end' });
@@ -586,7 +597,7 @@ export function sections(s, opts = {}) {
             else line = `- (${knowers.map(id => s.characters[id]?.name?.split(' ')[0]).join(', ')}${playerKnows ? '' : `; not ${playerFirst}`}) ${text}`;
         }
         // v0.94.2: "tonight" in a fact from yesterday read as tonight: such a fact says when it was said.
-        if (f.at && RELATIVE_DAY.test(f.text) && String(f.at).slice(0, 10) !== String(s.clock.now).slice(0, 10)) line += ` (said ${formatLong(f.at).split(', ').slice(0, 2).join(', ')})`;
+        if (f.at && (RELATIVE_DAY.test(f.text) || /\b(sun|mon|tues|wednes|thurs|fri|satur)day\b/i.test(f.text)) && String(f.at).slice(0, 10) !== String(s.clock.now).slice(0, 10)) line += ` (said ${formatLong(f.at).split(', ').slice(0, 2).join(', ')})`;
         // Recent facts matter most: a day old adds 0.5, a week old about 0.1 (v0.32.2; before,
         // ties kept the oldest and the newest things the story established were cut first).
         const hours = f.at ? Math.max(0, (toMs(s.clock.now) - toMs(f.at)) / 36e5) : 1e4;
@@ -665,13 +676,24 @@ export function sections(s, opts = {}) {
     // agreed yet" a week after it happened); it is shown as such instead of as an open question.
     const stale = d => dealStatus(d) === 'pending' && d.at && diffMinutes(d.at, now) > 24 * 60;
     LABEL.stale = 'OLD PROPOSAL, never formally answered (it may have happened or been dropped since; go by the story)';
-    const deals = Object.values(s.deals ?? {}).map(d => ({ d, st: stale(d) ? 'stale' : dealStatus(d) })).filter(({ st }) => LABEL[st]);
+    // v0.99.40: an agreed plan tied to its day ("ten minutes tonight before Saturday's meet") stayed
+    // AGREED a week on and read as still to come. Once its day has passed it says so, and any
+    // agreement from an earlier day says when it was made.
+    const dayGone = d => {
+        if (!d.at) return false;
+        const words = `${d.title} ${d.terms.join(' ')}`;
+        const days = diffMinutes(`${String(d.at).slice(0, 10)}T00:00:00`, `${String(now).slice(0, 10)}T00:00:00`) / 1440;
+        return (days >= 1 && RELATIVE_DAY.test(words)) || namedDaysPassed(words, d.at, now);
+    };
+    LABEL.past = 'AGREED, and its day has passed (done or dropped off-page unless the story shows otherwise; never bring it up as still to do)';
+    const when = d => !d.at || String(d.at).slice(0, 10) === String(now).slice(0, 10) ? '' : ` (${formatLong(d.at).split(', ').slice(0, 2).join(', ')})`;
+    const deals = Object.values(s.deals ?? {}).map(d => ({ d, st: stale(d) ? 'stale' : dealStatus(d) === 'agreed' && dayGone(d) ? 'past' : dealStatus(d) })).filter(({ st }) => LABEL[st]);
     add(1, 'Agreements', deals.map(({ d, st }) => {
         const who = d.parties.map(p => {
             const r = d.responses[p];
             return `${name(p)}: ${r.answer === 'pending' ? 'no answer yet' : r.answer}${r.impaired ? ' (impaired)' : ''}`;
         }).join(', ');
-        return `- ${LABEL[st]}: ${d.title}${d.terms.length ? ` — terms: ${d.terms.join('; ')}` : ''} [${who}]`;
+        return `- ${LABEL[st]}${when(d)}: ${d.title}${d.terms.length ? ` — terms: ${d.terms.join('; ')}` : ''} [${who}]`;
     }), { keep: ALL });
     add(1, 'Current conditions', activeNotes(s).map(n => `- ${n}`), { keep: ALL });
     if (s.notes) add(1, 'Notes', [s.notes], { keep: ALL });

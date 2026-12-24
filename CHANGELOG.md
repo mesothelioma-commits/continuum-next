@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.99.40
+
+- An agreed plan tied to a day ("ten minutes tonight before Saturday's meet") now reads as past once that day has gone: it is listed as "AGREED, and its day has passed". Before, it stayed a plain AGREED plan for a week and the story brought it up as still to come. Every agreement or proposal from an earlier day also shows the day it was made.
+- A weekday named in a fact, a thread or a plan counts like "tonight" or "tomorrow": a fact from an earlier day that names one says when it was said, and a thread whose named day has passed moves to "Plans whose day has passed".
+
 ## 0.99.39
 
 - New switchable pack **Complete people** (`packs/complete-people.pack.json`, off until switched on per chat). Everyone in the scene has the basics: gender, pronouns, age, anatomy and looks. Each is read from wherever the chat keeps it (set by hand, an NPC profile, the campaign's cast values, body measurements and facts). What is missing is filled after a reply: first from the chat's own text (an age written out, pronouns from how the description and facts refer to them, anatomy from gender, marked assumed), then with one background model call for what is left. Saved as the player's `person.set` and `anatomy.set`, so tracking cannot change them; the prompt shows them as a "who:" line. People the NPC pack will profile wait for it.
