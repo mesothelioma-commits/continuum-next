@@ -154,8 +154,10 @@ The Continuum app plays the same stories outside SillyTavern, with the same engi
 - **Send** with the gold button (or Enter on a keyboard). The reply streams in. **Stop** keeps what was written so far.
 - **Regenerate** writes a new version of the last reply and keeps the old one: the arrows under a reply move between versions, and the story follows the one shown.
 - **You can write as soon as the reply is in.** "Updating the world…" means tracking, summaries, fans and news are still running; a move you send meanwhile waits ("Waiting for the world to catch up…") and goes out once the world is up to date.
+- **You can leave the app while a reply is written.** Switch apps, lock the phone or lose signal: the server finishes and saves the reply. Coming back, the page catches up ("The connection dropped… catching up"). Only **Stop** stops a reply.
+- **Notices stay small:** a reply's wording fixes fold into one "Fixed in this reply" line (tap to open; Undo is in Review tracking), plain notices fade, and × dismisses any notice.
 - **A message's … menu:** Edit (an edited reply is tracked again; your own ops follow your edited words), Hide from the story, Delete, Delete from here on.
-- **The story's … menu** (top right, or beside the title on a wide screen): Picture this scene, Continue in a new chat, Who you play (switch persona from the next turn), Rename, Save as a SillyTavern file.
+- **The story's … menu** (top right, or beside the title on a wide screen): Picture this scene, Continue in a new chat, Who you play (switch persona from the next turn), Review tracking (changes the tracker could not apply: fix and apply them, or dismiss them; repaired replies with Undo; continuity slips; a box for your own fix), Rename, Save as a SillyTavern file.
 - **Personas** on the Stories page: make a persona, or change a name and description. The description is what the model reads about your character.
 
 **The phone**

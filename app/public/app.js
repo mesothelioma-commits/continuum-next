@@ -434,6 +434,7 @@ async function chatPage(id, last = 60) {
             v.engine ? h('button', { role: 'menuitem', type: 'button', onclick: pictureChooser }, 'Picture this scene…') : null,
             v.engine && v.canPlay ? h('button', { role: 'menuitem', type: 'button', onclick: continueNew }, 'Continue in a new chat') : null,
             h('button', { role: 'menuitem', type: 'button', onclick: whoChooser }, 'Who you play…'),
+            v.engine ? h('a', { role: 'menuitem', class: 'menu-link', href: `#/chat/${id}/review` }, 'Review tracking…') : null,
             h('button', { role: 'menuitem', type: 'button', onclick: rename }, 'Rename'),
             h('a', { role: 'menuitem', class: 'menu-link', href: `/api/chats/${id}/export` }, 'Save as a SillyTavern file'));
         const btn = h('button', { class: `round ${cls}`, type: 'button', 'aria-label': 'Story options', 'aria-haspopup': 'menu', onclick: e => { e.stopPropagation(); const open = menu.hidden; document.querySelectorAll('.menu').forEach(x => { x.hidden = true; }); menu.hidden = !open; } }, icon('more'));
@@ -773,6 +774,55 @@ async function settingsPage() {
         groups.map(g => h('section', { class: 'card' }, h('div', { class: 'lbl' }, g), v.fields.filter(f => f.group === g).map(field))),
         conns));
 }
+// ---------- review: what the tracker could not apply, repairs, slips, the player's own fixes ----------
+async function reviewPage(id, said = '') {
+    const r = await call(`/api/chats/${id}/review`);
+    const status = h('p', { class: 'muted small', role: 'status' }, said);
+    const act = async (body, btn) => {
+        if (btn) btn.disabled = true;
+        status.textContent = '';
+        let x;
+        try { x = await call(`/api/chats/${id}/review`, { method: 'POST', json: body }); }
+        catch (e) { status.textContent = e.message; if (btn) btn.disabled = false; return; }
+        await reviewPage(id, x.error ?? (x.applied ? `Applied ${x.applied} change${x.applied === 1 ? '' : 's'}.` : 'Done.'));
+    };
+    const json = (v, rows = 3) => h('textarea', { class: 'persona-desc code', rows, spellcheck: 'false' }, JSON.stringify(v, null, 1));
+    const where = idx => idx >= 0 ? `Message #${idx}` : 'Message no longer in the story';
+    const btn = (label, on, cls = 'btn small') => { const b = h('button', { class: cls, type: 'button' }, label); b.addEventListener('click', () => on(b)); return b; };
+    const items = r.items.map(it => {
+        const ta = json(it.op);
+        return h('div', { class: 'card rv' }, h('div', { class: 'muted small' }, `${where(it.idx)} · ${it.reason}`), ta,
+            h('div', { class: 'row-btns' }, btn('Dismiss', b => act({ action: 'dismiss', i: it.i }, b)),
+                btn('Apply', b => { let op; try { op = JSON.parse(ta.value); } catch { status.textContent = 'That is not valid JSON.'; return; } act({ action: 'apply', i: it.i, op }, b); }, 'btn small gold')));
+    });
+    const own = json({ op: 'char.move', char: 'Name', to: 'Place' }, 4);
+    own.value = '';
+    own.placeholder = '{"op": "char.move", "char": "Robin Hale", "to": "Harbor View"}';
+    show(h('div', { class: 'page settings review' },
+        h('div', { class: 'top' }, h('h1', {}, 'Review tracking'), linkBtn(`#/chat/${id}`, '‹ Story')),
+        h('p', { class: 'muted' }, r.title ?? ''),
+        status,
+        !r.engine ? h('p', { class: 'muted' }, 'This story has no tracked world.') : [
+            r.lost.length ? h('section', { class: 'card' }, h('div', { class: 'lbl' }, 'Your fixes on a removed reply'),
+                h('p', { class: 'muted small' }, 'Changes you made by hand (or with a button) on a reply that was later deleted or regenerated, so they no longer count. Restore puts them on the latest message, at the current story time.'),
+                r.lost.map(e => h('div', { class: 'rv' }, h('div', { class: 'muted small' }, e.idx != null ? `Was on message #${e.idx}` : 'Was on a reply that is gone'), h('pre', { class: 'rv-code' }, e.ops.map(o => JSON.stringify(o)).join('\n')),
+                    h('div', { class: 'row-btns' }, btn('Dismiss', b => act({ action: 'dismiss-lost', i: e.i }, b)), btn('Restore', b => act({ action: 'restore-lost', i: e.i }, b), 'btn small gold'))))) : null,
+            h('section', { class: 'card' }, h('div', { class: 'lbl' }, `Waiting for review${r.items.length ? ` (${r.items.length})` : ''}`),
+                h('p', { class: 'muted small' }, 'Changes the tracker proposed but the engine refused, with the reason. Fix the change if needed and apply it, or dismiss it.'),
+                items.length ? items : h('p', { class: 'muted small' }, 'Nothing waiting.'),
+                items.length > 1 ? h('div', { class: 'row-btns' }, btn('Dismiss all', b => confirm('Dismiss everything waiting for review?') && act({ action: 'clear' }, b))) : null),
+            r.repairs.length ? h('section', { class: 'card' }, h('div', { class: 'lbl' }, 'Replies repaired'),
+                h('p', { class: 'muted small' }, 'Wrong words the continuity check swapped for true ones. Undo puts the reply back as the model wrote it.'),
+                r.repairs.map(x => h('div', { class: 'rv' }, h('div', { class: 'muted small' }, `Message #${x.idx}`), x.changes.map(c => h('div', { class: 'small' }, `"${c.find}" → "${c.fix || '(removed)'}"`)),
+                    x.canUndo ? h('div', { class: 'row-btns' }, btn('Undo', b => act({ action: 'undo-repair', key: x.key }, b))) : null))) : null,
+            r.slips.length ? h('section', { class: 'card' }, h('div', { class: 'lbl' }, 'Continuity slips'),
+                h('p', { class: 'muted small' }, 'Things a reply said that the story contradicts. The next reply was told what is true; to fix the reply itself, edit it or regenerate it.'),
+                r.slips.map(x => h('div', { class: 'rv' }, h('div', { class: 'muted small' }, String(x.at).replace('T', ' ').slice(0, 16)), h('div', { class: 'small' }, `Said: ${x.said}`), h('div', { class: 'small' }, `True: ${x.truth}`)))) : null,
+            h('section', { class: 'card' }, h('div', { class: 'lbl' }, 'Fix by hand'),
+                h('p', { class: 'muted small' }, 'One change, or a list of them, as JSON (see OPS-REFERENCE; an AI assistant can write one for you). It applies after the latest message and stays if that reply is regenerated.'),
+                own, h('div', { class: 'row-btns' }, btn('Apply', b => { let op; try { op = JSON.parse(own.value); } catch { status.textContent = 'That is not valid JSON.'; return; } act({ action: 'ops', op }, b); }, 'btn small gold'))),
+        ]));
+}
 // Personas that share a name (SillyTavern keeps several) are told apart by the start of their description.
 function personaLabel(p, all) {
     if (all.filter(x => x.name === p.name).length < 2) return p.name;
@@ -832,6 +882,8 @@ async function route() {
     }
     const hash = location.hash;
     try {
+        const rv = hash.match(/^#\/chat\/(\d+)\/review$/);
+        if (rv) return await reviewPage(rv[1]);
         const chat = hash.match(/^#\/chat\/(\d+)$/);
         if (chat) return await chatPage(chat[1]);
         if (hash === '#/users' && me.admin) return await usersPage();

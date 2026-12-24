@@ -436,6 +436,80 @@ export function phoneAction(db, user, chatId, action = {}) {
     });
 }
 
+// ---------- review: what the tracker could not apply, repairs, slips, lost hand fixes ----------
+/** What waits for the player's judgement in this story (the SillyTavern panel's Review tab). */
+export function reviewView(db, user, chatId) {
+    return exclusive(async () => {
+        const chat = getChat(db, user.id, chatId);
+        if (!chat) throw Object.assign(new Error('No such chat'), { code: 404 });
+        const s = open(db, user, chat);
+        const m = store.meta();
+        if (!store.isActive() || !m) return { engine: false, items: [], repairs: [], slips: [], lost: [] };
+        const state = store.current()?.state;
+        const idxOf = key => s.messages.findIndex(x => x && messageKey(x) === key);
+        const repairs = s.messages.map((x, i) => ({ i, key: x ? messageKey(x) : null }))
+            .filter(x => x.key && m.turns?.[x.key]?.repairs?.length).slice(-5).reverse()
+            .map(x => ({ idx: x.i, key: x.key, canUndo: !!m.turns[x.key].orig, changes: m.turns[x.key].repairs.map(d => ({ find: d.find, fix: d.fix ?? '' })) }));
+        return {
+            engine: true, title: chat.title,
+            items: (m.review ?? []).map((r, i) => ({ i, idx: idxOf(r.key), reason: r.reason, op: r.op })),
+            repairs,
+            slips: (state?.slips ?? []).slice(-10).reverse().map(x => ({ at: x.at, said: x.said, truth: x.truth })),
+            lost: store.lostFixes().map((e, i) => ({ i, idx: e.idx ?? null, ops: e.ops })),
+            last: s.messages.length - 1,
+        };
+    });
+}
+
+/** Apply or dismiss a review entry, undo a repair, restore or drop lost fixes, or apply the player's own fix. */
+export function reviewAction(db, user, chatId, { action, i, op, key } = {}) {
+    return exclusive(async () => {
+        const chat = getChat(db, user.id, chatId);
+        if (!chat) throw Object.assign(new Error('No such chat'), { code: 404 });
+        const s = open(db, user, chat);
+        const m = store.meta();
+        if (!store.isActive() || !m) return { error: 'This story has no world to change.' };
+        const ops = v => (Array.isArray(v) ? v : [v]).filter(o => o && typeof o === 'object' && typeof o.op === 'string');
+        let out = { ok: true };
+        if (action === 'apply') {
+            const item = m.review?.[i];
+            if (!item) return { error: 'That entry is gone. Reload the page.' };
+            const list = ops(op ?? item.op);
+            if (!list.length) return { error: 'That is not a change the engine knows ("op" missing).' };
+            const idx = s.messages.findIndex(x => x && messageKey(x) === item.key);
+            const r = await store.commitOps(list, 'user', idx >= 0 ? idx : store.lastIndex());
+            if (r.rejected.length) return { error: r.rejected.map(x => x.reason).join(' ') };
+            m.review.splice(i, 1);
+        } else if (action === 'dismiss') {
+            if (!m.review?.[i]) return { error: 'That entry is gone. Reload the page.' };
+            m.review.splice(i, 1);
+        } else if (action === 'clear') m.review = [];
+        else if (action === 'ops') {
+            // The player's own fix, on the latest message (it stays if that reply is regenerated).
+            const list = ops(op);
+            if (!list.length) return { error: 'Give one change, or a list of them, each with "op".' };
+            const r = await store.commitOps(list, 'user');
+            if (r.rejected.length) out = { ok: r.applied > 0, error: `${r.applied} applied; not applied: ${r.rejected.map(x => x.reason).join(' ')}` };
+            else out = { ok: true, applied: r.applied };
+        } else if (action === 'undo-repair') {
+            const idx = s.messages.findIndex(x => x && messageKey(x) === key);
+            const turn = m.turns?.[key];
+            if (idx < 0 || !turn?.orig) return { error: 'That reply has changed since. Reload the page.' };
+            const orig = turn.orig;
+            for (const o of turn.ops ?? []) if (o.op === 'slip.add') delete o.fixed;
+            delete turn.orig; delete turn.repairs;
+            await store.replaceMessageText(idx, orig);
+        } else if (action === 'restore-lost') {
+            const r = await store.restoreLost(Number(i));
+            if (r.rejected.length) out = { ok: r.applied > 0, error: `${r.applied} restored; not restored: ${r.rejected[0].reason}` };
+        } else if (action === 'dismiss-lost') await store.dismissLost(Number(i));
+        else return { error: 'Unknown action' };
+        persist(s);
+        saveReplay(s);
+        return { ...out, overview: storyOverview(store.current()?.state, s.messages) };
+    });
+}
+
 // ---------- pictures ----------
 /** The user's Image Generation settings and workflow, and the request for `cmd`. */
 function pictureJob(db, userId, cmd) {

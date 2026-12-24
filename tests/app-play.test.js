@@ -480,3 +480,46 @@ test('a SillyTavern "?" silhouette counts as no picture; a real picture does not
     assert.equal(isPlaceholderPicture(Buffer.from('RIFF....WEBP')), false, 'not a PNG: kept as a picture');
     assert.equal(isPlaceholderPicture(null), true);
 });
+
+test('review: a refused change waits; the player applies a corrected one, dismisses another, and fixes by hand', async () => {
+    const { reviewView, reviewAction } = await import('../app/play.mjs');
+    const db = openDb(':memory:');
+    const u = createUser(db, { name: 'sam', password: 'correct horse' });
+    const user = { id: u, name: 'sam', admin: false };
+    saveConnection(db, { id: 'main', name: 'Story', url: 'https://api.example/v1', model: 'story-1', key: '', preset: PRESET, stop: [] });
+    const camp = { format: 'continuum-next/campaign@1', id: 'app-review', title: 'Review', version: '1.0.0', start: { time: '2026-10-05T09:00', ops: [
+        { op: 'place.add', name: 'Harbor View' }, { op: 'place.add', name: 'Harbor Gym' },
+        { op: 'char.add', name: 'Sam Carter', player: true, location: 'Harbor View' }, { op: 'char.add', name: 'Robin Hale', location: 'Harbor Gym' },
+        { op: 'scene.set', location: 'Harbor View' }] } };
+    const msg = { name: 'Robin Hale', is_user: false, mes: 'Hi.', swipes: ['Hi.'], swipe_id: 0 };
+    const { messageKey } = await import('../src/state/history.js');
+    const review = [
+        { key: messageKey(msg), op: { op: 'char.move', char: 'Robbin Hale', to: 'Harbor View' }, reason: 'No such character', at: 1 },
+        { key: messageKey(msg), op: { op: 'char.move', char: 'Nobody', to: 'Harbor View' }, reason: 'No such character', at: 2 }];
+    const header = { chat_metadata: { continuumNext: { v: 1, enabled: true, base: buildBase(camp), turns: {}, review } }, user_name: 'unused', character_name: 'unused' };
+    const id = importChat(db, u, toStChat(header, [msg]), { source: 'upload' });
+    try {
+        let r = await reviewView(db, user, id);
+        assert.equal(r.engine, true);
+        assert.equal(r.items.length, 2);
+        assert.equal(r.items[0].idx, 0, 'the entry names its message');
+        assert.match((await reviewAction(db, user, id, { action: 'apply', i: 0 })).error, /.+/, 'as proposed, it is still refused');
+        let a = await reviewAction(db, user, id, { action: 'apply', i: 0, op: { op: 'char.move', char: 'Robin Hale', to: 'Harbor View' } });
+        assert.ok(a.ok, a.error);
+        a = await reviewAction(db, user, id, { action: 'dismiss', i: 0 });
+        assert.ok(a.ok, a.error);
+        assert.equal((await reviewView(db, user, id)).items.length, 0);
+        a = await reviewAction(db, user, id, { action: 'ops', op: [{ op: 'char.move', char: 'Robin Hale', to: 'Harbor Gym' }] });
+        assert.equal(a.applied, 1);
+        assert.match((await reviewAction(db, user, id, { action: 'ops', op: { nope: 1 } })).error, /op/);
+        assert.match((await reviewAction(db, user, id, { action: 'erase-everything' })).error, /Unknown/);
+        closeSession();
+        const store = await import('../src/store.js');
+        await view(db, user, id);
+        const robin = Object.values(store.current().state.characters).find(c => c.name === 'Robin Hale');
+        assert.equal(robin.location, 'harbor-gym', 'the fixes are saved with the chat');
+        assert.equal(store.meta().review.length, 0);
+    } finally {
+        closeSession();
+    }
+});

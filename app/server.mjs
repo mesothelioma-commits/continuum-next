@@ -11,7 +11,7 @@ import { imageOf } from './images.mjs';
 import { editConnection, saveSettings, settingsView } from './settings.mjs';
 import { createUser, listUsers, makeThrottle, setPassword, signIn, signOut, userCount, userFor } from './auth.mjs';
 import { deleteChat, getChat, importChat, listChats, messagesOf, toStChat } from './chats.mjs';
-import { closeSession, exclusive, deleteMessages, editMessage, continueChat, hideMessage, phoneAction, pictureScene, pickVersion, playTurn, view } from './play.mjs';
+import { closeSession, exclusive, deleteMessages, editMessage, continueChat, hideMessage, phoneAction, pictureScene, pickVersion, playTurn, reviewAction, reviewView, view } from './play.mjs';
 import { listCampaigns, newChat } from './campaigns.mjs';
 import { avatarOf, characterByName, importStSetup, listCharacters, listConnections, listPersonas, persona, savePersona } from './setup.mjs';
 
@@ -168,6 +168,12 @@ export function makeApp({ db, stData = null, secureCookies = false, setupCode = 
                 await exclusive(async () => closeSession());
                 db.prepare('UPDATE chats SET persona_id = ?, persona = ?, updated = ? WHERE id = ?').run(p.id, p.name, Date.now(), chat.id);
                 return send(res, 200, { ok: true, persona: p.name });
+            }
+            if (sub === '/review' && m === 'GET') return send(res, 200, await reviewView(db, user, chat.id));
+            if (sub === '/review' && m === 'POST') {
+                if (running.has(chat.id)) return fail(res, 409, 'A reply is still being written. Try again when it is in.');
+                const r = await reviewAction(db, user, chat.id, await body(req));
+                return r.error && !r.ok ? fail(res, 400, r.error) : send(res, 200, r);
             }
             if (sub === '/continue' && m === 'POST') return turn(res, user, chat.id, null, emit => continueChat(db, user, chat.id, emit));
             if (sub === '/picture' && m === 'POST') {
