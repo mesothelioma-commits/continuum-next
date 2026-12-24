@@ -128,7 +128,7 @@ A reply goes only on the item whose words the story shows (match the words, not 
 {"op":"message.reply","message":"m7","text":"...","by":"Name"}   they answer a fan's message (by: who wrote or sent it)
 {"op":"request.answer","request":"m9","answer":"accept|decline|counter","priceCents":N,"text":"...","by":"Name"}   they decide on a custom request or call (priceCents only for a counter-offer; per minute for calls)
 {"op":"request.offer","user":"fan_handle","kind":"video|photos|audio|message|meet","priceCents":N,"days":N,"hours":N,"at":"<time, a meetup>","text":"what it is","by":"Name"}   they send a fan their price for a custom worked out in messages (only when the story shows the price sent; the fan answers later)
-{"op":"request.deliver","request":"m9","minutes":N}   the finished item is actually sent, or the call actually took place (minutes for calls)
+{"op":"request.deliver","request":"m9","minutes":N,"project":"id"}   the finished item is actually sent, or the call actually took place (minutes for calls; project: the project it was filmed as, if any)
 {"op":"outlet.set","outlet":"id","autoPromote":["site name"]}   a posting agent/automation is set up and running for these sites ([] when it is switched off)
 {"op":"ads.set","outlet":"id","on":true,"auto":["ad id"]}   they decide to start (on:true) or stop (on:false) paid ads, or choose which ads run on every release
 {"op":"ad.run","outlet":"id","ad":"ad id","project":"id"}   they actually buy one ad now (paid ads must be on)

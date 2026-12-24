@@ -446,8 +446,8 @@ export function sections(s, opts = {}) {
         // Said plainly: a finished video that is not up anywhere is easy for the story to assume posted.
         // v0.78.1: the listing title and which release it was, so a comment on it is not read as about another video.
         const n = p.release ? releaseNumber(s, p) : 0;
-        const rel = p.release ? `released on ${s.outlets[p.release.outlet]?.name ?? '?'}${p.release.title && p.release.title !== p.title ? ` as "${p.release.title}"` : ''} ${formatLong(p.release.at)}${n === 1 ? ' (their first release there)' : n ? ` (release #${n} there)` : ''}, ${p.sales} sold` : `${p.stage}; NOT posted anywhere yet`;
-        return `- ${p.title} (${p.kind}): ${rel}${p.assets.length ? `; ${p.assets.length} file(s)` : ''}${!p.release && d ? `; release agreement ${dealStatus(d)}` : ''}${!p.release && !d ? '; no release agreement yet' : ''}`;
+        const rel = p.release ? `released on ${s.outlets[p.release.outlet]?.name ?? '?'}${p.release.title && p.release.title !== p.title ? ` as "${p.release.title}"` : ''} ${formatLong(p.release.at)}${n === 1 ? ' (their first release there)' : n ? ` (release #${n} there)` : ''}, ${p.sales} sold` : p.custom ? `${p.custom.user}'s custom, sent to them ${formatLong(p.custom.at)} (private: never posted on the channel)` : `${p.stage}; NOT posted anywhere yet`;
+        return `- ${p.title} (${p.kind}): ${rel}${p.assets.length ? `; ${p.assets.length} file(s)` : ''}${!p.release && !p.custom && d ? `; release agreement ${dealStatus(d)}` : ''}${!p.release && !p.custom && !d ? '; no release agreement yet' : ''}`;
     }).concat(madeSoFar(), projects.length ? emptyChannels() : []));
     // v0.99.36: the count said outright. A story that lists each video but never totals them drifted into calling
     // the next shoot their first, once a guest's first time on set was mentioned.

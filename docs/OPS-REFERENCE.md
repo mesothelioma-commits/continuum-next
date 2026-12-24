@@ -1,6 +1,6 @@
 # Operation reference
 
-Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.99.42). Do not edit by hand: change the code or its doc comments and regenerate.
+Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.99.43). Do not edit by hand: change the code or its doc comments and regenerate.
 
 Every change to the story state is an **op**: a JSON object with an `"op"` name and fields. Campaigns, packs, buttons, hand edits and the AI tracker all send ops, and `applyOp` in `src/state/ops.js` validates each one before it changes anything. See [ARCHITECTURE.md](ARCHITECTURE.md) for how ops flow, and [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) for worked examples of most of them.
 
@@ -402,7 +402,7 @@ Columns:
 | `message.reply` | `message`, `text`, `reply`, `replace`, `by` | yes | yes |  |
 | `request.offer` | `outlet`, `user`, `to`, `kind`, `priceCents`, `days`, `id`, `hours`, `at`, `text`, `by` | yes | — | Answer a custom request or call: accept, decline, or counter with a price. */ /** v0.91: the channel names a price for something a fan wants (a custom worked out in messages). It becomes a request; the fan answers it a while later. |
 | `request.answer` | `request`, `text`, `by`, `answer`, `callAt`, `priceCents` | yes | yes |  |
-| `request.deliver` | `request`, `minutes` | yes | yes | The finished item is sent, or the call took place: the fan pays. |
+| `request.deliver` | `request`, `minutes`, `project` | yes | yes | The finished item is sent, or the call took place: the fan pays. |
 
 ## `src/state/business.js`
 

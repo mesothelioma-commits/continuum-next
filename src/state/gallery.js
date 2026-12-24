@@ -213,7 +213,7 @@ export const GALLERY_OPS = {
         log(m, s.clock.now, `Sent by ${first(s, from)} to ${first(s, to)} (${via})${already ? '; they already had it' : ''}`);
         if (via === 'text') OPS['text.add'](s, { from, to, text: label }, ctx);
         // v0.98.4: sent to the fan who ordered it, it is their custom delivered: they pay.
-        if (order) OPS['request.deliver'](s, { request: order.id }, ctx);
+        if (order) OPS['request.deliver'](s, { request: order.id, ...(m.project ? { project: m.project } : {}) }, ctx);
     },
     /** { media, to, public? } uploaded to a site, a cloud folder or a server. Posting for sale is project.release. */
     'media.upload'(s, op) {

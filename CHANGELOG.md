@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.99.43
+
+- A custom made for one fan stays theirs. When a delivered request was filmed as a project, the project was never linked to it, so it stayed "recorded; NOT posted anywhere yet" and the story later posted it on the channel with the next videos. Delivering a request now links the project it was filmed as (the op can name it; otherwise the one unposted project whose title names the fan). The story is told it is that fan's custom, already sent and private, its footage is no longer marked for the channel, and the story cannot post it. Posting one by hand still works.
+- Sending a custom's footage to the fan who ordered it links its project the same way.
+
 ## 0.99.42
 
 - A fan who has become a person in the story and is in it now (met, staying with the cast) no longer writes to the channel as a simulated fan. A fan linked with "Meet this fan" was still picked as a returning regular, so a guest sleeping in the apartment sent a paid birthday request through the inbox. Their simulated messages and comments now go to another regular (or a new fan) while they are in the story. Before they have turned up, their handle still writes, in their voice, as before. Only the messages that would have been theirs change.

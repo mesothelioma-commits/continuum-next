@@ -273,6 +273,8 @@ export const PRODUCTION_OPS = {
         const o = outletOf(s, op.outlet);
         if (p.release) fail('Already released');
         if (p.recording) fail('Stop recording before releasing');
+        // v0.99.43: a custom made for one fan and sent to them is theirs; posting it is done by hand, if ever.
+        if (p.custom && ctx.src === 'model') fail(`"${p.title}" was ${p.custom.user}'s custom, sent to them ${formatLong(p.custom.at)}: customs are not posted on the channel`);
         // v0.75.3: posting on a channel means the account exists. The tracker once wrote a finished
         // sign-up as a fact, and the post was then refused for the missing registration; now the
         // release registers it (after every other check passes).

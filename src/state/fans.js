@@ -861,8 +861,31 @@ export const FAN_OPS = {
         r.paidCents = gross;
         r.deliveredAt = s.clock.now;
         closeWorkFor(s, x.user, r.kind);
+        if (MADE_KINDS.includes(r.kind)) linkCustom(s, o, x, op.project);
     },
 };
+
+// v0.99.43: a custom that was filmed as a project is that fan's, not the channel's. Unlinked, the
+// project stayed "recorded; NOT posted anywhere yet" after it was sent and paid for, and the story
+// later posted it with the next videos. Linked by the op's project, else by the one unposted
+// project whose title names the fan ("Film marrow's custom").
+const MADE_KINDS = ['video', 'photos', 'audio', 'message'];
+function linkCustom(s, o, x, ref) {
+    let id = ref ? lookup(s.projects ?? {}, ref) : null;
+    if (ref && !id) fail(`No project "${ref}"`);
+    if (!id) {
+        const base = nameBase(x.user);
+        if (base.length < 3) return;
+        const fan = new RegExp(`\\b${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i');
+        const hits = Object.values(s.projects ?? {}).filter(p => !p.release && !p.custom && fan.test(p.title.replace(/-/g, ' ')));
+        if (hits.length !== 1) return;
+        id = hits[0].id;
+    }
+    const p = s.projects[id];
+    if (p.release) return; // posted already: the fan bought a copy of a channel video
+    p.custom = { outlet: o.id, request: x.id, user: x.user, at: s.clock.now };
+    for (const m of Object.values(s.media ?? {})) if (m.project === id && m.purpose === 'channel') m.purpose = 'other';
+}
 
 // v0.98.12: a delivered request closes the to-dos and schedule entries for doing it ("Film marrow's
 // custom", "Record minty's message"). Before, they stayed open, and the story kept planning a shoot
