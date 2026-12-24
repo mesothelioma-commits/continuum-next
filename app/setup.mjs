@@ -71,6 +71,26 @@ export function personaFor(db, userId, chat) {
     return named.find(p => p.description && tied(p)) ?? named.find(p => p.description) ?? named[0]
         ?? (chat.persona ? { name: chat.persona, description: '', position: 0, depth: 2, role: 0 } : null);
 }
+/**
+ * Make or change a persona: its name and description (how the story model reads who you play).
+ * Other fields SillyTavern keeps (where the description sits, which characters it is tied to) stay.
+ */
+export function savePersona(db, userId, { id = null, name, description } = {}) {
+    const nm = String(name ?? '').trim();
+    if (!nm || nm.length > 80) throw new Error('A persona needs a name (up to 80 characters)');
+    const desc = String(description ?? '').slice(0, 20000);
+    if (id == null) {
+        const r = db.prepare('INSERT INTO personas (user_id, name, data) VALUES (?, ?, ?)').run(userId, nm, JSON.stringify({ description: desc, position: 0, depth: 2, role: 0, characters: [] }));
+        return persona(db, userId, Number(r.lastInsertRowid));
+    }
+    const cur = persona(db, userId, id);
+    if (!cur) throw Object.assign(new Error('No such persona'), { code: 404 });
+    const { id: _i, name: _n, ...data } = cur;
+    db.prepare('UPDATE personas SET name = ?, data = ? WHERE id = ? AND user_id = ?').run(nm, JSON.stringify({ ...data, description: desc }), cur.id, userId);
+    // Chats that play as it follow the new name.
+    db.prepare('UPDATE chats SET persona = ? WHERE persona_id = ? AND user_id = ?').run(nm, cur.id, userId);
+    return persona(db, userId, cur.id);
+}
 export function avatarOf(db, userId, kind, id) {
     const table = kind === 'persona' ? 'personas' : 'characters';
     return db.prepare(`SELECT avatar FROM ${table} WHERE user_id = ? AND id = ?`).get(userId, Number(id))?.avatar ?? null;

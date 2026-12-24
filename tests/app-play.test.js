@@ -442,3 +442,23 @@ test('settings: a player changes engine settings from a checked list; an admin e
     assert.equal(connection(db, 'main').key, 'secret-2');
     assert.throws(() => editConnection(db, admin, 'main', { url: 'ftp://x' }), /http/);
 });
+
+test('personas: made and edited in the app, other SillyTavern fields kept; a story playing as one follows its new name', async () => {
+    const { savePersona, persona, listPersonas, personaFor } = await import('../app/setup.mjs');
+    const db = openDb(':memory:');
+    const u = createUser(db, { name: 'sam', password: 'correct horse' });
+    const other = createUser(db, { name: 'robin', password: 'battery staple' });
+    assert.throws(() => savePersona(db, u, { name: '  ' }), /needs a name/);
+    const p = savePersona(db, u, { name: 'Sam Carter', description: 'Tall, quiet.' });
+    db.prepare('UPDATE personas SET data = ? WHERE id = ?').run(JSON.stringify({ ...JSON.parse(db.prepare('SELECT data FROM personas WHERE id = ?').get(p.id).data), depth: 4, characters: ['Robin Hale.png'] }), p.id);
+    const chat = db.prepare("INSERT INTO chats (user_id, title, character, persona, persona_id, header, created, updated) VALUES (?, 'Harbor View', 'Robin Hale', 'Sam Carter', ?, '{}', 0, 0)").run(u, p.id).lastInsertRowid;
+    const e = savePersona(db, u, { id: p.id, name: 'Sam C.', description: 'Tall, quiet, a scar on one hand.' });
+    assert.equal(e.name, 'Sam C.');
+    assert.equal(e.depth, 4);
+    assert.deepEqual(e.characters, ['Robin Hale.png']);
+    assert.equal(db.prepare('SELECT persona FROM chats WHERE id = ?').get(chat).persona, 'Sam C.');
+    assert.match(personaFor(db, u, db.prepare('SELECT * FROM chats WHERE id = ?').get(chat)).description, /scar/);
+    assert.throws(() => savePersona(db, other, { id: p.id, name: 'Taken' }), /No such persona/);
+    assert.equal(persona(db, other, p.id), null);
+    assert.deepEqual(listPersonas(db, u).map(x => x.name), ['Sam C.']);
+});

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.99.10 (2026-12-24)
+- The Continuum app has a Personas page: make a persona, or change one's name and description (what the story model reads about who you play). Other fields brought over from SillyTavern stay, and stories playing as it follow its new name.
+- A story's menu has "Who you play…": switch the persona for that story from the next turn. Personas that share a name show the start of their description.
+
 ## 0.99.9 (2026-12-24)
 - The Continuum app has a Settings page: the model for tracking, which checks run, what the model reads, fan and news writing, and the picture workflow, each saved as you change it and checked on the server. An admin also edits the shared model connections there (model, address, and a write-only key).
 - The app can be added to a phone's home screen: a web app manifest, a stand-in icon (a gold C until the real art is made) and room for the status bar when it runs full screen.

@@ -20,6 +20,7 @@ The story prompt is built the way SillyTavern builds a chat-completion prompt (`
 
 - the phone's Story so far app holds the summaries; a story with no fans, money or texts gets a journal (the same apps, a book's look) instead of a phone
 - pictures: "Picture this scene…" in the story's menu (the scene, wide, portrait, close-up, through your eyes, the room only), made by your ComfyUI with SillyTavern's Image Generation settings and workflow, and kept in the story; pictures in chats brought over from SillyTavern show too
+- Personas: make and edit them; switch who you play in a story
 - Settings: engine settings per player; an admin edits the shared model connections (keys write-only)
 - add it to a phone's home screen (manifest and icon; full screen once served over HTTPS)
 - the phone acts as the player: pay a debt, move money, send a text (also put in the next message), answer fans and their requests

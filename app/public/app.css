@@ -270,3 +270,8 @@ a { color: var(--gold); }
     .phone-in { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
 }
 @media (min-width: 1100px) { .phone { top: 0; } }
+
+/* personas */
+.persona-form { display: grid; gap: 12px; }
+.persona-desc { width: 100%; min-height: 8em; resize: vertical; font: inherit; line-height: 1.5; color: var(--text, #F2E9E4); background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.12); border-radius: 14px; padding: 12px 14px; box-sizing: border-box; }
+.chip.on { border-color: var(--gold); color: var(--gold); }

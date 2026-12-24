@@ -13,7 +13,7 @@ import { createUser, listUsers, makeThrottle, setPassword, signIn, signOut, user
 import { deleteChat, getChat, importChat, listChats, messagesOf, toStChat } from './chats.mjs';
 import { closeSession, exclusive, deleteMessages, editMessage, continueChat, hideMessage, phoneAction, pictureScene, pickVersion, playTurn, view } from './play.mjs';
 import { listCampaigns, newChat } from './campaigns.mjs';
-import { avatarOf, characterByName, importStSetup, listCharacters, listConnections, listPersonas, persona } from './setup.mjs';
+import { avatarOf, characterByName, importStSetup, listCharacters, listConnections, listPersonas, persona, savePersona } from './setup.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const PUBLIC = join(HERE, 'public');
@@ -106,6 +106,18 @@ export function makeApp({ db, stData = null, secureCookies = false, setupCode = 
             if (!card) return fail(res, 404, 'No such character');
             const pr = personaId != null ? persona(db, user.id, personaId) : null;
             return send(res, 200, { id: newChat(db, user.id, { card, persona: pr, campaignId: campaignId || null, greeting, title }) });
+        }
+        if (p === '/api/personas' && m === 'POST') {
+            const r = savePersona(db, user.id, await body(req));
+            return send(res, 200, { id: r.id, name: r.name });
+        }
+        const pm = p.match(/^\/api\/personas\/(\d+)$/);
+        if (pm && m === 'POST') {
+            const { name, description } = await body(req);
+            const r = savePersona(db, user.id, { id: Number(pm[1]), name, description });
+            // An open story re-reads its persona on its next turn.
+            await exclusive(async () => closeSession());
+            return send(res, 200, { id: r.id, name: r.name });
         }
         if (p === '/api/settings' && m === 'GET') return send(res, 200, settingsView(db, user));
         if (p === '/api/settings' && m === 'POST') {

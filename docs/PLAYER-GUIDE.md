@@ -155,7 +155,8 @@ The Continuum app plays the same stories outside SillyTavern, with the same engi
 - **Regenerate** writes a new version of the last reply and keeps the old one: the arrows under a reply move between versions, and the story follows the one shown.
 - **You can write as soon as the reply is in.** "Updating the world…" means tracking, summaries, fans and news are still running; a move you send meanwhile waits ("Waiting for the world to catch up…") and goes out once the world is up to date.
 - **A message's … menu:** Edit (an edited reply is tracked again; your own ops follow your edited words), Hide from the story, Delete, Delete from here on.
-- **The story's … menu** (top right, or beside the title on a wide screen): Picture this scene, Continue in a new chat, Rename, Save as a SillyTavern file.
+- **The story's … menu** (top right, or beside the title on a wide screen): Picture this scene, Continue in a new chat, Who you play (switch persona from the next turn), Rename, Save as a SillyTavern file.
+- **Personas** on the Stories page: make a persona, or change a name and description. The description is what the model reads about your character.
 
 **The phone**
 

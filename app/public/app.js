@@ -197,6 +197,7 @@ async function chatsPage() {
 
     show(h('div', { class: 'page' },
         h('div', { class: 'top' }, h('h1', {}, 'Your stories'), h('div', { style: 'display:flex;gap:8px' },
+            linkBtn('#/personas', 'Personas'),
             linkBtn('#/settings', 'Settings'),
             me.admin && linkBtn('#/users', 'Users'),
             h('button', { class: 'btn small', onclick: async () => { await call('/api/logout', { method: 'POST' }); route(); } }, `Sign out ${me.name}`))),
@@ -416,6 +417,7 @@ async function chatPage(id, last = 60) {
         const menu = h('div', { class: 'menu story-menu', hidden: true, role: 'menu' },
             v.engine ? h('button', { role: 'menuitem', type: 'button', onclick: pictureChooser }, 'Picture this scene…') : null,
             v.engine && v.canPlay ? h('button', { role: 'menuitem', type: 'button', onclick: continueNew }, 'Continue in a new chat') : null,
+            h('button', { role: 'menuitem', type: 'button', onclick: whoChooser }, 'Who you play…'),
             h('button', { role: 'menuitem', type: 'button', onclick: rename }, 'Rename'),
             h('a', { role: 'menuitem', class: 'menu-link', href: `/api/chats/${id}/export` }, 'Save as a SillyTavern file'));
         const btn = h('button', { class: `round ${cls}`, type: 'button', 'aria-label': 'Story options', 'aria-haspopup': 'menu', onclick: e => { e.stopPropagation(); const open = menu.hidden; document.querySelectorAll('.menu').forEach(x => { x.hidden = true; }); menu.hidden = !open; } }, icon('more'));
@@ -443,6 +445,23 @@ async function chatPage(id, last = 60) {
             for (const w of r.warnings ?? []) note(w);
             paintActions();
         } catch (x) { wait.remove(); note(x.message, 'error'); }
+    }
+    // Who you play: pick another persona for this story; the next turn reads it.
+    async function whoChooser() {
+        document.querySelectorAll('.menu').forEach(x => { x.hidden = true; });
+        notes.querySelector('.picker')?.remove();
+        let lib;
+        try { lib = await call('/api/library'); } catch (x) { return note(x.message, 'error'); }
+        const card = h('div', { class: 'note picker' }, h('div', { class: 'lbl' }, 'Who you play in this story'),
+            h('div', { class: 'chips wrap' }, lib.personas.map(p => [p, p.id === v.personaId || (v.personaId == null && p.name === v.persona)]).map(([p, on]) => h('button', { class: `chip${on ? ' on' : ''}`, type: 'button', 'aria-pressed': String(on), title: p.description.slice(0, 200), onclick: async () => {
+                card.remove();
+                try { const r = await call(`/api/chats/${id}/persona`, { method: 'POST', json: { personaId: p.id } }); v.persona = r.persona; v.personaId = p.id; input.placeholder = `What does ${first(v.persona) || 'your character'} do?`; paintStatus(); note(`You play ${r.persona} from the next turn.`); }
+                catch (x) { note(x.message, 'error'); }
+            } }, personaLabel(p, lib.personas))),
+            h('a', { class: 'chip', href: '#/personas' }, 'Edit personas…'),
+            h('button', { class: 'chip', type: 'button', onclick: () => card.remove() }, 'Cancel')));
+        notes.append(card);
+        card.scrollIntoView({ block: 'nearest' });
     }
     async function rename() {
         const title = prompt('Name this story', v.title);
@@ -721,6 +740,37 @@ async function settingsPage() {
         groups.map(g => h('section', { class: 'card' }, h('div', { class: 'lbl' }, g), v.fields.filter(f => f.group === g).map(field))),
         conns));
 }
+// Personas that share a name (SillyTavern keeps several) are told apart by the start of their description.
+function personaLabel(p, all) {
+    if (all.filter(x => x.name === p.name).length < 2) return p.name;
+    const d = p.description.replace(/\s+/g, ' ').trim();
+    return `${p.name} (${d ? `${d.slice(0, 28)}${d.length > 28 ? '…' : ''}` : 'no description'})`;
+}
+// Personas: who you play. The description is what the story model reads about your character.
+async function personasPage() {
+    const { personas } = await call('/api/library');
+    const form = p => {
+        const err = h('div', { class: 'err small', role: 'alert' });
+        const f = h('form', { class: 'card persona-form' },
+            h('label', { class: 'field' }, h('span', { class: 'lbl' }, 'Name'), h('input', { name: 'name', value: p?.name ?? '', required: true, maxlength: 80, autocomplete: 'off' })),
+            h('label', { class: 'field' }, h('span', { class: 'lbl' }, 'Description: who they are, how they look, what the story should know'), h('textarea', { name: 'description', rows: 6, class: 'persona-desc' }, p?.description ?? '')),
+            h('div', { class: 'row-btns' }, err, h('button', { class: 'btn small gold', type: 'submit' }, p ? 'Save' : 'Add persona')));
+        f.addEventListener('submit', async e => {
+            e.preventDefault();
+            err.textContent = '';
+            const d = Object.fromEntries(new FormData(f));
+            try { await call(p ? `/api/personas/${p.id}` : '/api/personas', { method: 'POST', json: d }); if (p) err.textContent = 'Saved. Stories read it from their next turn.'; else route(); }
+            catch (x) { err.textContent = x.message; }
+        });
+        return f;
+    };
+    show(h('div', { class: 'page settings' },
+        h('div', { class: 'top' }, h('h1', {}, 'Personas'), linkBtn('#/', '‹ Stories')),
+        h('p', { class: 'muted' }, 'Who you play. Pick one for a story when you start it, or from the story\u2019s menu (Who you play…).'),
+        personas.map(form),
+        h('div', { class: 'lbl' }, 'A new persona'),
+        form(null)));
+}
 function connectionForm(c) {
     const err = h('div', { class: 'err small', role: 'alert' });
     const inp = (name, label, value, extra = {}) => h('label', { class: 'field' }, h('span', { class: 'lbl' }, label), h('input', { name, value: value ?? '', autocomplete: 'off', ...extra }));
@@ -753,6 +803,7 @@ async function route() {
         if (chat) return await chatPage(chat[1]);
         if (hash === '#/users' && me.admin) return await usersPage();
         if (hash === '#/settings') return await settingsPage();
+        if (hash === '#/personas') return await personasPage();
         return await chatsPage();
     } catch (e) {
         show(h('div', { class: 'page' }, h('p', { class: 'err' }, e.message), h('a', { href: '#/' }, 'Back to your stories')));

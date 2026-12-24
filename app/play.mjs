@@ -183,7 +183,7 @@ export function view(db, user, chatId, { last = 60 } = {}) {
         }
         const from = Math.max(0, s.messages.length - last);
         return {
-            id: chat.id, title: chat.title, character: chat.character, persona: s.persona?.name ?? chat.persona, count: s.messages.length, from,
+            id: chat.id, title: chat.title, character: chat.character, persona: s.persona?.name ?? chat.persona, personaId: s.persona?.id ?? null, count: s.messages.length, from,
             campaign: store.meta()?.campaign?.title ?? null,
             // A chat continued from another: which one (if it is still here), and whether the handoff is still in use.
             continued: (() => {
