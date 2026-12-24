@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.99.24
+
+- The objective bar (rent, for example) now counts shared accounts, such as a business account that platform payouts go to, as well as each person's own accounts. Accounts whose name says the money is held or set aside (pending payouts, a tax reserve) still don't count. Before, money earned into a shared account never showed against the bill.
+
 ## 0.99.23
 
 - A planned shoot whose video got filmed another way (a camera rolling on its project, a take logged, the video posted) is now closed as filmed, at its first take or its release. Before, the plan stayed open and the story notes kept calling it "not filmed yet", so characters offered to film a video that was already out.

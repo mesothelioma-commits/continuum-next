@@ -83,7 +83,7 @@ test('next on the clock counts down and drops what is done', () => {
     assert.equal(nextModel(s), null);
 });
 
-test('objective: the due debt against the characters’ own money', () => {
+test('objective: the due debt against the money that can pay it', () => {
     const o = objectiveModel(base());
     assert.equal(o.owed, 250000);
     assert.equal(o.onHand, 25000); // the unowned card does not count
@@ -91,6 +91,11 @@ test('objective: the due debt against the characters’ own money', () => {
     assert.equal(o.leftText, '14d 7h 14m left');
     assert.equal(o.title, 'Pay rent');
     assert.equal(objectiveModel(base(), { objective: { debt: 'rent', title: 'Keep the apartment', label: 'Primary objective' } }).title, 'Keep the apartment');
+    // Shared money that can pay counts (a business account); money held or set aside does not.
+    const s = base();
+    for (const [name, c] of [['Business account', 300000], ['Tax reserve', 50000], ['Pending payouts', 9000]]) applyOp(s, { op: 'account.add', name, cents: c }, { src: 'user' });
+    assert.equal(objectiveModel(s).onHand, 325000);
+    assert.equal(objectiveModel(s).pct, 100);
     assert.equal(spanText(59), '59m');
 });
 

@@ -178,7 +178,7 @@ export function objectiveModel(s, cfg = {}) {
     const debts = Object.values(s.debts ?? {});
     const debt = (o.debt && s.debts?.[o.debt]) || debts.filter(d => d.due && d.cents > 0).sort((a, b) => diffMinutes(b.due, a.due))[0];
     if (!debt) return null;
-    const onHand = Object.values(s.accounts ?? {}).filter(a => a.owner && s.characters?.[a.owner]).reduce((t, a) => t + Math.max(0, a.cents), 0);
+    const onHand = Object.values(s.accounts ?? {}).filter(a => spendable(s, a)).reduce((t, a) => t + Math.max(0, a.cents), 0);
     const left = debt.due ? diffMinutes(s.clock.now, debt.due) : null;
     return {
         label: o.label ?? 'Objective',
@@ -281,6 +281,15 @@ export function studioModel(s, cfg = {}) {
 // ---------- money ----------
 
 const owned = (s, a) => !!(a.owner && s.characters?.[a.owner]);
+
+/**
+ * Money that can pay a bill: everyone's own accounts, and shared accounts (a joint or business
+ * account) unless the name says the money is held or set aside (pending payouts, a tax reserve).
+ */
+const HELD = /\b(pending|reserve|reserved|escrow|held|holding|hold)\b/i;
+export function spendable(s, a) {
+    return owned(s, a) || (!a.owner && !HELD.test(a.name ?? ''));
+}
 
 /** Accounts by person (people first), debts soonest first, bills, and the latest entries. */
 export function moneyModel(s) {
