@@ -2,3 +2,5 @@ node_modules/
 dist/
 tools/deploy.local.env
 tools/private-words.txt
+
+app/data/

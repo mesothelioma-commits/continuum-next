@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.99.1 (2026-12-24)
+- First step of the Continuum app (app/, see app/README.md): a web server that runs the engine itself, with accounts for several people, chat import from SillyTavern (upload, or from its data folder) and export back byte for byte, and a read-only story view with the world's clock, place, objective, money and what needs you. Replay points are saved in the app's database, so a long chat opens fast after the first time. The SillyTavern extension is unchanged.
+
 ## 0.99.0 (2026-12-24)
 - The engine reaches SillyTavern only through one host layer (src/host.js, docs/HOST.md). Toasts, panel refreshes, opening a new chat, hiding a message and making a picture go through it, so the same engine can run in the Continuum app on its own server. Nothing changes for players.
 
