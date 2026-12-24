@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.99.35
+
+- New lore pack **Lore: Marijuana** (`packs/lore-cannabis.pack.json`, off until switched on per chat): real-world reference sent only when its terms come up, at most three entries a reply. It covers strains and terpenes, ways to use it and the gear (joints to dabs, edibles and tinctures), and how it feels and doses (the high, munchies, greening out, tolerance, sex, the morning after). Its note has experienced smokers handle it like regulars and newcomers like newcomers. Everyday words (a knee joint, a coffee grinder, a waxing appointment, dabbing at tears) bring nothing. No law or prices; how high anyone is stays with the story and the Vices pack.
+
 ## 0.99.34
 
 - The Continuum app's People screen shows what everyone is wearing. The list gives each person a "wearing:" line, you included (you are always listed first now). Tapping someone shows each piece they have on with its notes, what they carry, and which parts are bare or see-through. "Nothing recorded" means the story decides.

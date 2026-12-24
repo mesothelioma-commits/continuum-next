@@ -1,0 +1,448 @@
+{
+  "format": "continuum-next/pack@1",
+  "id": "lore-cannabis",
+  "title": "Lore: Marijuana",
+  "version": "1.0.0",
+  "kind": "narration",
+  "adult": false,
+  "describe": "Real-world reference on marijuana for any story, sent only when its terms come up (at most three a reply): strains and terpenes (indica, sativa, THC and CBD, well-known strains, smell, good and bad bud, keeping it fresh), ways to use it and the gear (joints, blunts and spliffs, bongs, glass pipes, packing a bowl and taking turns, grinders and kief, vaporizers, vape pens, dabs, edibles, tinctures and drinks, cleaning glass), and how it feels and doses (the high, munchies, cottonmouth, couch lock, greening out, first times and pacing, tolerance and breaks, sex, memory, the morning after, mixing with alcohol, coughing). With it, experienced smokers handle it like regulars and newcomers like newcomers. No law, buying or prices; the Vices pack keeps who is how high.",
+  "options": [],
+  "rules": [],
+  "loreLimit": 3,
+  "loreNote": "Marijuana facts: use them to describe the gear, the smoke and the high exactly. People act their experience: a regular (high tolerance, smokes often in the story) packs, rolls, lights and clears hits with easy habit, knows strains by smell and name, offers greens to a guest, paces newcomers, and is still functional after an amount that floors a light user; a newcomer coughs, fumbles the carb or the lighter, gets high fast and may get too high. How high anyone is follows the story and the Vices pack; these facts never decide it.",
+  "lore": [
+    {
+      "id": "cannabis-basics",
+      "title": "Marijuana: the plant and the bud",
+      "keys": [
+        "marijuana",
+        "cannabis",
+        "nug",
+        "nugs",
+        "trichomes",
+        "weed buds",
+        "cannabis flower"
+      ],
+      "text": "What gets smoked is the dried, cured flower (bud) of the female cannabis plant. Its high comes mostly from THC, made in trichomes: tiny glassy hairs that make good bud look frosty and feel sticky. Fine orange or red hairs on the bud are pistils. Today’s flower usually tests around 18 to 30% THC, far stronger than decades ago, so older people’s stories about \"a little weed\" undersell what is in the jar now. Buds are broken up or ground before smoking."
+    },
+    {
+      "id": "indica-sativa",
+      "title": "Indica, sativa and hybrid",
+      "keys": [
+        "indica",
+        "sativa",
+        "hybrid strain",
+        "indica-dominant",
+        "sativa-dominant",
+        "in-da-couch"
+      ],
+      "text": "The folk rule: indica is a body high, heavy, sleepy, \"in-da-couch\"; sativa is a head high, energetic, chatty, creative; hybrids are in between, and most modern strains are hybrids. Botanically the labels mostly describe plant shape, and the THC level and terpenes predict the feel better than the label. People still swear by it, and a regular will say \"I want something indica tonight\" and mean \"make me sleepy and loose\"."
+    },
+    {
+      "id": "thc-cbd",
+      "title": "THC and CBD",
+      "keys": [
+        "THC",
+        "CBD",
+        "THC percentage",
+        "high-THC",
+        "CBD oil"
+      ],
+      "text": "THC is the compound that gets people high. CBD does not intoxicate; in the same dose it can soften the edge of THC, so high-CBD or 1:1 (equal THC and CBD) products feel calmer, more body and less racing thoughts. A label’s THC percentage is for flower; edibles and vape oils are labeled in milligrams or have far higher percentages. A higher number is not always a better high: very strong weed hits fast and can tip a light user into anxiety."
+    },
+    {
+      "id": "terpenes",
+      "title": "Terpenes: why weed smells and feels different",
+      "keys": [
+        "terpene",
+        "terpenes",
+        "terps",
+        "myrcene",
+        "limonene",
+        "pinene",
+        "caryophyllene",
+        "linalool",
+        "terpinolene"
+      ],
+      "text": "Terpenes are the aromatic oils that give each strain its smell and taste, the same ones in fruit, herbs and hops. Myrcene: earthy, musky, mango, linked with heavy, sleepy highs. Limonene: citrus, bright, upbeat. Pinene: fresh pine, clear-headed. Caryophyllene: black pepper and spice. Linalool: lavender, floral, calming. Terpinolene: fresh, herbal, fruity, often in energetic strains. Humulene: hoppy, woody. Connoisseurs say \"the terps on this\" and pick weed by nose; how much terpenes shape the high is still debated."
+    },
+    {
+      "id": "weed-smell",
+      "title": "How weed smells, smokes and lingers",
+      "keys": [
+        "smells like weed",
+        "smell of weed",
+        "weed smell",
+        "skunky",
+        "dank",
+        "gassy",
+        "smells dank"
+      ],
+      "text": "Fresh bud smells strong and specific: skunky, gassy (like diesel or fuel), sour, citrusy, sweet like berries or grape, earthy, or piney, and good weed fills a room when the jar opens. Burning it smells different, sweet and acrid, and the smoke clings to hair, clothes, couches and curtains; stale weed smoke the next morning is flat and musty. Vapor smells faint and fades in minutes. Neighbors in an apartment block usually know who smokes."
+    },
+    {
+      "id": "bud-quality",
+      "title": "Good bud and bad bud",
+      "keys": [
+        "mids",
+        "schwag",
+        "good weed",
+        "bad weed",
+        "moldy weed",
+        "top-shelf weed",
+        "dry weed"
+      ],
+      "text": "Good, well-cured bud is dense or fluffy but springy, sticky, frosty with trichomes, with a loud smell, and it burns to a light gray ash. \"Mids\" are average; \"schwag\" or \"reggie\" is cheap, brown, seedy, stemmy and harsh. Old or badly cured weed is dry, crumbles to dust, smells like hay and burns harsh. Weed stored too wet can mold: white fuzz or gray dust and a musty smell, and it should not be smoked."
+    },
+    {
+      "id": "known-strains",
+      "title": "Well-known strains",
+      "keys": [
+        "Blue Dream",
+        "OG Kush",
+        "Sour Diesel",
+        "Girl Scout Cookies",
+        "GSC",
+        "Granddaddy Purple",
+        "Northern Lights",
+        "White Widow",
+        "GG4",
+        "what strain",
+        "this strain",
+        "weed strain",
+        "strain names"
+      ],
+      "text": "Strain names regulars know. Blue Dream: sativa-leaning, sweet berry, mellow and functional, a common first strain. OG Kush: earthy, pine and fuel, strong and heavy. Sour Diesel: pungent fuel smell, fast, energetic head high. Girl Scout Cookies (GSC): sweet and earthy, very strong. Granddaddy Purple (GDP): grape, purple-tinged buds, sleepy and munchy. Northern Lights: classic indica, relaxing, pine and spice. White Widow: frosty white buds, balanced and strong. Wedding Cake and Gelato: sweet, dessert-like, potent. GG4: earthy, sour, notoriously sticky and couch-locking. The same name from two growers can differ a lot."
+    },
+    {
+      "id": "weed-storage",
+      "title": "Keeping weed fresh",
+      "keys": [
+        "weed jar",
+        "stash jar",
+        "stash box",
+        "humidity pack",
+        "baggie of weed"
+      ],
+      "text": "Weed keeps best in an airtight glass jar, dark and cool, ideally with a small humidity pack holding it around 58 to 62%; it lasts months that way. Plastic baggies crush buds, let the smell out and dry it fast. Light and heat break down THC, so a jar left on a sunny windowsill goes weaker and harsher. A stash box keeps jar, grinder, papers and lighter together; regulars know exactly how much is left."
+    },
+    {
+      "id": "joint",
+      "title": "Joints",
+      "keys": [
+        "rolled a joint",
+        "roll a joint",
+        "rolls a joint",
+        "rolling a joint",
+        "smoke a joint",
+        "smoking a joint",
+        "light the joint",
+        "lit the joint",
+        "lights the joint",
+        "pass the joint",
+        "passes the joint",
+        "rolling papers",
+        "pre-roll",
+        "pre-rolls",
+        "roach clip"
+      ],
+      "text": "A joint is ground weed rolled in thin rolling paper, often with a small rolled cardboard tip (a crutch or filter) at the mouth end; a normal one holds half a gram to a gram. Rolling: grind, spread it along the paper, pinch and roll it back and forth into a tube, tuck the edge, lick the gum strip, seal, twist the end. A loose one runs or burns unevenly (\"canoeing\": one side races ahead), fixed by licking the fast side. It is passed around, a puff or two each; the last stub is the roach, held with a clip or tweezers or put out. Pre-rolls are machine-made joints."
+    },
+    {
+      "id": "blunt-spliff",
+      "title": "Blunts and spliffs",
+      "keys": [
+        "blunt wrap",
+        "roll a blunt",
+        "rolled a blunt",
+        "smoking a blunt",
+        "spliff",
+        "spliffs",
+        "hemp wrap"
+      ],
+      "text": "A blunt is weed rolled in a cigar wrapper or tobacco leaf: bigger than a joint (often 1 to 2 grams), slow-burning, heavy, with a sweet tobacco taste and a nicotine buzz on top. Hemp wraps give the size without tobacco. A spliff mixes weed and loose tobacco in a paper, common in Europe; it burns more evenly and stretches the weed, and smokers of it get used to the nicotine. Lighting one needs a toasted, even cherry."
+    },
+    {
+      "id": "bong",
+      "title": "Bongs",
+      "keys": [
+        "bong",
+        "bongs",
+        "bong hit",
+        "bong rip",
+        "bong water",
+        "downstem",
+        "ice catcher"
+      ],
+      "text": "A bong is a water pipe: a small bowl (the slide) sits in a downstem that reaches under the water in the base. Fill the water just above the downstem, hold the lighter to the bowl and inhale steadily; smoke bubbles through the water and fills the chamber, then pull the slide out (or uncover a carb hole) and inhale the chamber in one breath, \"clearing\" it. The water cools the smoke so a big hit feels smoother than it is, then the cough comes. Percolators and ice catchers cool it more. Bong water turns brown and stinks within days and should be changed every session or two; spilling it is a disaster for the carpet."
+    },
+    {
+      "id": "hand-pipe",
+      "title": "Glass pipes and bubblers",
+      "keys": [
+        "glass pipe",
+        "hand pipe",
+        "spoon pipe",
+        "bubbler",
+        "one-hitter",
+        "chillum",
+        "carb hole"
+      ],
+      "text": "A hand pipe (spoon) is blown glass with a bowl, a stem and a small carb hole on the side. Cover the carb with a finger, light the bowl while inhaling, then let go of the carb to pull the smoke through. Hotter and harsher than a bong. A bubbler is a pocket water pipe, smoother. A one-hitter (chillum, \"bat\") holds one small hit, discreet. Glass pipes are often colorful, beloved and named; dropped ones break on tile."
+    },
+    {
+      "id": "packing-bowl",
+      "title": "Packing a bowl and taking turns",
+      "keys": [
+        "pack a bowl",
+        "packed a bowl",
+        "packs a bowl",
+        "packing a bowl",
+        "the bowl is cashed",
+        "cashed bowl",
+        "greens",
+        "corner the bowl",
+        "cornering the bowl"
+      ],
+      "text": "Packing a bowl: grind, then fill the bowl loosely so air can pass, bigger pieces at the bottom so they don’t get pulled through (or a metal screen). The first hit off a fresh bowl, all green, is \"greens\" and the best one; a host often offers it to a guest. Good manners is \"cornering\": lighting only one edge so the next person also gets green. \"Cashed\" means only ash is left; tap it out and pack another. Whoever packs it usually gets greens or offers them."
+    },
+    {
+      "id": "grinder",
+      "title": "Grinders and kief",
+      "keys": [
+        "weed grinder",
+        "herb grinder",
+        "kief",
+        "kief catcher"
+      ],
+      "text": "A grinder is two or more toothed discs that twist against each other to shred buds evenly, which burns better than torn-up pieces. Four-piece grinders sift the fine, golden-green dust of trichomes, kief, through a screen into a bottom chamber. Kief is much stronger than the bud; sprinkled on top of a bowl or rolled into a joint it \"tops\" it, and a full kief catcher is a treat regulars save for a special night. Grinders get sticky and jam."
+    },
+    {
+      "id": "dry-vape",
+      "title": "Dry herb vaporizers",
+      "keys": [
+        "dry herb vape",
+        "vaporizer",
+        "vaporizers",
+        "vaped weed",
+        "AVB",
+        "already been vaped"
+      ],
+      "text": "A dry herb vaporizer heats ground flower to about 350–430°F, below burning, so THC boils off as vapor instead of smoke. The vapor is lighter, tastes of the strain, barely smells and fades in minutes; lower temperatures are flavorful and clear, higher ones heavier. It is easier on the lungs and the cough. The leftover weed comes out toasted brown (\"AVB\", already been vaped) and still holds some THC, so people save it for edibles."
+    },
+    {
+      "id": "vape-pen",
+      "title": "Vape pens and cartridges",
+      "keys": [
+        "vape pen",
+        "weed pen",
+        "vape cart",
+        "weed cart",
+        "THC cart",
+        "disposable vape",
+        "distillate"
+      ],
+      "text": "A vape pen is a battery screwed to a small cartridge (a \"cart\") of cannabis oil: distillate (very strong, flavored with terpenes) or live resin (made from fresh-frozen plants, truer flavor). Some fire with a button, some when you draw. A 2 to 3 second pull is a decent hit, and the oil is 70 to 90% THC, so a few pulls catch up fast. Almost no smell, so it is the discreet option. Carts clog in the cold, the battery dies at the worst time, and it is easy to lose count of pulls."
+    },
+    {
+      "id": "concentrates",
+      "title": "Concentrates and dabs",
+      "keys": [
+        "dab rig",
+        "took a dab",
+        "doing dabs",
+        "dabbing concentrates",
+        "do a dab",
+        "weed concentrates",
+        "budder",
+        "rosin",
+        "live resin",
+        "quartz banger",
+        "carb cap"
+      ],
+      "text": "Concentrates are THC extracted from the plant: shatter (glassy amber), wax and budder (soft, waxy), live resin, rosin (pressed with heat, solventless), often 60 to 90% THC. A dab is a small blob vaporized on a hot surface: a dab rig is a small water pipe with a quartz banger heated with a torch until it glows, then cooled about 45 seconds; the dab is dropped in and a carb cap swirled over it. Low-temperature dabs taste good; too hot is harsh and wasteful. One dab can equal several bong hits, so it is for experienced smokers; a first-timer’s dab often ends in a coughing fit and a long lie-down."
+    },
+    {
+      "id": "edibles",
+      "title": "Edibles",
+      "keys": [
+        "edibles",
+        "weed edible",
+        "weed gummies",
+        "THC gummies",
+        "pot brownie",
+        "pot brownies",
+        "weed brownie",
+        "weed brownies",
+        "space cake",
+        "cannabutter",
+        "infused chocolate"
+      ],
+      "text": "Edibles (gummies, chocolates, baked goods, cannabutter in anything) are swallowed, so the high goes through the liver, which turns THC into a stronger, longer-lasting form. It comes on in 30 to 90 minutes, sometimes two hours, peaks around two to four hours and lasts four to eight, often with a heavy body high and sleepiness at the end. A standard dose is 5 to 10 mg; 2.5 mg is a careful first time. The classic mistake: \"it’s not working\", taking more, then both hitting at once. Homemade brownies have an unknown dose. Food in the stomach slows it."
+    },
+    {
+      "id": "tinctures-drinks",
+      "title": "Tinctures and THC drinks",
+      "keys": [
+        "tincture",
+        "tinctures",
+        "THC drink",
+        "THC seltzer",
+        "infused drink",
+        "weed drink"
+      ],
+      "text": "A tincture is cannabis in oil or alcohol, dosed with a dropper under the tongue; held there it starts in 15 to 45 minutes, swallowed it acts like an edible. THC drinks (seltzers, sodas) are made to absorb faster than edibles, often 15 to 30 minutes, with doses like 2 to 10 mg per can, so they are sipped like a drink and are easier to pace than a brownie."
+    },
+    {
+      "id": "cleaning-glass",
+      "title": "Cleaning glass and resin",
+      "keys": [
+        "bong resin",
+        "pipe resin",
+        "clean the bong",
+        "cleaning the bong",
+        "resin hit",
+        "isopropyl and salt"
+      ],
+      "text": "Burned weed leaves resin: sticky, tar-black buildup inside pipes and bongs that clogs them and makes hits taste stale and harsh. Cleaning: isopropyl alcohol with coarse salt, shaken around inside, then a hot water rinse, or a soak; pipe cleaners and cotton swabs for stems. A freshly cleaned bong tastes amazing. When the weed runs out, desperate smokers scrape and smoke resin, harsh and headachy, a running joke about being broke."
+    },
+    {
+      "id": "how-high-feels",
+      "title": "What being high feels like",
+      "keys": [
+        "getting high",
+        "got high",
+        "stoned",
+        "blazed",
+        "feeling the weed",
+        "weed high",
+        "the weed kicks in",
+        "weed kicked in"
+      ],
+      "text": "Smoked or vaped, it starts within a few minutes, peaks in 15 to 30 and mostly fades in two or three hours. Common feelings: warm and heavy limbs, eyes relaxed, giggles that come out of nowhere, music and food richer, touch more intense, time stretched (\"has it been ten minutes or an hour?\"), thoughts that wander and loop, deep conversations that make total sense at the time, losing track mid-sentence. Some get chatty and creative, some quiet and inward. Red eyes and a dry mouth come with it."
+    },
+    {
+      "id": "munchies",
+      "title": "The munchies",
+      "keys": [
+        "munchies",
+        "the munchies",
+        "snack run"
+      ],
+      "text": "THC makes people hungry, sometimes suddenly and urgently, and makes food taste incredible: sweet and salty both, cereal at midnight, a whole bag of chips gone, strange combinations that seem genius. A planned session often comes with snacks laid out first. The munchies hit hardest an hour or so in, and with edibles near the peak."
+    },
+    {
+      "id": "cottonmouth",
+      "title": "Cottonmouth and red eyes",
+      "keys": [
+        "cottonmouth",
+        "cotton mouth",
+        "stoner eyes"
+      ],
+      "text": "THC cuts saliva, so the mouth and throat go dry and tacky (cottonmouth); water, a drink with ice or something juicy fixes it, and smokers keep a drink in reach. Eyes go red and glassy because blood vessels widen, and often droop; eye drops clear it before going out. Both are the giveaway that someone is high."
+    },
+    {
+      "id": "couch-lock",
+      "title": "Couch lock and sleepiness",
+      "keys": [
+        "couch lock",
+        "couch-locked",
+        "couchlocked",
+        "stuck to the couch",
+        "melted into the couch"
+      ],
+      "text": "A heavy high, from strong indica-type strains, big bong hits or edibles, sinks people into the couch: limbs heavy, getting up to grab the remote feels like a project, plans to go out quietly die. It often turns into a nap or an early night, deep sleep with few remembered dreams."
+    },
+    {
+      "id": "greening-out",
+      "title": "Too high: anxiety and greening out",
+      "keys": [
+        "greened out",
+        "greening out",
+        "green out",
+        "too stoned",
+        "too baked",
+        "weed paranoia"
+      ],
+      "text": "Too much THC, especially for a light user or from edibles or dabs, can turn bad: racing heart, anxiety or paranoia, sure that something is wrong, dizzy and pale, sweating, nausea or vomiting, the room spinning (\"greening out\"). It is frightening but not dangerous on its own: no one dies from too much weed. What helps: a calm voice, lying down somewhere quiet and cool, water, sugar or a snack, a blanket, something familiar on TV, CBD if there is any, and time; it fades in an hour or two (much longer with edibles), often into sleep. Being teased about it later is traditional."
+    },
+    {
+      "id": "first-time-dose",
+      "title": "First times and pacing",
+      "keys": [
+        "first time smoking",
+        "first time getting high",
+        "never smoked weed",
+        "never been high",
+        "how much to smoke"
+      ],
+      "text": "A newcomer or light user should take one or two small hits and wait 10 to 15 minutes before more; with edibles, 2.5 to 5 mg and wait two hours. Newcomers cough hard, especially on a bong, often don’t feel much the first time or feel it all at once the second, and say \"I don’t think I’m high\" while giggling. A daily smoker can take several bong hits and act normal, while the same amount floors a newcomer: friends with different tolerances should not match hit for hit."
+    },
+    {
+      "id": "tolerance",
+      "title": "Tolerance and tolerance breaks",
+      "keys": [
+        "weed tolerance",
+        "tolerance break",
+        "T-break",
+        "wake and bake",
+        "daily smoker"
+      ],
+      "text": "Tolerance builds quickly with daily use: the same hits do less, so heavy smokers take more and more, and a \"wake and bake\" regular can function surprisingly well high. A tolerance break of a few days to a few weeks resets much of it, and the first session after one hits like the old days. Stopping after heavy use brings mild withdrawal for a week or two: irritability, poor sleep, very vivid dreams (REM sleep rebounds), low appetite and restlessness."
+    },
+    {
+      "id": "weed-and-sex",
+      "title": "Weed and sex",
+      "keys": [
+        "high sex",
+        "sex while high",
+        "stoned sex",
+        "weed and sex"
+      ],
+      "text": "Many people find a moderate high makes sex better: touch and orgasms feel more intense, they relax, lose self-consciousness and stay in the moment, and time stretches out. Too much does the opposite: distracted, giggly, sleepy, lost in their head, and heavy use can make erections harder to keep and reduce wetness, so lube helps. Dry mouth affects kissing and oral; a drink nearby helps. A light, shared high is the sweet spot."
+    },
+    {
+      "id": "memory-time",
+      "title": "Memory, time and losing the thread",
+      "keys": [
+        "stoned brain",
+        "high brain",
+        "weed brain",
+        "stoner memory"
+      ],
+      "text": "THC dulls short-term memory: people forget what they were saying mid-sentence, walk into a room and forget why, re-tell a story they told ten minutes ago, or lose track of a film’s plot. Time feels slower, so ten minutes can feel like an hour. Long-ago memories are fine; it is the last few minutes that slip, and the evening can be a bit hazy the next day."
+    },
+    {
+      "id": "weed-hangover",
+      "title": "The morning after",
+      "keys": [
+        "weed hangover",
+        "edible hangover",
+        "groggy from the edible"
+      ],
+      "text": "A heavy night, especially edibles or late dabs, can leave a mild \"weed hangover\": groggy, foggy, slow to wake, dry mouth and eyes, a dull headache, lingering sleepiness until mid-morning. Water, breakfast, coffee and a shower usually clear it. It is milder than an alcohol hangover, and many people wake up fine."
+    },
+    {
+      "id": "crossfaded",
+      "title": "Weed and alcohol together",
+      "keys": [
+        "crossfaded",
+        "cross-faded",
+        "drunk and high"
+      ],
+      "text": "Drinking before smoking makes the high hit much harder (alcohol speeds THC absorption): dizziness, the spins, nausea and sometimes vomiting, a common way to green out. Smoking first and drinking after is milder. \"Crossfaded\" people are clumsy, sleepy and very giggly, and either pass out early or need to sit very still."
+    },
+    {
+      "id": "coughing",
+      "title": "Coughing and harsh hits",
+      "keys": [
+        "harsh hit",
+        "holding the hit",
+        "coughing on the bong",
+        "cough on the hit",
+        "coughing on the joint"
+      ],
+      "text": "Smoke irritates the throat and lungs, so coughing is normal, worse with big bong hits, harsh weed, hot pipes or blunts; newcomers can cough until their eyes stream. Holding a hit in for a long time adds little: most THC is absorbed in the first few seconds, and holding it mostly makes the cough worse. Exhaling slowly and having water handy helps. Experienced smokers barely cough on a smooth hit and tease the ones who do."
+    }
+  ]
+}
