@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.99.20 (2026-12-24)
+- Continuum: the phone opens from a round button in the top bar, with its count of what's new, in place of the bar along the bottom of the screen. On a narrow screen the top bar drops the weekday and tightens the faces so the time always shows.
+
 ## 0.99.19 (2026-12-24)
 - Turning the phone no longer drops you at a random spot in the chat, in Continuum or in SillyTavern. The chat remembers the message you were reading (or that you were at the bottom) and puts you back there once the new width settles. Browsers without scroll anchoring, such as Safari on iPhone, were hit hardest.
 

@@ -197,7 +197,7 @@ a { color: var(--gold); }
     .bs { font: 500 13px var(--sans); color: var(--soft); }
     .msgs { padding: 16px 40px 24px; max-width: 800px; }
     .dock, .notes { max-width: 800px; padding-left: 40px; padding-right: 40px; }
-    .phonetab, .scrim { display: none; }
+    .phonetab, .phonebtn, .scrim { display: none; }
     .phone { position: sticky; top: 0; height: 100vh; transform: none; visibility: visible; left: auto; right: auto; bottom: auto; border: 0; border-radius: 0; background: none; box-shadow: none; padding: 20px 20px 20px 0; }
     .phone-in { height: 100%; border-radius: 40px; background: linear-gradient(180deg, #1D1518, #151012); border: 1px solid #3A2E32; box-shadow: inset 0 0 0 6px #0D0A0B, 0 20px 40px rgba(0, 0, 0, .5); padding: 22px 20px; }
     .phone-in > .grab { display: none; }
@@ -353,3 +353,19 @@ a { color: var(--gold); }
 .fd-draft { border-left: 2px solid var(--gold); padding: 4px 0 4px 10px; margin: 6px 0; }
 button.row { width: 100%; text-align: left; border: 0; color: inherit; font: inherit; cursor: pointer; }
 .linkish { border: 0; background: none; color: inherit; font: inherit; font-weight: 600; padding: 0; cursor: pointer; text-decoration: underline; text-decoration-color: var(--dim); text-underline-offset: 3px; }
+
+/* v0.99.20: the phone's button in the top bar, with its count */
+.phonebtn { position: relative; color: var(--gold); }
+.phonebtn .badge { top: -4px; right: -4px; }
+.p-when { overflow: hidden; text-overflow: ellipsis; }
+.topbar .pill { flex: 0 1 auto; }
+@media (max-width: 440px) {
+    .p-day { display: none; }
+    .topbar { gap: 6px; padding-left: 10px; padding-right: 10px; }
+    .topbar .round { width: 40px; height: 40px; }
+    .topbar .pill { padding: 6px 8px; }
+    .here { height: 40px; padding: 0 4px; }
+    .here > * { width: 26px !important; height: 26px !important; font-size: 11px !important; }
+    .here > * + * { margin-left: -7px !important; }
+}
+@media (max-width: 380px) { .here > * + * { margin-left: -12px !important; } }

@@ -167,7 +167,7 @@ The Continuum app plays the same stories outside SillyTavern, with the same engi
 
 **The phone**
 
-The bar under the writing box opens your character's phone (on a wide screen it stays open on the right). It has an app for each kind of thing the story keeps, and only those: the fan page, texts, bank, calendar, people, map, shoots and Story so far.
+The phone button at the top, beside the people here, opens your character's phone; its red number counts what's new (on a wide screen the phone stays open on the right). It has an app for each kind of thing the story keeps, and only those: the fan page, texts, bank, calendar, people, map, shoots and Story so far.
 
 - **Bank:** tap a debt to pay it from an account; **Move money** between accounts.
 - **Texts:** open a thread and write, or start one at the top. The text also goes into your writing box as `*I text Robin: "…"*`, so the story sees it was sent: keep that line in your message.

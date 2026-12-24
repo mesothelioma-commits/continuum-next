@@ -703,7 +703,8 @@ async function chatPage(id, last = 60) {
     const bigTime = h('div', { class: 'big-time' });
     const left = h('aside', { class: 'left' });
     const chips = h('div', { class: 'chips' });
-    const phoneTab = h('button', { class: 'phonetab', type: 'button', 'aria-label': 'Open the phone' });
+    // v0.99.20: a round button in the top bar (the bar along the bottom looked like an ad).
+    const phoneTab = h('button', { class: 'round phonebtn', type: 'button', 'aria-label': 'Open the phone' });
     const phoneBox = h('aside', { class: 'phone', 'aria-label': 'Phone' });
     // The story's own menu: in the top bar on a phone, in the side column on a wide screen.
     function storyMenu(cls) {
@@ -783,7 +784,7 @@ async function chatPage(id, last = 60) {
 
     function paintStatus({ phone = true, keep = true } = {}) {
         const sc = o?.scene;
-        fill(pill, h('div', { class: 'p-when' }, sc ? `${sc.date.replace(/, \d{4}$/, '')} · ${sc.time}` : v.title), h('div', { class: 'p-where' }, sc?.place ?? v.character ?? ''));
+        fill(pill, h('div', { class: 'p-when' }, sc ? [(([, wd, rest]) => [wd ? h('span', { class: 'p-day' }, `${wd}, `) : null, rest])(sc.date.replace(/, \d{4}$/, '').match(/^(?:(\w+), )?(.*)$/)), ` · ${sc.time}`] : v.title), h('div', { class: 'p-where' }, sc?.place ?? v.character ?? ''));
         fill(hereBtn, ...(o?.here ?? []).slice(0, 4).map((p, k) => { const f = face(p.name, v.art, 32); if (k) f.style.marginLeft = '-10px'; f.title = p.name; return f; }));
         hereBtn.hidden = !o?.here?.length;
         fill(bigTime, h('div', { class: 'bt' }, sc?.time ?? v.title), h('div', { class: 'bs' }, [sc?.date, sc?.weather].filter(Boolean).join(' · ')));
@@ -799,16 +800,11 @@ async function chatPage(id, last = 60) {
             o?.next ? h('div', { class: 'chip warm' }, icon('clock', 14), `${o.next.title} · ${o.next.at}${o.next.left != null && o.next.left < 48 * 60 ? `, in ${o.next.big}${o.next.unit ? ` ${o.next.unit}` : ''}` : ''}`) : null,
             // The objective joins the chips only when it is close: overdue or due within three days.
             o?.objective && !o.objective.paid && o.objective.left != null && o.objective.left < 72 * 60 ? h('div', { class: `chip${o.objective.overdue ? ' warm' : ''}` }, `${o.objective.title} ${money(o.objective.owed ?? 0)}${o.objective.dueText ? ` · ${o.objective.dueText}` : ''}`) : null);
-        const fans = o?.phone?.apps?.find(a => a.id === 'fans');
         const badge = (o?.phone?.apps ?? []).reduce((n, a) => n + (a.badge || 0), 0);
-        const top = fans?.inbox?.find(m => m.open) ?? fans?.inbox?.find(m => !m.read);
         const book = o?.phone?.kind === 'journal';
-        phoneTab.setAttribute('aria-label', book ? 'Open the journal' : 'Open the phone');
+        phoneTab.setAttribute('aria-label', `${book ? 'Open the journal' : 'Open the phone'}${badge ? `, ${badge} new` : ''}`);
         phoneBox.setAttribute('aria-label', book ? 'Journal' : 'Phone');
-        fill(phoneTab, h('span', { class: 'grab', 'aria-hidden': 'true' }),
-            h('span', { class: 'pt-ic' }, icon(o?.phone?.kind === 'journal' ? 'book' : 'phone'), badge ? h('span', { class: 'badge' }, badge) : null),
-            h('span', { class: 'grow' }, h('span', { class: 'pt-t' }, `${first(owner())}'s ${o?.phone?.kind === 'journal' ? 'journal' : 'phone'}`), h('span', { class: 'pt-x' }, top ? `${fans.name} · ${top.user}: ${unprefix(top.request ?? top.text, top.user)}` : o?.next ? `Next: ${o.next.title} at ${o.next.at}` : 'Nothing new')),
-            icon('up'));
+        fill(phoneTab, icon(book ? 'book' : 'phone'), badge ? h('span', { class: 'badge', 'aria-hidden': 'true' }, badge > 99 ? '99+' : badge) : null);
         phoneTab.hidden = !o?.phone?.apps?.length;
         phoneBox.hidden = !o?.phone?.apps?.length;
         if (phone) {
@@ -1041,8 +1037,8 @@ async function chatPage(id, last = 60) {
         left,
         h('main', { class: 'stage' },
             h('div', { class: 'hero', 'aria-hidden': 'true' }),
-            h('header', { class: 'topbar' }, h('a', { class: 'round linkbtn', href: '#/', 'aria-label': 'Your stories' }, icon('back')), pill, h('div', { class: 'grow' }), hereBtn, storyMenu('')),
-            bigTime, msgs, notes, h('div', { class: 'dock' }, director, chips, composer, phoneTab)),
+            h('header', { class: 'topbar' }, h('a', { class: 'round linkbtn', href: '#/', 'aria-label': 'Your stories' }, icon('back')), pill, h('div', { class: 'grow' }), hereBtn, phoneTab, storyMenu('')),
+            bigTime, msgs, notes, h('div', { class: 'dock' }, director, chips, composer)),
         phoneBox,
         h('div', { class: 'scrim', onclick: () => document.body.classList.remove('phone-open') })));
     paintActions();
