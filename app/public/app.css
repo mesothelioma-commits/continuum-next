@@ -209,3 +209,19 @@ a { color: var(--gold); }
     .msg.live .body::after { animation: none; }
     .phone, .scrim { transition: none; }
 }
+
+/* the phone's forms and buttons */
+.ph-form { display: flex; flex-direction: column; gap: 8px; }
+.ph-form .err { min-height: 0; }
+.ph-form .err:empty { display: none; }
+.ph-reply { margin-top: 8px; flex-flow: row wrap; align-items: center; }
+.ph-reply .ph-row { margin-top: 0; }
+.ph-reply .err { flex-basis: 100%; }
+.ph-new { padding: 12px; border-radius: 18px; background: #241B1E; border: 1px solid #3A2E32; }
+.ph-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.ph-row.end { justify-content: flex-end; }
+.ph-field { display: flex; flex-direction: column; gap: 4px; }
+.ph-input, .ph-field input { width: 100%; min-height: 40px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--edge); background: var(--field); }
+.ph-reply .ph-input { flex: 1; min-width: 0; }
+.kv-btn { width: 100%; border: 0; border-bottom: 1px solid #2A2124; background: none; text-align: left; color: var(--text); min-height: 44px; }
+.kv-btn:hover b .c-gold { text-decoration: underline; }

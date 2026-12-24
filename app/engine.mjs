@@ -77,7 +77,7 @@ export function phoneModel(s) {
     const o = Object.values(s.outlets ?? {}).find(x => x.fans);
     if (o) {
         const studio = safe(() => dash.studioModel(s));
-        const inbox = (o.inbox ?? []).slice(-40).reverse().map(m => ({ id: m.id, user: m.user, text: m.text ?? '', kind: m.kind ?? 'message', read: !!m.read, when: m.at ? formatClock(m.at) : '', day: String(m.at ?? '').slice(0, 10), request: m.req ? safe(() => requestText(m, now)) : null, open: !!(m.req && ['offered', 'new', 'countered', 'accepted'].includes(m.req.status)), cents: m.req?.priceCents ?? m.tipCents ?? null }));
+        const inbox = (o.inbox ?? []).slice(-40).reverse().map(m => ({ id: m.id, user: m.user, text: m.text ?? '', kind: m.kind ?? 'message', read: !!m.read, when: m.at ? formatClock(m.at) : '', day: String(m.at ?? '').slice(0, 10), request: m.req ? safe(() => requestText(m, now)) : null, open: !!(m.req && ['offered', 'new', 'countered', 'accepted'].includes(m.req.status)), status: m.req?.status ?? null, replied: !!m.reply, cents: m.req?.priceCents ?? m.tipCents ?? null }));
         const comments = (o.comments ?? []).filter(c => !c.removed).slice(-40).reverse().map(c => ({ id: c.id, user: c.user, text: c.text ?? '', read: !!c.read, reply: c.reply ?? c.answer ?? null, when: c.at ? formatClock(c.at) : '' }));
         apps.push({ id: 'fans', name: o.name, badge: inbox.filter(m => !m.read).length + comments.filter(c => !c.read).length, studio, inbox, comments });
     }

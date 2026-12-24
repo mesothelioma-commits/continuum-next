@@ -216,15 +216,46 @@ function appIcon(a, size = 60) {
 }
 
 /** The phone: a home screen and one screen per app. `onAway` puts it away (on a small screen). */
-function phonePanel(o, { onAway = null, owner = '' } = {}) {
+// Which phone screen is open, kept while the phone is redrawn after a change.
+let phoneAt = { id: null, sub: null };
+
+/**
+ * The player's phone. `act(action)` asks the server to do something (pay, text, answer a fan) and
+ * resolves to its answer; the page then redraws the phone with the new world.
+ */
+function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
     const root = h('div', { class: 'phone-in' });
     const apps = o?.phone?.apps ?? [];
     const scene = o?.scene;
     const render = (id = null, sub = null) => {
         const a = apps.find(x => x.id === id);
+        const same = phoneAt.id === (a ? id : null) && phoneAt.sub === (a ? sub : null);
+        phoneAt = a ? { id, sub } : { id: null, sub: null };
+        const top = root.scrollTop;
         fill(root, h('div', { class: 'grab', 'aria-hidden': 'true' }), a ? appScreen(a, sub) : home());
-        root.scrollTop = 0;
+        root.scrollTop = same ? top : 0;
     };
+    // One small form: its fields, a button, and the server's answer shown under it.
+    const busyForm = (cls, fields, label, run) => {
+        const err = h('div', { class: 'err small', role: 'alert' });
+        const btn = h('button', { class: 'btn small gold', type: 'submit' }, label);
+        const f = h('form', { class: `ph-form ${cls}` }, fields, h('div', { class: 'ph-row end' }, btn), err);
+        f.addEventListener('submit', async e => {
+            e.preventDefault();
+            if (!act || btn.disabled) return;
+            btn.disabled = true; err.textContent = '';
+            const r = await run(f);
+            if (r?.error) { err.textContent = r.error; btn.disabled = false; }
+        });
+        return f;
+    };
+    const dollarsIn = (name, label, value = '') => h('label', { class: 'ph-field' }, h('span', { class: 'lbl' }, label),
+        h('input', { name, inputmode: 'decimal', autocomplete: 'off', value: value === '' ? '' : (value / 100).toFixed(2) }));
+    const pick = (name, label, options, value) => h('label', { class: 'ph-field' }, h('span', { class: 'lbl' }, label),
+        h('select', { name, class: 'select' }, options.map(([v, t]) => h('option', { value: v, ...(v === value ? { selected: true } : {}) }, t))));
+    const cents = f => Math.round(parseFloat(String(f.value ?? '').replace(/[$,\s]/g, '')) * 100);
+    const quick = (label, action, cls = 'btn small') => h('button', { class: cls, type: 'button', onclick: async e => { if (!act) return; e.currentTarget.disabled = true; await act(action); } }, label);
+    const replyBox = (placeholder, make) => busyForm('ph-reply', h('input', { name: 'text', class: 'ph-input', placeholder, autocomplete: 'off', 'aria-label': placeholder }), 'Send', f => act(make(f.elements.text.value)));
     const bar = (title, back = () => render()) => h('div', { class: 'app-bar' },
         h('button', { class: 'ghost', type: 'button', onclick: back }, icon('back', 16), 'Back'), h('div', { class: 'app-title' }, title));
     const kv = (k, v, cls = '') => h('div', { class: `kv ${cls}` }, h('span', {}, k), h('b', {}, v));
@@ -249,6 +280,17 @@ function phonePanel(o, { onAway = null, owner = '' } = {}) {
         return h('div', { class: 'ph-home' }, kids);
     }
 
+    // What can be done with one fan item, by tab.
+    function fanActions(tab, m) {
+        if (tab === 'comments') return m.reply ? null : replyBox(`Answer ${m.user}`, text => ({ kind: 'commentReply', comment: m.id, text }));
+        if (tab === 'requests') {
+            if (['new', 'countered', 'offered'].includes(m.status)) return h('div', { class: 'ph-row' }, quick('Accept', { kind: 'answer', request: m.id, answer: 'accept' }, 'btn small gold'), quick('Turn down', { kind: 'answer', request: m.id, answer: 'decline' }));
+            if (m.status === 'accepted') return h('div', { class: 'ph-row' }, quick('Delivered: get paid', { kind: 'deliver', request: m.id }, 'btn small gold'));
+            return m.status ? h('div', { class: 'muted small' }, m.status) : null;
+        }
+        return m.replied || m.reply ? null : replyBox(`Reply to ${m.user}`, text => ({ kind: 'reply', message: m.id, text }));
+    }
+
     function appScreen(a, sub) {
         if (a.id === 'fans') {
             const tab = sub ?? 'messages';
@@ -260,30 +302,54 @@ function phonePanel(o, { onAway = null, owner = '' } = {}) {
                     h('div', { class: 'w-sm' }, `Earned ${money(st.gross)} · ${money(st.holding)} on hold · ${money(st.cleared)} ready`)),
                 h('div', { class: 'tabs', role: 'tablist' }, [['messages', 'Messages', msgs.filter(m => !m.read).length], ['requests', 'Requests', reqs.filter(m => m.open).length], ['comments', 'Comments', a.comments.filter(c => !c.read).length]].map(([k, label, n]) =>
                     h('button', { class: `tab${k === tab ? ' on' : ''}`, type: 'button', role: 'tab', 'aria-selected': String(k === tab), onclick: () => render('fans', k) }, n ? `${label} ${n}` : label))),
+                items.some(m => !m.read) && act ? h('div', { class: 'ph-row end' }, quick('Mark all read', { kind: 'fansRead', what: tab === 'comments' ? 'comments' : 'inbox' })) : null,
                 items.length ? h('div', { class: 'rows' }, items.map(m => h('div', { class: `row${m.open ? ' hot' : ''}` },
                     h('span', { class: 'av' }, initial(m.user)),
-                    h('div', { class: 'grow' }, h('div', { class: 'nm' }, m.user, h('span', { class: 'muted' }, ` · ${m.when}`)), h('div', { class: 'tx' }, m.request ?? m.text), m.reply && h('div', { class: 'tx muted' }, `You: ${m.reply}`)),
-                    !m.read && h('span', { class: 'dot', role: 'img', 'aria-label': 'unread' })))) : h('p', { class: 'muted' }, 'Nothing here.'),
-                h('p', { class: 'muted small' }, 'Answer in the story: write what you reply, accept or turn down, and the world keeps it.'));
+                    h('div', { class: 'grow' }, h('div', { class: 'nm' }, m.user, h('span', { class: 'muted' }, ` · ${m.when}`)), h('div', { class: 'tx' }, m.request ?? m.text), m.reply && h('div', { class: 'tx muted' }, `You: ${m.reply}`),
+                        act ? fanActions(tab, m) : null),
+                    !m.read && h('span', { class: 'dot', role: 'img', 'aria-label': 'unread' })))) : h('p', { class: 'muted' }, 'Nothing here.'));
         }
         if (a.id === 'texts') {
             if (sub) {
                 const t = a.threads.find(x => x.name === sub);
                 return h('div', { class: 'app-scr' }, bar(sub, () => render('texts')),
                     h('div', { class: 'bubbles' }, (t?.messages ?? []).map(m => h('div', { class: `bub${m.mine ? ' mine' : ''}` }, m.text, h('div', { class: 'when' }, m.when)))),
-                    h('p', { class: 'muted small' }, `To text ${first(sub)}, write it in the story.`));
+                    act ? replyBox(`Text ${first(sub)}`, text => ({ kind: 'text', to: sub, text })) : null,
+                    act ? h('p', { class: 'muted small' }, 'A text you send here is also put in your next message, so the story sees it.') : null);
             }
-            return h('div', { class: 'app-scr' }, bar('Texts'),
-                a.threads.length ? h('div', { class: 'rows' }, a.threads.map(t => h('button', { class: 'row', type: 'button', onclick: () => render('texts', t.name) },
+            const open = t => { if (t.unread && act) act({ kind: 'textRead', from: t.name }, { redraw: false }); render('texts', t.name); };
+            const newText = act ? busyForm('ph-new', [h('label', { class: 'ph-field' }, h('span', { class: 'lbl' }, 'To'), h('input', { name: 'to', class: 'ph-input', list: 'ph-contacts', autocomplete: 'off' })),
+                h('datalist', { id: 'ph-contacts' }, (a.contacts ?? []).map(c => h('option', { value: c.name ?? c }))),
+                h('label', { class: 'ph-field' }, h('span', { class: 'lbl' }, 'Text'), h('input', { name: 'text', class: 'ph-input', autocomplete: 'off' }))], 'Send',
+                async f => { const to = f.elements.to.value.trim(); const r = await act({ kind: 'text', to, text: f.elements.text.value }); if (!r?.error) render('texts', a.threads.find(t => t.name.toLowerCase() === to.toLowerCase() || first(t.name).toLowerCase() === to.toLowerCase())?.name ?? null); return r; }) : null;
+            return h('div', { class: 'app-scr' }, bar('Texts'), newText,
+                a.threads.length ? h('div', { class: 'rows' }, a.threads.map(t => h('button', { class: 'row', type: 'button', onclick: () => open(t) },
                     h('span', { class: 'av' }, initial(t.name)), h('span', { class: 'grow' }, h('span', { class: 'nm' }, t.name, h('span', { class: 'muted' }, ` · ${t.last.when}`)), h('span', { class: 'tx' }, `${t.last.mine ? 'You: ' : ''}${t.last.text}`)),
                     t.unread ? h('span', { class: 'dot', role: 'img', 'aria-label': `${t.unread} unread` }) : null))) : h('p', { class: 'muted' }, 'No texts yet.'),
                 a.waits?.length ? [h('div', { class: 'cap' }, 'Waiting on'), a.waits.map(w => h('div', { class: 'tx' }, `${w.who}: ${w.about} (since ${w.since})`))] : null);
         }
         if (a.id === 'bank') {
+            const accounts = [...a.people.flatMap(p => p.accounts), ...a.shared];
+            const payable = accounts.filter(x => x.cents > 0);
+            if (sub?.startsWith('pay:') && act) {
+                const d = a.debts.find(x => x.id === sub.slice(4));
+                const from = payable[0];
+                return h('div', { class: 'app-scr' }, bar(`Pay ${d?.name ?? ''}`, () => render('bank')),
+                    d ? [kv('Owed', money(d.cents)), busyForm('ph-pay', [pick('account', 'From', payable.map(x => [x.id, `${x.name} · ${money(x.cents)}`]), from?.id), dollarsIn('amount', 'Amount', Math.min(d.cents, from?.cents ?? 0))], 'Pay',
+                        async f => { const r = await act({ kind: 'pay', debt: d.id, account: f.elements.account.value, cents: cents(f.elements.amount) }); if (!r?.error) render('bank'); return r; })] : h('p', { class: 'muted' }, 'That is paid off.'));
+            }
+            if (sub === 'move' && act) {
+                return h('div', { class: 'app-scr' }, bar('Move money', () => render('bank')),
+                    busyForm('ph-move', [pick('from', 'From', payable.map(x => [x.id, `${x.name} · ${money(x.cents)}`]), payable[0]?.id), pick('to', 'To', accounts.map(x => [x.id, x.name]), accounts.find(x => x.id !== payable[0]?.id)?.id), dollarsIn('amount', 'Amount')], 'Move',
+                        async f => { const r = await act({ kind: 'move', from: f.elements.from.value, to: f.elements.to.value, cents: cents(f.elements.amount) }); if (!r?.error) render('bank'); return r; }));
+            }
             return h('div', { class: 'app-scr' }, bar('Bank'),
                 a.people.map(p => [h('div', { class: 'cap' }, `${p.name} · ${money(p.total)}`), p.accounts.map(x => kv(x.name, money(x.cents)))]),
                 a.shared.length ? [h('div', { class: 'cap' }, 'Shared'), a.shared.map(x => kv(x.name, money(x.cents)))] : null,
-                a.debts.length ? [h('div', { class: 'cap' }, 'Owed'), a.debts.map(d => kv(`${d.name}${d.due ? ` · due ${String(d.due).slice(5, 10)}` : ''}`, money(d.cents)))] : null,
+                act && payable.length && accounts.length > 1 ? h('div', { class: 'ph-row end' }, h('button', { class: 'btn small', type: 'button', onclick: () => render('bank', 'move') }, 'Move money')) : null,
+                a.debts.length ? [h('div', { class: 'cap' }, 'Owed'), a.debts.map(d => act && payable.length
+                    ? h('button', { class: 'kv kv-btn', type: 'button', onclick: () => render('bank', `pay:${d.id}`) }, h('span', {}, `${d.name}${d.due ? ` · due ${String(d.due).slice(5, 10)}` : ''}`), h('b', {}, money(d.cents), h('span', { class: 'c-gold small' }, ' Pay')))
+                    : kv(`${d.name}${d.due ? ` · due ${String(d.due).slice(5, 10)}` : ''}`, money(d.cents)))] : null,
                 a.ledger.length ? [h('div', { class: 'cap' }, 'Latest'), a.ledger.map(t => kv(`${t.memo ?? ''} · ${t.account}`, money(t.cents), t.cents < 0 ? 'neg' : 'pos'))] : null);
         }
         if (a.id === 'calendar') {
@@ -311,7 +377,7 @@ function phonePanel(o, { onAway = null, owner = '' } = {}) {
         }
         return h('div', { class: 'app-scr' }, bar(a.name));
     }
-    render();
+    render(phoneAt.id, phoneAt.sub);
     return root;
 }
 
@@ -334,7 +400,7 @@ async function chatPage(id, last = 60) {
     const phoneBox = h('aside', { class: 'phone', 'aria-label': 'Phone' });
     const owner = () => (o?.here ?? []).find(p => p.player)?.name ?? o?.phone?.owner ?? v.persona ?? '';
 
-    function paintStatus() {
+    function paintStatus({ phone = true } = {}) {
         const sc = o?.scene;
         fill(pill, h('div', { class: 'p-when' }, sc ? `${sc.date.replace(/, \d{4}$/, '')} · ${sc.time}` : v.title), h('div', { class: 'p-where' }, sc?.place ?? v.character ?? ''));
         fill(hereBtn, ...(o?.here ?? []).slice(0, 4).map((p, k) => { const f = face(p.name, v.art, 32); if (k) f.style.marginLeft = '-10px'; f.title = p.name; return f; }));
@@ -359,9 +425,21 @@ async function chatPage(id, last = 60) {
             icon('up'));
         phoneTab.hidden = !o?.phone?.apps?.length;
         phoneBox.hidden = !o?.phone?.apps?.length;
-        fill(phoneBox, phonePanel(o, { owner: owner(), onAway: () => document.body.classList.remove('phone-open') }));
+        if (phone) fill(phoneBox, phonePanel(o, { owner: owner(), act: v.canPlay && v.engine ? phoneAct : null, onAway: () => document.body.classList.remove('phone-open') }));
     }
     phoneTab.addEventListener('click', () => document.body.classList.add('phone-open'));
+    // A tap on the phone: the server does it, the world (and the phone) redraws. A text also goes in
+    // the writing box, so the story sees it was sent.
+    // `redraw: false` keeps the open phone screen as it is (marking a thread read while the player types in it).
+    async function phoneAct(action, { redraw = true } = {}) {
+        if (busy) return { error: 'Wait for the story to finish this turn.' };
+        try {
+            const r = await call(`/api/chats/${id}/phone`, { method: 'POST', json: action });
+            if (r.overview) { o = r.overview; paintStatus({ phone: redraw }); }
+            if (r.line) { input.value = input.value.trim() ? `${input.value.trimEnd()}\n${r.line}` : r.line; grow(); }
+            return r;
+        } catch (x) { return { error: x.message }; }
+    }
 
     // Messages.
     const msgs = h('div', { class: 'msgs' });

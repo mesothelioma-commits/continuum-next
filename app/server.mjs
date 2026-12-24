@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { openDb } from './db.mjs';
 import { createUser, listUsers, makeThrottle, setPassword, signIn, signOut, userCount, userFor } from './auth.mjs';
 import { deleteChat, getChat, importChat, listChats, messagesOf, toStChat } from './chats.mjs';
-import { closeSession, exclusive, deleteMessages, editMessage, hideMessage, pickVersion, playTurn, view } from './play.mjs';
+import { closeSession, exclusive, deleteMessages, editMessage, hideMessage, phoneAction, pickVersion, playTurn, view } from './play.mjs';
 import { listCampaigns, newChat } from './campaigns.mjs';
 import { avatarOf, characterByName, importStSetup, listCharacters, listConnections, listPersonas, persona } from './setup.mjs';
 
@@ -137,6 +137,11 @@ export function makeApp({ db, stData = null, secureCookies = false, setupCode = 
                 await exclusive(async () => closeSession());
                 db.prepare('UPDATE chats SET persona_id = ?, persona = ?, updated = ? WHERE id = ?').run(p.id, p.name, Date.now(), chat.id);
                 return send(res, 200, { ok: true, persona: p.name });
+            }
+            if (sub === '/phone' && m === 'POST') {
+                if (running.has(chat.id)) return fail(res, 409, 'The story is busy with a turn. Try again when it is done.');
+                const r = await phoneAction(db, user, chat.id, await body(req));
+                return send(res, r.error ? 400 : 200, r);
             }
             if (sub === '/version' && m === 'POST') {
                 const { index, version } = await body(req);

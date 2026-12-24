@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.99.4 (2026-12-24)
+- The Continuum app's phone now does things, as the player: pay a debt or move money in the bank app; text someone (the text also goes into your next message, so the story sees it); reply to fan messages and comments, accept or turn down a fan's request and mark it delivered to get paid; mark messages read. Each button is one of the player's own ops, checked by the engine like the dashboard's; the browser only names the action.
+
 ## 0.99.3 (2026-12-24)
 - The Continuum app gets its story stage, the layout chosen from the design options: the story reads like a book under the time, place and who is here; the next event and the objective sit above the writing box; the player's phone pulls up from the bottom (on a wide screen the scene is on the left and the phone stays open on the right). The phone has an app for each kind of thing the story keeps, and only those: the fan page, texts, bank, calendar, people, map and shoots.
 - New in the app: start a story (character, who you play, a campaign from the library, the opening greeting), edit, hide and delete messages (an edited reply is tracked again, and your own ops follow your edited words), and your message shows the moment you send it. A second send while a turn is running gets a clear "still busy" instead of stopping the first.

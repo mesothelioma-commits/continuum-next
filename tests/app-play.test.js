@@ -175,3 +175,41 @@ test('a new chat starts from the library\u2019s campaign with the character\u201
         closeSession();
     }
 });
+
+test('the phone pays, moves money and texts as the player; the browser names an action, never ops', async () => {
+    const { phoneAction } = await import('../app/play.mjs');
+    const db = openDb(':memory:');
+    const u = createUser(db, { name: 'sam', password: 'correct horse' });
+    const user = { id: u, name: 'sam', admin: false };
+    saveConnection(db, { id: 'main', name: 'Story', url: 'https://api.example/v1', model: 'story-1', key: '', preset: PRESET, stop: [] });
+    const camp = { format: 'continuum-next/campaign@1', id: 'app-phone', title: 'Phone', version: '1.0.0', start: { time: '2026-10-05T09:00', ops: [
+        { op: 'place.add', name: 'Harbor View' }, { op: 'place.add', name: 'Harbor Gym' },
+        { op: 'char.add', name: 'Sam Carter', player: true, location: 'Harbor View' }, { op: 'char.add', name: 'Robin Hale', location: 'Harbor Gym' },
+        { op: 'scene.set', location: 'Harbor View' },
+        { op: 'account.add', id: 'chk', name: 'Sam checking', owner: 'Sam Carter', cents: 10000 }, { op: 'account.add', id: 'sav', name: 'Sam savings', owner: 'Sam Carter', cents: 0 },
+        { op: 'debt.set', debt: 'rent', name: 'Rent', cents: 6000, owner: 'Sam Carter' }] } };
+    const header = { chat_metadata: { continuumNext: { v: 1, enabled: true, base: buildBase(camp), turns: {}, review: [] } }, user_name: 'unused', character_name: 'unused' };
+    const id = importChat(db, u, toStChat(header, [{ name: 'Robin Hale', is_user: false, mes: 'Hi.', swipes: ['Hi.'], swipe_id: 0 }]), { source: 'upload' });
+    try {
+        let r = await phoneAction(db, user, id, { kind: 'pay', debt: 'rent', account: 'chk', cents: 4000 });
+        assert.ok(r.ok, r.error);
+        const bank = () => r.overview.phone.apps.find(a => a.id === 'bank');
+        assert.equal(bank().debts[0].cents, 2000);
+        assert.equal(bank().people[0].accounts.find(a => a.id === 'chk').cents, 6000);
+        r = await phoneAction(db, user, id, { kind: 'pay', debt: 'rent', account: 'chk', cents: 9000 });
+        assert.match(r.error, /Only \$20 is owed/);
+        r = await phoneAction(db, user, id, { kind: 'move', from: 'chk', to: 'sav', cents: 1500 });
+        assert.equal(bank().people[0].accounts.find(a => a.id === 'sav').cents, 1500);
+        r = await phoneAction(db, user, id, { kind: 'text', to: 'Robin', text: 'Running late.' });
+        assert.ok(r.ok, r.error);
+        assert.equal(r.line, '*I text Robin: "Running late."*');
+        assert.ok(r.overview.phone.apps.find(a => a.id === 'texts').threads.some(t => t.name === 'Robin Hale'));
+        assert.match((await phoneAction(db, user, id, { kind: 'op', op: 'money.tx', account: 'chk', cents: 99999 })).error, /cannot do that/);
+        assert.match((await phoneAction(db, user, id, { kind: 'constructor' })).error, /cannot do that/);
+        closeSession();
+        const v = await view(db, user, id);
+        assert.equal(v.overview.phone.apps.find(a => a.id === 'bank').debts[0].cents, 2000, 'the change is saved with the chat');
+    } finally {
+        closeSession();
+    }
+});

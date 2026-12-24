@@ -15,6 +15,7 @@ import { autoSkip } from '../src/turnprep.js';
 import { inTransaction } from './db.mjs';
 import { getChat, messagesOf } from './chats.mjs';
 import { overview, trimCache } from './engine.mjs';
+import { moveOps, payOps, sendTextOps } from '../src/dashboard.js';
 import { buildPrompt, estimateTokens } from './prompt.mjs';
 import { complete, stream } from './llm.mjs';
 import { characterByName, connection, personaFor, readUserFile, saveUserSettings, userSettings, writeUserFile } from './setup.mjs';
@@ -350,6 +351,45 @@ export function hideMessage(db, user, chatId, index, hidden = true) {
         store.invalidate();
         persist(s);
         return viewOf(m, Number(index));
+    });
+}
+
+/**
+ * What the phone's buttons do, as the player's own ops (the same ones SillyTavern's dashboard and
+ * fan desk commit). Each action names its ops here; the browser never sends ops itself.
+ */
+const PHONE = {
+    pay: (s, a) => payOps(s, { debt: a.debt, account: a.account, cents: Math.round(Number(a.cents)) }),
+    move: (s, a) => moveOps(s, { from: a.from, to: a.to, cents: Math.round(Number(a.cents)) }),
+    text: (s, a) => sendTextOps(s, { to: a.to, text: a.text }),
+    textRead: (s, a) => ({ ops: [{ op: 'text.read', who: playerOf(s)?.name, from: String(a.from ?? '') }] }),
+    fansRead: (s, a) => ({ ops: [{ op: 'fans.read', what: a.what === 'comments' ? 'comments' : 'inbox' }] }),
+    reply: (s, a) => words(a.text) ?? { ops: [{ op: 'message.reply', message: String(a.message ?? ''), text: a.text.trim(), by: playerOf(s)?.name }] },
+    commentReply: (s, a) => words(a.text) ?? { ops: [{ op: 'comment.set', comment: String(a.comment ?? ''), reply: a.text.trim(), by: playerOf(s)?.name }] },
+    answer: (s, a) => ['accept', 'decline'].includes(a.answer) ? { ops: [{ op: 'request.answer', request: String(a.request ?? ''), answer: a.answer }] } : { error: 'Accept or decline.' },
+    deliver: (s, a) => ({ ops: [{ op: 'request.deliver', request: String(a.request ?? '') }] }),
+};
+const playerOf = s => Object.values(s.characters ?? {}).find(c => c.player);
+const words = t => (String(t ?? '').trim() ? null : { error: 'Write something first.' });
+
+/** Do one thing from the phone. Returns { ok, line?, overview } or { error }. */
+export function phoneAction(db, user, chatId, action = {}) {
+    return exclusive(async () => {
+        const chat = getChat(db, user.id, chatId);
+        if (!chat) throw Object.assign(new Error('No such chat'), { code: 404 });
+        const s = open(db, user, chat);
+        const state = store.isActive() ? store.current()?.state : null;
+        if (!state) return { error: 'This story has no world to change.' };
+        const make = Object.hasOwn(PHONE, action.kind) ? PHONE[action.kind] : null;
+        if (!make) return { error: 'The phone cannot do that.' };
+        const r = make(state, action);
+        if (r.error) return { error: r.error };
+        const { applied, rejected } = await store.commitOps(r.ops, 'user');
+        persist(s);
+        saveReplay(s);
+        const now = store.current()?.state;
+        if (rejected.length) return { error: rejected.map(x => x.reason).join(' '), overview: overview(now, s.messages) };
+        return { ok: applied > 0, line: r.line ?? null, overview: overview(now, s.messages) };
     });
 }
 
