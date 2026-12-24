@@ -268,6 +268,8 @@ function sceneCarries(s, was, to) {
     for (const c of Object.values(s.characters)) {
         if (c.location !== was) continue;
         if (c.position) c.position = c.position.pose ? { pose: c.position.pose } : undefined;
+        // v0.99.51: what they were doing stays in the room they left, as with char.move.
+        if (c.activity) c.activity = '';
         c.location = to;
     }
 }

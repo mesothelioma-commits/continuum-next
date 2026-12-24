@@ -3,7 +3,7 @@
 ## 0.99.51
 
 - The tracker can no longer move someone to nowhere (`char.move` with no `to`): it once did that to a character asleep on the couch, the story stopped seeing her there, and it had her wake up in her own room.
-- What someone was doing stays in the room they left: moving to another room clears their activity unless the move gives a new one (`char.move` takes `activity`). A character marked "sleeping" was still "sleeping" standing at the breakfast counter.
+- What someone was doing stays in the room they left: moving to another room clears their activity unless the move gives a new one (`char.move` takes `activity`). A character marked "sleeping" was still "sleeping" standing at the breakfast counter. The same holds when the scene moves everyone along with the player.
 
 ## 0.99.50
 
