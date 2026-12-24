@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.99.38
+
+- Outfits pack: no outfit is picked on its own while sex is happening (recorded touching or an act, or explicit words in the latest two story lines); only the People buttons pick then. The pick prompt now says anyone shown having sex or bared for it is naked, and asks for clothes only: a made-up piece that covers nothing (jewelry, a piercing) is dropped. Re-picking (or picking "naked") now also takes off picked jewelry. A pick had dressed someone mid-scene in lingerie and a second copy of their piercing.
+
 ## 0.99.37
 
 - New switchable pack **Outfits** (`packs/outfits.pack.json`, off until switched on per chat). When someone in the scene has no clothes recorded (not someone known naked), the background model picks what they are wearing after a reply: from their description, facts about their clothes, the clothes they own and have put away, the place, the hour, the weather, the day's events and a shoot plan's wardrobe, and the latest story lines. One call for everyone who needs it, only when someone does; anyone picked for is not asked about again for six hours. Picks may also be "naked" (asleep in bed, say).

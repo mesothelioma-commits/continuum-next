@@ -10,6 +10,7 @@ import { callModel } from './model.js';
 import { host } from './host.js';
 
 let busy = false;
+const storyTexts = () => (ctx().chat ?? []).filter(x => !offStory(x)).slice(-6).map(x => x.mes);
 const generating = () => { const sp = ctx().streamingProcessor; return !!(sp && !sp.isFinished); };
 
 /**
@@ -24,11 +25,11 @@ export async function pickOutfits({ who = null, all = false, replace = false } =
     const here = herePlace(s);
     const ids = who ? [who].filter(id => s.characters?.[id])
         : all ? Object.values(s.characters ?? {}).filter(c => here && c.location === here && onlyPicked(s, c.id)).map(c => c.id)
-        : outfitCandidates(s);
+        : outfitCandidates(s, { texts: storyTexts() });
     if (!ids.length) return [];
     busy = true;
     try {
-        const texts = (ctx().chat ?? []).filter(x => !offStory(x)).slice(-6).map(x => x.mes);
+        const texts = storyTexts();
         const { systemPrompt, prompt } = outfitPrompt(s, ids, { texts });
         let picks = {};
         for (let tries = 0; tries < 2 && !Object.keys(picks).length; tries++) {
@@ -51,6 +52,6 @@ export async function pickOutfits({ who = null, all = false, replace = false } =
 export async function writeOutfits() {
     const s = current()?.state;
     const c = s && outfitConfig(s);
-    if (!c || c.auto === false || generating() || !outfitCandidates(s).length) return [];
+    if (!c || c.auto === false || generating() || !outfitCandidates(s, { texts: storyTexts() }).length) return [];
     try { return await pickOutfits(); } catch { return []; }
 }

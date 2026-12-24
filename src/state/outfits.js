@@ -23,9 +23,20 @@ export const unknownClothes = (s, id) => exposure(s, id) === null;
 /** Nothing the story itself put on them covers anything: their clothes are unknown or only picked. */
 export const onlyPicked = (s, id) => wornBy(s, id).every(i => i.picked || !coverage(i).zones.length);
 
+// Words that show sex in the story's latest lines: no outfit is picked on its own while it happens.
+const SEX_TEXT = /\b(pussy|cock|clit|cunt|dick|cum|orgasm\w*|fuck(?:s|ed|ing)?|thrust\w*|nipples?|naked|nude)\b/i;
+/** Sex is happening: the engine's record (touching, an act) or the latest story lines say so. */
+export function sexNow(s, texts = []) {
+    const here = herePlace(s);
+    const ids = new Set(Object.values(s.characters ?? {}).filter(c => c.location === here).map(c => c.id));
+    if (Object.values(s.contacts ?? {}).some(c => ids.has(c.a) && ids.has(c.b) && ['oral', 'intercourse', 'hand-penis', 'hand-pussy', 'hand-breast', 'foreplay'].includes(c.kind))) return true;
+    if (Object.values(s.acts ?? {}).some(x => ids.has(x.a) && ids.has(x.b))) return true;
+    return texts.slice(-2).some(t => SEX_TEXT.test(String(t ?? '')));
+}
+
 /** People in the scene whose clothes are unknown and who were not picked for in the last TRY_HOURS. */
-export function outfitCandidates(s) {
-    if (!outfitConfig(s)) return [];
+export function outfitCandidates(s, { texts = [] } = {}) {
+    if (!outfitConfig(s) || sexNow(s, texts)) return [];
     const here = herePlace(s);
     if (!here) return [];
     return Object.values(s.characters ?? {}).filter(c => c.location === here && unknownClothes(s, c.id)
@@ -114,9 +125,9 @@ export const OUTFIT_OPS = {
         // Checked: now change.
         if (op.replace) {
             const away = closetPlace(s, who);
-            for (const it of worn) {
+            for (const it of wornBy(s, who)) {
                 if (it.picked) unpick(s, it);
-                else { it.holder = away ? { type: 'place', ref: away } : { type: 'nowhere', ref: null }; delete it.movedAt; }
+                else if (coverage(it).zones.length) { it.holder = away ? { type: 'place', ref: away } : { type: 'nowhere', ref: null }; delete it.movedAt; }
             }
         }
         const body = ((s.bodies ??= {})[who] ??= {});
@@ -157,7 +168,8 @@ export const OUTFIT_MODEL_OPS = ['outfit.shown'];
 export function outfitPrompt(s, ids, { texts = [] } = {}) {
     const names = ids.map(id => s.characters[id].name);
     const systemPrompt = `You decide what people in a roleplay story are wearing right now, when the story has not said. Pick clothes that fit each person (their description, style, facts and the clothes they own), the place, the hour, the weather and what they are doing or about to do. Rules:
-- If the story lines below already say what someone has on, use exactly that. If they show someone naked, or asleep in bed with nothing said, decide from the facts whether they would be naked or in sleepwear.
+- If the story lines below already say what someone has on, use exactly that. Anyone the lines show having sex, being touched sexually or bared for it is naked (only what the lines name is still on). Asleep in bed with nothing said: decide from the facts whether they would be naked or in sleepwear.
+- Clothes only: no jewelry, piercings, watches or makeup.
 - Use the clothes they own when they fit, by their id in square brackets. Otherwise name new pieces plainly and specifically, with color and fabric where it matters ("Black lace balconette bra", "Gray oversized hoodie").
 - A whole, realistic outfit: underwear included for anyone who would wear it, the layers on top, and shoes only when they are out or about to go out. 2 to 7 pieces.
 - Nothing that contradicts the facts.
@@ -208,8 +220,10 @@ export function parseOutfits(s, ids, text) {
         if (out[id]?.naked) continue;
         const ref = (parts[2] ?? '').replace(/[[\]]/g, '').trim();
         const owned = ref && ref !== '-' && s.items?.[ref] && closetOf(s, id).some(i => i.id === ref);
-        const name = str(parts[1].replace(/\s*\[[^\]]*\]\s*$/, ''), 120);
+        const name = str(parts[1].replace(/\s*\[[^\]]*\]\s*$/, '').replace(/\s*\([^)]*\)\s*$/, ''), 120);
         if (!name && !owned) continue;
+        // Clothes only: a made-up piece that covers nothing (jewelry, a piercing) is dropped.
+        if (!owned && !coverage({ name }).zones.length) continue;
         const w = (out[id] ??= { wear: [] }).wear;
         if (w.length < 12 && !w.some(x => (owned && x.item === ref) || (!owned && x.name?.toLowerCase() === name.toLowerCase()))) w.push(owned ? { item: ref } : { name });
     }

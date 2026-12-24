@@ -98,3 +98,15 @@ test('a reply that names a picked piece makes it the story\u2019s own; re-pickin
     assert.equal(s.items['gray-oversized-hoodie'].holder.type, 'place');
     assert.equal(s.items['green-sundress'].holder.ref, 'robin-hale');
 });
+
+test('no outfit is picked on its own while sex is happening; jewelry is never a pick; re-picking takes picked jewelry too', () => {
+    const s = base();
+    assert.deepEqual(outfitCandidates(s, { texts: ['Sam kisses Robin.', 'Robin laughs at the coffee machine.'] }).length, 2);
+    assert.deepEqual(outfitCandidates(s, { texts: ['Sam licks her clit slowly.', 'Robin arches off the bed.'] }), []);
+    const picks = parseOutfits(s, ['robin-hale'], 'Robin | Gold belly chain | -\nRobin | Yellow gold barbell, Christina piercing | -\nRobin | Oversized sleep shirt (hiked up) | -');
+    assert.deepEqual(picks['robin-hale'].wear, [{ name: 'Oversized sleep shirt' }]);
+    ok(s, { op: 'outfit.pick', who: 'Robin Hale', wear: [{ name: 'Green sundress' }, { name: 'Silver anklet' }] });
+    ok(s, { op: 'outfit.pick', who: 'Robin Hale', replace: true, naked: true });
+    assert.equal(s.items['silver-anklet'], undefined);
+    assert.equal(wearModel(s, 'robin-hale').state, 'naked');
+});
