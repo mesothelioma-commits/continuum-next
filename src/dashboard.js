@@ -673,7 +673,7 @@ export function shootsModel(s) {
     const loc = s.scene?.location;
     const here = new Set(Object.values(s.characters).filter(c => c.location === loc).map(c => c.id));
     const props = Object.values(s.items ?? {})
-        .filter(i => (i.holder?.type === 'place' && i.holder.ref === loc) || (i.holder?.type === 'char' && here.has(i.holder.ref)))
+        .filter(i => (i.holder?.type === 'place' && i.holder.ref === loc) || (['carried', 'worn'].includes(i.holder?.type) && here.has(i.holder.ref)))
         .map(i => itemLabel(s, i));
     const byNew = (a, b) => toMs(b.wrapped ?? b.at) - toMs(a.wrapped ?? a.at);
     const other = s.characters[Object.values(s.deals ?? {}).find(d => (d.parties ?? []).includes(pid))?.parties.find(p => p !== pid)]

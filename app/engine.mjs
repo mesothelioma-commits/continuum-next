@@ -2,6 +2,7 @@
 // derives it (src/store.js derived()), with replay points kept in the database so a long chat
 // opens without replaying every message.
 import { derive } from '../src/state/history.js';
+import { directorBar, studioView } from './studio.mjs';
 import { applyOp } from '../src/state/ops.js';
 import { withChatPacks } from '../src/packs.js';
 import { applyFanText } from '../src/state/fantext.js';
@@ -56,6 +57,7 @@ export function overview(state, messages, { story = [] } = {}) {
         latest: (() => { try { return dash.latestModel(messages); } catch { return null; } })(),
         here: at(herePeople),
         phone: at(phoneModel, story),
+        director: at(directorBar),
     };
 }
 
@@ -97,8 +99,8 @@ export function phoneModel(s, story = []) {
     if (people.length) apps.push({ id: 'people', name: 'People', badge: 0, people });
     const places = Object.values(s.places ?? {}).map(p => ({ id: p.id, name: p.name, parent: s.places?.[p.parent]?.name ?? '', here: p.id === s.scene?.location, people: Object.values(s.characters ?? {}).filter(c => c.location === p.id).map(c => c.name) }));
     if (places.length) apps.push({ id: 'map', name: 'Map', badge: 0, places });
-    const shoots = safe(() => dash.shootsModel(s));
-    if (shoots && (shoots.count || shoots.hasChannel)) apps.push({ id: 'shoots', name: 'Shoots', badge: 0, onSet: shoots.onSet?.title ?? null, planned: shoots.planned.map(x => ({ title: x.title, line: x.line ?? x.concept ?? '' })), wrapped: shoots.wrapped.slice(0, 12).map(x => ({ title: x.title, line: x.line ?? '' })) });
+    const shoots = safe(() => studioView(s));
+    if (shoots && (shoots.count || shoots.hasChannel || shoots.ready.length)) apps.push({ id: 'shoots', name: 'Shoots', badge: shoots.ready.length + shoots.wrapped.filter(x => x.edit && !x.edit.done).length, ...shoots, wrapped: shoots.wrapped.slice(0, 20) });
     if (story.length) apps.push({ id: 'story', name: 'Story so far', badge: 0, parts: story });
     // A story with texts, a fan page or a bank has a phone; any other keeps a journal (same apps, a book's look).
     // (Texts count only once someone has texted: every story with people has contacts.)

@@ -45,7 +45,7 @@ function cameraChoices(st) {
     for (const c of Object.values(st.cameras ?? {})) if (cameraPlace(st, c) === loc) out.push(c.name);
     for (const it of Object.values(st.items ?? {})) {
         if (!/\b(phone|smartphone|camera|camcorder|gopro)\b/i.test(it.name)) continue;
-        const held = it.holder?.type === 'char' && here.has(it.holder.ref);
+        const held = ['carried', 'worn'].includes(it.holder?.type) && here.has(it.holder.ref);
         const lying = it.holder?.type === 'place' && it.holder.ref === loc;
         if (!held && !lying) continue;
         const label = itemLabel(st, it);

@@ -523,3 +523,73 @@ test('review: a refused change waits; the player applies a corrected one, dismis
         closeSession();
     }
 });
+
+test('shoots in the app: plan, start, film with the director bar, wrap, edit with a score, post; the browser sends drafts and picks, never ops', async () => {
+    const { phoneAction } = await import('../app/play.mjs');
+    const db = openDb(':memory:');
+    const u = createUser(db, { name: 'sam', password: 'correct horse' });
+    const user = { id: u, name: 'sam', admin: false };
+    saveConnection(db, { id: 'main', name: 'Story', url: 'https://api.example/v1', model: 'story-1', key: '', preset: PRESET, stop: [] });
+    saveCharacter(db, u, CARD);
+    // Each reply takes six minutes; the director's lines carry their own ops when sent.
+    useModel({
+        async stream(conn, messages, _o, { onText }) { onText('*They keep going.*'); return { text: '*They keep going.*', usage: null }; },
+        async complete(conn, messages) { return { choices: [{ message: { content: /ops/i.test(messages[0]?.content ?? '') ? '{"ops":[{"op":"clock.advance","minutes":6}]}' : 'OK' } }] }; },
+    });
+    const send = text => playTurn(db, user, id, { kind: 'send', text });
+    const camp = { format: 'continuum-next/campaign@1', id: 'app-shoot', title: 'Shoot', version: '1.0.0', start: { time: '2026-10-05T20:00', ops: [
+        { op: 'place.add', name: 'Harbor View' }, { op: 'place.add', name: 'Studio', parent: 'Harbor View', kind: 'room' },
+        { op: 'char.add', name: 'Sam Carter', player: true, location: 'Studio' }, { op: 'char.add', name: 'Robin Hale', location: 'Studio' },
+        { op: 'scene.set', location: 'Studio' },
+        { op: 'item.add', name: 'Sam\u2019s phone', carriedBy: 'Sam Carter', owner: 'Sam Carter', kind: 'phone' },
+        { op: 'outlet.add', name: 'Starlight', id: 'starlight', registered: true, handle: 'samrobin', priceCents: 1200 }] } };
+    const header = { chat_metadata: { continuumNext: { v: 1, enabled: true, base: buildBase(camp), turns: {}, review: [] } }, user_name: 'Sam Carter', character_name: 'Robin Hale' };
+    const id = importChat(db, u, toStChat(header, [{ name: 'Robin Hale', is_user: false, mes: 'Hi.', swipes: ['Hi.'], swipe_id: 0 }]), { source: 'upload' });
+    const go = async (a, ok = true) => { const r = await phoneAction(db, user, id, a); if (ok) assert.ok(!r.error, `${a.kind}: ${r.error}`); return r; };
+    try {
+        // A draft comes from the server; what the browser sends back is cleaned (an unknown person is dropped).
+        const { data } = await go({ kind: 'shootDraft' });
+        assert.equal(data.draft.roles['sam-carter'], 'cast');
+        const draft = { ...data.draft, title: 'Night swim', beats: [{ text: 'They talk', minutes: 4 }, { text: 'They kiss', minutes: 6 }], roles: { ...data.draft.roles, 'robin-hale': 'cast', nobody: 'cast' } };
+        assert.equal((await go({ kind: 'shootLength', draft })).data.length.planned, 10);
+        let r = await go({ kind: 'shootPlan', draft, start: true });
+        const app = () => r.overview.phone.apps.find(a => a.id === 'shoots');
+        assert.equal(app().onSet.title, 'Night swim');
+        assert.deepEqual(app().onSet.cast, ['Sam', 'Robin']);
+        assert.equal(r.overview.director.camera, 'Sam\u2019s phone');
+        assert.equal((await go({ kind: 'shootStart', shoot: 'x' }, false)).error.includes('still on set'), true);
+        // A director action in the room: a line for the message; its ops wait for that line to be sent.
+        r = await go({ kind: 'dirRecord' });
+        assert.equal(r.line, '*I hit record on Sam\u2019s phone.*');
+        assert.equal(r.dealt, true);
+        await send(r.line);
+        r = await go({ kind: 'dirMark' });
+        assert.equal(r.overview.director.rolling.length, 1, 'sent: the camera rolls');
+        assert.equal(r.overview.director.marks, 1, 'a mark happens at once');
+        r = await go({ kind: 'dirNext' });
+        assert.equal(r.overview.director.beat.n, 2);
+        await send('*We keep going.*');
+        await send(`${(await go({ kind: 'dirCut' })).line}\n${(await go({ kind: 'dirWrap' })).line}`);
+        const v = await view(db, user, id);
+        const shoot = v.overview.phone.apps.find(a => a.id === 'shoots').wrapped[0];
+        assert.equal(v.overview.director, null, 'wrapped: no director bar');
+        assert.ok(shoot.edit.score > 0);
+        assert.equal(shoot.edit.usable, true, JSON.stringify(shoot.takes) + JSON.stringify(shoot.length));
+        // Another editor: the score is shown again, nothing saved.
+        const pre = (await go({ kind: 'shootEditPreview', shoot: shoot.id, by: 'robin-hale' })).data;
+        assert.equal(pre.by, 'robin-hale');
+        r = await go({ kind: 'shootEdit', shoot: shoot.id, by: 'sam-carter' });
+        assert.match(r.line, /I sit down to edit "Night swim"/);
+        const edited = r.overview.phone.apps.find(a => a.id === 'shoots').wrapped[0];
+        assert.ok(edited.edit.done);
+        assert.equal(edited.post.outlets[0].id, 'starlight');
+        assert.match((await go({ kind: 'shootPost', shoot: shoot.id, outlet: 'starlight', price: 'lots' }, false)).error, /dollar amount/);
+        r = await go({ kind: 'shootPost', shoot: shoot.id, outlet: 'starlight', price: '9.99' });
+        assert.match(r.line, /We post "Night swim" on Starlight at \$9\.99/);
+        assert.ok(r.overview.phone.apps.find(a => a.id === 'shoots').wrapped[0].edit.posted);
+        assert.match((await go({ kind: 'dirWrap' }, false)).error, /Nothing is on set/);
+        assert.match((await go({ kind: 'op', op: 'shoot.wrap' }, false)).error, /cannot do that/);
+    } finally {
+        closeSession();
+    }
+});

@@ -209,6 +209,228 @@ async function chatsPage() {
         list, await newStoryCard().catch(x => h('p', { class: 'err' }, x.message)), upload, me.admin && fromSt));
 }
 
+// ---------- the Shoots app: plan, start, edit and score, post (the SillyTavern dashboard's Shoots screen) ----------
+// The planner's draft and the edit panel's picks live here, so a redraw of the phone (a reply arriving) keeps them.
+let plan = null;   // { key, draft, concepts, length }
+let cut = null;    // { id, model }
+const SHOT_NAMES = { wide: 'Wide', medium: 'Medium', close: 'Close-up', pov: 'POV', selfie: 'Selfie', overhead: 'Overhead' };
+const scoreWord = n => (n >= 80 ? 'Great' : n >= 60 ? 'Good' : n >= 40 ? 'Okay' : 'Rough');
+
+function shootSummary(sh) {
+    const l = sh.length ?? {};
+    const bits = [sh.private ? 'private' : 'channel'];
+    if (sh.beats?.length) bits.push(`${sh.beats.length} beat${sh.beats.length === 1 ? '' : 's'}`);
+    if (sh.status === 'planned') { if (l.planned) bits.push(`~${l.planned} min`); } else bits.push(`${l.footage ?? 0} min filmed`, `cut ~${l.final ?? 0} min`);
+    if (sh.cast?.length) bits.push(sh.cast.join(' & '));
+    return bits.join(' · ');
+}
+
+function scoreBox(score, text) {
+    return h('div', { class: `sd-score ${scoreWord(score).toLowerCase()}` }, h('b', {}, String(score)), h('span', {}, `/ 100 · ${scoreWord(score)}${text ? ` · ${text}` : ''}`));
+}
+
+function shootsScreen(a, sub, P) {
+    const { bar, render, act } = P;
+    const err = h('div', { class: 'err small', role: 'alert' });
+    // A button that asks the server; an error shows under the screen's buttons.
+    const go = (label, action, cls = 'btn small') => h('button', { class: cls, type: 'button', disabled: !act || null, onclick: async e => {
+        const b = e.currentTarget; b.disabled = true; err.textContent = '';
+        const r = await act(action);
+        if (r?.error) { err.textContent = r.error; b.disabled = false; }
+    } }, label);
+    const find = id => [a.onSet, ...a.planned, ...a.wrapped].find(x => x?.id === id);
+
+    if (sub?.startsWith('plan:')) return planner(a, sub.slice(5), P);
+    if (sub?.startsWith('edit:')) return editScreen(a, sub.slice(5), P);
+    if (sub?.startsWith('post:')) return postScreen(a, sub.slice(5), P);
+    if (sub?.startsWith('takes:')) {
+        const sh = find(sub.slice(6));
+        if (!sh) return h('div', { class: 'app-scr' }, bar('Takes', () => render('shoots')), h('p', { class: 'muted' }, 'That shoot is gone.'));
+        return h('div', { class: 'app-scr' }, bar(sh.title, () => render('shoots')),
+            sh.takes.length ? h('div', { class: 'rows' }, sh.takes.map(t => h('div', { class: `row${t.retake ? ' dim' : ''}` }, h('span', { class: 'av' }, String(t.n)),
+                h('div', { class: 'grow' }, h('div', { class: 'nm' }, `${t.minutes} min${t.retake ? ' · retake (left out)' : t.open ? ' · rolling' : ''}`, h('span', { class: 'muted' }, ` · ${t.when}`)),
+                    h('div', { class: 'tx' }, [t.beats.length ? `beats ${t.beats.join(', ')}` : '', t.shots.join(', ')].filter(Boolean).join(' · ')))))) : h('p', { class: 'muted' }, 'No takes: the camera never rolled.'),
+            sh.beats.length ? h('div', { class: 'sd-tags' }, sh.beats.map(b => h('span', { class: `sd-tag ${b.filmed ? 'ok' : 'miss'}`, title: b.text }, `${b.n} ${b.filmed ? '✓' : '—'}`)), h('span', { class: 'muted small' }, 'beats filmed')) : null,
+            sh.marks.length ? h('p', { class: 'muted small' }, `Marked moments: ${sh.marks.map(m => `${m.when} (beat ${m.beat}${m.note && !/^beat \d+$/.test(m.note) ? `, ${m.note}` : ''})`).join('; ')}`) : null,
+            h('p', { class: 'muted small' }, `Footage ${sh.length.footage} min · likely final cut ~${sh.length.final} min${sh.length.planned ? ` (planned ~${sh.length.planned})` : ''}.`));
+    }
+
+    const card = (sh, kind) => {
+        const em = sh.edit;
+        const state = kind === 'active' ? (sh.rolling ? '● REC' : 'on set') : kind === 'planned' ? 'planned' : em?.posted ? 'posted' : em?.done ? 'edited' : 'filmed';
+        const btns = kind === 'active'
+            ? [h('button', { class: 'btn small', type: 'button', onclick: () => render('shoots', `plan:${sh.id}`) }, 'Edit the plan'), h('span', { class: 'muted small' }, 'The director bar is above your message box.')]
+            : kind === 'planned'
+                ? [go('▶ Start', { kind: 'shootStart', shoot: sh.id }, 'btn small gold'), h('button', { class: 'btn small', type: 'button', onclick: () => render('shoots', `plan:${sh.id}`) }, 'Edit'),
+                    go('Pitch it', { kind: 'shootPitch', shoot: sh.id }), h('button', { class: 'btn small', type: 'button', disabled: !act || null, onclick: async e => { if (!confirm('Drop this plan? Nothing filmed is lost.')) return; e.currentTarget.disabled = true; const r = await act({ kind: 'shootDrop', shoot: sh.id }); if (r?.error) err.textContent = r.error; } }, 'Drop')]
+                : [em && !em.posted ? h('button', { class: `btn small${em.done ? '' : ' gold'}`, type: 'button', onclick: () => render('shoots', `edit:${sh.id}`) }, em.done ? 'Re-edit' : 'Edit & score') : null,
+                    sh.post && em?.done ? h('button', { class: 'btn small gold', type: 'button', onclick: () => render('shoots', `post:${sh.id}`) }, 'Post') : null,
+                    h('button', { class: 'btn small', type: 'button', onclick: () => render('shoots', `takes:${sh.id}`) }, 'Takes')];
+        return h('div', { class: 'sd-card' },
+            h('div', { class: 'nm' }, sh.title, h('span', { class: `muted${sh.rolling ? ' rec' : ''}` }, ` · ${state}`)),
+            h('div', { class: 'tx muted' }, shootSummary(sh)),
+            sh.idea ? h('div', { class: 'tx' }, sh.idea) : null,
+            kind === 'active' && sh.beats.length ? h('div', { class: 'tx muted' }, `Beat ${sh.beats.findIndex(b => b.now) + 1} of ${sh.beats.length}`) : null,
+            em?.done ? scoreBox(em.done.score, em.posted ? `posted on ${em.posted.outlet}, ${em.posted.price}` : `${em.done.final} min cut by ${em.done.by}`) : null,
+            h('div', { class: 'ph-row' }, btns));
+    };
+    const section = (label, list, kind) => (list.length ? [h('div', { class: 'cap' }, label), list.map(sh => card(sh, kind))] : null);
+    return h('div', { class: 'app-scr' }, bar('Shoots'),
+        h('div', { class: 'sd-card lead' }, h('div', { class: 'nm' }, 'Plan a video'),
+            h('div', { class: 'tx muted' }, `Plan it yourself beat by beat, or let ${a.partner ?? 'them'} pitch: a plan anyone describes in the story is saved too.`),
+            h('div', { class: 'ph-row' }, h('button', { class: 'btn small gold', type: 'button', disabled: !act || null, onclick: () => render('shoots', 'plan:') }, 'New plan'), go(`Ask ${a.partner ?? 'them'} for an idea`, { kind: 'shootPitch' }))),
+        err,
+        a.ready.length ? [h('div', { class: 'cap' }, 'Ready to post'), a.ready.map(p => h('div', { class: 'sd-card' }, h('div', { class: 'nm' }, p.title, h('span', { class: 'muted' }, ` · ${p.stage === 'ready' ? 'finished' : p.stage}`)),
+            h('div', { class: 'tx muted' }, 'Made in the story; not posted anywhere yet.'), p.post ? h('div', { class: 'ph-row' }, h('button', { class: 'btn small gold', type: 'button', onclick: () => render('shoots', `post:${p.id}`) }, 'Post')) : null))] : null,
+        a.onSet ? section('On set', [a.onSet], 'active') : null,
+        section('Planned', a.planned, 'planned'),
+        section('Filmed', a.wrapped, 'wrapped'),
+        !a.count && !a.ready.length ? h('p', { class: 'muted' }, 'No shoots yet.') : null);
+}
+
+function planner(a, id, P) {
+    const { bar, render, act } = P;
+    const key = id || 'new';
+    const back = () => { plan = null; render('shoots'); };
+    if (plan?.key !== key) {
+        plan = { key, loading: true };
+        act?.({ kind: 'shootDraft', ...(id ? { shoot: id } : {}) }).then(r => { if (plan?.key !== key) return; plan = r?.data ? { key, ...r.data } : { key, error: r?.error ?? 'Could not open the plan.' }; render('shoots', `plan:${id}`); });
+        return h('div', { class: 'app-scr' }, bar(id ? 'Edit the plan' : 'New plan', back), h('p', { class: 'muted' }, 'Opening…'));
+    }
+    if (plan.loading) return h('div', { class: 'app-scr' }, bar(id ? 'Edit the plan' : 'New plan', back), h('p', { class: 'muted' }, 'Opening…'));
+    if (plan.error) return h('div', { class: 'app-scr' }, bar('Plan', back), h('p', { class: 'err' }, plan.error));
+    const d = plan.draft;
+    const redraw = () => render('shoots', `plan:${id}`);
+    const err = h('div', { class: 'err small', role: 'alert' });
+    const total = h('div', { class: 'sd-len muted small', 'aria-live': 'polite' });
+    const paintTotal = l => { fill(total, !l?.planned ? 'Add beats or a target length to see how long the video runs.' : [`Planned ~${l.planned} min`, l.sum != null && l.target ? ` · beats add up to ~${l.sum} min` : '', ` · likely final cut ~${l.final} min`, l.note ? h('div', { class: 'c-warm' }, l.note) : null]); };
+    paintTotal(plan.length);
+    let timer = null;
+    const relength = () => { clearTimeout(timer); timer = setTimeout(async () => { const r = await act?.({ kind: 'shootLength', draft: d }); if (r?.data) { plan.length = r.data.length; paintTotal(plan.length); } }, 350); };
+    const field = (label, el) => h('label', { class: 'ph-field' }, h('span', { class: 'lbl' }, label), el);
+    const input = (k, attrs = {}) => h('input', { class: 'ph-input', value: d[k] ?? '', autocomplete: 'off', ...attrs, oninput: e => { d[k] = e.target.value; if (k === 'length') relength(); } });
+    const area = (k, attrs = {}) => h('textarea', { class: 'ph-input', rows: 2, ...attrs, oninput: e => { d[k] = e.target.value; } }, d[k] ?? '');
+    const select = (options, value, on, attrs = {}) => h('select', { class: 'select', ...attrs, onchange: e => on(e.target.value) }, options.map(([v, t]) => h('option', { value: v, ...(String(v) === String(value ?? '') ? { selected: true } : {}) }, t)));
+    const beats = d.beats.map((b, i) => h('li', { class: 'sd-beat' },
+        h('textarea', { class: 'ph-input', rows: 2, maxlength: 300, placeholder: 'What happens in this beat', 'aria-label': `Beat ${i + 1}`, oninput: e => { b.text = e.target.value; relength(); } }, b.text),
+        h('div', { class: 'ph-row' },
+            h('input', { class: 'ph-input sd-min', type: 'number', min: 0.5, max: 120, step: 0.5, inputmode: 'decimal', placeholder: 'min', value: b.minutes ?? '', 'aria-label': `Minutes for beat ${i + 1}`, oninput: e => { b.minutes = e.target.value; relength(); } }),
+            select([['', 'Any framing'], ...a.shots.map(o => [o.id, o.label])], b.angle, v => { b.angle = v; }, { 'aria-label': `Framing for beat ${i + 1}` }),
+            h('button', { class: 'round sm', type: 'button', disabled: i === 0 || null, 'aria-label': `Move beat ${i + 1} up`, onclick: () => { [d.beats[i - 1], d.beats[i]] = [d.beats[i], d.beats[i - 1]]; redraw(); } }, icon('up', 16)),
+            h('button', { class: 'round sm', type: 'button', disabled: i === d.beats.length - 1 || null, 'aria-label': `Move beat ${i + 1} down`, onclick: () => { [d.beats[i + 1], d.beats[i]] = [d.beats[i], d.beats[i + 1]]; redraw(); } }, icon('down', 16)),
+            h('button', { class: 'round sm', type: 'button', 'aria-label': `Remove beat ${i + 1}`, onclick: () => { d.beats.splice(i, 1); relength(); redraw(); } }, '×'))));
+    const people = a.people.filter(p => p.here || d.roles[p.id]);
+    const away = a.people.filter(p => !p.here && !d.roles[p.id]);
+    const save = start => async e => {
+        const b = e.currentTarget; b.disabled = true; err.textContent = '';
+        const r = await act({ kind: 'shootPlan', draft: d, start }, { to: { id: 'shoots', sub: null } });
+        if (r?.error) { err.textContent = r.error; b.disabled = false; return; }
+        plan = null;
+        if (start) document.body.classList.remove('phone-open');
+    };
+    const onSetOther = a.onSet && a.onSet.id !== d.id;
+    return h('div', { class: 'app-scr sd-plan' }, bar(d.id ? 'Edit the plan' : 'New plan', back),
+        a.concepts && plan.concepts?.length ? field('Start from', select([['', d.concept ? 'My own plan' : 'My own plan (or pick a kind of video)'], ...plan.concepts.map(c => [c.id, `${c.name}${c.cast !== 2 ? ` (${c.cast === 1 ? 'solo' : `${c.cast} people`})` : ''}${c.length ? ` · ~${c.length} min` : ''}`])], d.concept, async v => {
+            if (d.beats.some(b => String(b.text).trim()) && v && !confirm('Replace your beats with this kind of video\'s?')) return redraw();
+            const r = await act({ kind: 'shootConcept', draft: d, concept: v });
+            if (r?.data) { plan = { key: plan.key, ...r.data }; redraw(); }
+        })) : null,
+        field('Title', input('title', { maxlength: 120, placeholder: 'What is this video called?' })),
+        h('div', { class: 'ph-two' }, field('For', select([['channel', 'The channel'], ['private', 'Just for us (private)']], d.private ? 'private' : 'channel', v => { d.private = v === 'private'; })),
+            field('Length (min)', input('length', { type: 'number', min: 1, max: 240, inputmode: 'numeric', placeholder: 'optional' }))),
+        field('Idea', area('idea', { maxlength: 400, placeholder: 'The concept in a line or two' })),
+        h('div', { class: 'ph-two' }, field('Where', select([['', 'Decide later'], ...a.rooms.map(r => [r.id, r.name])], d.room, v => { d.room = v; })),
+            field('Wardrobe', input('wardrobe', { maxlength: 300, placeholder: 'What they wear' }))),
+        field('Props', input('props', { maxlength: 300, list: 'sd-props', placeholder: 'What is on set' })),
+        h('datalist', { id: 'sd-props' }, a.props.map(n => h('option', { value: n }))),
+        h('div', { class: 'cap' }, 'Beats'),
+        h('p', { class: 'muted small' }, 'The scenes in order. A beat with no minutes counts as 3. Framing is a suggestion for whoever holds the camera.'),
+        beats.length ? h('ol', { class: 'sd-beats' }, beats) : null,
+        h('div', { class: 'ph-row' }, h('button', { class: 'btn small', type: 'button', onclick: () => { d.beats.push({ text: '', minutes: '', angle: '' }); redraw(); setTimeout(() => [...document.querySelectorAll('.sd-beat textarea')].at(-1)?.focus(), 0); } }, '+ Add a beat')),
+        total,
+        h('div', { class: 'cap' }, 'Who is in it'),
+        h('p', { class: 'muted small' }, 'Helping means crew: they hold a camera or the lights and stay out of frame unless asked.'),
+        people.map(p => field(`${p.name}${p.me ? ' (you)' : ''}${p.here ? '' : ' (not here)'}`, select([['cast', 'In it'], ['crew', 'Helping (crew)'], ['', 'Not part of it']], d.roles[p.id] ?? '', v => { d.roles[p.id] = v; }))),
+        away.length ? field('Add someone who is not here', select([['', 'Choose…'], ...away.map(p => [p.id, p.name])], '', v => { if (v) { d.roles[v] = 'cast'; redraw(); } })) : null,
+        err,
+        h('div', { class: 'ph-row sd-actions' },
+            h('button', { class: 'btn small gold', type: 'button', disabled: !act || null, onclick: save(false) }, 'Save'),
+            d.id && a.onSet?.id === d.id ? null : h('button', { class: 'btn small gold', type: 'button', disabled: !act || onSetOther || null, title: onSetOther ? 'Wrap the shoot on set first' : 'Save it and put it on set', onclick: save(true) }, '▶ Save & start'),
+            h('button', { class: 'btn small', type: 'button', disabled: !act || null, title: 'Put the idea in your message, so it comes up in the story', onclick: async e => { e.currentTarget.disabled = true; const r = await act({ kind: 'shootPitch', draft: d }); if (r?.error) err.textContent = r.error; else document.body.classList.remove('phone-open'); } }, 'Pitch')));
+}
+
+function editScreen(a, id, P) {
+    const { bar, render, act } = P;
+    const sh = a.wrapped.find(x => x.id === id);
+    if (cut?.id !== id) cut = { id, model: sh?.edit ?? null };
+    const m = cut.model;
+    const back = () => { cut = null; render('shoots'); };
+    if (!m) return h('div', { class: 'app-scr' }, bar('Edit', back), h('p', { class: 'muted' }, 'Only a filmed shoot can be edited.'));
+    const err = h('div', { class: 'err small', role: 'alert' });
+    const repick = async (by, thumb) => {
+        const r = await act({ kind: 'shootEditPreview', shoot: id, by, thumb });
+        if (r?.data) { cut = { id, model: r.data }; render('shoots', `edit:${id}`); } else err.textContent = r?.error ?? '';
+    };
+    const select = (label, options, value, on) => h('label', { class: 'ph-field' }, h('span', { class: 'lbl' }, label),
+        h('select', { class: 'select', onchange: e => on(e.target.value) }, options.map(([v, t]) => h('option', { value: v, ...(String(v) === String(value ?? '') ? { selected: true } : {}) }, t))));
+    return h('div', { class: 'app-scr' }, bar(m.title, back),
+        h('div', { class: 'ph-two' },
+            select('Who edits', m.editors.map(e => [e.id, `${e.first}${e.me ? ' (you)' : ''} · editing ${e.skill}`]), m.by, v => repick(v, m.thumb ?? '')),
+            select('Thumbnail', [['', m.marks.length ? 'Pick one later' : 'No marked moments'], ...m.marks.map(x => [x.n, x.label])], m.thumb ?? '', v => repick(m.by, v))),
+        scoreBox(m.score, `a ~${m.final} min cut · about ${m.editTime} of editing`),
+        h('ul', { class: 'sd-parts' }, m.parts.map(p => {
+            const r = p.points / p.max;
+            return h('li', { class: `sd-part${r >= 0.999 ? ' full' : r < 0.6 ? ' low' : ''}` }, h('span', {}, p.label), h('b', {}, `${Math.round(p.points)} / ${p.max}`),
+                h('span', { class: 'bar', 'aria-hidden': 'true' }, h('div', { style: `width:${Math.round(r * 100)}%` })), p.tip ? h('span', { class: 'muted small' }, p.tip) : null);
+        })),
+        err,
+        h('div', { class: 'ph-row' }, h('button', { class: 'btn small gold', type: 'button', disabled: !act || !m.usable || null, onclick: async e => {
+            e.currentTarget.disabled = true; err.textContent = '';
+            const b = e.currentTarget;
+            cut = null;
+            const r = await act({ kind: 'shootEdit', shoot: id, by: m.by, thumb: m.thumb ?? '' }, { to: x => ({ id: 'shoots', sub: x.overview?.phone?.apps?.find(y => y.id === 'shoots')?.wrapped?.find(y => y.id === id)?.post ? `post:${id}` : null }) });
+            if (r?.error) { cut = { id, model: m }; err.textContent = r.error; b.disabled = false; }
+        } }, m.done ? 'Edit it again' : 'Edit it')),
+        h('p', { class: 'muted small' }, 'The score sets how good the video is, which is what the audience reacts to. Editing adds a line to your message, so the story knows it happened.'));
+}
+
+function postScreen(a, id, P) {
+    const { bar, render, act } = P;
+    const item = a.wrapped.find(x => x.id === id) ?? a.ready.find(x => x.id === id);
+    const m = item?.post;
+    const back = () => render('shoots');
+    if (!m) return h('div', { class: 'app-scr' }, bar('Post', back), h('p', { class: 'muted' }, 'This video cannot be posted.'));
+    if (!m.outlets.length) return h('div', { class: 'app-scr' }, bar(m.title, back), h('p', { class: 'muted' }, 'No platform is registered yet. Sign up for one in the story first.'));
+    const err = h('div', { class: 'err small', role: 'alert' });
+    const f = { outlet: m.outlets[0].id, access: 'ppv' };
+    const priceBox = h('div');
+    const paintPrice = () => {
+        const o = m.outlets.find(x => x.id === f.outlet) ?? m.outlets[0];
+        fill(priceBox, f.access === 'subscribers' ? null : [h('label', { class: 'ph-field' }, h('span', { class: 'lbl' }, 'Price ($)'),
+            h('input', { class: 'ph-input', name: 'price', inputmode: 'decimal', autocomplete: 'off', placeholder: o.unchosen || !o.price ? 'not chosen yet' : (o.price / 100).toFixed(2) })),
+            o.unchosen ? h('p', { class: 'muted small' }, `You have not settled a ${o.name} video price yet: type the one you agreed on.`) : null]);
+        access.hidden = !o.subs;
+    };
+    const access = h('label', { class: 'ph-field' }, h('span', { class: 'lbl' }, 'Sold as'), h('select', { class: 'select', onchange: e => { f.access = e.target.value; paintPrice(); } },
+        h('option', { value: 'ppv' }, 'Pay per view'), h('option', { value: 'subscribers' }, 'For subscribers')));
+    const title = h('input', { class: 'ph-input', maxlength: 120, autocomplete: 'off', placeholder: m.title });
+    const form = h('div', {},
+        h('label', { class: 'ph-field' }, h('span', { class: 'lbl' }, 'Title'), title),
+        h('div', { class: 'ph-two' }, h('label', { class: 'ph-field' }, h('span', { class: 'lbl' }, 'Where'), h('select', { class: 'select', onchange: e => { f.outlet = e.target.value; paintPrice(); } }, m.outlets.map(o => h('option', { value: o.id }, o.name)))), access),
+        priceBox);
+    paintPrice();
+    return h('div', { class: 'app-scr' }, bar(m.title, back), form,
+        m.edited ? null : h('p', { class: 'muted small' }, 'Not edited yet: it goes up as raw footage, at an ordinary quality.'),
+        err,
+        h('div', { class: 'ph-row' }, h('button', { class: 'btn small gold', type: 'button', disabled: !act || null, onclick: async e => {
+            e.currentTarget.disabled = true; err.textContent = '';
+            const b = e.currentTarget;
+            const r = await act({ kind: 'shootPost', shoot: id, outlet: f.outlet, access: f.access, price: priceBox.querySelector('input')?.value ?? '', title: title.value }, { to: { id: 'shoots', sub: null } });
+            if (r?.error) { err.textContent = r.error; b.disabled = false; }
+        } }, 'Post it')),
+        h('p', { class: 'muted small' }, 'Posting starts the audience\'s reaction: views, follows and sales over the next days. It adds a line to your message too.'));
+}
+
 // ---------- the phone ----------
 const APP_LOOK = {
     fans: { icon: 'diamond', bg: 'linear-gradient(160deg,#C2506E,#7E2A44)' }, texts: { icon: 'chat', bg: 'linear-gradient(160deg,#F0C77E,#B98236)', ink: '#2A1A10' },
@@ -380,12 +602,7 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
             return h('div', { class: 'app-scr' }, bar('Map'), [...groups].map(([parent, list]) => [h('div', { class: 'cap' }, parent || 'Places'),
                 list.map(p => kv(p.here ? `${p.name} · you are here` : p.name, p.people.map(first).join(', '), p.here ? 'here' : ''))]));
         }
-        if (a.id === 'shoots') {
-            return h('div', { class: 'app-scr' }, bar('Shoots'),
-                a.onSet && [h('div', { class: 'cap' }, 'Filming now'), h('div', { class: 'tx' }, a.onSet)],
-                h('div', { class: 'cap' }, 'Planned'), a.planned.length ? a.planned.map(x => h('div', { class: 'tx' }, x.title)) : h('p', { class: 'muted' }, 'None planned.'),
-                a.wrapped.length ? [h('div', { class: 'cap' }, 'Filmed'), a.wrapped.map(x => h('div', { class: 'tx' }, x.title))] : null);
-        }
+        if (a.id === 'shoots') return shootsScreen(a, sub, { bar, render, act });
         if (a.id === 'story') {
             const before = a.parts.filter(p => p.before), here = a.parts.filter(p => !p.before);
             const part = p => h('p', { class: 'story-part' }, p.text);
@@ -517,6 +734,7 @@ async function chatPage(id, last = 60) {
             !v.engine ? h('p', { class: 'muted small' }, 'Continuum Next is off in this chat: no world to show.') : null,
             h('div', { class: 'grow' }),
             linkBtn('#/', '‹ Your stories'));
+        paintDirector();
         fill(chips, 
             o?.next ? h('div', { class: 'chip warm' }, icon('clock', 14), `${o.next.title} · ${o.next.at}${o.next.left != null && o.next.left < 48 * 60 ? `, in ${o.next.big}${o.next.unit ? ` ${o.next.unit}` : ''}` : ''}`) : null,
             // The objective joins the chips only when it is close: overdue or due within three days.
@@ -529,7 +747,7 @@ async function chatPage(id, last = 60) {
         phoneBox.setAttribute('aria-label', book ? 'Journal' : 'Phone');
         fill(phoneTab, h('span', { class: 'grab', 'aria-hidden': 'true' }),
             h('span', { class: 'pt-ic' }, icon(o?.phone?.kind === 'journal' ? 'book' : 'phone'), badge ? h('span', { class: 'badge' }, badge) : null),
-            h('span', { class: 'grow' }, h('span', { class: 'pt-t' }, `${first(owner())}'s ${o?.phone?.kind === 'journal' ? 'journal' : 'phone'}`), h('span', { class: 'pt-x' }, top ? `${fans.name} · ${top.user}: ${unprefix(top.request ?? top.text, top.user)}}` : o?.next ? `Next: ${o.next.title} at ${o.next.at}` : 'Nothing new')),
+            h('span', { class: 'grow' }, h('span', { class: 'pt-t' }, `${first(owner())}'s ${o?.phone?.kind === 'journal' ? 'journal' : 'phone'}`), h('span', { class: 'pt-x' }, top ? `${fans.name} · ${top.user}: ${unprefix(top.request ?? top.text, top.user)}` : o?.next ? `Next: ${o.next.title} at ${o.next.at}` : 'Nothing new')),
             icon('up'));
         phoneTab.hidden = !o?.phone?.apps?.length;
         phoneBox.hidden = !o?.phone?.apps?.length;
@@ -546,14 +764,68 @@ async function chatPage(id, last = 60) {
         }
     }
     phoneTab.addEventListener('click', () => document.body.classList.add('phone-open'));
+
+    // The director bar while a shoot is on set (as in SillyTavern): what changes the plan's bookkeeping
+    // happens at once; what happens in the room goes in the message, and counts when it is sent.
+    const director = h('div', { class: 'director', hidden: true, role: 'region', 'aria-label': 'Director' });
+    const dir = { cam: null, angles: false, small: false, pending: [] };
+    function paintDirector() {
+        const b = v.canPlay && v.engine ? o?.director : null;
+        director.hidden = !b;
+        if (!b) { dir.pending = []; return; }
+        if (!dir.cam || !b.cameras.includes(dir.cam)) dir.cam = b.camera;
+        const rolling = b.rolling.length > 0;
+        const len = b.length ?? {};
+        const err = h('div', { class: 'err small', role: 'alert' });
+        const btn = (label, action, title, cls = '', note = '') => h('button', { class: `dbtn ${cls}`, type: 'button', title, onclick: async e => {
+            const el = e.currentTarget; el.disabled = true;
+            const r = await phoneAct({ ...action, camera: dir.cam });
+            if (r?.error) { err.textContent = r.error; el.disabled = false; return; }
+            if (r?.dealt && note) { dir.pending.push(note); dir.angles = false; paintDirector(); }
+        } }, label);
+        const toggle = (label, key, title) => h('button', { class: `dbtn${dir[key] ? ' on' : ''}`, type: 'button', title, 'aria-expanded': String(!!dir[key]), onclick: () => { dir[key] = !dir[key]; paintDirector(); } }, label);
+        const top = h('div', { class: 'd-top' },
+            rolling ? h('span', { class: 'd-rec' }, `● REC${b.take ? ` ${b.take.minutes} min` : ''}`) : h('span', { class: 'd-idle' }, '■ Not rolling'),
+            h('span', { class: 'd-title grow' }, `${b.title}${b.private ? ' · private' : ''}`),
+            h('span', { class: 'muted small' }, `${len.final ? `~${len.final}` : '0'}${len.planned ? ` of ~${len.planned}` : ''} min`),
+            dir.small ? (rolling ? btn('■ Cut', { kind: 'dirCut' }, 'Stop recording', 'cut', 'Cut') : btn('● Rec', { kind: 'dirRecord' }, `Start recording on ${dir.cam ?? 'a camera'}`, 'rec', 'Record')) : null,
+            h('button', { class: 'dbtn min', type: 'button', 'aria-label': dir.small ? 'Show the director bar' : 'Shrink the director bar', onclick: () => { dir.small = !dir.small; paintDirector(); } }, icon(dir.small ? 'up' : 'down', 14)));
+        if (dir.small) return fill(director, top, err);
+        fill(director, top,
+            h('div', { class: 'd-line muted small' }, rolling ? b.rolling.map(c => `${c.name} · ${c.shot}${c.holder ? ` · ${c.holder}` : ''}`).join(', ') : dir.cam ?? 'No phone or camera here'),
+            h('div', { class: 'd-beat' }, b.beat ? [h('b', {}, `Beat ${b.beat.n}/${b.beat.of}: `), b.beat.text, h('span', { class: 'muted' }, b.beat.next ? ` → ${b.beat.next}` : ' (last beat)')] : b.idea || 'No beats planned'),
+            b.ooc ? h('div', { class: 'd-flag' }, 'Out of character') : b.offScript ? h('div', { class: 'd-flag' }, `Off script: ${b.offScript}`) : null,
+            dir.pending.length ? h('div', { class: 'd-pending small' }, `On send: ${dir.pending.join(' · ')}`) : null,
+            h('div', { class: 'd-btns' },
+                rolling ? btn('■ Cut', { kind: 'dirCut' }, 'Stop recording', 'cut', 'Cut') : btn('● Record', { kind: 'dirRecord' }, `Start recording on ${dir.cam ?? 'a camera'}`, 'rec', 'Record'),
+                b.beat?.next ? btn('▶ Next beat', { kind: 'dirNext' }, 'Move the script to the next beat') : null,
+                toggle('Angle', 'angles', 'Reframe, hand the camera over, or set it down'),
+                rolling || b.takes ? btn('⟲ Retake', { kind: 'dirRetake' }, 'Go again on this bit; the take so far is left out of the cut', '', 'Retake') : null,
+                btn(`★ Mark${b.marks ? ` (${b.marks})` : ''}`, { kind: 'dirMark' }, 'Mark this moment as a highlight or thumbnail'),
+                btn(b.ooc ? '↩ Back in' : '⏸ Out of character', { kind: 'dirOoc' }, b.ooc ? 'Step back into the scene' : 'Step out of the scene (the camera keeps rolling)', '', b.ooc ? 'Back in character' : 'Out of character'),
+                b.offScript ? [btn('✓ Keep it', { kind: 'dirKeep' }, 'Keep what happened: the plan adapts'), btn('↶ Back to plan', { kind: 'dirBack' }, 'Go back to the planned beat')] : null,
+                btn('🎬 Wrap', { kind: 'dirWrap' }, 'End the shoot', 'wrap', 'Wrap')),
+            dir.angles ? h('div', { class: 'd-btns d-angles', role: 'group', 'aria-label': 'Angle' },
+                b.cameras.length > 1 && !rolling ? h('select', { class: 'select', 'aria-label': 'Camera', onchange: e => { dir.cam = e.target.value; paintDirector(); } }, b.cameras.map(n => h('option', { value: n, ...(n === dir.cam ? { selected: true } : {}) }, n))) : null,
+                b.shots.map(x => btn(x === 'pov' ? 'POV' : x[0].toUpperCase() + x.slice(1), { kind: 'dirShot', shot: x }, `${x} shot`, '', `Angle: ${x}`)),
+                b.people.map(p => btn(`→ ${p.first}`, { kind: 'dirHand', who: p.id }, p.me ? 'Take the camera back' : `Hand the camera to ${p.first}`, '', `Camera → ${p.first}`)),
+                btn('⬇ Set it down', { kind: 'dirDown' }, 'Put the camera on the tripod or a surface', '', 'Camera set down')) : null,
+            err);
+    }
     // A tap on the phone: the server does it, the world (and the phone) redraws. A text also goes in
     // the writing box, so the story sees it was sent.
     // `redraw: false` keeps the open phone screen as it is (marking a thread read while the player types in it).
-    async function phoneAct(action, { redraw = true } = {}) {
+    // `to`: the phone screen to show once it is done ({ id, sub }, or a function of the answer). On an
+    // error the screen stays as it is, with the error under its button.
+    async function phoneAct(action, { redraw = true, to = null } = {}) {
         if (busy) return { error: 'Wait for the story to finish this turn.' };
         try {
             const r = await call(`/api/chats/${id}/phone`, { method: 'POST', json: action });
-            if (r.overview) { o = r.overview; paintStatus({ phone: redraw, keep: false }); }
+            if (r.overview) {
+                o = r.overview;
+                if (to && !r.error) phoneAt = typeof to === 'function' ? to(r) : to;
+                paintStatus({ phone: redraw && !r.error, keep: false });
+            }
             if (r.line) { input.value = input.value.trim() ? `${input.value.trimEnd()}\n${r.line}` : r.line; grow(); }
             return r;
         } catch (x) { return { error: x.message }; }
@@ -639,6 +911,7 @@ async function chatPage(id, last = 60) {
         if (busy || !v.canPlay) return;
         const text = input.value.trim();
         if (kind === 'send' && !text) return;
+        if (kind === 'send') dir.pending = [];
         fill(notes);
         setBusy(true, tracking ? 'Waiting for the world to catch up…' : kind === 'send' ? 'Reading the story…' : 'Writing a new version…');
         let live = null, liveBody = null, raw = '', released = false, lost = null;
@@ -707,7 +980,7 @@ async function chatPage(id, last = 60) {
         h('main', { class: 'stage' },
             h('div', { class: 'hero', 'aria-hidden': 'true' }),
             h('header', { class: 'topbar' }, h('a', { class: 'round linkbtn', href: '#/', 'aria-label': 'Your stories' }, icon('back')), pill, h('div', { class: 'grow' }), hereBtn, storyMenu('')),
-            bigTime, msgs, notes, h('div', { class: 'dock' }, chips, composer, phoneTab)),
+            bigTime, msgs, notes, h('div', { class: 'dock' }, director, chips, composer, phoneTab)),
         phoneBox,
         h('div', { class: 'scrim', onclick: () => document.body.classList.remove('phone-open') })));
     paintActions();

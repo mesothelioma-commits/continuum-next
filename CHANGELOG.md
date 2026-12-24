@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.99.14 (2026-12-24)
+- Continuum (the app) has the shoot tools. The phone's Shoots app plans a video (start from a kind of video, beats with minutes and framing, room, wardrobe, props, who is in it and who helps), starts, edits or drops a plan, pitches it into your message, edits a filmed shoot with its score (pick the editor and the thumbnail and see the score change), posts it with a price, and shows its takes. Videos finished in the story without the shoot tools are under Ready to post.
+- While a shoot is on set, a director bar sits above the message box: Record and Cut, Next beat, Angle (framing, hand the camera over, set it down, pick the camera), Retake, Mark, Out of character, Keep it or Back to plan when it goes off script, and Wrap. What happens in the room is a line in your message that counts when you send it ("On send: Record"); marks and beats change at once. It shrinks to one line.
+- Fixed: a phone or camera someone was holding was never offered as a camera for a shoot, and things people carried were never listed as props (also in SillyTavern's director bar and Shoots screen).
+- Fixed: the phone bar showed a stray "}" after a fan's message.
+
 ## 0.99.13 (2026-12-24)
 - When someone's hips are uncovered, the scene notes say what their body has ("body has: vulva, breasts"); with anatomy set by hand (`anatomy.set`), they also say what it lacks ("no penis"). A reply can no longer give a character parts the story never gave them, which happened with characters added mid-story whose description said nothing of their body.
 

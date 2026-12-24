@@ -20,6 +20,7 @@ import { newChat as makeChat } from './campaigns.mjs';
 import { overview, trimCache } from './engine.mjs';
 import { validChapters } from '../src/chapters.js';
 import { moveOps, payOps, sendTextOps } from '../src/dashboard.js';
+import { STUDIO } from './studio.mjs';
 import { buildPrompt, estimateTokens } from './prompt.mjs';
 import { complete, stream } from './llm.mjs';
 import { IMAGE_SETTINGS, WORKFLOW_PREFIX, characterByName, connection, personaFor, readUserFile, saveUserSettings, userSettings, writeUserFile } from './setup.mjs';
@@ -423,10 +424,14 @@ export function phoneAction(db, user, chatId, action = {}) {
         const s = open(db, user, chat);
         const state = store.isActive() ? store.current()?.state : null;
         if (!state) return { error: 'This story has no world to change.' };
-        const make = Object.hasOwn(PHONE, action.kind) ? PHONE[action.kind] : null;
+        const make = Object.hasOwn(PHONE, action.kind) ? PHONE[action.kind] : Object.hasOwn(STUDIO, action.kind) ? STUDIO[action.kind] : null;
         if (!make) return { error: 'The phone cannot do that.' };
         const r = make(state, action);
         if (r.error) return { error: r.error };
+        // Something to show (a draft, a score with other picks), or a line for the message only:
+        // nothing changes yet. A director action's ops wait for that line to be sent (src/actions.js).
+        if (r.data) return { ok: true, data: r.data };
+        if (!r.ops?.length) return { ok: true, line: r.line ?? null, dealt: !!r.dealt };
         const { applied, rejected } = await store.commitOps(r.ops, 'user');
         persist(s);
         saveReplay(s);
