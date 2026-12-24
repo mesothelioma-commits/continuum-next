@@ -129,3 +129,49 @@ test('a turn: the player writes, the reply streams in and is tracked; Regenerate
         closeSession();
     }
 });
+
+test('a new chat starts from the library\u2019s campaign with the character\u2019s greeting; edit, hide and delete keep the world in step', async () => {
+    const { newChat, listCampaigns } = await import('../app/campaigns.mjs');
+    const { writeUserFile, characterByName } = await import('../app/setup.mjs');
+    const { editMessage, deleteMessages, hideMessage } = await import('../app/play.mjs');
+    const db = openDb(':memory:');
+    const u = createUser(db, { name: 'sam', password: 'correct horse' });
+    const user = { id: u, name: 'sam', admin: false };
+    saveConnection(db, { id: 'main', name: 'Story', url: 'https://api.example/v1', model: 'story-1', key: '', preset: PRESET, stop: [] });
+    saveCharacter(db, u, { ...CARD, first_mes: 'Hi {{user}}, coffee?', alternate_greetings: ['Back again?'] });
+    db.prepare('INSERT INTO personas (user_id, name, data) VALUES (?, ?, ?)').run(u, 'Sam Carter', JSON.stringify({ description: 'x', position: 0, depth: 2, role: 0, characters: [] }));
+    const camp = { format: 'continuum-next/campaign@1', id: 'cafe', title: 'Cafe', version: '1.0.0', start: { time: '2026-10-05T09:00', ops: [
+        { op: 'place.add', name: 'Harbor View' }, { op: 'char.add', name: 'Sam Carter', player: true, location: 'Harbor View' }, { op: 'char.add', name: 'Robin Hale', location: 'Harbor View' }, { op: 'scene.set', location: 'Harbor View' }] } };
+    writeUserFile(db, u, 'continuum-lib-cafe.json', JSON.stringify(camp));
+    writeUserFile(db, u, 'continuum-library.json', JSON.stringify({ format: 'continuum-next/library@1', items: [{ key: 'cafe', id: 'cafe', title: 'Cafe', version: '1.0.0', kind: 'campaign', file: 'continuum-lib-cafe.json' }] }));
+    assert.deepEqual(listCampaigns(db, u), [{ id: 'cafe', title: 'Cafe', version: '1.0.0' }]);
+    const p = db.prepare('SELECT id, name FROM personas').get();
+    const id = newChat(db, u, { card: characterByName(db, u, 'Robin Hale'), persona: { id: p.id, name: 'Sam Carter' }, campaignId: 'cafe', greeting: 1 });
+    let v = await view(db, user, id);
+    assert.equal(v.messages[0].text, 'Back again?');
+    assert.equal(v.messages[0].versions, 2);
+    assert.equal(v.overview.clock, '2026-10-05T09:00:00');
+    assert.equal(v.persona, 'Sam Carter');
+
+    useModel({ async stream(c, m, o, { onText }) { onText('Sure.'); return { text: 'Sure.' }; }, async complete() { return { choices: [{ message: { content: '{"ops":[]}' } }] }; } });
+    try {
+        await playTurn(db, user, id, { kind: 'send', text: 'Two hours later I come back.' });
+        v = await view(db, user, id);
+        assert.equal(v.overview.clock, '2026-10-05T11:00:00', 'the skip in the player\u2019s message is on the clock');
+        await editMessage(db, user, id, 1, 'Two hours later I come back, soaked.');
+        v = await view(db, user, id);
+        assert.equal(v.messages[1].text, 'Two hours later I come back, soaked.');
+        assert.equal(v.overview.clock, '2026-10-05T11:00:00', 'the skip set for the player\u2019s message follows the edit');
+        await hideMessage(db, user, id, 1, true);
+        assert.equal((await view(db, user, id)).messages[1].system, true);
+        await hideMessage(db, user, id, 1, false);
+        await deleteMessages(db, user, id, 1, { andAfter: true });
+        v = await view(db, user, id);
+        assert.equal(v.count, 1);
+        assert.equal(v.overview.clock, '2026-10-05T09:00:00');
+        assert.equal(messagesOf(db, id).length, 1);
+    } finally {
+        useModel(null);
+        closeSession();
+    }
+});

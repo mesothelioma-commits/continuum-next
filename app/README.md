@@ -13,7 +13,12 @@ A web app that runs the Continuum Next engine on its own server instead of insid
 
 The story prompt is built the way SillyTavern builds a chat-completion prompt (`app/prompt.mjs`): the preset's prompts in order, persona and card in their slots, example dialogues, the engine's notes at their depth, and as much history as the context holds. Model services must speak the OpenAI chat-completion API (Venice, OpenRouter, a local server).
 
-Still to come: starting a new chat, editing and deleting messages, pictures, continuing a story in a new chat, and the full screens.
+- start a story: pick a character, who you play, a campaign from the library (or none) and the opening greeting
+- edit a message (your own ops follow the new words; an edited reply is tracked again), hide it from the story, delete it, or delete from it on
+- the story stage: on a phone the story fills the screen, with time, place and who is here on top, the next event and the objective above the writing box, and the player's phone pulled up from the bottom; on a wide screen the scene and who is here sit on the left and the phone stays open on the right
+- the phone has an app for each kind of thing the story keeps, only those it has: the fan page (messages, requests, comments), texts, bank, calendar, people, map and shoots
+
+Still to come: pictures, continuing a story in a new chat, acting from the phone (answering a fan, paying a bill) instead of in the story, and the background work between turns.
 
 ## Run it
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.99.3 (2026-12-24)
+- The Continuum app gets its story stage, the layout chosen from the design options: the story reads like a book under the time, place and who is here; the next event and the objective sit above the writing box; the player's phone pulls up from the bottom (on a wide screen the scene is on the left and the phone stays open on the right). The phone has an app for each kind of thing the story keeps, and only those: the fan page, texts, bank, calendar, people, map and shoots.
+- New in the app: start a story (character, who you play, a campaign from the library, the opening greeting), edit, hide and delete messages (an edited reply is tracked again, and your own ops follow your edited words), and your message shows the moment you send it. A second send while a turn is running gets a clear "still busy" instead of stopping the first.
+
 ## 0.99.2 (2026-12-24)
 - The Continuum app can play: write a message and the reply streams in; Regenerate keeps the old reply as a version you can go back to; Stop keeps what was written. After each reply the engine tracks it and runs summaries, fans, news and the shared world's history on the server, as it does in SillyTavern. The story prompt is built as SillyTavern builds it (checked against a real request: the same instructions in the same order and the same recent history word for word). An admin brings over the SillyTavern setup in one step: characters, personas, model connections with their presets, the engine's settings, and the world's history and news; keys stay on the server.
 - The extension reads and writes the shared world, news and library files through its host, and the time-skip step before a reply lives in src/turnprep.js, so SillyTavern and the app run the same code. Nothing changes in play.

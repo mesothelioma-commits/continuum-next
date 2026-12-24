@@ -9,8 +9,9 @@ import { fileURLToPath } from 'node:url';
 import { openDb } from './db.mjs';
 import { createUser, listUsers, makeThrottle, setPassword, signIn, signOut, userCount, userFor } from './auth.mjs';
 import { deleteChat, getChat, importChat, listChats, messagesOf, toStChat } from './chats.mjs';
-import { pickVersion, playTurn, view } from './play.mjs';
-import { avatarOf, importStSetup, listCharacters, listConnections, listPersonas } from './setup.mjs';
+import { closeSession, exclusive, deleteMessages, editMessage, hideMessage, pickVersion, playTurn, view } from './play.mjs';
+import { listCampaigns, newChat } from './campaigns.mjs';
+import { avatarOf, characterByName, importStSetup, listCharacters, listConnections, listPersonas, persona } from './setup.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const PUBLIC = join(HERE, 'public');
@@ -73,8 +74,9 @@ export function makeApp({ db, stData = null, secureCookies = false, setupCode = 
     async function turn(res, user, chatId, args) {
         res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
         const emit = (event, data) => { if (!res.writableEnded) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); };
+        // One turn at a time per story: a second send (another tab, a double tap) waits for no one.
+        if (running.has(chatId)) { emit('error', { error: 'The story is still busy with the last turn. Wait a moment, or press Stop.' }); return res.end(); }
         const ac = new AbortController();
-        running.get(chatId)?.abort();
         running.set(chatId, ac);
         try {
             const r = await playTurn(db, user, chatId, args, emit, ac.signal);
@@ -92,6 +94,14 @@ export function makeApp({ db, stData = null, secureCookies = false, setupCode = 
         const chatMatch = p.match(/^\/api\/chats\/(\d+)(\/[a-z]+)?$/);
         if (p === '/api/me' && m === 'GET') return send(res, 200, { user });
         if (p === '/api/chats' && m === 'GET') return send(res, 200, { chats: listChats(db, user.id) });
+        if (p === '/api/chats' && m === 'POST') {
+            const { character, personaId, campaignId, greeting, title } = await body(req);
+            const card = characterByName(db, user.id, character);
+            if (!card) return fail(res, 404, 'No such character');
+            const pr = personaId != null ? persona(db, user.id, personaId) : null;
+            return send(res, 200, { id: newChat(db, user.id, { card, persona: pr, campaignId: campaignId || null, greeting, title }) });
+        }
+        if (p === '/api/campaigns' && m === 'GET') return send(res, 200, { campaigns: listCampaigns(db, user.id) });
         if (chatMatch) {
             const chat = getChat(db, user.id, chatMatch[1]);
             if (!chat) return fail(res, 404, 'No such chat');
@@ -102,6 +112,32 @@ export function makeApp({ db, stData = null, secureCookies = false, setupCode = 
                 return turn(res, user, chat.id, { kind: sub.slice(1), text });
             }
             if (sub === '/stop' && m === 'POST') { running.get(chat.id)?.abort(); return send(res, 200, { ok: true }); }
+            if (sub === '/edit' && m === 'POST') {
+                const { index, text } = await body(req);
+                return send(res, 200, await editMessage(db, user, chat.id, index, text));
+            }
+            if (sub === '/remove' && m === 'POST') {
+                const { index, andAfter } = await body(req);
+                return send(res, 200, await deleteMessages(db, user, chat.id, index, { andAfter: !!andAfter }));
+            }
+            if (sub === '/hide' && m === 'POST') {
+                const { index, hidden } = await body(req);
+                return send(res, 200, await hideMessage(db, user, chat.id, index, hidden !== false));
+            }
+            if (sub === '/rename' && m === 'POST') {
+                const { title } = await body(req);
+                if (!String(title ?? '').trim()) return fail(res, 400, 'Give it a name');
+                db.prepare('UPDATE chats SET title = ? WHERE id = ?').run(String(title).trim().slice(0, 200), chat.id);
+                return send(res, 200, { ok: true });
+            }
+            if (sub === '/persona' && m === 'POST') {
+                const { personaId } = await body(req);
+                const p = persona(db, user.id, personaId);
+                if (!p) return fail(res, 404, 'No such persona');
+                await exclusive(async () => closeSession());
+                db.prepare('UPDATE chats SET persona_id = ?, persona = ?, updated = ? WHERE id = ?').run(p.id, p.name, Date.now(), chat.id);
+                return send(res, 200, { ok: true, persona: p.name });
+            }
             if (sub === '/version' && m === 'POST') {
                 const { index, version } = await body(req);
                 return send(res, 200, await pickVersion(db, user, chat.id, index, version));

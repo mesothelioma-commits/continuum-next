@@ -1,19 +1,38 @@
-// Continuum app screens: setup, sign-in, chats and import, a read-only story view, users.
-// Pages are built with DOM calls and textContent only: chat text never becomes HTML.
+// Continuum app screens: setup, sign-in, stories (new, import), the story stage with the player's
+// phone, users. Pages are built with DOM calls and textContent: story text never becomes HTML.
 
 const app = document.getElementById('app');
+const SVG = new Set(['svg', 'path', 'circle', 'rect']);
 
 function h(tag, attrs = {}, ...kids) {
-    const el = document.createElement(tag);
+    const el = SVG.has(tag) ? document.createElementNS('http://www.w3.org/2000/svg', tag) : document.createElement(tag);
     for (const [k, v] of Object.entries(attrs ?? {})) {
         if (v == null || v === false) continue;
         if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
-        else if (k === 'class') el.className = v;
+        else if (k === 'class') el.setAttribute('class', v);
         else if (k === 'style') el.style.cssText = v;
         else el.setAttribute(k, v === true ? '' : v);
     }
-    for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+    for (const kid of kids.flat(Infinity)) if (kid != null && kid !== false) el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
     return el;
+}
+
+// Line icons on a 24-unit grid, drawn in the current color. "C x y r" is a circle, "R x y w h r" a rectangle.
+const ICONS = {
+    send: ['M12 19V5', 'M5 12l7-7 7 7'], up: ['M6 15l6-6 6 6'], down: ['M6 9l6 6 6-6'], back: ['M15 6l-6 6 6 6'], more: ['M5 12h.01', 'M12 12h.01', 'M19 12h.01'],
+    clock: ['C 12 12 9', 'M12 7v5l3 2'], phone: ['R 7 2.5 10 19 2.5', 'M11 18.5h2'], diamond: ['M12 3l9 9-9 9-9-9z'], chat: ['M4 5h16v11H9l-5 4z'],
+    bank: ['M3 10l9-6 9 6', 'M5 10v9', 'M19 10v9', 'M9 10v9', 'M15 10v9', 'M3 20h18'], people: ['C 9 8 3.5', 'M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6', 'C 17 9 2.5'],
+    map: ['M9 4l-5 2v14l5-2 6 2 5-2V4l-5 2z', 'M9 4v14', 'M15 6v14'], camera: ['M4 8h4l2-3h4l2 3h4v11H4z', 'C 12 13 3.5'], redo: ['M20 11a8 8 0 1 0-2.3 5.7', 'M20 4v7h-7'], stop: ['R 6 6 12 12 2'],
+};
+function icon(name, size = 18) {
+    const svg = h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' });
+    for (const d of ICONS[name] ?? []) {
+        const n = d.slice(1).trim().split(/\s+/);
+        if (d.startsWith('C ')) svg.append(h('circle', { cx: n[0], cy: n[1], r: n[2] }));
+        else if (d.startsWith('R ')) svg.append(h('rect', { x: n[0], y: n[1], width: n[2], height: n[3], rx: n[4] }));
+        else svg.append(h('path', { d }));
+    }
+    return svg;
 }
 
 async function call(path, { method = 'GET', json, raw } = {}) {
@@ -27,101 +46,6 @@ async function call(path, { method = 'GET', json, raw } = {}) {
     return data;
 }
 
-const show = (...nodes) => app.replaceChildren(...nodes);
-const go = hash => { location.hash = hash; };
-const money = c => `${c < 0 ? '-' : ''}$${(Math.abs(c) / 100).toLocaleString('en-US', { minimumFractionDigits: Math.abs(c) % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
-const when = ms => new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
-let me = null;
-
-// ---------- story text: paragraphs, *actions* in italics ----------
-function storyBody(text) {
-    const body = h('div', { class: 'body' });
-    for (const para of String(text).split(/\n\s*\n|\n/).map(p => p.trim()).filter(Boolean)) {
-        const p = h('p');
-        String(para).split(/(\*[^*]+\*)/).forEach(bit => {
-            if (/^\*[^*]+\*$/.test(bit)) p.append(h('em', {}, bit.slice(1, -1)));
-            else if (bit) p.append(bit);
-        });
-        body.append(p);
-    }
-    return body;
-}
-
-// ---------- gate ----------
-function gate(title, fields, button, onSubmit, extra = null) {
-    const err = h('div', { class: 'err', role: 'alert' });
-    const form = h('form', { onsubmit: async e => {
-        e.preventDefault();
-        err.textContent = '';
-        const data = Object.fromEntries(new FormData(form));
-        try { await onSubmit(data); } catch (x) { err.textContent = x.message; }
-    } },
-        h('h1', {}, title),
-        extra,
-        fields.map(([name, label, type, auto]) => h('div', { class: 'field' }, h('label', { for: `f-${name}` }, label), h('input', { id: `f-${name}`, name, type, autocomplete: auto, required: true }))),
-        err,
-        h('button', { class: 'btn gold', type: 'submit' }, button));
-    show(h('div', { class: 'gate' }, form));
-}
-
-const signInPage = () => gate('Continuum', [['name', 'Name', 'text', 'username'], ['password', 'Password', 'password', 'current-password']], 'Sign in',
-    async d => { await call('/api/login', { method: 'POST', json: d }); route(); });
-
-const setupPage = () => gate('Welcome', [['code', 'Setup code', 'text', 'off'], ['name', 'Your name', 'text', 'username'], ['password', 'Password (10 or more characters)', 'password', 'new-password']], 'Make the admin account',
-    async d => { await call('/api/setup', { method: 'POST', json: d }); route(); },
-    h('p', { class: 'muted' }, 'The setup code is in the server\u2019s log. This account can add everyone else.'));
-
-// ---------- chats ----------
-async function chatsPage() {
-    const { chats } = await call('/api/chats');
-    const list = h('div', { class: 'list' }, chats.length ? chats.map(c => h('a', { class: 'item', href: `#/chat/${c.id}` },
-        h('div', { style: 'flex:1;min-width:0' }, h('div', { class: 't' }, c.title), h('div', { class: 's' }, [c.character, c.persona && `as ${c.persona}`, `${c.count} messages`, `added ${when(c.created)}`].filter(Boolean).join(' · '))),
-    )) : h('p', { class: 'muted' }, 'No chats yet. Import one below.'));
-
-    const status = h('div', { class: 'err', role: 'status' });
-    const file = h('input', { type: 'file', accept: '.jsonl', id: 'up', style: 'max-width:100%' });
-    const upload = h('div', { class: 'card' }, h('div', { class: 'lbl' }, 'Import a chat file'),
-        h('p', { class: 'muted', style: 'margin:0' }, 'A SillyTavern chat (.jsonl), with everything Continuum Next kept in it.'),
-        h('label', { for: 'up', class: 'muted' }, 'Chat file'), file,
-        h('button', { class: 'btn small', onclick: async () => {
-            const f = file.files?.[0];
-            if (!f) return;
-            status.textContent = 'Importing…';
-            try { const { id } = await call(`/api/import/upload?title=${encodeURIComponent(f.name.replace(/\.jsonl$/, ''))}`, { method: 'POST', raw: await f.text() }); go(`#/chat/${id}`); } catch (x) { status.textContent = x.message; }
-        } }, 'Import'), status);
-
-    const fromSt = h('div', { class: 'card' }, h('div', { class: 'lbl' }, 'From SillyTavern'), h('p', { class: 'muted', style: 'margin:0' }, 'Loading…'));
-    if (me.admin) call('/api/import/sillytavern').then(({ available, users, chats: st }) => {
-        if (!available) { fromSt.lastChild.textContent = 'This server has no SillyTavern folder set.'; return; }
-        fromSt.lastChild.remove();
-        const pick = h('select', { 'aria-label': 'SillyTavern user', class: 'select' }, users.map(u => h('option', { value: u, selected: u === 'default-user' }, u)));
-        const out = h('span', { class: 'muted', role: 'status' });
-        fromSt.append(h('p', { class: 'muted', style: 'margin:0' }, 'To play here, first bring over your setup: characters, personas, the model connections and their settings, and the shared world\u2019s history and news. Running it again updates them.'),
-            h('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, pick, h('button', { class: 'btn small gold', onclick: async e => {
-                e.target.disabled = true; out.textContent = 'Bringing it over…';
-                try { const r = await call('/api/import/sillytavern/setup', { method: 'POST', json: { stUser: pick.value } }); out.textContent = `Done: ${r.characters} characters, ${r.personas} personas, ${r.connections} model connections${r.keySet ? ' (with the key)' : ' (no key found)'}, ${r.files} world files.`; } catch (x) { out.textContent = x.message; }
-                e.target.disabled = false;
-            } }, 'Bring over my setup'), out),
-            h('div', { class: 'lbl', style: 'margin-top:8px' }, 'Chats'));
-        const byChar = new Map();
-        for (const c of st) (byChar.get(c.character) ?? byChar.set(c.character, []).get(c.character)).push(c);
-        for (const [ch, files] of byChar) fromSt.append(h('details', {}, h('summary', {}, `${ch} (${files.length})`),
-            h('div', { class: 'list', style: 'margin-top:8px' }, files.slice(0, 30).map(c => h('div', { class: 'item' },
-                h('div', { style: 'flex:1;min-width:0' }, h('div', { class: 't', style: 'font-size:13px;word-break:break-all' }, c.file), h('div', { class: 's' }, `${(c.size / 1e6).toFixed(1)} MB · changed ${when(c.modified)}`)),
-                h('button', { class: 'btn small', onclick: async e => {
-                    e.target.disabled = true; e.target.textContent = 'Importing…';
-                    try { const { id } = await call('/api/import/sillytavern', { method: 'POST', json: { path: c.path } }); go(`#/chat/${id}`); } catch (x) { e.target.textContent = x.message; }
-                } }, 'Import a copy'))))));
-    }).catch(x => { fromSt.lastChild.textContent = x.message; });
-
-    show(h('div', { class: 'page' },
-        h('div', { class: 'top' }, h('h1', {}, 'Your stories'), h('div', { style: 'display:flex;gap:8px' },
-            me.admin && h('a', { class: 'btn small', href: '#/users', style: 'display:inline-flex;align-items:center;text-decoration:none;color:inherit' }, 'Users'),
-            h('button', { class: 'btn small', onclick: async () => { await call('/api/logout', { method: 'POST' }); route(); } }, `Sign out ${me.name}`))),
-        list, upload, me.admin && fromSt));
-}
-
-// ---------- one chat: read and play ----------
 /** POST that answers with server-sent events; calls on(event, data) for each. */
 async function streamCall(path, json, on) {
     const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(json ?? {}) });
@@ -141,95 +65,426 @@ async function streamCall(path, json, on) {
     }
 }
 
-function messageEl(m, { onVersion } = {}) {
-    const el = h('article', { class: `msg ${m.system ? 'sys' : m.user ? 'user' : 'ai'}`, 'data-i': m.i },
-        h('div', { class: 'lbl who' }, m.user ? `You · ${m.name}` : m.name), storyBody(m.text));
-    if (!m.user && !m.system && m.versions > 1 && onVersion) el.append(h('div', { class: 'versions' },
-        h('button', { class: 'btn small', 'aria-label': 'Earlier version', disabled: m.version <= 1, onclick: () => onVersion(m.i, m.version - 1) }, '‹'),
-        h('span', { class: 'muted' }, `${m.version} of ${m.versions}`),
-        h('button', { class: 'btn small', 'aria-label': 'Later version', disabled: m.version >= m.versions, onclick: () => onVersion(m.i, m.version + 1) }, '›')));
-    return el;
+/** Replace an element's children; nested lists are flattened and empty entries skipped. */
+const fill = (el, ...kids) => el.replaceChildren(...kids.flat(Infinity).filter(k => k != null && k !== false && k !== '').map(k => (k instanceof Node ? k : document.createTextNode(String(k)))));
+const show = (...nodes) => fill(app, ...nodes);
+const go = hash => { location.hash = hash; };
+const money = c => `${c < 0 ? '-' : ''}$${(Math.abs(c) / 100).toLocaleString('en-US', { minimumFractionDigits: Math.abs(c) % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
+const dateOf = ms => new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+const first = name => String(name ?? '').split(' ')[0];
+const initial = name => String(name ?? '?').trim().charAt(0).toUpperCase();
+let me = null;
+
+/** A round portrait: the picture when there is one, else the initial on a warm tint. */
+function face(name, art, size = 32) {
+    const url = art?.[name];
+    const style = `width:${size}px;height:${size}px;font-size:${Math.round(size * 0.42)}px`;
+    return url ? h('img', { class: 'face', src: url, alt: '', style }) : h('span', { class: 'face blank', style, 'aria-hidden': 'true' }, initial(name));
 }
 
-function sidePanel(v, o) {
-    const side = h('aside', { class: 'side' });
-    if (!v.engine) side.append(h('p', { class: 'muted' }, 'Continuum Next is not on in this chat, so there is no world to show.'));
-    if (o?.objective) side.append(h('div', { class: 'lbl' }, o.objective.label ?? 'Objective'), h('div', { class: 'card' },
-        h('div', { style: 'font-weight:600' }, o.objective.title), h('div', { class: 'bar' }, h('div', { style: `width:${Math.max(0, Math.min(100, o.objective.pct ?? 0))}%` })),
-        h('div', { class: 'row' }, h('span', {}, `${money(o.objective.onHand)} of ${money(o.objective.owed)}`), h('span', {}, o.objective.dueText ?? '')),
-        o.objective.leftText && h('div', { class: 'muted', style: 'font-size:12.5px' }, o.objective.leftText)));
-    if (o?.next) side.append(h('div', { class: 'lbl' }, 'Next'), h('div', { class: 'card' }, h('div', { style: 'font-weight:600' }, o.next.title), h('div', { class: 'muted' }, o.next.at)));
-    if (o?.needs?.items?.length) side.append(h('div', { class: 'lbl' }, 'Needs you'), o.needs.items.map(n => h('div', { class: 'note' }, h('div', { style: 'font-weight:600' }, n.text), n.detail && h('div', { class: 'muted' }, n.detail))));
-    if (o?.money) side.append(h('div', { class: 'lbl' }, 'Money'), h('div', { class: 'card' },
-        [...(o.money.shared ?? []), ...(o.money.people ?? []).flatMap(p => p.accounts)].map(a => h('div', { class: 'row' }, h('span', {}, a.name), h('span', { style: 'color:var(--text)' }, money(a.cents))))));
-    return side;
+// ---------- story text: paragraphs, *actions* in italics ----------
+function storyBody(text) {
+    const body = h('div', { class: 'body' });
+    for (const para of String(text).split(/\n+/).map(p => p.trim()).filter(Boolean)) {
+        const p = h('p');
+        para.split(/(\*[^*]+\*)/).forEach(bit => {
+            if (/^\*[^*]+\*$/.test(bit)) p.append(h('em', {}, bit.slice(1, -1)));
+            else if (bit) p.append(bit.replace(/\*/g, ''));
+        });
+        body.append(p);
+    }
+    return body;
 }
 
-async function chatPage(id, last = 60) {
-    let v = await call(`/api/chats/${id}?last=${last}`);
-    let busy = false;
-    const when = h('div', { class: 'when' }), where = h('div', { class: 'where' });
-    const setStatus = o => { when.textContent = o?.scene ? `${o.scene.date} · ${o.scene.time}` : v.title; where.textContent = o?.scene?.place ?? v.character ?? ''; };
-    setStatus(v.overview);
-    let side = sidePanel(v, v.overview);
-    const notes = h('div', { class: 'notes', role: 'status', 'aria-live': 'polite' });
-    const note = (text, level = 'info') => { notes.append(h('div', { class: `note ${level}` }, text)); };
+// ---------- gate ----------
+function gate(title, fields, button, onSubmit, extra = null) {
+    const err = h('div', { class: 'err', role: 'alert' });
+    const form = h('form', { onsubmit: async e => {
+        e.preventDefault();
+        err.textContent = '';
+        try { await onSubmit(Object.fromEntries(new FormData(form))); } catch (x) { err.textContent = x.message; }
+    } },
+        h('h1', {}, title), extra,
+        fields.map(([name, label, type, auto]) => h('div', { class: 'field' }, h('label', { for: `f-${name}` }, label), h('input', { id: `f-${name}`, name, type, autocomplete: auto, required: true }))),
+        err, h('button', { class: 'btn gold', type: 'submit' }, button));
+    show(h('div', { class: 'gate' }, form));
+}
+const signInPage = () => gate('Continuum', [['name', 'Name', 'text', 'username'], ['password', 'Password', 'password', 'current-password']], 'Sign in',
+    async d => { await call('/api/login', { method: 'POST', json: d }); route(); });
+const setupPage = () => gate('Welcome', [['code', 'Setup code', 'text', 'off'], ['name', 'Your name', 'text', 'username'], ['password', 'Password (10 or more characters)', 'password', 'new-password']], 'Make the admin account',
+    async d => { await call('/api/setup', { method: 'POST', json: d }); route(); },
+    h('p', { class: 'muted' }, 'The setup code is in the server\u2019s log. This account can add everyone else.'));
 
-    const onVersion = async (i, version) => {
-        if (busy) return;
-        try { const m = await call(`/api/chats/${id}/version`, { method: 'POST', json: { index: i, version } }); msgs.querySelector(`[data-i="${i}"]`)?.replaceWith(messageEl(m, { onVersion })); } catch (x) { note(x.message, 'error'); }
+// ---------- stories ----------
+const linkBtn = (href, text, cls = 'btn small') => h('a', { class: `${cls} linkbtn`, href }, text);
+
+async function newStoryCard() {
+    const lib = await call('/api/library');
+    const { campaigns } = await call('/api/campaigns');
+    const card = h('div', { class: 'card' }, h('div', { class: 'lbl' }, 'New story'));
+    if (!lib.characters.length) { card.append(h('p', { class: 'muted', style: 'margin:0' }, me.admin ? 'No characters yet. Bring over your SillyTavern setup below.' : 'No characters yet. Ask the admin to bring some over.')); return card; }
+    const out = h('div', { class: 'err', role: 'status' });
+    const ch = h('select', { id: 'ns-char', class: 'select' }, lib.characters.map(c => h('option', { value: c.name }, c.name)));
+    const gr = h('select', { id: 'ns-greet', class: 'select' });
+    const about = h('p', { class: 'muted small', style: 'margin:0' });
+    const fillGreetings = () => {
+        const c = lib.characters.find(x => x.name === ch.value);
+        gr.replaceChildren(...(c?.greetings ?? []).map((g, i) => h('option', { value: i }, `${i + 1}. ${g.slice(0, 70)}${g.length > 70 ? '…' : ''}`)));
+        if (!c?.greetings?.length) gr.append(h('option', { value: 0 }, 'No greeting: you write first'));
+        about.textContent = c?.about ?? '';
     };
-    const msgs = h('div', { class: 'msgs' },
-        v.from > 0 && h('button', { class: 'btn small more', onclick: () => chatPage(id, last + 100) }, `Show earlier (${v.from} more)`),
-        v.messages.map(m => messageEl(m, { onVersion })));
+    ch.addEventListener('change', fillGreetings);
+    fillGreetings();
+    const pe = h('select', { id: 'ns-persona', class: 'select' }, [...lib.personas].sort((a, b) => !!b.description - !!a.description).map(p => h('option', { value: p.id }, `${p.name}${p.description ? '' : ' (no description)'}`)));
+    const ca = h('select', { id: 'ns-camp', class: 'select' }, h('option', { value: '' }, 'None: a plain chat'), campaigns.map(c => h('option', { value: c.id }, `${c.title} ${c.version}`)));
+    card.append(
+        h('div', { class: 'grid2' },
+            h('div', { class: 'field' }, h('label', { for: 'ns-char' }, 'Character'), ch),
+            h('div', { class: 'field' }, h('label', { for: 'ns-persona' }, 'You play'), pe),
+            h('div', { class: 'field' }, h('label', { for: 'ns-camp' }, 'Campaign'), ca),
+            h('div', { class: 'field' }, h('label', { for: 'ns-greet' }, 'Opening'), gr)),
+        about, out,
+        h('button', { class: 'btn gold', onclick: async e => {
+            e.target.disabled = true;
+            try { const { id } = await call('/api/chats', { method: 'POST', json: { character: ch.value, personaId: pe.value ? Number(pe.value) : null, campaignId: ca.value || null, greeting: Number(gr.value) || 0 } }); go(`#/chat/${id}`); }
+            catch (x) { out.textContent = x.message; e.target.disabled = false; }
+        } }, 'Start'));
+    return card;
+}
 
-    const input = h('textarea', { class: 'composer-input', rows: 3, 'aria-label': `What ${v.persona ?? 'you'} says or does`, placeholder: `What ${v.persona ?? 'you'} says or does…` });
-    const sendBtn = h('button', { class: 'btn gold', type: 'submit' }, 'Send');
-    const regenBtn = h('button', { class: 'btn', type: 'button', onclick: () => run('regenerate') }, 'Regenerate');
-    const stopBtn = h('button', { class: 'btn', type: 'button', hidden: true, onclick: () => call(`/api/chats/${id}/stop`, { method: 'POST' }).catch(() => {}) }, 'Stop');
-    const state = h('span', { class: 'muted composer-state' });
-    const setBusy = (b, label = '') => { busy = b; sendBtn.disabled = b; regenBtn.disabled = b; stopBtn.hidden = !b; state.textContent = label; };
+async function chatsPage() {
+    const { chats } = await call('/api/chats');
+    const list = h('div', { class: 'list' }, chats.length ? chats.map(c => h('a', { class: 'item', href: `#/chat/${c.id}` },
+        h('div', { style: 'flex:1;min-width:0' }, h('div', { class: 't' }, c.title), h('div', { class: 's' }, [c.character, c.persona && `as ${c.persona}`, `${c.count} messages`, `changed ${dateOf(c.updated)}`].filter(Boolean).join(' · '))),
+        h('span', { class: 'flip' }, icon('back', 16)))) : h('p', { class: 'muted' }, 'No stories yet. Start one, or import one below.'));
+
+    const status = h('div', { class: 'err', role: 'status' });
+    const file = h('input', { type: 'file', accept: '.jsonl', id: 'up', style: 'max-width:100%' });
+    const upload = h('div', { class: 'card' }, h('div', { class: 'lbl' }, 'Import a chat file'),
+        h('p', { class: 'muted', style: 'margin:0' }, 'A SillyTavern chat (.jsonl), with everything Continuum Next kept in it.'),
+        h('label', { for: 'up', class: 'muted' }, 'Chat file'), file,
+        h('button', { class: 'btn small', onclick: async () => {
+            const f = file.files?.[0];
+            if (!f) return;
+            status.textContent = 'Importing…';
+            try { const { id } = await call(`/api/import/upload?title=${encodeURIComponent(f.name.replace(/\.jsonl$/, ''))}`, { method: 'POST', raw: await f.text() }); go(`#/chat/${id}`); } catch (x) { status.textContent = x.message; }
+        } }, 'Import'), status);
+
+    const fromSt = h('div', { class: 'card' }, h('div', { class: 'lbl' }, 'From SillyTavern'), h('p', { class: 'muted', style: 'margin:0' }, 'Loading…'));
+    if (me.admin) call('/api/import/sillytavern').then(({ available, users, chats: st }) => {
+        if (!available) { fromSt.lastChild.textContent = 'This server has no SillyTavern folder set.'; return; }
+        fromSt.lastChild.remove();
+        const pick = h('select', { 'aria-label': 'SillyTavern user', class: 'select' }, users.map(u => h('option', { value: u, selected: u === 'default-user' }, u)));
+        const out = h('span', { class: 'muted', role: 'status' });
+        fromSt.append(h('p', { class: 'muted', style: 'margin:0' }, 'To play here, first bring over your setup: characters, personas, the model connections and their settings, the campaign library, and the shared world\u2019s history and news. Running it again updates them.'),
+            h('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, pick, h('button', { class: 'btn small gold', onclick: async e => {
+                e.target.disabled = true; out.textContent = 'Bringing it over…';
+                try { const r = await call('/api/import/sillytavern/setup', { method: 'POST', json: { stUser: pick.value } }); out.textContent = `Done: ${r.characters} characters, ${r.personas} personas, ${r.connections} model connections${r.keySet ? ' (with the key)' : ' (no key found)'}, ${r.files} library and world files.`; } catch (x) { out.textContent = x.message; }
+                e.target.disabled = false;
+            } }, 'Bring over my setup'), out),
+            h('div', { class: 'lbl', style: 'margin-top:8px' }, 'Chats'));
+        const byChar = new Map();
+        for (const c of st) (byChar.get(c.character) ?? byChar.set(c.character, []).get(c.character)).push(c);
+        for (const [ch, files] of byChar) fromSt.append(h('details', {}, h('summary', {}, `${ch} (${files.length})`),
+            h('div', { class: 'list', style: 'margin-top:8px' }, files.slice(0, 30).map(c => h('div', { class: 'item' },
+                h('div', { style: 'flex:1;min-width:0' }, h('div', { class: 't', style: 'font-size:13px;word-break:break-all' }, c.file), h('div', { class: 's' }, `${(c.size / 1e6).toFixed(1)} MB · changed ${dateOf(c.modified)}`)),
+                h('button', { class: 'btn small', onclick: async e => {
+                    e.target.disabled = true; e.target.textContent = 'Importing…';
+                    try { const { id } = await call('/api/import/sillytavern', { method: 'POST', json: { path: c.path } }); go(`#/chat/${id}`); } catch (x) { e.target.textContent = x.message; }
+                } }, 'Import a copy'))))));
+    }).catch(x => { fromSt.lastChild.textContent = x.message; });
+
+    show(h('div', { class: 'page' },
+        h('div', { class: 'top' }, h('h1', {}, 'Your stories'), h('div', { style: 'display:flex;gap:8px' },
+            me.admin && linkBtn('#/users', 'Users'),
+            h('button', { class: 'btn small', onclick: async () => { await call('/api/logout', { method: 'POST' }); route(); } }, `Sign out ${me.name}`))),
+        list, await newStoryCard().catch(x => h('p', { class: 'err' }, x.message)), upload, me.admin && fromSt));
+}
+
+// ---------- the phone ----------
+const APP_LOOK = {
+    fans: { icon: 'diamond', bg: 'linear-gradient(160deg,#C2506E,#7E2A44)' }, texts: { icon: 'chat', bg: 'linear-gradient(160deg,#F0C77E,#B98236)', ink: '#2A1A10' },
+    bank: { icon: 'bank', bg: 'linear-gradient(160deg,#5F8F86,#2F574F)' }, calendar: { bg: '#EFE4D8' }, people: { icon: 'people', bg: 'linear-gradient(160deg,#8A6A9E,#4E3A62)' },
+    map: { icon: 'map', bg: 'linear-gradient(160deg,#5E7EA0,#2F4766)' }, shoots: { icon: 'camera', bg: 'linear-gradient(160deg,#6E5E52,#3E332B)' },
+};
+function appIcon(a, size = 60) {
+    const look = APP_LOOK[a.id] ?? { icon: 'more', bg: '#3A2E32' };
+    const ic = h('span', { class: 'ic', style: `width:${size}px;height:${size}px;border-radius:${Math.round(size * 0.3)}px;background:${look.bg};color:${look.ink ?? '#fff'}` });
+    if (a.id === 'calendar') ic.append(h('span', { class: 'cal-wd' }, a.weekday ?? ''), h('span', { class: 'cal-d' }, String(Number(a.day ?? 0))));
+    else ic.append(icon(look.icon, Math.round(size * 0.43)));
+    return ic;
+}
+
+/** The phone: a home screen and one screen per app. `onAway` puts it away (on a small screen). */
+function phonePanel(o, { onAway = null, owner = '' } = {}) {
+    const root = h('div', { class: 'phone-in' });
+    const apps = o?.phone?.apps ?? [];
+    const scene = o?.scene;
+    const render = (id = null, sub = null) => {
+        const a = apps.find(x => x.id === id);
+        fill(root, h('div', { class: 'grab', 'aria-hidden': 'true' }), a ? appScreen(a, sub) : home());
+        root.scrollTop = 0;
+    };
+    const bar = (title, back = () => render()) => h('div', { class: 'app-bar' },
+        h('button', { class: 'ghost', type: 'button', onclick: back }, icon('back', 16), 'Back'), h('div', { class: 'app-title' }, title));
+    const kv = (k, v, cls = '') => h('div', { class: `kv ${cls}` }, h('span', {}, k), h('b', {}, v));
+
+    function home() {
+        const fans = apps.find(x => x.id === 'fans');
+        const top = fans?.inbox?.find(m => m.open) ?? fans?.inbox?.find(m => !m.read);
+        const needs = o?.needs?.items?.[0];
+        const kids = [h('div', { class: 'ph-head' },
+            h('div', {}, h('div', { class: 'ph-sub' }, `${first(owner || o?.phone?.owner)}'s phone · ${scene?.date ?? ''}`), h('div', { class: 'ph-time' }, (scene?.time ?? '').replace(/\s?[AP]M$/i, ''))),
+            onAway && h('button', { class: 'round', type: 'button', onclick: onAway, 'aria-label': 'Put the phone away' }, icon('down')))];
+        if (top) kids.push(h('button', { class: 'notif', type: 'button', onclick: () => render('fans', top.request ? 'requests' : 'messages') },
+            appIcon(fans, 38), h('span', { class: 'grow' }, h('span', { class: 'n-t' }, h('span', {}, `${fans.name} · ${top.user}`), h('span', { class: 'muted' }, top.when)), h('span', { class: 'n-x' }, top.request ?? top.text))));
+        else if (needs) kids.push(h('div', { class: 'notif' }, h('span', { class: 'grow' }, h('span', { class: 'n-t' }, needs.text), needs.detail && h('span', { class: 'n-x' }, needs.detail))));
+        const w = [];
+        if (o?.next) w.push(h('div', { class: 'w' }, h('div', { class: 'cap' }, o.next.sameDay ? 'Today' : o.next.date), h('div', { class: 'w-big' }, o.next.at), h('div', { class: 'w-sm' }, o.next.title)));
+        if (o?.objective) w.push(h('div', { class: 'w' }, h('div', { class: 'cap' }, `${o.objective.title}${o.objective.dueText ? ` · ${o.objective.dueText}` : ''}`), h('div', { class: 'w-big' }, money(o.objective.onHand ?? 0)),
+            h('div', { class: 'bar' }, h('div', { style: `width:${Math.max(0, Math.min(100, o.objective.pct ?? 0))}%` })), h('div', { class: 'w-sm' }, `of ${money(o.objective.owed ?? 0)}`)));
+        if (w.length) kids.push(h('div', { class: 'widgets' }, w));
+        kids.push(h('div', { class: 'grid-apps' }, apps.map(a => h('button', { class: 'app', type: 'button', onclick: () => render(a.id) }, appIcon(a), h('span', {}, a.name), a.badge ? h('span', { class: 'badge' }, a.badge) : null))));
+        if (!apps.length) kids.push(h('p', { class: 'muted' }, 'Nothing on this phone yet: the story has no texts, money or plans to show.'));
+        return h('div', { class: 'ph-home' }, kids);
+    }
+
+    function appScreen(a, sub) {
+        if (a.id === 'fans') {
+            const tab = sub ?? 'messages';
+            const reqs = a.inbox.filter(m => m.request), msgs = a.inbox.filter(m => !m.request);
+            const st = a.studio;
+            const items = tab === 'requests' ? reqs : tab === 'comments' ? a.comments : msgs;
+            return h('div', { class: 'app-scr' }, bar(a.name),
+                st && h('div', { class: 'fan-hero' }, h('div', { class: 'fan-name' }, a.name), h('div', { class: 'w-sm' }, `${st.handle} · ${st.followers.toLocaleString()} followers · ${st.subscribers.toLocaleString()} subscribers`),
+                    h('div', { class: 'w-sm' }, `Earned ${money(st.gross)} · ${money(st.holding)} on hold · ${money(st.cleared)} ready`)),
+                h('div', { class: 'tabs', role: 'tablist' }, [['messages', 'Messages', msgs.filter(m => !m.read).length], ['requests', 'Requests', reqs.filter(m => m.open).length], ['comments', 'Comments', a.comments.filter(c => !c.read).length]].map(([k, label, n]) =>
+                    h('button', { class: `tab${k === tab ? ' on' : ''}`, type: 'button', role: 'tab', 'aria-selected': String(k === tab), onclick: () => render('fans', k) }, n ? `${label} ${n}` : label))),
+                items.length ? h('div', { class: 'rows' }, items.map(m => h('div', { class: `row${m.open ? ' hot' : ''}` },
+                    h('span', { class: 'av' }, initial(m.user)),
+                    h('div', { class: 'grow' }, h('div', { class: 'nm' }, m.user, h('span', { class: 'muted' }, ` · ${m.when}`)), h('div', { class: 'tx' }, m.request ?? m.text), m.reply && h('div', { class: 'tx muted' }, `You: ${m.reply}`)),
+                    !m.read && h('span', { class: 'dot', role: 'img', 'aria-label': 'unread' })))) : h('p', { class: 'muted' }, 'Nothing here.'),
+                h('p', { class: 'muted small' }, 'Answer in the story: write what you reply, accept or turn down, and the world keeps it.'));
+        }
+        if (a.id === 'texts') {
+            if (sub) {
+                const t = a.threads.find(x => x.name === sub);
+                return h('div', { class: 'app-scr' }, bar(sub, () => render('texts')),
+                    h('div', { class: 'bubbles' }, (t?.messages ?? []).map(m => h('div', { class: `bub${m.mine ? ' mine' : ''}` }, m.text, h('div', { class: 'when' }, m.when)))),
+                    h('p', { class: 'muted small' }, `To text ${first(sub)}, write it in the story.`));
+            }
+            return h('div', { class: 'app-scr' }, bar('Texts'),
+                a.threads.length ? h('div', { class: 'rows' }, a.threads.map(t => h('button', { class: 'row', type: 'button', onclick: () => render('texts', t.name) },
+                    h('span', { class: 'av' }, initial(t.name)), h('span', { class: 'grow' }, h('span', { class: 'nm' }, t.name, h('span', { class: 'muted' }, ` · ${t.last.when}`)), h('span', { class: 'tx' }, `${t.last.mine ? 'You: ' : ''}${t.last.text}`)),
+                    t.unread ? h('span', { class: 'dot', role: 'img', 'aria-label': `${t.unread} unread` }) : null))) : h('p', { class: 'muted' }, 'No texts yet.'),
+                a.waits?.length ? [h('div', { class: 'cap' }, 'Waiting on'), a.waits.map(w => h('div', { class: 'tx' }, `${w.who}: ${w.about} (since ${w.since})`))] : null);
+        }
+        if (a.id === 'bank') {
+            return h('div', { class: 'app-scr' }, bar('Bank'),
+                a.people.map(p => [h('div', { class: 'cap' }, `${p.name} · ${money(p.total)}`), p.accounts.map(x => kv(x.name, money(x.cents)))]),
+                a.shared.length ? [h('div', { class: 'cap' }, 'Shared'), a.shared.map(x => kv(x.name, money(x.cents)))] : null,
+                a.debts.length ? [h('div', { class: 'cap' }, 'Owed'), a.debts.map(d => kv(`${d.name}${d.due ? ` · due ${String(d.due).slice(5, 10)}` : ''}`, money(d.cents)))] : null,
+                a.ledger.length ? [h('div', { class: 'cap' }, 'Latest'), a.ledger.map(t => kv(`${t.memo ?? ''} · ${t.account}`, money(t.cents), t.cents < 0 ? 'neg' : 'pos'))] : null);
+        }
+        if (a.id === 'calendar') {
+            return h('div', { class: 'app-scr' }, bar('Calendar'),
+                h('div', { class: 'cap' }, 'Today'),
+                a.today?.events?.length ? a.today.events.map(e => kv(e.title, e.done ? 'done' : e.missed ? 'missed' : e.at)) : h('p', { class: 'muted' }, 'Nothing set for today.'),
+                a.today?.routines?.length ? [h('div', { class: 'cap' }, 'Routines'), a.today.routines.map(r => kv(`${r.who}: ${r.what}`, r.state))] : null,
+                a.ahead?.length ? [h('div', { class: 'cap' }, 'Coming up'), a.ahead.map(e => kv(e.title, `${e.day.slice(5)} · ${e.at}`))] : null);
+        }
+        if (a.id === 'people') {
+            return h('div', { class: 'app-scr' }, bar('People'), h('div', { class: 'rows' }, a.people.map(p => h('div', { class: 'row' },
+                h('span', { class: 'av' }, initial(p.name)), h('div', { class: 'grow' }, h('div', { class: 'nm' }, p.name, p.here && h('span', { class: 'muted' }, ' · here')), h('div', { class: 'tx' }, [p.where, p.mood].filter(Boolean).join(' · ')))))));
+        }
+        if (a.id === 'map') {
+            const groups = new Map();
+            for (const p of a.places) (groups.get(p.parent) ?? groups.set(p.parent, []).get(p.parent)).push(p);
+            return h('div', { class: 'app-scr' }, bar('Map'), [...groups].map(([parent, list]) => [h('div', { class: 'cap' }, parent || 'Places'),
+                list.map(p => kv(p.here ? `${p.name} · you are here` : p.name, p.people.map(first).join(', '), p.here ? 'here' : ''))]));
+        }
+        if (a.id === 'shoots') {
+            return h('div', { class: 'app-scr' }, bar('Shoots'),
+                a.onSet && [h('div', { class: 'cap' }, 'Filming now'), h('div', { class: 'tx' }, a.onSet)],
+                h('div', { class: 'cap' }, 'Planned'), a.planned.length ? a.planned.map(x => h('div', { class: 'tx' }, x.title)) : h('p', { class: 'muted' }, 'None planned.'),
+                a.wrapped.length ? [h('div', { class: 'cap' }, 'Filmed'), a.wrapped.map(x => h('div', { class: 'tx' }, x.title))] : null);
+        }
+        return h('div', { class: 'app-scr' }, bar(a.name));
+    }
+    render();
+    return root;
+}
+
+// ---------- the story stage ----------
+async function chatPage(id, last = 60) {
+    if (!app.querySelector('.play')) show(h('div', { class: 'gate' }, h('p', { class: 'muted', role: 'status' }, 'Opening the story…')));
+    let v = await call(`/api/chats/${id}?last=${last}`);
+    let o = v.overview;
+    let busy = false;
+
+    const notes = h('div', { class: 'notes', role: 'status', 'aria-live': 'polite' });
+    const note = (text, level = 'info') => notes.append(h('div', { class: `note ${level}` }, text));
+
+    const pill = h('div', { class: 'pill' });
+    const hereBtn = h('div', { class: 'here' });
+    const bigTime = h('div', { class: 'big-time' });
+    const left = h('aside', { class: 'left' });
+    const chips = h('div', { class: 'chips' });
+    const phoneTab = h('button', { class: 'phonetab', type: 'button', 'aria-label': 'Open the phone' });
+    const phoneBox = h('aside', { class: 'phone', 'aria-label': 'Phone' });
+    const owner = () => (o?.here ?? []).find(p => p.player)?.name ?? o?.phone?.owner ?? v.persona ?? '';
+
+    function paintStatus() {
+        const sc = o?.scene;
+        fill(pill, h('div', { class: 'p-when' }, sc ? `${sc.date.replace(/, \d{4}$/, '')} · ${sc.time}` : v.title), h('div', { class: 'p-where' }, sc?.place ?? v.character ?? ''));
+        fill(hereBtn, ...(o?.here ?? []).slice(0, 4).map((p, k) => { const f = face(p.name, v.art, 32); if (k) f.style.marginLeft = '-10px'; f.title = p.name; return f; }));
+        hereBtn.hidden = !o?.here?.length;
+        fill(bigTime, h('div', { class: 'bt' }, sc?.time ?? v.title), h('div', { class: 'bs' }, [sc?.date, sc?.weather].filter(Boolean).join(' · ')));
+        fill(left, 
+            h('div', { class: 'l-title' }, v.campaign ?? v.title),
+            h('div', { class: 'scene-card' }, h('div', { class: 'sc-art', 'aria-hidden': 'true' }), h('div', { class: 'sc-in' }, h('div', { class: 'sc-place' }, sc?.place ?? v.character ?? ''), h('div', { class: 'muted small' }, sc?.weather ?? ''))),
+            o?.here?.length ? [h('div', { class: 'lbl' }, 'Here now'), o.here.map(p => h('div', { class: 'who-row' }, face(p.name, v.art, 44), h('div', {}, h('div', { class: 'wr-n' }, first(p.name), p.player ? h('span', { class: 'muted' }, ' · you') : ''), h('div', { class: 'muted small' }, p.mood))))] : null,
+            !v.engine ? h('p', { class: 'muted small' }, 'Continuum Next is off in this chat: no world to show.') : null,
+            h('div', { class: 'grow' }),
+            linkBtn('#/', '‹ Your stories'));
+        fill(chips, 
+            o?.next ? h('div', { class: 'chip warm' }, icon('clock', 14), `${o.next.title} · ${o.next.at}${o.next.left != null && o.next.left < 48 * 60 ? `, in ${o.next.big}${o.next.unit ? ` ${o.next.unit}` : ''}` : ''}`) : null,
+            o?.objective ? h('div', { class: 'chip' }, `${o.objective.title} ${money(o.objective.owed ?? 0)}${o.objective.dueText ? ` · ${o.objective.dueText}` : ''}`) : null);
+        const fans = o?.phone?.apps?.find(a => a.id === 'fans');
+        const badge = (o?.phone?.apps ?? []).reduce((n, a) => n + (a.badge || 0), 0);
+        const top = fans?.inbox?.find(m => m.open) ?? fans?.inbox?.find(m => !m.read);
+        fill(phoneTab, h('span', { class: 'grab', 'aria-hidden': 'true' }),
+            h('span', { class: 'pt-ic' }, icon('phone'), badge ? h('span', { class: 'badge' }, badge) : null),
+            h('span', { class: 'grow' }, h('span', { class: 'pt-t' }, `${first(owner())}'s phone`), h('span', { class: 'pt-x' }, top ? `${fans.name} · ${top.user}: ${top.request ?? top.text}` : o?.next ? `Next: ${o.next.title} at ${o.next.at}` : 'Nothing new')),
+            icon('up'));
+        phoneTab.hidden = !o?.phone?.apps?.length;
+        phoneBox.hidden = !o?.phone?.apps?.length;
+        fill(phoneBox, phonePanel(o, { owner: owner(), onAway: () => document.body.classList.remove('phone-open') }));
+    }
+    phoneTab.addEventListener('click', () => document.body.classList.add('phone-open'));
+
+    // Messages.
+    const msgs = h('div', { class: 'msgs' });
+    const lastIsReply = () => { const l = [...msgs.querySelectorAll('article.msg')].at(-1); return !!l?.classList.contains('ai'); };
+    function messageEl(m) {
+        const el = h('article', { class: `msg ${m.system ? 'sys' : m.user ? 'user' : 'ai'}`, 'data-i': m.i });
+        const menu = h('div', { class: 'menu', hidden: true, role: 'menu' },
+            h('button', { role: 'menuitem', type: 'button', onclick: () => editMode(el, m) }, 'Edit'),
+            h('button', { role: 'menuitem', type: 'button', onclick: () => act('hide', { index: m.i, hidden: !m.system }) }, m.system ? 'Show to the story again' : 'Hide from the story'),
+            h('button', { role: 'menuitem', type: 'button', onclick: () => confirm('Delete this message?') && act('remove', { index: m.i }) }, 'Delete'),
+            h('button', { role: 'menuitem', type: 'button', onclick: () => confirm('Delete this message and everything after it?') && act('remove', { index: m.i, andAfter: true }) }, 'Delete from here on'));
+        const more = h('button', { class: 'more-btn', type: 'button', 'aria-label': 'Message options', 'aria-haspopup': 'menu', onclick: e => { e.stopPropagation(); const open = menu.hidden; document.querySelectorAll('.menu').forEach(x => { x.hidden = true; }); menu.hidden = !open; } }, icon('more', 16));
+        const who = m.user ? h('div', { class: 'lbl who' }, `You · ${first(m.name)}`) : h('div', { class: 'who-ai' }, face(m.name, v.art, 28), h('div', { class: 'lbl c-gold' }, first(m.name)));
+        el.append(h('div', { class: 'm-head' }, who, more), menu, storyBody(m.text));
+        if (m.system) el.append(h('div', { class: 'muted small' }, 'Hidden: the story does not read this.'));
+        if (!m.user && !m.system && m.versions > 1) el.append(h('div', { class: 'versions' },
+            h('button', { class: 'round sm', type: 'button', 'aria-label': 'Earlier version', disabled: m.version <= 1, onclick: () => pickVersion(m.i, m.version - 1) }, icon('back', 14)),
+            h('span', { class: 'muted small' }, `${m.version} of ${m.versions}`),
+            h('button', { class: 'round sm flip', type: 'button', 'aria-label': 'Later version', disabled: m.version >= m.versions, onclick: () => pickVersion(m.i, m.version + 1) }, icon('back', 14))));
+        return el;
+    }
+    function paintMessages(list) {
+        fill(msgs, v.from > 0 ? h('button', { class: 'btn small more', type: 'button', onclick: () => chatPage(id, last + 100) }, `Show earlier (${v.from} more)`) : '', ...list.map(messageEl));
+    }
+    async function reload() { v = await call(`/api/chats/${id}?last=${Math.max(last, v.count - v.from)}`); o = v.overview; paintMessages(v.messages); paintStatus(); paintActions(); }
+    async function act(what, json) {
+        if (busy) return;
+        try { await call(`/api/chats/${id}/${what}`, { method: 'POST', json }); await reload(); } catch (x) { note(x.message, 'error'); }
+    }
+    async function pickVersion(i, version) {
+        if (busy) return;
+        try { const m = await call(`/api/chats/${id}/version`, { method: 'POST', json: { index: i, version } }); msgs.querySelector(`[data-i="${i}"]`)?.replaceWith(messageEl(m)); } catch (x) { note(x.message, 'error'); }
+    }
+    function editMode(el, m) {
+        el.querySelector('.menu').hidden = true;
+        const ta = h('textarea', { class: 'edit-input', 'aria-label': 'Message text' });
+        ta.value = m.text;
+        const body = el.querySelector('.body');
+        const box = h('div', { class: 'edit' }, ta, h('div', { class: 'row-btns' },
+            h('button', { class: 'btn small', type: 'button', onclick: () => box.replaceWith(body) }, 'Cancel'),
+            h('button', { class: 'btn small gold', type: 'button', onclick: async () => {
+                if (busy) return;
+                setBusy(true, m.user ? 'Saving…' : 'Saving and tracking again…');
+                try { await call(`/api/chats/${id}/edit`, { method: 'POST', json: { index: m.i, text: ta.value } }); await reload(); } catch (x) { note(x.message, 'error'); }
+                setBusy(false);
+            } }, 'Save')));
+        const height = body.offsetHeight;
+        body.replaceWith(box);
+        ta.style.height = `${Math.min(window.innerHeight * 0.5, Math.max(120, height + 40))}px`;
+        ta.focus();
+    }
+
+    // Writing.
+    const input = h('textarea', { id: 'move', class: 'composer-input', rows: 1, placeholder: `What does ${first(v.persona) || 'your character'} do?` });
+    const sendBtn = h('button', { class: 'send', type: 'submit', 'aria-label': 'Send' }, icon('send'));
+    const regenBtn = h('button', { class: 'btn small', type: 'button', onclick: () => run('regenerate') }, icon('redo', 14), 'Regenerate');
+    const stopBtn = h('button', { class: 'btn small', type: 'button', hidden: true, onclick: () => call(`/api/chats/${id}/stop`, { method: 'POST' }).catch(() => {}) }, icon('stop', 14), 'Stop');
+    const stateTxt = h('span', { class: 'muted small', role: 'status' });
+    const actions = h('div', { class: 'actions' }, stateTxt, h('div', { class: 'row-btns' }, stopBtn, regenBtn));
+    const paintActions = () => { regenBtn.hidden = busy || !lastIsReply(); };
+    const setBusy = (b, label = '') => { busy = b; sendBtn.disabled = b; stopBtn.hidden = !b; stateTxt.textContent = label; paintActions(); };
+    const grow = () => { input.style.height = 'auto'; input.style.height = `${Math.min(input.scrollHeight, window.innerHeight * 0.35)}px`; };
+    input.addEventListener('input', grow);
+    // Enter sends on a keyboard; on a touch screen Enter is a new line and the button sends.
+    input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(hover: hover)').matches) { e.preventDefault(); run('send'); } });
 
     async function run(kind) {
         if (busy || !v.canPlay) return;
         const text = input.value.trim();
         if (kind === 'send' && !text) return;
-        notes.replaceChildren();
-        setBusy(true, 'Writing…');
+        fill(notes);
+        setBusy(true, kind === 'send' ? 'Reading the story…' : 'Writing a new version…');
         let live = null, liveBody = null, raw = '';
+        // The player's message shows at once; the saved one replaces it when the server has it.
+        let pending = null;
+        if (kind === 'send') {
+            pending = messageEl({ i: -1, name: v.persona ?? 'You', user: true, text });
+            pending.classList.add('pending');
+            msgs.append(pending);
+            input.value = ''; grow();
+            window.scrollTo(0, document.body.scrollHeight);
+        }
         const startLive = () => {
-            if (kind === 'regenerate') { const lastAi = [...msgs.querySelectorAll('article.msg')].at(-1); if (lastAi?.classList.contains('ai')) lastAi.remove(); }
-            live = h('article', { class: 'msg ai live' }, h('div', { class: 'lbl who' }, v.character), liveBody = h('div', { class: 'body' }));
+            if (kind === 'regenerate') { const l = [...msgs.querySelectorAll('article.msg')].at(-1); if (l?.classList.contains('ai')) l.remove(); }
+            live = h('article', { class: 'msg ai live' }, h('div', { class: 'm-head' }, h('div', { class: 'who-ai' }, face(v.character, v.art, 28), h('div', { class: 'lbl c-gold' }, first(v.character)))), liveBody = h('div', { class: 'body' }));
             msgs.append(live);
         };
+        const atBottom = () => window.innerHeight + window.scrollY >= document.body.scrollHeight - 200;
         try {
             await streamCall(`/api/chats/${id}/${kind}`, kind === 'send' ? { text } : {}, (ev, d) => {
-                if (ev === 'user') { input.value = ''; msgs.append(messageEl(d)); startLive(); }
-                else if (ev === 'text') { if (!live) startLive(); raw += d; liveBody.replaceWith(liveBody = storyBody(raw)); live.append(liveBody); window.scrollTo(0, document.body.scrollHeight); }
-                else if (ev === 'reply') { const el = messageEl(d, { onVersion }); live ? live.replaceWith(el) : msgs.append(el); live = el; setBusy(true, 'Updating the world…'); }
+                if (ev === 'user') { const el = messageEl(d); if (pending) pending.replaceWith(el); else msgs.append(el); pending = null; startLive(); window.scrollTo(0, document.body.scrollHeight); }
+                else if (ev === 'text') { const stick = atBottom(); if (!live) startLive(); if (!raw) stateTxt.textContent = 'Writing…'; raw += d; const nb = storyBody(raw); liveBody.replaceWith(nb); liveBody = nb; if (stick) window.scrollTo(0, document.body.scrollHeight); }
+                else if (ev === 'reply') { const el = messageEl(d); if (live) live.replaceWith(el); else msgs.append(el); live = el; setBusy(true, 'Updating the world…'); }
                 else if (ev === 'note') note(d.text, d.level);
-                else if (ev === 'done') { if (d.message && live) live.replaceWith(live = messageEl(d.message, { onVersion })); if (d.overview) { setStatus(d.overview); const s2 = sidePanel(v, d.overview); side.replaceWith(s2); side = s2; } }
+                else if (ev === 'done') { if (d.message && live) { const el = messageEl(d.message); live.replaceWith(el); live = el; } if (d.overview) { o = d.overview; paintStatus(); } }
                 else if (ev === 'error') note(d.error, 'error');
             });
         } catch (x) { note(x.message, 'error'); }
-        if (live?.classList.contains('live') && !raw) live.remove();
+        if (live?.classList.contains('live')) live.remove();
+        // Not saved: the words go back in the box to try again.
+        if (pending) { pending.remove(); if (!input.value.trim()) { input.value = text; grow(); } }
         setBusy(false);
         input.focus();
     }
 
     const composer = h('form', { class: 'composer', onsubmit: e => { e.preventDefault(); run('send'); } },
-        v.canPlay ? [input, h('div', { class: 'composer-row' }, state, h('div', { style: 'display:flex;gap:8px' }, stopBtn, regenBtn, sendBtn))] : h('p', { class: 'muted' }, v.needs));
-    input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); run('send'); } });
+        v.canPlay ? [actions, h('div', { class: 'cbox' }, h('label', { class: 'sr', for: 'move' }, 'Your next move'), input, sendBtn)] : h('p', { class: 'muted' }, v.needs));
 
-    show(h('div', { class: 'stage' },
-        h('section', { class: 'story' },
-            h('header', { class: 'status' },
-                h('a', { href: '#/', class: 'btn small', style: 'display:inline-flex;align-items:center;text-decoration:none;color:inherit', 'aria-label': 'Back to your stories' }, '‹ Stories'),
-                h('div', { style: 'text-align:right' }, when, where)),
-            msgs, notes, composer),
-        side));
+    paintMessages(v.messages);
+    paintStatus();
+    show(h('div', { class: 'play' },
+        left,
+        h('main', { class: 'stage' },
+            h('div', { class: 'hero', 'aria-hidden': 'true' }),
+            h('header', { class: 'topbar' }, h('a', { class: 'round linkbtn', href: '#/', 'aria-label': 'Your stories' }, icon('back')), pill, h('div', { class: 'grow' }), hereBtn),
+            bigTime, msgs, notes, h('div', { class: 'dock' }, chips, composer, phoneTab)),
+        phoneBox,
+        h('div', { class: 'scrim', onclick: () => document.body.classList.remove('phone-open') })));
+    paintActions();
     window.scrollTo(0, document.body.scrollHeight);
 }
+document.addEventListener('click', () => document.querySelectorAll('.menu').forEach(x => { x.hidden = true; }));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { document.body.classList.remove('phone-open'); document.querySelectorAll('.menu').forEach(x => { x.hidden = true; }); } });
 
 // ---------- users (admin) ----------
 async function usersPage() {
@@ -244,12 +499,13 @@ async function usersPage() {
         h('div', { class: 'field' }, h('label', { for: 'u-pw' }, 'Password (10 or more characters)'), h('input', { id: 'u-pw', name: 'password', type: 'password', required: true, autocomplete: 'new-password' })),
         h('label', { style: 'display:flex;gap:8px;align-items:center;min-height:44px' }, h('input', { type: 'checkbox', name: 'admin' }), 'Admin (can add users and import from SillyTavern)'),
         err, h('button', { class: 'btn gold', type: 'submit' }, 'Add'));
-    show(h('div', { class: 'page' }, h('div', { class: 'top' }, h('h1', {}, 'Users'), h('a', { href: '#/', class: 'btn small', style: 'display:inline-flex;align-items:center;text-decoration:none;color:inherit' }, '‹ Stories')),
+    show(h('div', { class: 'page' }, h('div', { class: 'top' }, h('h1', {}, 'Users'), linkBtn('#/', '‹ Stories')),
         h('div', { class: 'list' }, users.map(u => h('div', { class: 'item' }, h('div', { class: 't', style: 'flex:1' }, u.name), h('div', { class: 's' }, u.admin ? 'admin' : 'player')))), form));
 }
 
 // ---------- routing ----------
 async function route() {
+    document.body.classList.remove('phone-open');
     try {
         me = (await call('/api/me')).user;
     } catch (e) {

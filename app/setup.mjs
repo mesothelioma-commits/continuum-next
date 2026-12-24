@@ -37,7 +37,11 @@ export function saveUserSettings(db, userId, data) {
 
 // ---------- characters and personas ----------
 export function listCharacters(db, userId) {
-    return db.prepare('SELECT id, name, avatar IS NOT NULL AS hasAvatar FROM characters WHERE user_id = ? ORDER BY name').all(userId).map(r => ({ ...r, hasAvatar: !!r.hasAvatar }));
+    const first = t => String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, 140);
+    return db.prepare('SELECT id, name, card, avatar IS NOT NULL AS hasAvatar FROM characters WHERE user_id = ? ORDER BY name').all(userId).map(r => {
+        const c = JSON.parse(r.card);
+        return { id: r.id, name: r.name, hasAvatar: !!r.hasAvatar, about: first(c.description), greetings: [c.first_mes, ...(c.alternate_greetings ?? [])].filter(g => String(g ?? '').trim()).map(first) };
+    });
 }
 export function characterByName(db, userId, name) {
     const r = db.prepare('SELECT id, name, card FROM characters WHERE user_id = ? AND name = ?').get(userId, String(name ?? ''));

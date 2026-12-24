@@ -6,6 +6,7 @@ import { setHost } from '../src/host.js';
 import * as store from '../src/store.js';
 import { applyInjection, setContextSize } from '../src/inject.js';
 import { maintainChapters, recordActions, track } from '../src/tracker.js';
+import { messageKey } from '../src/state/history.js';
 import { writeFans } from '../src/fanwriter.js';
 import { loadNews, writeNews } from '../src/newswriter.js';
 import { loadWorld, publishWorld } from '../src/worldsync.js';
@@ -94,6 +95,8 @@ function open(db, user, chat, emit = () => {}) {
         ext: { continuumNext: userSettings(db, user.id) }, prompts: {}, streaming: false,
         characterName: chat.character, card: characterByName(db, user.id, chat.character), persona: personaFor(db, user.id, chat),
     };
+    s.hasCardArt = !!(s.card && db.prepare('SELECT avatar IS NOT NULL AS a FROM characters WHERE id = ?').get(s.card.id)?.a);
+    s.hasPersonaArt = !!(s.persona?.id && db.prepare('SELECT avatar IS NOT NULL AS a FROM personas WHERE id = ?').get(s.persona.id)?.a);
     session = s;
     store.invalidate();
     let points = {};
@@ -148,6 +151,11 @@ export function view(db, user, chatId, { last = 60 } = {}) {
         const from = Math.max(0, s.messages.length - last);
         return {
             id: chat.id, title: chat.title, character: chat.character, persona: s.persona?.name ?? chat.persona, count: s.messages.length, from,
+            campaign: store.meta()?.campaign?.title ?? null,
+            art: Object.fromEntries([
+                ...(s.card?.id && s.hasCardArt ? [[s.card.name, `/api/avatar/character/${s.card.id}`]] : []),
+                ...(s.persona?.id && s.hasPersonaArt ? [[s.persona.name, `/api/avatar/persona/${s.persona.id}`]] : []),
+            ]),
             canPlay: !!s.card, needs: s.card ? null : `The character ${chat.character} is not in the app yet. Import your SillyTavern setup first.`,
             messages: s.messages.slice(from).map((m, k) => viewOf(m, from + k)),
             engine: !!state, overview: state ? overview(state, s.messages) : null, ms: Date.now() - t0,
@@ -275,6 +283,70 @@ export function pickVersion(db, user, chatId, index, version) {
         if (!m?.swipes?.[k] && m?.swipes?.[k] !== '') throw new Error('No such version');
         m.swipe_id = k;
         m.mes = m.swipes[k];
+        store.invalidate();
+        persist(s);
+        return viewOf(m, Number(index));
+    });
+}
+
+/**
+ * Change a message's text, as SillyTavern's edit does: the player's own ops (buttons, set by hand)
+ * follow the new text, and a tracked reply is tracked again.
+ */
+export function editMessage(db, user, chatId, index, text, emit = () => {}) {
+    return exclusive(async () => {
+        const chat = getChat(db, user.id, chatId);
+        if (!chat) throw Object.assign(new Error('No such chat'), { code: 404 });
+        const s = open(db, user, chat, emit);
+        const i = Number(index), m = s.messages[i];
+        const mes = String(text ?? '').trim();
+        if (!m) throw new Error('No such message');
+        if (!mes) throw new Error('A message cannot be empty; delete it instead');
+        const oldKey = messageKey(m);
+        const meta = store.meta();
+        const wasTracked = !!meta?.turns?.[oldKey]?.tracked;
+        m.mes = mes;
+        if (Array.isArray(m.swipes) && m.swipes.length) m.swipes[m.swipe_id ?? 0] = mes;
+        if (meta?.enabled) store.migrateTurn(oldKey, i);
+        store.invalidate();
+        persist(s);
+        if (wasTracked && !m.is_user && s.ext.continuumNext.autoTrack !== false) {
+            try { await track(i, { force: true }); } catch (e) { emit('note', { level: 'warning', text: `Tracking: ${e.message}` }); }
+            persist(s);
+        }
+        const state = store.isActive() ? store.current()?.state : null;
+        saveReplay(s);
+        return { message: viewOf(m, i), overview: state ? overview(state, s.messages) : null };
+    });
+}
+
+/** Delete one message, or (`andAfter`) it and everything after it. The world replays without them. */
+export function deleteMessages(db, user, chatId, index, { andAfter = false } = {}) {
+    return exclusive(async () => {
+        const chat = getChat(db, user.id, chatId);
+        if (!chat) throw Object.assign(new Error('No such chat'), { code: 404 });
+        const s = open(db, user, chat);
+        const i = Number(index);
+        if (!s.messages[i]) throw new Error('No such message');
+        s.messages.splice(i, andAfter ? s.messages.length - i : 1);
+        // Messages after it moved up: their saved rows are rewritten.
+        s.saved = new Map([...s.saved].filter(([k]) => k < i));
+        store.invalidate();
+        persist(s);
+        const state = store.isActive() ? store.current()?.state : null;
+        return { count: s.messages.length, overview: state ? overview(state, s.messages) : null };
+    });
+}
+
+/** Keep a message out of what the model reads and the world replays (or bring it back). */
+export function hideMessage(db, user, chatId, index, hidden = true) {
+    return exclusive(async () => {
+        const chat = getChat(db, user.id, chatId);
+        if (!chat) throw Object.assign(new Error('No such chat'), { code: 404 });
+        const s = open(db, user, chat);
+        const m = s.messages[Number(index)];
+        if (!m) throw new Error('No such message');
+        m.is_system = !!hidden;
         store.invalidate();
         persist(s);
         return viewOf(m, Number(index));

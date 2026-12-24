@@ -7,6 +7,9 @@ import { withChatPacks } from '../src/packs.js';
 import { applyFanText } from '../src/state/fantext.js';
 import { DEFAULT_SETTINGS, META_KEY } from '../src/store.js';
 import * as dash from '../src/dashboard.js';
+import { playerId } from '../src/state/model.js';
+import { requestText } from '../src/state/fans.js';
+import { formatClock, toMs } from '../src/clock.js';
 
 /** The engine's record in a chat's metadata, or null when Continuum is off in it. */
 export function engineMeta(header) {
@@ -47,5 +50,50 @@ export function overview(state, messages) {
         today: at(dash.todayModel),
         people: at(dash.portraitPeople),
         latest: (() => { try { return dash.latestModel(messages); } catch { return null; } })(),
+        here: at(herePeople),
+        phone: at(phoneModel),
     };
+}
+
+/** Who is in the scene with the player, the player first. */
+function herePeople(s) {
+    const loc = s.scene?.location, pid = playerId(s);
+    return Object.values(s.characters ?? {}).filter(c => c.location === loc)
+        .sort((a, b) => (a.id === pid ? -1 : b.id === pid ? 1 : 0))
+        .map(c => ({ name: c.name, player: c.id === pid, mood: c.mood ?? '' }));
+}
+
+/**
+ * The player's phone: one app per kind of thing the story keeps (a fan page, texts, money, the
+ * calendar, people, places, shoots), only those the story has. Campaign-agnostic: names come from
+ * the state, never from the app.
+ */
+export function phoneModel(s) {
+    const pid = playerId(s);
+    const me = pid ? s.characters[pid].name : null;
+    const now = s.clock?.now;
+    const safe = fn => { try { return fn(); } catch { return null; } };
+    const apps = [];
+    const o = Object.values(s.outlets ?? {}).find(x => x.fans);
+    if (o) {
+        const studio = safe(() => dash.studioModel(s));
+        const inbox = (o.inbox ?? []).slice(-40).reverse().map(m => ({ id: m.id, user: m.user, text: m.text ?? '', kind: m.kind ?? 'message', read: !!m.read, when: m.at ? formatClock(m.at) : '', day: String(m.at ?? '').slice(0, 10), request: m.req ? safe(() => requestText(m, now)) : null, open: !!(m.req && ['offered', 'new', 'countered', 'accepted'].includes(m.req.status)), cents: m.req?.priceCents ?? m.tipCents ?? null }));
+        const comments = (o.comments ?? []).filter(c => !c.removed).slice(-40).reverse().map(c => ({ id: c.id, user: c.user, text: c.text ?? '', read: !!c.read, reply: c.reply ?? c.answer ?? null, when: c.at ? formatClock(c.at) : '' }));
+        apps.push({ id: 'fans', name: o.name, badge: inbox.filter(m => !m.read).length + comments.filter(c => !c.read).length, studio, inbox, comments });
+    }
+    const texts = safe(() => dash.textsModel(s));
+    if (texts && (texts.threads.length || texts.contacts.length)) apps.push({ id: 'texts', name: 'Texts', badge: texts.unread, ...texts });
+    const money = safe(() => dash.moneyModel(s));
+    if (money && (money.people.length || money.shared.length || money.debts.length)) apps.push({ id: 'bank', name: 'Bank', badge: 0, ...money });
+    const today = safe(() => dash.todayModel(s));
+    const ahead = Object.values(s.schedule ?? {}).filter(e => ['pending', 'due'].includes(e.status) && toMs(e.at) >= toMs(now)).sort((a, b) => toMs(a.at) - toMs(b.at)).slice(0, 12)
+        .map(e => ({ title: e.title, at: formatClock(e.at), day: String(e.at).slice(0, 10) }));
+    if (today || ahead.length) apps.push({ id: 'calendar', name: 'Calendar', badge: 0, today, ahead, day: String(now).slice(8, 10), weekday: new Date(toMs(now)).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }).toUpperCase() });
+    const people = Object.values(s.characters ?? {}).filter(c => c.id !== pid).map(c => ({ name: c.name, where: s.places?.[c.location]?.name ?? '', here: c.location === s.scene?.location, mood: c.mood ?? '' }));
+    if (people.length) apps.push({ id: 'people', name: 'People', badge: 0, people });
+    const places = Object.values(s.places ?? {}).map(p => ({ id: p.id, name: p.name, parent: s.places?.[p.parent]?.name ?? '', here: p.id === s.scene?.location, people: Object.values(s.characters ?? {}).filter(c => c.location === p.id).map(c => c.name) }));
+    if (places.length) apps.push({ id: 'map', name: 'Map', badge: 0, places });
+    const shoots = safe(() => dash.shootsModel(s));
+    if (shoots && (shoots.count || shoots.hasChannel)) apps.push({ id: 'shoots', name: 'Shoots', badge: 0, onSet: shoots.onSet?.title ?? null, planned: shoots.planned.map(x => ({ title: x.title, line: x.line ?? x.concept ?? '' })), wrapped: shoots.wrapped.slice(0, 12).map(x => ({ title: x.title, line: x.line ?? '' })) });
+    return { owner: me, apps };
 }
