@@ -17,6 +17,8 @@ import { cutoff } from './inject.js';
 import { callModel } from './model.js';
 import { writeFans } from './fanwriter.js';
 import { writeNpcs } from './npcwriter.js';
+import { writeOutfits } from './outfitwriter.js';
+import { shownOps } from './state/outfits.js';
 import { writeNews } from './newswriter.js';
 import { publicPart } from './state/world.js';
 import { formatClock, formatLong } from './clock.js';
@@ -165,6 +167,12 @@ export async function track(index, { force = false } = {}) {
             if (accepted.some(o => o.op === 'char.move' && String(o.char).toLowerCase() === op.char.toLowerCase())) continue;
             const r = applyOp(scratch, op, { src: 'model', limits });
             if (r.ok) { accepted.push({ ...op, src: 'model' }); review.push({ op: { ...op, note: 'automatic correction' }, reason: `The reply shows ${op.char.split(' ')[0]} here, within reach; tracking still had them in another room, so they were moved to ${op.to}.` }); }
+        }
+
+        // v0.99.37: picked clothes the reply names have now been shown (Outfits pack).
+        if (!msg.is_user) for (const op of shownOps(scratch, msg.mes)) {
+            const r = applyOp(scratch, op, { src: 'model', limits });
+            if (r.ok) accepted.push({ ...op, src: 'model' });
         }
 
         // v0.98: slips the engine finds itself (fan quotes) and the separate continuity check's.
@@ -318,6 +326,7 @@ export function scheduleTrack(delay = 600) {
         await maintainChapters();
         await writeFans();
         await writeNpcs();
+        await writeOutfits();
         await writeNews();
     }, delay);
 }

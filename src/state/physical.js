@@ -264,6 +264,7 @@ export function bareHips(s, who) {
         if (['robe', 'dress', 'outer', 'top'].includes(layerOf(it))) { it.open = true; continue; }
         it.holder = where ? { type: 'place', ref: where } : { type: 'nowhere', ref: null };
         it.movedAt = s.clock.now;
+        delete it.picked;
         off.push(it.name);
     }
     if (off.length) (s.autoUndress ??= []).push({ who, items: off, at: s.clock.now });
@@ -303,6 +304,8 @@ export function dressOver(s, who, itemId) {
         const l = layerOf(it);
         const clash = l === layer || (l === 'towel' && !['shoes', 'socks', 'robe'].includes(layer));
         if (!clash) continue;
+        // v0.99.37: a picked piece the story never showed goes back where it came from (or away).
+        if (it.picked) { if (it.picked.from) { it.holder = it.picked.from; delete it.movedAt; delete it.picked; } else delete s.items[it.id]; continue; }
         it.holder = where ? { type: 'place', ref: where } : { type: 'nowhere', ref: null };
         it.movedAt = s.clock.now;
         off.push(it.name);
@@ -722,6 +725,7 @@ export function undressIfNaked(s, text, who = null) {
             if (it.holder?.type !== 'worn' || it.holder.ref !== id || !coverage(it).zones.length) continue;
             it.holder = where ? { type: 'place', ref: where } : { type: 'nowhere', ref: null };
             it.movedAt = s.clock.now;
+            delete it.picked;
             off.push(it.name);
         }
         if (!Object.values(s.items).some(i => i.holder?.type === 'worn' && i.holder.ref === id && coverage(i).zones.length)) Object.assign(((s.bodies ??= {})[id] ??= {}), { nude: true, nudeAt: s.clock.now });
@@ -944,6 +948,7 @@ export const PHYSICAL_OPS = {
     },
     'wear.set'(s, op) {
         const it = s.items[itemId(s, op.item)];
+        delete it.picked;
         if (op.open !== undefined) it.open = !!op.open;
         if (op.sheer !== undefined) it.sheer = !!op.sheer;
         if (op.covers !== undefined) {
@@ -967,6 +972,7 @@ export const PHYSICAL_OPS = {
             if (keep.some(k => name.includes(k))) continue;
             it.holder = where ? { type: 'place', ref: where } : { type: 'nowhere', ref: null };
             it.movedAt = s.clock.now;
+            delete it.picked;
             off.push(it.name);
         }
         if (off.length && !Object.values(s.items).some(i => i.holder?.type === 'worn' && i.holder.ref === who && coverage(i).zones.length)) Object.assign(((s.bodies ??= {})[who] ??= {}), { nude: true, nudeAt: s.clock.now });

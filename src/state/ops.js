@@ -32,6 +32,7 @@ import { VOICE_OPS } from './voice.js';
 import { ACT_MODEL_OPS, ACT_OPS } from './acts.js';
 import { BED_OPS } from './bed.js';
 import { NPC_OPS } from './npc.js';
+import { OUTFIT_MODEL_OPS, OUTFIT_OPS, storyDresses } from './outfits.js';
 import { LOVE_OPS } from './love.js';
 import { PERMIT_MODEL_OPS, PERMIT_OPS } from './permits.js';
 import { STANCE_MODEL_OPS, STANCE_OPS } from './stances.js';
@@ -422,6 +423,7 @@ export const OPS = {
                 const h = holder(s, op);
                 if (h) { const before = pick.holder; pick.holder = h; placed(s, pick, op); noteDress(s, before, h); }
                 if (op.condition !== undefined) pick.condition = text(op.condition, 'condition', { max: 200, optional: true }) ?? '';
+                storyDresses(s, pick);
                 return pick.id;
             }
         }
@@ -437,6 +439,8 @@ export const OPS = {
         };
         placed(s, s.items[id], op);
         noteDress(s, null, s.items[id].holder);
+        // v0.99.37: what the story puts on someone replaces a picked outfit over the same part of the body.
+        if (op._src === 'model') storyDresses(s, s.items[id]);
         return id;
     },
     'item.move'(s, op) {
@@ -448,6 +452,7 @@ export const OPS = {
         it.holder = h;
         placed(s, it, op);
         noteDress(s, before, h);
+        if (op._src === 'model') storyDresses(s, it);
     },
     'item.set'(s, op) {
         const it = s.items[itemId(s, op.item)];
@@ -905,10 +910,11 @@ export const MODEL_OPS = new Set([
     ...SUBSTANCE_MODEL_OPS,
     ...TUBE_MODEL_OPS,
     ...LIVE_MODEL_OPS,
+    ...OUTFIT_MODEL_OPS,
 ]);
 
 for (const [k, fn] of Object.entries(PRODUCTION_OPS)) OPS[k] = (s, op, ctx) => fn(s, op, ctx, { dealStatus });
-Object.assign(OPS, STANCE_OPS, PERMIT_OPS, KNOWLEDGE_OPS, BOND_OPS, MARKETING_OPS, UPKEEP_OPS, GAME_OPS, WORLD_OPS, RESIDENT_OPS, ECONOMY_OPS, CALENDAR_OPS, CITYLIFE_OPS, FLUID_OPS, VOICE_OPS, GEAR_OPS, TASK_OPS, BED_OPS, NPC_OPS, LOVE_OPS);
+Object.assign(OPS, STANCE_OPS, PERMIT_OPS, KNOWLEDGE_OPS, BOND_OPS, MARKETING_OPS, UPKEEP_OPS, GAME_OPS, WORLD_OPS, RESIDENT_OPS, ECONOMY_OPS, CALENDAR_OPS, CITYLIFE_OPS, FLUID_OPS, VOICE_OPS, GEAR_OPS, TASK_OPS, BED_OPS, NPC_OPS, LOVE_OPS, OUTFIT_OPS);
 bindGearOps(OPS);
 for (const [k, fn] of Object.entries(SERVICE_OPS)) OPS[k] = (s, op, ctx) => fn(s, op, ctx, { OPS });
 for (const [k, fn] of Object.entries(PHYSICAL_OPS)) OPS[k] = (s, op, ctx) => fn(s, op, ctx, { OPS });

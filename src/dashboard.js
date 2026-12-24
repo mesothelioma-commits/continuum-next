@@ -971,7 +971,7 @@ export function wearModel(s, id) {
     const c = s.characters?.[id];
     if (!c) return null;
     const held = type => Object.values(s.items ?? {}).filter(i => i.holder?.type === type && i.holder.ref === id)
-        .map(i => ({ name: i.name, note: [i.condition, i.detail].filter(Boolean).join(' · ').slice(0, 140) }));
+        .map(i => ({ name: i.name, note: [i.condition, i.detail, i.picked ? 'picked, not yet in the story' : ''].filter(Boolean).join(' · ').slice(0, 140), ...(i.picked ? { picked: true } : {}) }));
     const worn = held('worn'), carried = held('carried');
     const ex = exposure(s, id);
     const bare = ex ? ZONES.filter(z => ex[z] === 'bare' && !['head', 'arms', 'hands', 'feet'].includes(z)) : [];

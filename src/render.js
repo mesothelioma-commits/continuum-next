@@ -225,7 +225,8 @@ export function sections(s, opts = {}) {
         return zones.length > 0 && zones.every(z => ex[z] === 'covered');
     };
     const charBlock = c => {
-        const worn = itemsHeldBy(s, 'worn', c.id).map(i => itemLabel(i));
+        // v0.99.37: an outfit the Outfits pack picked, not yet shown: describe it so when it first shows, or say otherwise.
+        const worn = itemsHeldBy(s, 'worn', c.id).map(i => itemLabel(i) + (i.picked ? ' [picked, not yet described]' : ''));
         const carried = itemsHeldBy(s, 'carried', c.id).map(i => itemLabel(i, s));
         const bits = [
             // v0.99.26: a made-up person's locked identity (NPC pack), so their age and background hold.
@@ -247,7 +248,7 @@ export function sections(s, opts = {}) {
             // v0.99.32: how they feel loved and show it (Love languages pack).
             loveLine(s, c.id),
             // v0.84.2: known to have nothing on is said plainly, so a stray fact about underwear can't win.
-            worn.length ? `wearing: ${worn.join(', ')}` : exposure(s, c.id) ? 'wearing: nothing (naked)' : 'wearing: (nothing recorded)',
+            worn.length ? `wearing: ${worn.join(', ')}${worn.some(w => w.endsWith('[picked, not yet described]')) ? ' (when these first show, describe them this way; a different outfit the story gives instead replaces them)' : ''}` : exposure(s, c.id) ? 'wearing: nothing (naked)' : 'wearing: (nothing recorded)',
             carried.length && `holding/carrying: ${carried.join(', ')}`,
             ...meterLine(s, c.id),
             ...Object.values(s.cycles ?? {}).filter(cy => cy.owner === c.id && !(cy.private && c.player)).map(cy => cyclePhase(s, cy)?.phase?.text).filter(Boolean),

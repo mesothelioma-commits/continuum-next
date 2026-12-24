@@ -10,6 +10,7 @@ import { applyFanText } from '../src/state/fantext.js';
 import { DEFAULT_SETTINGS, META_KEY } from '../src/store.js';
 import * as dash from '../src/dashboard.js';
 import { herePlace, playerId } from '../src/state/model.js';
+import { outfitConfig } from '../src/state/outfits.js';
 import { formatClock, toMs } from '../src/clock.js';
 import { identityLine, npcConfig, npcOf } from '../src/state/npc.js';
 import { LOVE_KINDS, loveConfig, loveOf } from '../src/state/love.js';
@@ -108,7 +109,8 @@ export function phoneModel(s, story = []) {
     const people = Object.values(s.characters ?? {}).filter(c => c.id !== pid).map(c => ({ id: c.id, name: c.name, where: s.places?.[c.location]?.name ?? '', here: !!herePl && c.location === herePl, mood: c.mood ?? '', ...wear(c.id),
         ...(npcOn && !campaignPeople.has(c.id) ? { npc: { ...(npcOf(s, c.id) ?? {}), line: identityLine(npcOf(s, c.id)), about: c.description ?? '', looks: c.appearanceAt ? '' : c.appearance ?? '', has: !!npcOf(s, c.id), bed: !!s.bed?.profiles?.[c.id] } } : {}), ...love(c.id) }));
     if (pid && s.characters[pid]) people.unshift({ id: pid, name: s.characters[pid].name, you: true, where: s.places?.[s.characters[pid].location]?.name ?? '', here: true, mood: '', ...love(pid), ...wear(pid) });
-    if (people.length) apps.push({ id: 'people', name: 'People', badge: 0, people, ...(loveOn ? { loveKinds: LOVE_KINDS } : {}) });
+    // v0.99.37: with the Outfits pack on, outfits can be picked from here.
+    if (people.length) apps.push({ id: 'people', name: 'People', badge: 0, people, ...(loveOn ? { loveKinds: LOVE_KINDS } : {}), ...(outfitConfig(s) ? { outfits: true } : {}) });
     const places = Object.values(s.places ?? {}).map(p => ({ id: p.id, name: p.name, parent: s.places?.[p.parent]?.name ?? '', here: p.id === s.scene?.location, people: Object.values(s.characters ?? {}).filter(c => c.location === p.id).map(c => c.name) }));
     if (places.length) apps.push({ id: 'map', name: 'Map', badge: 0, places });
     const shoots = safe(() => studioView(s));

@@ -49,6 +49,7 @@ The engine knows what someone wears only from garments it can name, and knows a 
 - **Oral and sex take the underwear in the way off.** Still, say it if it matters where it went.
 - **Check:** the dashboard portrait and People tab list "wearing:". "wearing: nothing (naked)" means the engine knows they are naked.
 - **In the Continuum app:** phone → People lists everyone, you first, with "wearing:". Tap a person for each piece they have on (with notes like "open at the front"), what they carry, and what is bare. "Nothing recorded" means the story decides; name the clothes in a message to set them.
+- **Outfits pack (switch it on per chat):** when someone in the scene has nothing recorded, an outfit is picked for them after a reply, from their description, the clothes they own, the place, the hour, the weather and the day's plans. Picked pieces say "picked, not yet in the story" until a reply shows them; if the story dresses them differently, the story wins. Phone → People: **Dress everyone here** (only people with unknown or picked clothes), or tap a person for **Pick an outfit** / **Pick another outfit**, which replaces what they have on.
 
 **Come and other fluids**
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.99.37
+
+- New switchable pack **Outfits** (`packs/outfits.pack.json`, off until switched on per chat). When someone in the scene has no clothes recorded (not someone known naked), the background model picks what they are wearing after a reply: from their description, facts about their clothes, the clothes they own and have put away, the place, the hour, the weather, the day's events and a shoot plan's wardrobe, and the latest story lines. One call for everyone who needs it, only when someone does; anyone picked for is not asked about again for six hours. Picks may also be "naked" (asleep in bed, say).
+- A pick is real worn clothing (closet pieces are taken from where they are kept), marked "[picked, not yet described]" in the prompt until a reply names it. A garment the story puts on them over the same part of the body replaces the pick: a closet piece goes back where it was, a made-up piece goes away.
+- Continuum app: phone → People has **Dress everyone here** (people with unknown or only picked clothes; the story's own clothes stay) and, on each person, **Pick an outfit** / **Pick another outfit** (replaces what they have on). Picked pieces show "picked, not yet in the story".
+- New ops `outfit.config`, `outfit.pick`, `outfit.tried` (by the pack, the writer or by hand) and `outfit.shown` (tracking).
+
 ## 0.99.36
 
 - The prompt's Projects list now says how many videos (or other projects) have been made and how many are posted, and that any shoot still to come is the next one, never the first; a guest's first time on set is only theirs. A story that listed each video but never totaled them had called the fifth one "his first proper film".

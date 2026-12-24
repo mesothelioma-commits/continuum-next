@@ -833,7 +833,9 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
                 return [h('div', { class: 'cap' }, 'Wearing'),
                     w.state === 'naked' ? h('p', {}, 'Nothing: naked.') : w.worn.length ? list(w.worn) : h('p', { class: 'muted' }, 'Nothing recorded, so the story decides.'),
                     w.bare.length || w.sheer.length ? h('p', { class: 'muted small' }, [w.bare.length ? `Bare: ${w.bare.join(', ')}.` : '', w.sheer.length ? `See-through: ${w.sheer.join(', ')}.` : ''].filter(Boolean).join(' ')) : null,
-                    w.carried.length ? [h('div', { class: 'cap' }, 'Carrying'), list(w.carried)] : null];
+                    w.carried.length ? [h('div', { class: 'cap' }, 'Carrying'), list(w.carried)] : null,
+                    // v0.99.37: Outfits pack: pick (or re-pick) what they have on from their description and closet.
+                    act && a.outfits ? h('div', { class: 'ph-row end' }, quick(w.worn.length || w.state === 'naked' ? 'Pick another outfit' : 'Pick an outfit', { kind: 'outfitPick', who: p.id }, 'btn small gold')) : null];
             };
             if (p0 && !p0.npc) return h('div', { class: 'app-scr' }, bar(p0.you ? `${p0.name} (you)` : p0.name, () => render('people')), wearBox(p0), loveBox(p0));
             if (p0?.npc) {
@@ -851,7 +853,8 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
                     loveBox(p0));
             }
             const open = p => !!(p.npc || p.love || p.wear);
-            return h('div', { class: 'app-scr' }, bar('People'), h('div', { class: 'rows' }, a.people.map(p => h(open(p) ? 'button' : 'div', { class: `row${open(p) ? ' kv-btn' : ''}`, ...(open(p) ? { type: 'button', onclick: () => render('people', `p:${p.id}`) } : {}) },
+            const dressAll = act && a.outfits && a.people.some(p => p.here) ? h('div', { class: 'ph-row end' }, quick('Dress everyone here', { kind: 'outfitPick', all: true }, 'btn small')) : null;
+            return h('div', { class: 'app-scr' }, bar('People'), dressAll, h('div', { class: 'rows' }, a.people.map(p => h(open(p) ? 'button' : 'div', { class: `row${open(p) ? ' kv-btn' : ''}`, ...(open(p) ? { type: 'button', onclick: () => render('people', `p:${p.id}`) } : {}) },
                 h('span', { class: 'av' }, initial(p.name)), h('div', { class: 'grow' }, h('div', { class: 'nm' }, p.name, p.you ? h('span', { class: 'muted' }, ' · you') : p.here && h('span', { class: 'muted' }, ' · here')),
                     h('div', { class: 'tx' }, [p.npc?.has ? p.npc.line.split(';')[0] : p.npc ? 'no profile yet' : '', p.love?.receives?.length ? `loved through ${loveNames(p.love.receives.slice(0, 2))}` : '', p.where, p.mood].filter(Boolean).join(' · ')),
                     p.wear ? h('div', { class: 'tx' }, `wearing: ${p.wear.line}`) : null)))));

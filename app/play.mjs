@@ -15,6 +15,8 @@ import { catalogOf } from '../src/packs.js';
 import { MAX_SKIP_MINUTES, acceptPlan, deliverPlan, nextStop, payPlan, skipLine } from './skip.mjs';
 import { addMinutes, diffMinutes } from '../src/clock.js';
 import { profileNpc, writeNpcs } from '../src/npcwriter.js';
+import { pickOutfits, writeOutfits } from '../src/outfitwriter.js';
+import { outfitConfig } from '../src/state/outfits.js';
 import { loadNews, writeNews } from '../src/newswriter.js';
 import { loadWorld, publishWorld } from '../src/worldsync.js';
 import { checkHandoff, continueInNewChat } from '../src/continue.js';
@@ -378,6 +380,7 @@ export function playTurn(db, user, chatId, { kind = 'send', text = '' } = {}, em
                 await maintainChapters();
                 await writeFans();
                 await writeNpcs();
+                await writeOutfits();
                 await writeNews();
                 await publishWorld().catch(() => {});
             } catch (e) {
@@ -537,6 +540,17 @@ export function phoneAction(db, user, chatId, action = {}) {
             const now = store.current()?.state;
             if (!name) return { error: 'The model gave no usable profile; try again.', overview: storyOverview(now, s.messages) };
             return { ok: true, overview: storyOverview(now, s.messages) };
+        }
+        // v0.99.37: pick outfits now (Outfits pack): one background model call; replaces what they have on.
+        if (action.kind === 'outfitPick') {
+            if (!outfitConfig(state)) return { error: 'Switch on the Outfits pack first.' };
+            if (!action.all && !state.characters?.[action.who]) return { error: 'Nobody by that name.' };
+            const names = await pickOutfits(action.all ? { all: true } : { who: action.who }).catch(e => { throw Object.assign(new Error(`The outfit could not be picked: ${e.message}`), { code: 502 }); });
+            persist(s);
+            saveReplay(s);
+            const now = store.current()?.state;
+            if (!names.length) return { error: 'The model gave no usable outfit; try again.', overview: storyOverview(now, s.messages) };
+            return { ok: true, note: `Dressed: ${names.join(', ')}.`, overview: storyOverview(now, s.messages) };
         }
         // v0.99.29: the fan desk's model work: draft the person behind a fan, save them, auto-reply.
         if (action.kind === 'fanMeet') {
