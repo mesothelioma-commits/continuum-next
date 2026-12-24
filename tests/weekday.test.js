@@ -24,3 +24,20 @@ test('the model\'s copy of the chat: each reply is checked against its own day',
     assert.equal(chat[1].mes, '"Happy Thursday."');
     assert.equal(chat[2].mes, '"A Wednesday night in."');
 });
+
+test('v0.99.27: the mood of the day is today too: "lazy Sunday contentment", "its Sunday hush"', async () => {
+    const { wrongToday, fixToday } = await import('../src/weekday.js');
+    const t = 'The apartment holds its Sunday hush. The bed radiates lazy Sunday contentment.';
+    assert.deepEqual(wrongToday(t, 'Monday'), ['Sunday']);
+    assert.equal(fixToday(t, 'Monday'), 'The apartment holds its Monday hush. The bed radiates lazy Monday contentment.');
+    const keep = 'Every Sunday I have had. Last Sunday was wild. Sunday\'s video did well. A lazy Sunday\'s breakfast.';
+    assert.deepEqual(wrongToday(keep, 'Monday'), []);
+    assert.equal(fixToday(keep, 'Monday'), keep);
+});
+
+test('v0.99.27: the tracker moves someone who leaves home and notes when they are back', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync(new URL('../src/extract.js', import.meta.url), 'utf8');
+    assert.match(src, /nobody who has left stays in the entry hall or at the door/);
+    assert.match(src, /back home" at that time/);
+});

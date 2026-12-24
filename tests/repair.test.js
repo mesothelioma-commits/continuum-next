@@ -41,3 +41,13 @@ test('v0.99.16: a reply built on a mistake is marked whole: not patched, written
     assert.deepEqual(redoLines(ops), ['Correction: an earlier attempt at this reply had "Robin is dressed and showers last"; in fact Robin showers next, right after Sam. Write this reply by what is true.']);
     assert.deepEqual(redoLines(parseCheck('[{"said":"a","truth":"b","find":"xx a","fix":"xx b"}]')), [], 'an ordinary slip is patched, not redone');
 });
+
+test('v0.99.27: a find quoted without the reply\'s *italics* still matches, and the italics stay balanced', async () => {
+    const { repairReply } = await import('../src/repair.js');
+    const reply = '*Robin lies curled up.* "It\'s a good twist!" *He defends it and Robin cackles.* "It\'s the best twist," *he insists.* *Sam listens.*';
+    const r = repairReply(reply, [{ find: 'He defends it and Robin cackles. "It\'s the best twist," he insists.', fix: 'Robin cackles.' }]);
+    assert.equal(r.done.length, 1);
+    assert.equal(r.text, '*Robin lies curled up.* "It\'s a good twist!" *Robin cackles.* *Sam listens.*');
+    const opener = repairReply('"Hi." *She waves and he laughs.*', [{ find: 'Hi." She waves', fix: 'Hello." She waves' }]);
+    assert.equal(opener.text, '"Hello." *She waves and he laughs.*');
+});

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.99.27
+
+- Someone who leaves home without the player is now moved out in the same reply (to where they're going, or to town), and a stated return ("back by one") becomes an event. A housemate who left for the gym stayed in the entry hall for the engine, so the story treated her as still home and brought her back hours early.
+- The wrong-weekday check also catches the mood of the day: "the apartment's Sunday hush" or "lazy Sunday contentment" on a Monday is put right in what the model reads, and the next reply is told the real day.
+- Reply repair matches words the checker quoted without the reply's *italics* marks, and keeps the italics balanced. A reply that gave the player's character lines of dialogue was left as it was, because the quote didn't match "word for word".
+
 ## 0.99.26
 
 - **NPC profiles pack** (`packs/npcs.pack.json`, switchable): people the story makes up get a full profile once, written by the background model from the lines where they appeared and the facts about them, keeping what the story established and listing contradictions. It covers age, pronouns, origin, job, home, ties, looks, background, personality, voice, anatomy, stances and an In bed profile. Existing anatomy, voice sheets, stances and In bed profiles are kept. One call per new person after a reply (`src/npcwriter.js`), or on demand; the model answers in a one-field-per-line format (long JSON came back broken from a real tracking model), and a second short call writes the In bed profile when the first left it blank.

@@ -12,6 +12,10 @@ const TODAY = [
     new RegExp(String.raw`\b(it(?:'|’)s|it is|today(?:'|’)s|today is|is it)\s+(?:a\s+|only\s+|still\s+)?${D}\b`, 'gi'),
     new RegExp(String.raw`\b(on a|a|this|happy)\s+${D}(?=\s+${PART}\b|[.!?,]|\s*$)`, 'gi'),
     new RegExp(String.raw`(\d{1,2}(?::\d{2})?\s*(?:[ap]\.?m\.?)?\s+on a)\s+${D}\b`, 'gi'),
+    // v0.99.27: the mood of the day ("lazy Sunday contentment", "its Sunday hush"), which can only be
+    // today; never a possessive ("Sunday's video") or a day with this/last/every.
+    new RegExp(String.raw`\b(lazy|quiet|slow|sleepy|gray|grey|rainy|sunny)\s+${D}\b(?!['’]s)`, 'gi'),
+    new RegExp(String.raw`(\b)${D}(?=\s+(?:hush|calm|stillness|contentment|lie-in|laziness)\b)`, 'gi'),
 ];
 
 /** The weekday of an ISO story time ("2026-10-08T09:23" → "Thursday"). */
@@ -36,7 +40,7 @@ export function wrongToday(text, today) {
 export function fixToday(text, today) {
     if (!today) return String(text ?? '');
     let out = String(text ?? '');
-    for (const re of TODAY) out = out.replace(re, (all, pre, day) => (DAYS.some(x => x.toLowerCase() === String(day).toLowerCase()) && day.toLowerCase() !== today.toLowerCase() ? `${pre} ${today}` : all));
+    for (const re of TODAY) out = out.replace(re, (all, pre, day) => (DAYS.some(x => x.toLowerCase() === String(day).toLowerCase()) && day.toLowerCase() !== today.toLowerCase() ? `${pre ? `${pre} ` : ''}${today}` : all));
     return out;
 }
 

@@ -21,15 +21,55 @@ export function repairReply(text, slips) {
         if (done.length >= MAX_FIXES) { skipped.push({ find, why: 'more than three fixes in one reply' }); continue; }
         if (find.trim().length < 3 || find.length > 200 || fix.length > 240) { skipped.push({ find, why: 'too short or too long to swap safely' }); continue; }
         if (find === fix) continue;
-        const first = out.indexOf(find);
-        if (first < 0) { skipped.push({ find, why: 'not in the reply word for word' }); continue; }
-        if (out.indexOf(find, first + 1) >= 0) { skipped.push({ find, why: 'appears more than once' }); continue; }
-        out = out.slice(0, first) + fix + out.slice(first + find.length);
+        let first = out.indexOf(find), len = find.length, put = fix;
+        if (first < 0) {
+            // v0.99.27: models quote a reply without its *italics* marks; match across them, and keep
+            // the italics balanced around the swapped words.
+            const hit = markupMatch(out, find);
+            if (hit === 'many') { skipped.push({ find, why: 'appears more than once' }); continue; }
+            if (!hit) { skipped.push({ find, why: 'not in the reply word for word' }); continue; }
+            ({ first, len } = hit);
+            put = keepMarks(out.slice(first, first + len), fix, (out.slice(0, first).match(/\*/g) ?? []).length % 2 === 1);
+        } else if (out.indexOf(find, first + 1) >= 0) { skipped.push({ find, why: 'appears more than once' }); continue; }
+        out = out.slice(0, first) + put + out.slice(first + len);
         done.push({ find, fix });
     }
     // A removal can leave a doubled space or a space before punctuation.
     if (done.some(d => !d.fix.trim())) out = out.replace(/ {2,}/g, ' ').replace(/ ([,.!?])/g, '$1');
     return { text: out, done, skipped };
+}
+
+/**
+ * The fix with the matched span's `*` marks put back: a mark in the words the fix keeps (same start or
+ * end) stays at its place; marks inside the changed words are dropped, plus one at the edge of the fix
+ * if that leaves the italics unbalanced (`inside`: the span starts in italics).
+ */
+function keepMarks(span, fix, inside) {
+    const bare = span.replace(/\*/g, '');
+    let pre = 0; while (pre < bare.length && pre < fix.length && bare[pre] === fix[pre]) pre++;
+    let suf = 0; while (suf < bare.length - pre && suf < fix.length - pre && bare[bare.length - 1 - suf] === fix[fix.length - 1 - suf]) suf++;
+    const at = [];
+    let k = 0, lost = 0;
+    for (const ch of span) {
+        if (ch !== '*') { k++; continue; }
+        if (k <= pre) at.push(k);
+        else if (k >= bare.length - suf) at.push(fix.length - (bare.length - k));
+        else lost++;
+    }
+    let out = fix;
+    for (const i of at.sort((a, b) => b - a)) out = out.slice(0, i) + '*' + out.slice(i);
+    if (lost % 2) out = inside ? `${out}*` : `*${out}`;
+    return out;
+}
+
+/** `find` in `text` with any `*` marks between its characters: {first, len}, 'many', or null. */
+function markupMatch(text, find) {
+    const bare = find.replace(/\*/g, '');
+    if (bare.trim().length < 3) return null;
+    const re = new RegExp([...bare].map(c => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\**'), 'g');
+    const hits = [...text.matchAll(re)];
+    if (hits.length > 1) return 'many';
+    return hits.length ? { first: hits[0].index, len: hits[0][0].length } : null;
 }
 
 // ---------- the focused continuity check (v0.98) ----------
