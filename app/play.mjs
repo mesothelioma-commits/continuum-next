@@ -6,7 +6,8 @@ import { setHost } from '../src/host.js';
 import * as store from '../src/store.js';
 import { applyInjection, setContextSize } from '../src/inject.js';
 import { maintainChapters, recordActions, track } from '../src/tracker.js';
-import { messageKey } from '../src/state/history.js';
+import { isImageMessage, messageKey } from '../src/state/history.js';
+import { directScene, imagineCommand, VIEWS } from '../src/director.js';
 import { writeFans } from '../src/fanwriter.js';
 import { loadNews, writeNews } from '../src/newswriter.js';
 import { loadWorld, publishWorld } from '../src/worldsync.js';
@@ -20,7 +21,8 @@ import { validChapters } from '../src/chapters.js';
 import { moveOps, payOps, sendTextOps } from '../src/dashboard.js';
 import { buildPrompt, estimateTokens } from './prompt.mjs';
 import { complete, stream } from './llm.mjs';
-import { characterByName, connection, personaFor, readUserFile, saveUserSettings, userSettings, writeUserFile } from './setup.mjs';
+import { IMAGE_SETTINGS, WORKFLOW_PREFIX, characterByName, connection, personaFor, readUserFile, saveUserSettings, userSettings, writeUserFile } from './setup.mjs';
+import { comfyRun, fillWorkflow, pictureRequest, saveImage } from './images.mjs';
 
 let session = null; // the chat open in the engine
 let queue = Promise.resolve();
@@ -88,7 +90,15 @@ function appHost() {
             open(s.db, s.user, getChat(s.db, s.user.id, id), s.emit);
         },
         async hideMessage(i) { if (session?.messages[i]) { session.messages[i].is_system = true; await persist(session); } },
-        async imagine() { throw new Error('Pictures are not in the app yet'); },
+        // The engine's /imagine: a quiet one only returns the picture's address; any other also
+        // puts the picture in the chat, as SillyTavern does.
+        async imagine(cmd) {
+            const s = session;
+            const job = pictureJob(s.db, s.user.id, cmd);
+            const url = saveImage(s.db, s.user.id, s.chatId, await comfyRun(job.url, job.workflow), job.req.raw);
+            if (!job.req.quiet) { s.messages.push(pictureMessage(s, url, job.req.raw)); persist(s); }
+            return url;
+        },
         async readFile(name) { return readUserFile(session.db, session.user.id, name); },
         async writeFile(name, text) { writeUserFile(session.db, session.user.id, name, text); },
     };
@@ -153,7 +163,7 @@ function storyOverview(state, messages) {
 }
 
 /** A message as the screens get it. */
-export const viewOf = (m, i) => ({ i, name: m.name, user: !!m.is_user, system: !!m.is_system, text: m.mes, versions: m.swipes?.length ?? 1, version: (m.swipe_id ?? 0) + 1 });
+export const viewOf = (m, i) => ({ i, name: m.name, user: !!m.is_user, system: !!m.is_system, text: m.mes, versions: m.swipes?.length ?? 1, version: (m.swipe_id ?? 0) + 1, ...(isImageMessage(m) ? { picture: m.extra.media[0].url, caption: m.extra.media[0].title ?? '' } : {}) });
 
 /** The chat's newest messages and the state's overview (the engine's own state, world history included). */
 export function view(db, user, chatId, { last = 60 } = {}) {
@@ -204,7 +214,8 @@ async function preparePrompt(s, upto) {
     if (!s.card) throw new Error(`The character ${s.characterName} is not in the app yet. Import your SillyTavern setup first.`);
     const maxContext = conn.preset?.openai_max_context ?? 32768;
     // What the model reads: the story's messages (hidden ones left out), as copies the engine may reword.
-    const chat = s.messages.slice(0, upto).map((m, i) => ({ ...structuredClone(m), _i: i })).filter(m => !m.is_system);
+    // Pictures are left out too: their prompts are not story.
+    const chat = s.messages.slice(0, upto).map((m, i) => ({ ...structuredClone(m), _i: i })).filter(m => !m.is_system && !isImageMessage(m));
     s.prompts = {};
     if (store.isActive()) {
         setContextSize(maxContext);
@@ -242,6 +253,7 @@ export function playTurn(db, user, chatId, { kind = 'send', text = '' } = {}, em
             emit('user', viewOf(msg, live.length - 1));
         } else if (kind === 'regenerate') {
             const last = live.length - 1;
+            if (last >= 0 && isImageMessage(live[last])) throw new Error('The last message is a picture: Regenerate makes a new version of a reply.');
             if (last >= 0 && !live[last].is_user && !live[last].is_system) replaceAt = last;
         } else throw new Error('Unknown turn');
 
@@ -419,6 +431,52 @@ export function phoneAction(db, user, chatId, action = {}) {
         const now = store.current()?.state;
         if (rejected.length) return { error: rejected.map(x => x.reason).join(' '), overview: storyOverview(now, s.messages) };
         return { ok: applied > 0, line: r.line ?? null, overview: storyOverview(now, s.messages) };
+    });
+}
+
+// ---------- pictures ----------
+/** The user's Image Generation settings and workflow, and the request for `cmd`. */
+function pictureJob(db, userId, cmd) {
+    let sd = {};
+    try { sd = JSON.parse(readUserFile(db, userId, IMAGE_SETTINGS) ?? '{}'); } catch { sd = {}; }
+    if (sd.source && sd.source !== 'comfy') throw new Error('Pictures in the app need Image Generation set to ComfyUI in SillyTavern (then bring the setup over again).');
+    const text = sd.comfy_workflow ? readUserFile(db, userId, `${WORKFLOW_PREFIX}${sd.comfy_workflow}`) : null;
+    if (!text) throw new Error(sd.comfy_workflow ? `The ComfyUI workflow "${sd.comfy_workflow}" is not in the app. Bring your SillyTavern setup over again.` : 'No Image Generation settings yet. Bring your SillyTavern setup over first.');
+    const req = pictureRequest(cmd, sd);
+    // The app may reach ComfyUI by another address than SillyTavern does (COMFY_URL).
+    return { req, url: process.env.COMFY_URL || sd.comfy_url, workflow: fillWorkflow(text, req, sd) };
+}
+
+/** A generated picture as a chat message, in SillyTavern's shape (so the engine and an export know it). */
+function pictureMessage(s, url, title) {
+    return { name: s.card?.name ?? s.characterName ?? 'Picture', is_user: false, is_system: false, send_date: nowIso(), mes: '', extra: { media: [{ url, type: 'image', title, source: 'generated' }], media_display: 'gallery', media_index: 0 } };
+}
+
+/**
+ * "Picture this scene": the director's prompt for the scene as it stands (a view from VIEWS), made
+ * by ComfyUI and put in the chat. The picture is made outside the story's queue, so turns go on
+ * while ComfyUI works. Returns the new message.
+ */
+export async function pictureScene(db, user, chatId, { view = 'scene' } = {}, signal = null) {
+    const job = await exclusive(async () => {
+        const chat = getChat(db, user.id, chatId);
+        if (!chat) throw Object.assign(new Error('No such chat'), { code: 404 });
+        open(db, user, chat);
+        const state = store.isActive() ? store.current()?.state : null;
+        if (!state) throw new Error('Continuum Next is not on in this chat: there is no scene to picture.');
+        const d = directScene(state, { view: Object.hasOwn(VIEWS, view) ? view : 'scene' });
+        return { ...pictureJob(db, user.id, imagineCommand({ prompt: d.prompt, negative: d.negative, width: d.width, height: d.height })), warnings: d.warnings ?? [] };
+    });
+    const picture = await comfyRun(job.url, job.workflow, { signal });
+    return exclusive(async () => {
+        const chat = getChat(db, user.id, chatId);
+        if (!chat) throw Object.assign(new Error('No such chat'), { code: 404 });
+        const s = open(db, user, chat);
+        const url = saveImage(db, user.id, chatId, picture, job.req.raw);
+        const m = pictureMessage(s, url, job.req.raw);
+        s.messages.push(m);
+        persist(s);
+        return { message: viewOf(m, s.messages.length - 1), warnings: job.warnings };
     });
 }
 

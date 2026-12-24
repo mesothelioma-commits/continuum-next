@@ -19,10 +19,11 @@ The story prompt is built the way SillyTavern builds a chat-completion prompt (`
 - the phone has an app for each kind of thing the story keeps, only those it has: the fan page (messages, requests, comments), texts, bank, calendar, people, map and shoots
 
 - the phone's Story so far app holds the summaries; a story with no fans, money or texts gets a journal (the same apps, a book's look) instead of a phone
+- pictures: "Picture this scene…" in the story's menu (the scene, wide, portrait, close-up, through your eyes, the room only), made by your ComfyUI with SillyTavern's Image Generation settings and workflow, and kept in the story; pictures in chats brought over from SillyTavern show too
 - the phone acts as the player: pay a debt, move money, send a text (also put in the next message), answer fans and their requests
 - continue a story in a new chat (the story's … menu), rename it, or save it as a SillyTavern file
 
-Still to come: pictures, and the background work between turns.
+Still to come: more background work between sessions.
 
 ## Run it
 
@@ -37,6 +38,7 @@ node app/server.mjs
 | `PORT` | `8130` | The port to listen on |
 | `CONTINUUM_DB` | `app/data/continuum.sqlite` | The database file |
 | `ST_DATA` | (none) | A SillyTavern `data` folder to import chats from (read-only is enough) |
+| `COMFY_URL` | (SillyTavern's ComfyUI address) | Where the app reaches ComfyUI for pictures, when that differs from SillyTavern's setting (another container, another host) |
 | `SECURE_COOKIES` | (off) | `1` when the app is served over HTTPS, so the sign-in cookie is only sent over HTTPS |
 
 ## Docker
@@ -48,6 +50,8 @@ docker run -d --name continuum -p 8130:8130 \
   -v /path/to/SillyTavern/data:/st:ro -e ST_DATA=/st \
   -e SECURE_COOKIES=1 continuum
 ```
+
+Pictures: the app calls ComfyUI the way SillyTavern does. If ComfyUI listens only on the host's `127.0.0.1` (as it does when it runs with host networking), run the app with `--network host` instead of `-p 8130:8130`, or set `COMFY_URL` to an address the container can reach.
 
 Put it behind a reverse proxy with HTTPS before opening it to the internet. Then open it, enter the setup code from `docker logs continuum`, and make the admin account.
 

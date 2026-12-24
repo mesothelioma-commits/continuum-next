@@ -180,7 +180,7 @@ async function chatsPage() {
         fromSt.append(h('p', { class: 'muted', style: 'margin:0' }, 'To play here, first bring over your setup: characters, personas, the model connections and their settings, the campaign library, and the shared world\u2019s history and news. Running it again updates them.'),
             h('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, pick, h('button', { class: 'btn small gold', onclick: async e => {
                 e.target.disabled = true; out.textContent = 'Bringing it over…';
-                try { const r = await call('/api/import/sillytavern/setup', { method: 'POST', json: { stUser: pick.value } }); out.textContent = `Done: ${r.characters} characters, ${r.personas} personas, ${r.connections} model connections${r.keySet ? ' (with the key)' : ' (no key found)'}, ${r.files} library and world files.`; } catch (x) { out.textContent = x.message; }
+                try { const r = await call('/api/import/sillytavern/setup', { method: 'POST', json: { stUser: pick.value } }); out.textContent = `Done: ${r.characters} characters, ${r.personas} personas, ${r.connections} model connections${r.keySet ? ' (with the key)' : ' (no key found)'}, ${r.files} library and world files${r.workflows ? `, ${r.workflows} picture workflows` : ''}.`; } catch (x) { out.textContent = x.message; }
                 e.target.disabled = false;
             } }, 'Bring over my setup'), out),
             h('div', { class: 'lbl', style: 'margin-top:8px' }, 'Chats'));
@@ -413,11 +413,35 @@ async function chatPage(id, last = 60) {
     // The story's own menu: in the top bar on a phone, in the side column on a wide screen.
     function storyMenu(cls) {
         const menu = h('div', { class: 'menu story-menu', hidden: true, role: 'menu' },
+            v.engine ? h('button', { role: 'menuitem', type: 'button', onclick: pictureChooser }, 'Picture this scene…') : null,
             v.engine && v.canPlay ? h('button', { role: 'menuitem', type: 'button', onclick: continueNew }, 'Continue in a new chat') : null,
             h('button', { role: 'menuitem', type: 'button', onclick: rename }, 'Rename'),
             h('a', { role: 'menuitem', class: 'menu-link', href: `/api/chats/${id}/export` }, 'Save as a SillyTavern file'));
         const btn = h('button', { class: `round ${cls}`, type: 'button', 'aria-label': 'Story options', 'aria-haspopup': 'menu', onclick: e => { e.stopPropagation(); const open = menu.hidden; document.querySelectorAll('.menu').forEach(x => { x.hidden = true; }); menu.hidden = !open; } }, icon('more'));
         return h('div', { class: 'story-more' }, btn, menu);
+    }
+    // Pictures: pick a view; ComfyUI makes it while the story goes on, and it lands in the story.
+    const PICTURE_VIEWS = [['scene', 'The scene'], ['wide', 'Wide, the whole room'], ['portrait', 'Portrait'], ['close', 'Close-up'], ['pov', 'Through your eyes'], ['room', 'The room only']];
+    function pictureChooser() {
+        document.querySelectorAll('.menu').forEach(x => { x.hidden = true; });
+        notes.querySelector('.picker')?.remove();
+        const card = h('div', { class: 'note picker' }, h('div', { class: 'lbl' }, 'Picture this scene'),
+            h('div', { class: 'chips wrap' }, PICTURE_VIEWS.map(([k, label]) => h('button', { class: 'chip', type: 'button', onclick: () => { card.remove(); makePicture(k, label); } }, label)),
+                h('button', { class: 'chip', type: 'button', onclick: () => card.remove() }, 'Cancel')));
+        notes.append(card);
+        card.scrollIntoView({ block: 'nearest' });
+    }
+    async function makePicture(view, label) {
+        const wait = h('article', { class: 'msg ai pic live' }, h('div', { class: 'muted small', role: 'status' }, `Making a picture (${label.toLowerCase()})… the story goes on meanwhile.`));
+        msgs.append(wait);
+        window.scrollTo(0, document.body.scrollHeight);
+        try {
+            const r = await call(`/api/chats/${id}/picture`, { method: 'POST', json: { view } });
+            wait.remove();
+            msgs.append(messageEl(r.message));
+            for (const w of r.warnings ?? []) note(w);
+            paintActions();
+        } catch (x) { wait.remove(); note(x.message, 'error'); }
     }
     async function rename() {
         const title = prompt('Name this story', v.title);
@@ -499,17 +523,25 @@ async function chatPage(id, last = 60) {
 
     // Messages.
     const msgs = h('div', { class: 'msgs' });
-    const lastIsReply = () => { const l = [...msgs.querySelectorAll('article.msg')].at(-1); return !!l?.classList.contains('ai'); };
+    const lastIsReply = () => { const l = [...msgs.querySelectorAll('article.msg')].at(-1); return !!l?.classList.contains('ai') && !l.classList.contains('pic'); };
+    // A picture in the story; one brought over from SillyTavern is read from its images folder.
+    function pictureEl(m) {
+        const src = String(m.picture).startsWith('/user/images/') ? `/api/st-images/${String(m.picture).slice('/user/images/'.length)}` : m.picture;
+        const img = h('img', { src, alt: m.caption ? `Picture: ${m.caption.slice(0, 160)}` : 'A picture of the scene', loading: 'lazy', decoding: 'async' });
+        img.addEventListener('error', () => img.replaceWith(h('div', { class: 'muted small' }, 'This picture could not be loaded.')));
+        return h('figure', { class: 'picture' }, h('a', { href: src, target: '_blank', rel: 'noopener' }, img),
+            m.caption ? h('details', { class: 'small muted' }, h('summary', {}, 'Prompt'), h('p', {}, m.caption)) : null);
+    }
     function messageEl(m) {
-        const el = h('article', { class: `msg ${m.system ? 'sys' : m.user ? 'user' : 'ai'}`, 'data-i': m.i });
+        const el = h('article', { class: `msg ${m.system ? 'sys' : m.user ? 'user' : 'ai'}${m.picture ? ' pic' : ''}`, 'data-i': m.i });
         const menu = h('div', { class: 'menu', hidden: true, role: 'menu' },
-            h('button', { role: 'menuitem', type: 'button', onclick: () => editMode(el, m) }, 'Edit'),
-            h('button', { role: 'menuitem', type: 'button', onclick: () => act('hide', { index: m.i, hidden: !m.system }) }, m.system ? 'Show to the story again' : 'Hide from the story'),
+            m.picture ? null : h('button', { role: 'menuitem', type: 'button', onclick: () => editMode(el, m) }, 'Edit'),
+            m.picture ? null : h('button', { role: 'menuitem', type: 'button', onclick: () => act('hide', { index: m.i, hidden: !m.system }) }, m.system ? 'Show to the story again' : 'Hide from the story'),
             h('button', { role: 'menuitem', type: 'button', onclick: () => confirm('Delete this message?') && act('remove', { index: m.i }) }, 'Delete'),
             h('button', { role: 'menuitem', type: 'button', onclick: () => confirm('Delete this message and everything after it?') && act('remove', { index: m.i, andAfter: true }) }, 'Delete from here on'));
         const more = h('button', { class: 'more-btn', type: 'button', 'aria-label': 'Message options', 'aria-haspopup': 'menu', onclick: e => { e.stopPropagation(); const open = menu.hidden; document.querySelectorAll('.menu').forEach(x => { x.hidden = true; }); menu.hidden = !open; } }, icon('more', 16));
         const who = m.user ? h('div', { class: 'lbl who' }, `You · ${first(m.name)}`) : h('div', { class: 'who-ai' }, face(m.name, v.art, 28), h('div', { class: 'lbl c-gold' }, first(m.name)));
-        el.append(h('div', { class: 'm-head' }, who, more), menu, storyBody(m.text));
+        el.append(h('div', { class: 'm-head' }, who, more), menu, m.picture ? pictureEl(m) : storyBody(m.text));
         if (m.system) el.append(h('div', { class: 'muted small' }, 'Hidden: the story does not read this.'));
         if (!m.user && !m.system && m.versions > 1) el.append(h('div', { class: 'versions' },
             h('button', { class: 'round sm', type: 'button', 'aria-label': 'Earlier version', disabled: m.version <= 1, onclick: () => pickVersion(m.i, m.version - 1) }, icon('back', 14)),

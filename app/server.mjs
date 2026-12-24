@@ -7,15 +7,16 @@ import { mkdirSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { openDb } from './db.mjs';
+import { imageOf } from './images.mjs';
 import { createUser, listUsers, makeThrottle, setPassword, signIn, signOut, userCount, userFor } from './auth.mjs';
 import { deleteChat, getChat, importChat, listChats, messagesOf, toStChat } from './chats.mjs';
-import { closeSession, exclusive, deleteMessages, editMessage, continueChat, hideMessage, phoneAction, pickVersion, playTurn, view } from './play.mjs';
+import { closeSession, exclusive, deleteMessages, editMessage, continueChat, hideMessage, phoneAction, pictureScene, pickVersion, playTurn, view } from './play.mjs';
 import { listCampaigns, newChat } from './campaigns.mjs';
 import { avatarOf, characterByName, importStSetup, listCharacters, listConnections, listPersonas, persona } from './setup.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const PUBLIC = join(HERE, 'public');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif' };
 const MAX_BODY = 64 * 1024 * 1024;
 const COOKIE = 'cn_session';
 
@@ -143,6 +144,10 @@ export function makeApp({ db, stData = null, secureCookies = false, setupCode = 
                 return send(res, 200, { ok: true, persona: p.name });
             }
             if (sub === '/continue' && m === 'POST') return turn(res, user, chat.id, null, emit => continueChat(db, user, chat.id, emit));
+            if (sub === '/picture' && m === 'POST') {
+                const { view } = await body(req);
+                return send(res, 200, await pictureScene(db, user, chat.id, { view }));
+            }
             if (sub === '/phone' && m === 'POST') {
                 if (running.has(chat.id)) return fail(res, 409, 'The story is busy with a turn. Try again when it is done.');
                 const r = await phoneAction(db, user, chat.id, await body(req));
@@ -160,6 +165,29 @@ export function makeApp({ db, stData = null, secureCookies = false, setupCode = 
             return fail(res, 404, 'Not found');
         }
         if (p === '/api/library' && m === 'GET') return send(res, 200, { characters: listCharacters(db, user.id), personas: listPersonas(db, user.id), connections: user.admin ? listConnections(db) : [] });
+        const im = p.match(/^\/api\/images\/(\d+)$/);
+        if (im && m === 'GET') {
+            const img = imageOf(db, user.id, im[1]);
+            if (!img) return fail(res, 404, 'No picture');
+            res.writeHead(200, { 'Content-Type': `image/${img.format}`, 'Cache-Control': 'private, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' });
+            return res.end(Buffer.from(img.data));
+        }
+        // Pictures in chats brought over from SillyTavern point at its /user/images/ folder (read-only).
+        if (p.startsWith('/api/st-images/') && m === 'GET' && stData) {
+            const rel = decodeURIComponent(p.slice('/api/st-images/'.length));
+            if (!/\.(png|jpe?g|webp|gif)$/i.test(rel) || rel.split('/').some(x => x === '..' || !x)) return fail(res, 404, 'No picture');
+            for (const stUser of await readdir(stData).catch(() => [])) {
+                const root = resolve(stData, stUser, 'user', 'images');
+                const f = resolve(root, rel);
+                if (!f.startsWith(root + sep)) continue;
+                const data = await readFile(f).catch(() => null);
+                if (data) {
+                    res.writeHead(200, { 'Content-Type': TYPES[extname(f).toLowerCase()] ?? 'image/png', 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff' });
+                    return res.end(data);
+                }
+            }
+            return fail(res, 404, 'No picture');
+        }
         const av = p.match(/^\/api\/avatar\/(character|persona)\/(\d+)$/);
         if (av && m === 'GET') {
             const img = avatarOf(db, user.id, av[1], av[2]);

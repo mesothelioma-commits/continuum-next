@@ -330,3 +330,80 @@ test('once the reply is in, the next move can be sent: it waits on the server fo
         closeSession();
     }
 });
+
+test('pictures: an /imagine command reads like SillyTavern\u2019s; the workflow is filled and run on ComfyUI; the picture lands in the story, out of the prompt', async () => {
+    const { parseImagine, fillWorkflow, pictureRequest, imageOf } = await import('../app/images.mjs');
+    const { imagineCommand } = await import('../src/director.js');
+    const { pictureScene, dryRun } = await import('../app/play.mjs');
+    const { writeUserFile, IMAGE_SETTINGS, WORKFLOW_PREFIX } = await import('../app/setup.mjs');
+    const { createServer } = await import('node:http');
+
+    const cmd = imagineCommand({ prompt: 'one person, medium shot, a cafe', negative: 'blurry', width: 832, height: 1216, quiet: true });
+    assert.deepEqual(parseImagine(cmd), { prompt: 'one person, medium shot, a cafe', negative: 'blurry', width: 832, height: 1216, quiet: true });
+    const wfText = JSON.stringify({ 1: { inputs: { ckpt_name: '%model%' } }, 5: { inputs: { text: '%prompt%' } }, 6: { inputs: { text: '%negative_prompt%' } }, 7: { inputs: { width: '%width%', height: '%height%' } }, 8: { inputs: { seed: '%seed%', steps: '%steps%' } }, 9: { class_type: 'SaveImage', inputs: {} } });
+    const sd = { source: 'comfy', comfy_workflow: 'Test.json', model: 'model-a.safetensors', steps: 20, prompt_prefix: 'best quality,', negative_prompt: 'lowres', seed: 7 };
+    const req = pictureRequest(cmd, sd);
+    assert.equal(req.prompt, 'best quality, one person, medium shot, a cafe');
+    assert.equal(req.negative, 'lowres, blurry');
+    const wf = fillWorkflow(wfText, req, sd);
+    assert.deepEqual([wf[1].inputs.ckpt_name, wf[5].inputs.text, wf[7].inputs.width, wf[8].inputs.seed, wf[8].inputs.steps], ['model-a.safetensors', req.prompt, 832, 7, 20]);
+
+    // A stand-in ComfyUI: takes the workflow, has the picture ready on the second look.
+    const posted = [];
+    let looks = 0;
+    const png = Buffer.from('89504e470d0a1a0a', 'hex');
+    const comfy = createServer(async (rq, rs) => {
+        let b = ''; for await (const c of rq) b += c;
+        if (rq.url === '/prompt') { posted.push(JSON.parse(b).prompt); rs.writeHead(200, { 'Content-Type': 'application/json' }); return rs.end('{"prompt_id":"p1"}'); }
+        if (rq.url === '/history/p1') { rs.writeHead(200, { 'Content-Type': 'application/json' }); return rs.end(++looks < 2 ? '{}' : JSON.stringify({ p1: { outputs: { 9: { images: [{ filename: 'cn_00001_.png', subfolder: '', type: 'output' }] } } } })); }
+        if (rq.url.startsWith('/view?filename=cn_00001_.png')) { rs.writeHead(200, { 'Content-Type': 'image/png' }); return rs.end(png); }
+        rs.writeHead(404); rs.end();
+    });
+    await new Promise(ok => comfy.listen(0, ok));
+
+    const db = openDb(':memory:');
+    const u = createUser(db, { name: 'sam', password: 'correct horse' });
+    const user = { id: u, name: 'sam', admin: false };
+    saveConnection(db, { id: 'main', name: 'Story', url: 'https://api.example/v1', model: 'story-1', key: '', preset: PRESET, stop: [] });
+    saveCharacter(db, u, CARD);
+    const id = importChat(db, u, chatFile(), { source: 'upload' });
+    try {
+        await assert.rejects(pictureScene(db, user, id, { view: 'wide' }), /Bring your SillyTavern setup over first/);
+        writeUserFile(db, u, IMAGE_SETTINGS, JSON.stringify({ ...sd, comfy_url: `http://127.0.0.1:${comfy.address().port}` }));
+        writeUserFile(db, u, `${WORKFLOW_PREFIX}Test.json`, wfText);
+        const r = await pictureScene(db, user, id, { view: 'wide' });
+        assert.equal(posted.length, 1);
+        assert.match(posted[0][5].inputs.text, /^best quality, two people, wide shot/);
+        assert.match(r.message.picture, /^\/api\/images\/\d+$/);
+        assert.deepEqual(imageOf(db, u, r.message.picture.split('/').pop()).data.length, png.length);
+        assert.equal(imageOf(db, u + 1, r.message.picture.split('/').pop()), null, 'only its owner sees a picture');
+        const v = await view(db, user, id);
+        assert.equal(v.messages.at(-1).picture, r.message.picture);
+        const sent = (await dryRun(db, user, id)).messages.map(m => m.content).join('\n');
+        assert.ok(!sent.includes('wide shot'), 'the picture\u2019s prompt is not story');
+        await assert.rejects(playTurn(db, user, id, { kind: 'regenerate' }), /last message is a picture/);
+    } finally {
+        comfy.close();
+        closeSession();
+    }
+});
+
+test('bringing the SillyTavern setup over takes Image Generation\u2019s settings and ComfyUI workflows too (no keys in them)', async () => {
+    const { mkdtempSync, mkdirSync, writeFileSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const { importStSetup, readUserFile, IMAGE_SETTINGS, WORKFLOW_PREFIX } = await import('../app/setup.mjs');
+    const dir = mkdtempSync(join(tmpdir(), 'cn-st-'));
+    mkdirSync(join(dir, 'user', 'workflows'), { recursive: true });
+    writeFileSync(join(dir, 'settings.json'), JSON.stringify({ oai_settings: { temp_openai: 0.7 }, extension_settings: { sd: { source: 'comfy', comfy_url: 'http://127.0.0.1:8188', comfy_workflow: 'Test.json', steps: 25, auto_auth: 'user:pass', horde: true } } }));
+    writeFileSync(join(dir, 'user', 'workflows', 'Test.json'), '{"5":{"inputs":{"text":"%prompt%"}}}');
+    writeFileSync(join(dir, 'user', 'workflows', 'notes.txt'), 'not a workflow');
+    const db = openDb(':memory:');
+    const u = createUser(db, { name: 'sam', password: 'correct horse' });
+    const r = await importStSetup(db, u, dir);
+    assert.equal(r.workflows, 1);
+    assert.equal(r.images, true);
+    const sd = JSON.parse(readUserFile(db, u, IMAGE_SETTINGS));
+    assert.deepEqual(sd, { source: 'comfy', comfy_url: 'http://127.0.0.1:8188', comfy_workflow: 'Test.json', steps: 25 }, 'only the picture settings, never a stored password');
+    assert.match(readUserFile(db, u, `${WORKFLOW_PREFIX}Test.json`), /%prompt%/);
+});

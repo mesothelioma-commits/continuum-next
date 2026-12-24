@@ -68,6 +68,15 @@ CREATE TABLE IF NOT EXISTS files (
     text TEXT NOT NULL,
     PRIMARY KEY (user_id, name)
 );
+CREATE TABLE IF NOT EXISTS images (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    chat_id INTEGER REFERENCES chats(id) ON DELETE SET NULL,
+    format TEXT NOT NULL,
+    data BLOB NOT NULL,
+    prompt TEXT,
+    created INTEGER NOT NULL
+);
 `;
 
 // Columns added after the first release (each runs once on an older database).

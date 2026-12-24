@@ -92,6 +92,11 @@ const readJson = async p => JSON.parse(await readFile(p, 'utf8'));
  * settings, characters, personas and the world and news files. Running it again updates them;
  * chats are imported one by one, separately.
  */
+/** Where Image Generation's settings and workflows are kept among a user's files. */
+export const IMAGE_SETTINGS = 'image-settings.json';
+export const WORKFLOW_PREFIX = 'comfy-workflow/';
+const IMAGE_KEYS = ['source', 'comfy_url', 'comfy_workflow', 'model', 'vae', 'sampler', 'scheduler', 'steps', 'scale', 'width', 'height', 'prompt_prefix', 'negative_prompt', 'seed', 'clip_skip', 'denoising_strength'];
+
 export async function importStSetup(db, userId, dir, { connections = true } = {}) {
     const settings = await readJson(join(dir, 'settings.json'));
     const secrets = await readJson(join(dir, 'secrets.json')).catch(() => ({}));
@@ -113,6 +118,12 @@ export async function importStSetup(db, userId, dir, { connections = true } = {}
     for (const f of await readdir(join(dir, 'user', 'files')).catch(() => [])) {
         if (/^continuum-(world|news|lib)-.*\.json$|^continuum-library\.json$/.test(f)) files[f] = await readFile(join(dir, 'user', 'files', f), 'utf8');
     }
+    // Image Generation: SillyTavern's settings for it, and its ComfyUI workflows.
+    const sd = settings?.extension_settings?.sd;
+    if (sd) files[IMAGE_SETTINGS] = JSON.stringify(Object.fromEntries(IMAGE_KEYS.filter(k => sd[k] !== undefined).map(k => [k, sd[k]])));
+    for (const f of await readdir(join(dir, 'user', 'workflows')).catch(() => [])) {
+        if (extname(f) === '.json') files[`${WORKFLOW_PREFIX}${f}`] = await readFile(join(dir, 'user', 'workflows', f), 'utf8');
+    }
     inTransaction(db, () => {
         if (connections) {
             saveConnection(db, st.story);
@@ -131,5 +142,5 @@ export async function importStSetup(db, userId, dir, { connections = true } = {}
         }
         for (const [name, text] of Object.entries(files)) writeUserFile(db, userId, name, text);
     });
-    return { connections: connections ? 1 + st.profiles.length : 0, characters: cards.length, personas: st.personas.length, files: Object.keys(files).length, keySet: !!st.story.key };
+    return { connections: connections ? 1 + st.profiles.length : 0, characters: cards.length, personas: st.personas.length, files: Object.keys(files).filter(f => f.startsWith('continuum-')).length, workflows: Object.keys(files).filter(f => f.startsWith(WORKFLOW_PREFIX)).length, images: !!sd, keySet: !!st.story.key };
 }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.99.8 (2026-12-24)
+- Pictures in the Continuum app: "Picture this scene…" in the story's menu offers the director's views (the scene, wide, portrait, close-up, through your eyes, the room only). ComfyUI makes the picture with your SillyTavern Image Generation settings and workflow while the story goes on, and it lands in the story like a SillyTavern picture (left out of what the model reads). The engine's own /imagine works in the app too. Pictures in chats brought over from SillyTavern now show.
+- Bringing your SillyTavern setup over also takes Image Generation's settings (only those for pictures, never a stored password) and your ComfyUI workflows.
+- Regenerate refuses when the last message is a picture, instead of replacing it.
+
 ## 0.99.7 (2026-12-24)
 - The Continuum app's phone gets a Story so far app: the summaries of an earlier chat (when this one continues it) and of this chat's older parts, in the story's own type.
 - A story with no fan page, money or texts keeps a journal instead of a phone, as the approved design has it: the same apps (calendar, people, map, story so far) with a book's look, opened from the journal tab. Nothing about it is tied to one campaign: the story's own data decides.
