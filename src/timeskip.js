@@ -13,7 +13,8 @@ const mins = (n, unit) => Math.round(num(n) * (/^h/i.test(unit) ? 60 : 1));
 
 // Something that takes a known while, told as done: "the movie is over", "after working out".
 const ACTIVITIES = [
-    { re: /\b(movie|film)s?\b/i, minutes: 120, what: 'a movie' },
+    // v0.99.79: "film" counts only as a thing watched ("the film"); "ready to film" is not a movie.
+    { re: /\b(?:movies?|(?:a|the|that|this) films?)\b/i, minutes: 120, what: 'a movie' },
     { re: /\b(\d+|two|three|four|a few|a couple of)?\s*episodes?\b/i, minutes: 45, what: 'an episode', each: true },
     { re: /\bnap(s|ped|ping)?\b/i, minutes: 60, what: 'a nap' },
     { re: /\b(gym|work(?:ing|ed)? out|workout)\b/i, minutes: 90, what: 'the gym' },
@@ -34,6 +35,9 @@ const MAX = 12 * 60;
 export function playerSkip(text) {
     const told = String(text ?? '').replace(/"[^"]*"|“[^”]*”/g, ' ');
     if (!told.trim()) return null;
+    // v0.99.79: the phone's skip summary ("Time skipped from … to …") has already moved the clock;
+    // its words ("filmed", "the shower set") are not more time on top.
+    if (/\btime skipped from\b/i.test(told)) return null;
     const explicit = told.match(new RegExp(String.raw`\b${N}\s+${UNIT}\s+(?:later|pass(?:es|ed)?|go(?:es)? by|went by|go past|of\b)`, 'i'))
         ?? told.match(new RegExp(String.raw`\b(?:after|for)\s+(?:about\s+|around\s+|nearly\s+)?${N}\s+${UNIT}\b`, 'i'));
     if (explicit) {

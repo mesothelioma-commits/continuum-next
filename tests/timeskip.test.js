@@ -33,3 +33,10 @@ test('v0.94.2: a fan never texts a phone, and a short fan name ("marrow" for mar
     assert.equal(dropped.length, 3);
     assert.deepEqual(keep.map(o => o.text), ['Coffee?']);
 });
+
+test('v0.99.79: the phone skip summary adds no time; "ready to film" is not a movie', () => {
+    assert.equal(playerSkip('*Time skipped from Tuesday, December 8, 2026, 11:33 AM to Saturday, December 19, 2026, 10:00 AM. 4 new videos filmed and posted. Whatever we were doing after that is over. The studio, bedroom set, shower set and editing suite are ready to film.*'), null);
+    assert.equal(playerSkip('After that we were done and ready to film.'), null);
+    assert.equal(playerSkip('The film is over and we stretch.').minutes, 120);
+    assert.equal(playerSkip('The movie ends.').minutes, 120);
+});

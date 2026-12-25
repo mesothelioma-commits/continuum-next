@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.99.79
+
+- Sending the phone's skip summary ("Time skipped from … to …") no longer moves the clock again. Its words ("videos filmed", "the shower set") were read as a movie and a shower, and a skip landing at 10 AM became 12:20 PM. "Film" now counts as a movie only when it is something watched ("the film is over"), never "ready to film".
+
 ## 0.99.78
 
 - Autopilot: a booked call is no longer held off-screen when its time comes, since the story is going on and the record would say everyone was on a call during the scene. Its time puts it under **Waiting for you** with **Take the call now**, **Move it to tomorrow, same time** or **Cancel it**; left unanswered for two hours, the fan's call is missed. On Auto, calls are still booked by themselves.
