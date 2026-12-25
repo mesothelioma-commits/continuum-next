@@ -3,6 +3,8 @@
 // ("Here's what I'll say about…") spreads to a third of the replies over a few hundred messages,
 // too slowly for the recent-replies repetition check to see. Pure: text in, phrases out.
 
+import { speechBy } from './speakers.js';
+
 const QUOTE = /["“”]([^"“”]{1,2000})["“”]/g;
 const WORD = /[\p{L}\p{N}]+(?:'[\p{L}\p{N}]+)*/gu;
 
@@ -136,13 +138,71 @@ export function chatTics(s, chat, isStory = () => true) {
     const chars = Object.values(s.characters ?? {});
     const names = chars.map(c => c.name);
     const out = [];
-    for (const [name, replies] of repliesBy(chat, isStory)) {
-        const c = chars.find(x => !x.player && x.name.toLowerCase() === name.toLowerCase());
-        if (!c) continue;
+    // v0.99.60: by who says the line, not the name on the message (the card's): a second lead's pet
+    // phrases were counted as the card character's.
+    for (const [id, replies] of speechBy(s, chat, isStory)) {
+        const c = s.characters?.[id];
+        if (!c || c.player) continue;
         const v = s.voices?.[c.id] ?? {};
         const tics = findTics(replies, { names, skip: [...(v.never ?? []), ...(v.ticsOk ?? [])] });
         if (tics.length) out.push({ who: c.name.split(' ')[0], id: c.id, name: c.name, tics });
     }
+    return out;
+}
+
+/**
+ * v0.99.60: one character's jokes and words turning up in another's mouth. A bit listed on someone's
+ * voice sheet is theirs: anyone else saying it in their last ten lines is named. And a phrase two
+ * characters both keep saying is given to the one who says it most. Returns style cues.
+ */
+export function sharedBitCues(s, chat, isStory = () => true) {
+    const by = speechBy(s, (chat ?? []).slice(-80), isStory);
+    const first = id => s.characters?.[id]?.name.split(' ')[0] ?? id;
+    const has = (t, b) => new RegExp(`(^|[^\\p{L}])${b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\p{L}])`, 'iu').test(norm(t));
+    const out = [];
+    for (const [owner, v] of Object.entries(s.voices ?? {})) {
+        for (const bit of v.bits ?? []) for (const [id, lines] of by) {
+            if (id === owner || s.characters?.[id]?.player) continue;
+            const n = lines.slice(-10).filter(t => has(t, norm(bit))).length;
+            if (n) out.push({ kind: 'repetition', text: `"${bit}" is ${first(owner)}'s bit, but ${first(id)} has said it (in ${n} of ${first(id)}'s last ${Math.min(10, lines.length)} replies). ${first(id)} never says it: ${first(id)} has their own way of putting things.` });
+        }
+    }
+    const names = Object.values(s.characters ?? {}).map(c => c.name);
+    const tics = [...by].filter(([id]) => !s.characters?.[id]?.player).map(([id, lines]) => ({ id, tics: findTics(lines, { window: 40, min: 3, share: 0.06, names, max: 12 }) }));
+    const owned = new Set(Object.values(s.voices ?? {}).flatMap(v => (v.bits ?? []).map(norm)));
+    for (let i = 0; i < tics.length; i++) for (let j = i + 1; j < tics.length; j++) {
+        for (const a of tics[i].tics) {
+            const b = tics[j].tics.find(x => x.phrase === a.phrase || inside(x.phrase, a.phrase) || inside(a.phrase, x.phrase));
+            if (!b || owned.has(a.phrase)) continue;
+            const [own, other] = a.count >= b.count ? [tics[i].id, tics[j].id] : [tics[j].id, tics[i].id];
+            out.push({ kind: 'repetition', text: `${first(tics[i].id)} and ${first(tics[j].id)} both keep saying "${a.phrase}". It is ${first(own)}'s; ${first(other)} says things another way.` });
+        }
+    }
+    return out.slice(0, 3);
+}
+
+// v0.99.60: habits of the storyteller that turn up in every character and every story.
+export const STORYTELLER_HABITS = [
+    ['leaning in conspiratorially', /\bconspiratorial(?:ly)?\b/i],
+    ['a wicked grin or gleam', /\bwicked (?:grin|gleam|glint|smile|look)\b/i],
+    ['waggling eyebrows', /\beyebrows? (?:waggl|wiggl)\w*/i],
+    ['"and I quote"', /\band I quote\b/i],
+    ['a smile at full wattage', /\bfull[- ]wattage\b/i],
+    ['barking a laugh', /\bbarks? (?:out )?a laugh\b/i],
+    ['"something shifts"', /\bsomething (?:shifts|shifted)\b/i],
+];
+const ACRONYM = /^(OK|TV|USA|ATM|DIY|ID|PDF|AM|PM|BBC|NHS|UK|US|LA|NYC|OMG|LOL|FBI|CIA|DM|DMS|POV|FAQ|CEO|VIP|SUV|HR|IT)$/;
+/** Replies (oldest first) → the storyteller's habits in at least 3 of the last 8, and banned narration words used in the last 3. */
+export function habitCues(replies, avoid = []) {
+    const last = (replies ?? []).slice(-8);
+    const found = STORYTELLER_HABITS.filter(([, re]) => last.filter(r => re.test(r)).length >= 3).map(([label]) => label);
+    const shouty = last.filter(r => ([...String(r).matchAll(QUOTE)].map(m => m[1]).join(' ').match(/\b[A-Z]{3,}\b/g) ?? []).filter(w => !ACRONYM.test(w)).length >= 3).length;
+    if (shouty >= 4) found.push('ALL-CAPS shouting in dialogue');
+    const out = [];
+    if (found.length) out.push({ kind: 'repetition', text: `Habits of the storyteller, not of any character, keep turning up: ${found.join(', ')}. Leave them out for everyone in this reply; each character shows feeling in their own way.` });
+    const low = (replies ?? []).slice(-3).join('\n').toLowerCase();
+    const used = avoid.filter(p => low.includes(String(p).toLowerCase()));
+    if (used.length) out.push({ kind: 'avoid', text: `This story's narration never uses: ${used.map(p => `"${p}"`).join(', ')}. Recent replies did; not again.` });
     return out;
 }
 

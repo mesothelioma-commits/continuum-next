@@ -2,7 +2,8 @@
 // SillyTavern's extension prompt slots. Also tracks how full the context is.
 
 import { formatClock, spokenClock } from './clock.js';
-import { allAmerican, neverPhrases, voiceLines, wantsAmerican } from './state/voice.js';
+import { allAmerican, narrationLine, neverPhrases, notAmericanIds, voiceLines, wantsAmerican } from './state/voice.js';
+import { speakersOf } from './speakers.js';
 import { messageKey, offStory } from './state/history.js';
 import { scriptNote } from './state/production.js';
 import { shootFocus } from './state/shoot.js';
@@ -15,9 +16,9 @@ import { answerMessage } from './attempts.js';
 import { renderPrompt } from './render.js';
 import { measureInjection } from './model.js';
 import { ctx, current, isActive, meta, settings, chatStyle, chatId } from './store.js';
-import { americanize, measure, renderStyle, repeatedOpener } from './style.js';
+import { americanize, americanizeStory, britishOutside, measure, renderStyle, repeatedOpener } from './style.js';
 import { chaptersOutOfView, validChapters } from './chapters.js';
-import { ticCues, ticsToStrip, toneCues, untic } from './tics.js';
+import { habitCues, sharedBitCues, ticCues, ticsToStrip, toneCues, untic } from './tics.js';
 import { agencyCorrection, agencyLine, playerPronoun } from './agency.js';
 import { dayCue, fixToday, weekdayOf } from './weekday.js';
 import { host } from './host.js';
@@ -69,6 +70,11 @@ export function buildInjection(chatOverride = null) {
     // v0.84.3: facts, notes and summaries were written from the model's replies: when every voice
     // is American, they reach it the American way too (a saved "bra and knickers" taught it knickers).
     if (set.americanHistory !== false && allAmerican(d.state)) r.text = americanize(r.text);
+    // v0.99.60: with a British character in an American story, lines about her keep her words.
+    else if (set.americanHistory !== false && wantsAmerican(d.state)) {
+        const brit = notAmericanIds(d.state).map(id => d.state.characters[id]?.name.split(' ')[0]).filter(Boolean);
+        r.text = r.text.split('\n').map(l => (brit.some(n => l.includes(n)) ? l : americanize(l))).join('\n');
+    }
     let notes = m.campaign?.promptNotes ? `\n\n${m.campaign.promptNotes}` : '';
     // Narration packs switched on in this chat (v0.67), with what their options and the scene call for now.
     const pk = packText(d.state, m.packs, { act: now.act, stage: m.packs ? sceneStage(d.state, now.phys, { playerMsg, recent: tail.map(x => x.mes).join('\n') }) : null });
@@ -99,11 +105,13 @@ export function buildStyle(chatOverride = null) {
     if (pk?.avoid.length) style = { ...style, avoid: [...new Set([...(style.avoid ?? []), ...pk.avoid])] };
     const replies = chat.filter(x => !x.is_user && !offStory(x)).slice(1).map(x => x.mes); // skip the greeting
     const state = current(chatOverride)?.state;
-    const { rows, cues } = style.enabled ? measure(replies, style, state ? { never: neverPhrases(state), american: wantsAmerican(state) } : {}) : { rows: [], cues: [] };
+    const { rows, cues } = style.enabled ? measure(replies, style, state ? { never: neverPhrases(state), american: wantsAmerican(state), britishText: t => britishOutside(t, speakersOf(state), notAmericanIds(state)) } : {}) : { rows: [], cues: [] };
     const talk = chat.filter(x => !offStory(x)).slice(-4).map(x => x.mes).join('\n');
     const voices = state ? voiceLines(state, { talk }) : [];
     // v0.86: pet phrases a character has said in many of their last 50 replies.
     if (state && style.enabled && style.watchRepetition) cues.push(...ticCues(state, chat, x => !offStory(x)));
+    // v0.99.60: one character's bits in another's mouth, and the storyteller's own habits in everyone's.
+    if (state && style.enabled && style.watchRepetition) cues.push(...sharedBitCues(state, chat, x => !offStory(x)), ...habitCues(replies, state.narration?.avoid ?? []));
     const player = state && Object.values(state.characters).find(c => c.player);
     const playerName = player?.name || ctx().name1 || '';
     // During sex, what to write goes last, where the model weighs it most.
@@ -133,8 +141,13 @@ export function buildStyle(chatOverride = null) {
     // last lines most: 4,000 characters of rules after the player's turn made it skip what the
     // player just did and copy the short replies above instead of the length asked for.
     let base = renderStyle(style, { playerName, cues: cues.filter(c => c.kind !== 'length'), noLength: true });
+    // v0.99.60: this campaign's own narration, so two stories do not read alike.
+    const told = state ? narrationLine(state) : '';
+    if (told) base += `\n\n${told}`;
     // Each character's voice sheet, from the first reply (the player's character never has one here).
-    if (voices.length) base += `\n\nVoices (how each one talks; fresh wording every reply):\n${voices.join('\n')}`;
+    // v0.99.60: two or more voices: each is told apart from the others, not only described.
+    if (voices.length > 1) base += `\n\nVoices (how each one talks; fresh wording every reply). No two of them sound alike: never give one person another's jokes, pet words, rhythm or kind of humor, and keep each one's own bits theirs:\n${voices.join('\n')}`;
+    else if (voices.length) base += `\n\nVoices (how each one talks; fresh wording every reply):\n${voices.join('\n')}`;
     // The scene sets its own length and dialogue share; the usual ones would contradict it.
     // Only a scene note that sets its own length (sex, a close look) replaces the usual length; a pack's
     // flirting note does not.
@@ -249,12 +262,14 @@ export function dayHistory(chat, rows) {
 }
 
 export function americanHistory(chat, state) {
-    if (!state || !allAmerican(state)) return 0;
+    // v0.99.60: an American story with a British character: everything but her spoken lines.
+    if (!state || !wantsAmerican(state)) return 0;
+    const people = speakersOf(state), keep = allAmerican(state) ? [] : notAmericanIds(state);
     let n = 0;
     for (let i = 0; i < chat.length; i++) {
         const x = chat[i];
         if (!x || x.is_user || x.is_system || typeof x.mes !== 'string') continue;
-        const mes = americanize(x.mes);
+        const mes = americanizeStory(x.mes, people, keep);
         if (mes !== x.mes) { chat[i] = { ...x, mes }; n++; }
     }
     return n;

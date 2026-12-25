@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.99.60
+
+- Who says each line: new `src/speakers.js` credits each quote in a reply to whoever speaks it (a tag after it, else the person the narration is following), not to the card's character. The pet-phrase tracker now counts each character's own lines.
+- British voices are kept. A dialect such as "Northern English (Leeds)" or "Yorkshire" now counts as British; before, only words like "British" or "London" did, so a Leeds character's "mum", "reckon" and "proper" were rewritten American in the history the model reads and flagged as drift. In an American story with a British character, her spoken lines keep their words and everything else is still made American.
+- Fuller voice sheets: `voice.set` takes `rhythm`, `humor`, `notices`, `affection`, `flirts`, `argues`, `unlike` and `bits` (jokes and words that are theirs alone). With two or more voices, the notes tell the model no two sound alike and not to hand one person's jokes, words, rhythm or humor to another.
+- Shared bits are named: one character's listed bit in another's mouth, and a phrase two characters both keep saying (given to whoever says it most). The storyteller's own habits (leaning in conspiratorially, a wicked grin, waggling eyebrows, "and I quote", ALL-CAPS shouting in dialogue) are named when they turn up in three of the last eight replies, for everyone.
+- A narration style per campaign: new op `narration.set` (`voice`, `rhythm`, `description`, `humor`, `avoid`), by the campaign or by hand, sent with every reply, so two stories on the same model do not read alike. Words in `avoid` are checked in recent replies.
+
 ## 0.99.59
 
 - How long is left until someone who is out comes back, said wrong in a reply ("fifty minutes until Robin's key hits the lock" or "our secret for a whole hour" with nearly two hours to go), is put right in the reply like a wrong clock time ("nearly two hours"), or offered for review when reply repair is off. It is read in a sentence that names them or says home, back, key or door, and is off by more than 20 minutes and a quarter of the time left.

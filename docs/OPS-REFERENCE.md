@@ -1,6 +1,6 @@
 # Operation reference
 
-Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.99.59). Do not edit by hand: change the code or its doc comments and regenerate.
+Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.99.60). Do not edit by hand: change the code or its doc comments and regenerate.
 
 Every change to the story state is an **op**: a JSON object with an `"op"` name and fields. Campaigns, packs, buttons, hand edits and the AI tracker all send ops, and `applyOp` in `src/state/ops.js` validates each one before it changes anything. See [ARCHITECTURE.md](ARCHITECTURE.md) for how ops flow, and [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) for worked examples of most of them.
 
@@ -9,7 +9,7 @@ Columns:
 - **AI may send**: whether the tracking model may propose it. Ops marked "no" are for campaigns, packs, buttons and hand edits only; the tracker's proposals of them are refused.
 - **Guide**: whether [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) has an example.
 
-234 ops in 41 modules; 151 may be sent by the AI tracker.
+235 ops in 41 modules; 151 may be sent by the AI tracker.
 
 ## `src/state/ops.js`
 
@@ -201,7 +201,8 @@ Columns:
 
 | Op | Fields | AI may send | Guide | What it does |
 |---|---|---|---|---|
-| `voice.set` | `who`, `clear`, `habits`, `dialect`, `manner`, `names`, `upset`, `phrases`, `never`, `examples`, `home`, `tone` | no | yes | { who, dialect?, manner?, names?, upset?, phrases?[], never?[], examples?[], habits?[], home?, tone?: { signs[], drift?[] }, clear? } |
+| `voice.set` | `who`, `clear`, `habits`, `dialect`, `manner`, `names`, `upset`, `phrases`, `never`, `examples`, `bits`, `home`, `tone` | no | yes | { who, dialect?, manner?, names?, upset?, phrases?[], never?[], examples?[], habits?[], home?, tone?: { signs[], drift?[] }, rhythm?, humor?, notices?, affection?, flirts?, argues?, unlike?, bits?[], clear? } |
+| `narration.set` | `clear`, `avoid` | no | yes | v0.99.60: { voice?, rhythm?, description?, humor?, avoid?[], clear? } How this story's narration reads, its own and not any other story's: the campaign's or the player's, never the tracker's. |
 | `voice.tic` | `who`, `phrase`, `ban`, `forms` | no | — | v0.86: { who, phrase, ban: true\|false } From the tic tracker: ban a phrase (it joins the Never list, quoted, so replies are checked for it) or mark it fine (it is not flagged again). |
 
 ## `src/state/gear.js`

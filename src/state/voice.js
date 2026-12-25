@@ -5,7 +5,11 @@
 import { charId, fail } from './model.js';
 
 // v0.86: what a field had to drop is kept on the sheet (v.cut), so a full list never loses entries unseen.
-const LABEL = { dialect: 'Dialect', manner: 'Manner', names: 'Names', upset: 'When upset', phrases: 'Sounds like', never: 'Never', examples: 'Example lines', habits: 'Habits' };
+const LABEL = { dialect: 'Dialect', manner: 'Manner', names: 'Names', upset: 'When upset', phrases: 'Sounds like', never: 'Never', examples: 'Example lines', habits: 'Habits', rhythm: 'Rhythm', humor: 'Humor', notices: 'Notices first', affection: 'Affection', flirts: 'Flirting', argues: 'Arguing', unlike: 'Unlike the others', bits: 'Their own bits', avoid: 'Never in the narration' };
+// v0.99.60: what makes one voice not another's: how the sentences run, what is funny to them, what
+// they see first, how they show love, flirt and argue, how they differ from the others, and the jokes
+// and words that are theirs alone (checked: nobody else uses them).
+const MORE = ['rhythm', 'humor', 'notices', 'affection', 'flirts', 'argues', 'unlike'];
 const str = (v, max, cut, k) => {
     const t = String(v ?? '').trim();
     if (t.length > max) cut[k] = `${LABEL[k]}: cut to ${max} characters (lost "…${t.slice(max, max + 40)}")`;
@@ -20,8 +24,8 @@ const list = (v, n, len, cut, k, split = /\s*[;\n]\s*/) => {
     if (notes.length) cut[k] = `${LABEL[k]}: ${notes.join('; ')}`;
     return all.slice(0, n).map(x => x.slice(0, len));
 };
-export const LIMITS = { phrases: 10, never: 16, examples: 4, habits: 8 };
-const FIELDS = ['dialect', 'manner', 'names', 'upset', 'phrases', 'never', 'examples', 'habits', 'home', 'tone'];
+export const LIMITS = { phrases: 10, never: 16, examples: 4, habits: 8, bits: 8 };
+const FIELDS = ['dialect', 'manner', 'names', 'upset', 'phrases', 'never', 'examples', 'habits', 'home', 'tone', ...MORE, 'bits'];
 
 /**
  * v0.86: a habit is what someone does when a topic comes up, written "keys: what they do"
@@ -43,7 +47,7 @@ export const habitLines = v => (v?.habits ?? []).map(habitText);
 const said = (text, key) => new RegExp(`(^|[^\\p{L}])${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(s|es)?($|[^\\p{L}])`, 'iu').test(text);
 
 export const VOICE_OPS = {
-    /** { who, dialect?, manner?, names?, upset?, phrases?[], never?[], examples?[], habits?[], home?, tone?: { signs[], drift?[] }, clear? } */
+    /** { who, dialect?, manner?, names?, upset?, phrases?[], never?[], examples?[], habits?[], home?, tone?: { signs[], drift?[] }, rhythm?, humor?, notices?, affection?, flirts?, argues?, unlike?, bits?[], clear? } */
     'voice.set'(s, op) {
         const id = charId(s, op.who);
         s.voices ??= {};
@@ -59,6 +63,8 @@ export const VOICE_OPS = {
         if (op.phrases != null) v.phrases = list(op.phrases, LIMITS.phrases, 80, cut, 'phrases');
         if (op.never != null) v.never = list(op.never, LIMITS.never, 80, cut, 'never');
         if (op.examples != null) v.examples = list(op.examples, LIMITS.examples, 200, cut, 'examples');
+        for (const k of MORE) if (op[k] != null) v[k] = str(op[k], 300, cut, k);
+        if (op.bits != null) v.bits = list(op.bits, LIMITS.bits, 60, cut, 'bits');
         // v0.92: the mood they come back to, and what shows their personality in a reply (or its drift).
         if (op.home != null) v.home = str(op.home, 60, cut, 'home');
         if (op.tone != null) {
@@ -78,6 +84,20 @@ export const VOICE_OPS = {
         Object.assign(notes, cut);
         if (Object.keys(notes).length) v.cut = notes; else delete v.cut;
         s.voices[id] = v;
+    },
+    /**
+     * v0.99.60: { voice?, rhythm?, description?, humor?, avoid?[], clear? } How this story's narration
+     * reads, its own and not any other story's: the campaign's or the player's, never the tracker's.
+     */
+    'narration.set'(s, op, ctx) {
+        if (ctx?.src === 'model') fail('How the story is told is set by the campaign or by hand');
+        if (op.clear) { delete s.narration; return; }
+        const n = { ...(s.narration ?? {}) }, cut = {};
+        for (const k of ['voice', 'rhythm', 'description', 'humor']) if (op[k] != null) n[k] = String(op[k]).trim().slice(0, 400);
+        if (op.avoid != null) n.avoid = list(op.avoid, 24, 60, cut, 'avoid');
+        for (const k of Object.keys(n)) if (n[k] === '' || (Array.isArray(n[k]) && !n[k].length)) delete n[k];
+        if (!Object.keys(n).length) fail('Narration needs at least one field');
+        s.narration = n;
     },
     /**
      * v0.86: { who, phrase, ban: true|false } From the tic tracker: ban a phrase (it joins the
@@ -102,6 +122,14 @@ export const VOICE_OPS = {
     },
 };
 
+/** v0.99.60: how this story's narration reads, as a prompt line, or ''. */
+export function narrationLine(s) {
+    const n = s?.narration;
+    if (!n) return '';
+    const parts = [n.voice && `Voice: ${n.voice}`, n.rhythm && `Rhythm: ${n.rhythm}`, n.description && `Description: ${n.description}`, n.humor && `Humor: ${n.humor}`, n.avoid?.length && `Never in the narration: ${n.avoid.map(a => `"${a}"`).join(', ')}`].filter(Boolean);
+    return parts.length ? `This story's narration (its own; not how any other story reads): ${parts.join('. ').replace(/\.\./g, '.')}.` : '';
+}
+
 /** The voice sheets of the characters the model writes for (never the player's), present ones first. */
 export function voiceLines(s, { max = 3, talk = '' } = {}) {
     const here = s.scene?.location;
@@ -117,6 +145,8 @@ export function voiceLines(s, { max = 3, talk = '' } = {}) {
             v.upset && `Upset: ${v.upset}`,
             v.never?.length && `Never: ${v.never.join('; ')}`,
             v.examples?.length && `Example lines (the voice, not events): ${v.examples.map(x => `"${x}"`).join(' ')}`,
+            ...MORE.map(k => v[k] && `${LABEL[k]}: ${v[k]}`),
+            v.bits?.length && `${first}'s own bits (nobody else uses them): ${v.bits.map(b => `"${b}"`).join(', ')}`,
             // Only the habits whose topic is in the talk right now.
             ...(v.habits ?? []).filter(h => talk && h.when.some(k => said(talk, k))).map(h => `Now that ${h.when.find(k => said(talk, k))} has come up: ${h.does}`),
         ].filter(Boolean);
@@ -143,5 +173,11 @@ export function neverPhrases(s) {
 /** v0.77.4: every set dialect is American, so British words in a story reply are slips, not a character's voice. */
 // v0.84.4: "never British" says American, not British (only what the dialect says it is counts).
 const saysNot = d => String(d ?? '').replace(/\b(?:never|not|no|isn't|without)\b[^.;,:]*/gi, '');
-export const allAmerican = s => wantsAmerican(s) && !Object.values(s.voices ?? {}).some(v => /british|scottish|irish|welsh|australian|new zealand|\bu\.?k\.?\b|cockney|london/i.test(saysNot(v.dialect)));
+// v0.99.60: regional British too ("Northern English (Leeds)", "Yorkshire"): read as American before,
+// so a Leeds character's own words were "drift" and rewritten.
+const NOT_AMERICAN = /british|scottish|irish|welsh|australian|new zealand|\bu\.?k\.?\b|cockney|london|(?<!american\s)\benglish\b|england|yorkshire|leeds|manchester|mancunian|liverpool|scouse|geordie|newcastle|birmingham|brummie|glasgow|edinburgh|dublin|cornish|essex|northern|received pronunciation/i;
+export const isBritishVoice = v => NOT_AMERICAN.test(saysNot(v?.dialect));
+/** Ids of the characters whose voice is not American: their spoken lines keep their own words. */
+export const notAmericanIds = s => Object.entries(s?.voices ?? {}).filter(([, v]) => isBritishVoice(v)).map(([id]) => id);
+export const allAmerican = s => wantsAmerican(s) && !Object.values(s.voices ?? {}).some(isBritishVoice);
 export const wantsAmerican = s => Object.values(s.voices ?? {}).some(v => /american|\bu\.?s\.?\b/i.test(v.dialect ?? ''));

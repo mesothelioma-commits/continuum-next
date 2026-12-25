@@ -1,4 +1,5 @@
 // Response style: presets, measurement of recent replies, and the guidance text
+import { speakerParts } from './speakers.js';
 // sent to the AI. Pure module. Only enumerated choices and bounded numbers
 // reach the prompt, never free text from the reply itself (except short repeated
 // phrases quoted back so the model can avoid them).
@@ -160,6 +161,23 @@ const AMERICAN = [
     [/\b((?:put|puts|add|adds|need|needs|want|wants|with|without|missing|stick|use) (?:a |the |some |two |three )?)full stop(s?)\b/gi, (m, pre, pl) => `${pre}period${pl}`],
     [/\bfull stop(s?)(?= (?:in the middle|at the end|after|between|before)\b)/gi, (m, pl) => `period${pl}`],
 ];
+/**
+ * v0.99.60: the American way for an American story, except what a British character says: their
+ * spoken lines keep their own words (who says a line comes from speakerParts).
+ */
+export function americanizeStory(text, people = [], keep = []) {
+    if (!keep.length) return americanize(text);
+    const ids = new Set(keep);
+    return speakerParts(text, people).map(p => (p.kind === 'quote' && ids.has(p.who) ? p.text : americanize(p.text))).join('');
+}
+
+/** British words outside what a British character says (for the dialect-drift cue). */
+export function britishOutside(text, people = [], keep = []) {
+    if (!keep.length) return String(text ?? '');
+    const ids = new Set(keep);
+    return speakerParts(text, people).filter(p => !(p.kind === 'quote' && ids.has(p.who))).map(p => p.text).join('');
+}
+
 export function americanize(text) {
     let out = String(text ?? '');
     for (const [re, to] of AMERICAN) {
@@ -177,9 +195,10 @@ const BRITISH = /\b(trainers|car parks?|(?:the|our|my|your|her|his|a|their) flat
 const COMMON = new Set(['she looks at him', 'he looks at her', 'she looks at you', 'for a moment', 'one of them']);
 
 /** Measure the last `window` replies and decide which corrections apply. */
-export function measure(replies, style, { never = [], american = false } = {}) {
+export function measure(replies, style, { never = [], american = false, britishText = null } = {}) {
     const recentReplies = replies.slice(-style.window);
-    const rows = recentReplies.map(measureOne).filter(r => r.words > 0);
+    // v0.99.60: British words a British character says are hers, not drift.
+    const rows = recentReplies.map(t => { const r = measureOne(t); if (britishText) r.british = (String(britishText(t)).match(BRITISH) ?? []).map(x => x.toLowerCase()); return r; }).filter(r => r.words > 0);
     const cues = [];
     // Banned phrases are checked from the first reply on.
     if (style.avoid?.length) {
