@@ -1,7 +1,7 @@
 // Automatic tracking: after an AI reply, ask the same model for state changes.
 
 import { packText, resolveActs } from './packs.js';
-import { buildExtractionPrompt, cameBack, morningSync, parseOps, partOfDaySync, screen, sendGuard, skipSync, spokenTimeOff } from './extract.js';
+import { buildExtractionPrompt, cameBack, durationOff, morningSync, parseOps, partOfDaySync, screen, sendGuard, skipSync, spokenTimeOff } from './extract.js';
 import { applyOp } from './state/ops.js';
 import { clone, messageKey, offStory } from './state/history.js';
 import { chatActions, ctx, meta, settings, setTurn, stateBefore, save, invalidate, turnFor, replaceMessageText } from './store.js';
@@ -221,6 +221,15 @@ export async function track(index, { force = false } = {}) {
             const op = { op: 'slip.add', said, truth: `the clock says ${formatClock(spoke.now)}`, find: said, fix, engine: 'time' };
             const r = applyOp(scratch, op, { src: 'model', limits });
             if (r.ok) accepted.push({ ...op, src: 'model' });
+        }
+        // v0.99.59: how long is left until someone comes back, said wrong ("fifty minutes until Robin's
+        // home" with nearly two hours to go): put right in the reply, or offered for review.
+        const dur = msg.is_user ? null : durationOff(scratch, msg.mes);
+        if (dur) {
+            const fix = /^[A-Z]/.test(dur.said) ? dur.fix.charAt(0).toUpperCase() + dur.fix.slice(1) : dur.fix;
+            const op = { op: 'slip.add', said: dur.said, truth: `${dur.who} is back in ${dur.fix} (${dur.left} min)`, find: dur.said, fix, engine: 'time' };
+            if (settings().replyRepair !== false && settings().continuityCheck !== false) { const r = applyOp(scratch, op, { src: 'model', limits }); if (r.ok) accepted.push({ ...op, src: 'model' }); }
+            else review.push({ op, reason: `The reply says "${dur.said}" until ${dur.who} is back, but it is ${dur.fix}. Edit the reply.` });
         }
         if (spoke && !fixSpoken) review.push({ op: { op: 'clock.set', to: spoke.at.slice(0, 16) },
             reason: `The reply says "${spoke.said}", but the clock says ${formatClock(spoke.now)}. Apply moves the clock to ${formatClock(spoke.at)}; dismiss keeps the clock (then edit the reply).` });

@@ -9,7 +9,7 @@ import { residentIndex } from './state/residents.js';
 import { serviceIndex } from './state/services.js';
 import { calendarIndex } from './state/calendar.js';
 import { addMinutes, diffMinutes, formatLong } from './clock.js';
-import { MODEL_OPS, clockTarget, factLive } from './state/ops.js';
+import { MODEL_OPS, backEvents, clockTarget, factLive } from './state/ops.js';
 import { sigWords } from './state/words.js';
 import { statusText } from './state/bonds.js';
 import { fanStateLine } from './state/fans.js';
@@ -549,6 +549,66 @@ function readSpoken(now, m, slack) {
     const off = diffMinutes(now, best);
     if (Math.abs(off) <= slack) return null;
     return { said: m[0].replace(/^[\s.!?"“]+/, '').trim(), at: best, now, off };
+}
+
+/**
+ * v0.99.59: how long is left until someone who is out comes back, said wrong ("fifty minutes until
+ * Robin's key hits the lock" with nearly two hours to go; "it's our secret for a whole hour"). Read
+ * in a sentence that names them, or says home, back, key or door, with until, till, before or left.
+ * Off by more than 20 minutes and a quarter of what is left. Returns { said, fix, left, who } or null.
+ */
+const DUR_UNITS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9 };
+const DUR_TEENS = { ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19 };
+const DUR_TENS = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+const DUR_NUM = `\\d{1,3}|(?:${Object.keys(DUR_TENS).join('|')})(?:[- ](?:${Object.keys(DUR_UNITS).join('|')}))?|${Object.keys(DUR_TEENS).join('|')}|${Object.keys(DUR_UNITS).join('|')}`;
+const DURATION = new RegExp(`\\b(?:(?:an?|one)\\s+(?:whole\\s+|full\\s+|entire\\s+)?hour(?:\\s+and\\s+a\\s+half)?|half\\s+an\\s+hour|(?:${DUR_NUM})(?:\\s+and\\s+a\\s+half)?\\s+(?:whole\\s+|full\\s+)?(?:hours?|hrs?)|(?:${DUR_NUM})\\s+(?:whole\\s+|full\\s+)?(?:minutes?|mins?))\\b`, 'gi');
+function durWordsToNum(w) {
+    if (/^\d+$/.test(w)) return Number(w);
+    const t = w.toLowerCase().split(/[- ]/);
+    return DUR_UNITS[t[0]] ?? DUR_TEENS[t[0]] ?? ((DUR_TENS[t[0]] ?? NaN) + (t[1] ? DUR_UNITS[t[1]] ?? 0 : 0));
+}
+function durMinutes(said) {
+    const t = said.toLowerCase().replace(/\s+/g, ' ');
+    const half = /and a half/.test(t) ? 30 : 0;
+    if (/^half an hour/.test(t)) return 30;
+    if (/^(an?|one) (whole |full |entire )?hour/.test(t)) return 60 + half;
+    const r = t.match(/^(.+?) (?:and a half )?(?:whole |full )?(hours?|hrs?|minutes?|mins?)$/);
+    if (!r) return NaN;
+    const n = durWordsToNum(r[1]);
+    return /^h/.test(r[2]) ? n * 60 + half : n;
+}
+const NUM_WORD = n => ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'][n] ?? String(n);
+const MIN_WORD = n => n < 13 ? NUM_WORD(n) : n < 20 ? Object.keys(DUR_TEENS)[n - 10] : `${Object.keys(DUR_TENS)[Math.floor(n / 10) - 2]}${n % 10 ? `-${NUM_WORD(n % 10)}` : ''}`;
+/** "nearly two hours", "about forty minutes", "an hour and a half" for a number of minutes. */
+export function durationWords(left) {
+    if (left < 55) { const m = Math.max(5, Math.round(left / 5) * 5); return `${left % 5 ? 'about ' : ''}${MIN_WORD(m)} minutes`; }
+    const halves = Math.round(left / 30), r = halves * 30, h = Math.floor(halves / 2), half = halves % 2;
+    const base = h === 1 && half ? 'an hour and a half' : h === 1 ? 'an hour' : half ? `${NUM_WORD(h)} and a half hours` : `${NUM_WORD(h)} hours`;
+    return `${left < r - 4 ? 'nearly ' : left > r + 4 ? 'just over ' : ''}${base}`;
+}
+export function durationOff(s, replyText) {
+    const now = s.clock?.now;
+    const text = String(replyText ?? '');
+    if (!now || !text) return null;
+    const player = Object.values(s.characters ?? {}).find(c => c.player);
+    for (const c of Object.values(s.characters ?? {})) {
+        if (c.player || !c.location || c.location === player?.location) continue;
+        const ev = backEvents(s, c)[0];
+        if (!ev) continue;
+        const left = diffMinutes(now, ev.at);
+        if (!(left > 10)) continue;
+        const first = c.name.split(' ')[0];
+        for (const sent of text.split(/(?<=[.!?…])\s+|\n+|—|--/)) {
+            if (!new RegExp(`\\b(${first.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}|home|back|key|door)\\b`, 'i').test(sent)) continue;
+            if (!/\b(until|till|til|'til|’til|before|left|whole|our secret)\b/i.test(sent)) continue;
+            for (const m of sent.matchAll(DURATION)) {
+                const said = durMinutes(m[0]);
+                if (!Number.isFinite(said)) continue;
+                if (Math.abs(said - left) > Math.max(20, left / 4)) return { said: m[0], fix: durationWords(left), left, who: first };
+            }
+        }
+    }
+    return null;
 }
 
 // Something in the messages shows a reply actually going out to the fan.

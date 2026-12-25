@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.99.59
+
+- How long is left until someone who is out comes back, said wrong in a reply ("fifty minutes until Robin's key hits the lock" or "our secret for a whole hour" with nearly two hours to go), is put right in the reply like a wrong clock time ("nearly two hours"), or offered for review when reply repair is off. It is read in a sentence that names them or says home, back, key or door, and is off by more than 20 minutes and a quarter of the time left.
+
 ## 0.99.58
 
 - Second leads hold steady. New op `char.profile` (by hand only) stores a written profile for someone who is not the card's character: looks, voice, history, habits, likes. Profiles go into every prompt under "Who they are", never cut for space, with a line saying each person's history, family, job, body and words are theirs alone. Before, a second lead had only a line of identity and the card's character filled the gaps.
