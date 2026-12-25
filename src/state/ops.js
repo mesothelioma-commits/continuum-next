@@ -577,11 +577,17 @@ export const OPS = {
         if (op.cents !== undefined) a.cents = cents(op.cents, 'cents');
         if (op.owner !== undefined) a.owner = op.owner ? charId(s, op.owner) : null;
     },
+    /**
+     * { account, cents, memo?, income? } — v0.99.77: money put into an account with an income split
+     * (a gift, a sale, a transfer) is that account's own and is never shared out by the split; only
+     * `income: true` (channel payouts, meetups, sponsorships) is.
+     */
     'money.tx'(s, op) {
         const id = lookup(s.accounts, op.account) ?? fail(`Unknown account "${op.account}"`);
         const amount = cents(op.cents, 'cents');
         if (amount === 0) fail('Transaction amount is zero');
         s.accounts[id].cents += amount;
+        if (amount > 0 && !op.income && s.splits?.[id]) s.splits[id].kept += amount;
         s.ledger.push({ at: s.clock.now, account: id, cents: amount, memo: text(op.memo, 'memo', { max: 200, optional: true }) ?? '' });
         if (s.ledger.length > 300) s.ledger.splice(0, s.ledger.length - 300);
     },

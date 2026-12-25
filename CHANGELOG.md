@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.99.77
+
+- An income split shares out only income: channel payouts, meetup cash and cash sponsorships. Money put into the split account any other way (a house sale, a gift, a transfer from the bank app) now stays there as the account's own. Before, the next payout shared it out with the payout, so a one-off deposit ended up in everyone's checking.
+
 ## 0.99.76
 
 - Their own choices pack 1.1.0: a new setting, **What your narration of others counts as**, Firm by default. With every message, the reply is told that the player writes only for their own character: what the message says the others do, say or feel is only what the player tries and hopes for, and each of them decides from who they are and how they feel right now (their mood, what they are doing and what they do not want are named). Lines written for them are only the gist. Before, the pack spoke up only when a character's name opened a clause or the message named a stance, so "she melts into my arms" went through as written. **Lighter** keeps the old behaviour.

@@ -872,7 +872,7 @@ export const FAN_OPS = {
             gross = Math.round(minutes * r.perMinCents);
         }
         // A meetup is paid in person, not through the platform: no platform fee or hold.
-        if (r.kind === 'meet' && o.payoutAccount) { OPS['money.tx'](s, { account: o.payoutAccount, cents: gross, memo: `meetup with ${x.user} (paid in person)` }, { src: 'campaign' }); runSplit(s, lookup(s.accounts, o.payoutAccount)); }
+        if (r.kind === 'meet' && o.payoutAccount) { OPS['money.tx'](s, { account: o.payoutAccount, cents: gross, memo: `meetup with ${x.user} (paid in person)`, income: true }, { src: 'campaign' }); runSplit(s, lookup(s.accounts, o.payoutAccount)); }
         else OPS['sale.record'](s, { outlet: o.id, count: 1, priceCents: gross, memo: `${REQUEST_KINDS[r.kind]} for ${x.user}` }, { src: 'campaign' });
         r.status = 'delivered';
         r.paidCents = gross;

@@ -1,6 +1,6 @@
 # Operation reference
 
-Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.99.76). Do not edit by hand: change the code or its doc comments and regenerate.
+Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.99.77). Do not edit by hand: change the code or its doc comments and regenerate.
 
 Every change to the story state is an **op**: a JSON object with an `"op"` name and fields. Campaigns, packs, buttons, hand edits and the AI tracker all send ops, and `applyOp` in `src/state/ops.js` validates each one before it changes anything. See [ARCHITECTURE.md](ARCHITECTURE.md) for how ops flow, and [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) for worked examples of most of them.
 
@@ -37,7 +37,7 @@ Columns:
 | `meter.set` | `meter`, `owner`, `value` | yes | yes |  |
 | `account.add` | `name`, `id`, `owner`, `cents` | no | yes |  |
 | `account.set` | `account`, `name`, `cents`, `owner` | no | yes |  |
-| `money.tx` | `account`, `cents`, `memo` | yes | yes |  |
+| `money.tx` | `account`, `cents`, `income`, `memo` | yes | yes | { account, cents, memo?, income? } — v0.99.77: money put into an account with an income split (a gift, a sale, a transfer) is that account's own and is never shared out by the split; only `income: true` (channel payouts, meetups, sponsorships) is. |
 | `debt.set` | `debt`, `cents`, `min`, `due`, `owner`, `name` | yes | yes |  |
 | `debt.remove` | `debt` | no | yes |  |
 | `rel.set` | `from`, `to`, `summary`, `values` | yes | yes |  |

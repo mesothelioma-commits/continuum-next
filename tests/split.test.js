@@ -71,3 +71,16 @@ test('v0.99.45: Skip ahead pays bills from the split account first', () => {
     const p = payPlan(s, '2026-11-20T00:00:00').find(x => x.d?.id === 'rent');
     assert.equal(p.from, 'Business');
 });
+
+test('v0.99.77: money put into a split account by hand is its own; the next payout shares only the payout', () => {
+    const s = world();
+    ok(s, SPLIT);
+    ok(s, { op: 'money.tx', account: 'Business', cents: 26000000, memo: 'House sale' });
+    const sam = s.accounts.sam.cents;
+    ok(s, { op: 'sale.record', outlet: 'Starlight', count: 1, priceCents: 1000 });
+    ok(s, { op: 'clock.advance', minutes: 48 * 60 });
+    const net = s.ledger.filter(l => /Starlight payout/.test(l.memo)).reduce((t, l) => t + l.cents, 0);
+    assert.ok(net > 0);
+    assert.ok(s.accounts.sam.cents - sam <= Math.ceil(net * 0.4), 'Sam got 40% of the payout only, none of the sale');
+    assert.ok(s.accounts.biz.cents >= 26000000 - 1, 'the sale stays in Business');
+});

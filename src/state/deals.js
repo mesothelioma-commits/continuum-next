@@ -161,7 +161,7 @@ export const DEAL_OPS = {
         d.closed = s.clock.now;
         p.sponsor = d.id;
         if (d.pay.kind === 'cash' && o.payoutAccount && s.accounts?.[o.payoutAccount]) {
-            OPS['money.tx'](s, { account: o.payoutAccount, cents: d.pay.cents, memo: `Sponsorship: ${sp.name}` }, { src: 'campaign' });
+            OPS['money.tx'](s, { account: o.payoutAccount, cents: d.pay.cents, memo: `Sponsorship: ${sp.name}`, income: true }, { src: 'campaign' });
             runSplit(s, o.payoutAccount);
         }
         text(s, sp, d.to, `Saw it go up. It's gorgeous, thank you!${d.pay.kind === 'cash' ? ` ${usd(d.pay.cents)} is on its way.` : d.credit?.left > 0 ? ` You still have ${usd(d.credit.left)} with us whenever you like.` : ''}`, s.clock.now, `${d.id}-done`);
