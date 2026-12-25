@@ -5,7 +5,7 @@
 
 import { diffMinutes, formatClock, formatLong, partOfDay, relative, toMs } from './clock.js';
 import { herePlace, placePath } from './state/model.js';
-import { autopilotLines, crewNote } from './state/autopilot.js';
+import { autopilotLines, bookedSoon, crewNote } from './state/autopilot.js';
 
 const RELATIVE_DAY = /\b(tonight|tomorrow|today|this (?:morning|afternoon|evening)|yesterday|later today)\b/i;
 // v0.99.40: "Saturday's meet" read as this coming Saturday a week after that Saturday had passed.
@@ -522,6 +522,8 @@ export function sections(s, opts = {}) {
     // v0.99.73: what the fan page's autopilot did lately: it is done, nobody needs to do it again.
     const auto = autopilotLines(s);
     if (auto.length) add(3, 'Done on the fan page in the background (already handled; mention it only if it comes up)', auto, { trim: 'start' });
+    const soon = bookedSoon(s);
+    if (soon.length) add(1, 'Booked on the fan page, coming up', soon);
     const crew = crewNote(s);
     if (crew) add(2, 'Fan page news someone may bring up', [crew]);
     const shops = businessLines(s);

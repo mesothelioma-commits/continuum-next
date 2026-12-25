@@ -127,7 +127,10 @@ export const FANS = {
     // Do a waiting item now (a yes to an Ask item, or Do it now on Coming up), or take it over yourself.
     autopilotGo: (s, a) => {
         const it = autopilotOf(s).queue.find(x => x.id === String(a.id ?? ''));
-        return it ? { ops: goOps(it) } : { error: 'That item is gone. Reload the phone.' };
+        if (!it) return { error: 'That item is gone. Reload the phone.' };
+        const choice = a.choice == null ? null : Math.round(Number(a.choice));
+        if (choice != null && !it.choices?.[choice]) return { error: 'No such choice.' };
+        return { ops: goOps(it, choice) };
     },
     autopilotDrop: (s, a) => ({ ops: [{ op: 'autopilot.set', drop: String(a.id ?? ''), log: `left for you: ${String(autopilotOf(s).queue.find(x => x.id === String(a.id ?? ''))?.text ?? 'an item').replace(/^./, c => c.toLowerCase())}` }] }),
     // v0.99.48: sponsorship deals (accept, decline, ask for more, mark the post that delivered it).

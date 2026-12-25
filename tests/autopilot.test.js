@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { buildBase, CAMPAIGN_FORMAT } from '../src/campaign.js';
 import { applyOp } from '../src/state/ops.js';
 import { openRequests } from '../src/state/fans.js';
-import { autopilotOf, autopilotPlan, autopilotLines, crewNote, goOps, repliesDue } from '../src/state/autopilot.js';
+import { autopilotOf, autopilotPlan, autopilotLines, bookedSoon, crewNote, goOps, repliesDue } from '../src/state/autopilot.js';
 import { renderPrompt } from '../src/render.js';
 import { addMinutes } from '../src/clock.js';
 import { autopilotModel } from '../app/engine.mjs';
@@ -137,7 +137,7 @@ test('v0.99.73: fans are answered every three story hours', () => {
     assert.equal(repliesDue(s), true);
 });
 
-test('v0.99.73: calls are booked without clashes; on Auto a call is held at its time', () => {
+test('v0.99.73: calls are booked without clashes; v0.99.78: at its time a call waits for the player', () => {
     const s = world();
     ok(s, { op: 'fans.config', outlet: 'Starlight', dmPerSubDay: 2, dmPerFollowerDay: 0, requestShare: 1, callShare: 1, tipShare: 0 });
     ok(s, { op: 'project.add', id: 'a', title: 'First' });
@@ -146,11 +146,36 @@ test('v0.99.73: calls are booked without clashes; on Auto a call is held at its 
     ok(s, { op: 'clock.advance', minutes: 1440 });
     const calls = () => s.outlets.starlight.inbox.filter(m => ['videoCall', 'audioCall'].includes(m.req?.kind));
     assert.ok(calls().length >= 2, 'calls came in: ' + calls().length);
-    for (let i = 0; i < 30; i++) pass(s, 60);
+    for (let i = 0; i < 30 && !autopilotOf(s).queue.some(x => x.id.startsWith('due:')); i++) pass(s, 60);
     const booked = calls().filter(m => ['accepted', 'delivered'].includes(m.req.status)).map(m => [m.req.callAt, m.req.minutes]).sort();
     assert.ok(booked.length, 'some booked');
     for (let i = 1; i < booked.length; i++) assert.ok(addMinutes(booked[i - 1][0], booked[i - 1][1] + 30) <= booked[i][0], `no clash: ${JSON.stringify(booked)}`);
-    assert.ok(calls().some(m => m.req.status === 'delivered'), 'held when its time came');
+    assert.ok(!calls().some(m => m.req.status === 'delivered'), 'never held off-screen');
+    const due = autopilotOf(s).queue.find(x => x.id.startsWith('due:'));
+    assert.ok(due?.ask && due.choices.length === 3, 'asked, with three choices: ' + JSON.stringify(autopilotOf(s).queue.map(x => x.id)));
+    // Move it: tomorrow, same time; the item goes and it is logged.
+    const id = due.id.slice(4), at = calls().find(m => m.id === id).req.callAt;
+    for (const o of goOps(due, 1)) ok(s, o);
+    assert.equal(calls().find(m => m.id === id).req.callAt, addMinutes(at, 1440));
+    assert.ok(autopilotOf(s).log.at(-1).text.startsWith('moved the '));
+    assert.ok(!autopilotOf(s).queue.some(x => x.id === due.id));
+});
+
+test('v0.99.78: a call booked within the hour is named in the prompt; the story cannot move or cancel it', () => {
+    const s = world();
+    ok(s, { op: 'fans.config', outlet: 'Starlight', dmPerSubDay: 2, dmPerFollowerDay: 0, requestShare: 1, callShare: 1, tipShare: 0 });
+    ok(s, { op: 'project.add', id: 'a', title: 'First' });
+    ok(s, { op: 'project.release', project: 'a', outlet: 'Starlight' });
+    ok(s, { op: 'clock.advance', minutes: 1440 });
+    const m = s.outlets.starlight.inbox.find(x => ['videoCall', 'audioCall'].includes(x.req?.kind) && x.req.status === 'new');
+    assert.ok(m, 'a call request came in');
+    ok(s, { op: 'request.answer', request: m.id, answer: 'accept', callAt: addMinutes(s.clock.now, 45) });
+    assert.match(bookedSoon(s).join(' '), /In 45 minutes .* it happens only if the player takes it/);
+    assert.match(renderPrompt(s, { budget: 40000 }).text, /Booked on the fan page, coming up/);
+    assert.equal(applyOp(s, { op: 'request.move', request: m.id, cancel: true }, { src: 'model' }).ok, false);
+    ok(s, { op: 'request.move', request: m.id, cancel: true });
+    assert.equal(m.req.status, 'cancelled');
+    assert.equal(bookedSoon(s).length, 0);
 });
 
 test('v0.99.73: what was done is logged in the past tense', () => {

@@ -835,8 +835,10 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
         const sel = (label, value, options, action) => h('label', { class: 'ph-field' }, h('span', { class: 'lbl' }, label),
             h('select', { class: 'select', disabled: !act || null, onchange: async e => { e.currentTarget.disabled = true; await act(action(e.target.value)); } },
                 options.map(([v, t]) => h('option', { value: v, ...(v === value ? { selected: true } : {}) }, t))));
+        // v0.99.78: an item with choices (a booked call that is due) shows one button for each.
         const item = (x, yes, no, sub) => h('div', { class: 'card' }, h('div', { class: 'tx' }, x.text), sub ? h('div', { class: 'small muted' }, sub) : null,
-            act ? h('div', { class: 'ph-row' }, quick(yes, { kind: 'autopilotGo', id: x.id }, 'btn small gold'), quick(no, { kind: 'autopilotDrop', id: x.id })) : null);
+            act ? h('div', { class: 'ph-row' }, x.choices ? x.choices.map((c, i) => quick(c, { kind: 'autopilotGo', id: x.id, choice: i }, i ? 'btn small' : 'btn small gold'))
+                : [quick(yes, { kind: 'autopilotGo', id: x.id }, 'btn small gold'), quick(no, { kind: 'autopilotDrop', id: x.id })]) : null);
         const time = t => String(t).slice(11, 16);
         return h('div', { class: 'app-scr' }, bar('Autopilot', () => render('fans')), fanTabs(a, 'autopilot'),
             h('p', { class: 'muted small' }, 'Runs the fan page as the story moves, in your voices and at your prices. Auto items wait two story hours on Coming up first, so you can still take one over. Ask items wait for your yes.'),
@@ -844,7 +846,7 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
                 sw('Autopilot on', A.on, v => ({ kind: 'autopilotSet', on: v })),
                 A.on ? sw('Pause everything', A.paused, v => ({ kind: 'autopilotSet', paused: v }), '(for a scene where you want full control)') : null),
             A.ask.length ? h('div', { class: 'cap' }, `Waiting for you (${A.ask.length})`) : null,
-            A.ask.length > 2 && act ? h('div', { class: 'ph-row' }, h('button', { class: 'btn small gold', type: 'button', onclick: async e => { e.currentTarget.disabled = true; for (const [i, x] of A.ask.entries()) await act({ kind: 'autopilotGo', id: x.id }, { redraw: i === A.ask.length - 1 }); } }, `Yes to all ${A.ask.length}`)) : null,
+            A.ask.filter(x => !x.choices).length > 2 && act ? (yesAll => h('div', { class: 'ph-row' }, h('button', { class: 'btn small gold', type: 'button', onclick: async e => { e.currentTarget.disabled = true; for (const [i, x] of yesAll.entries()) await act({ kind: 'autopilotGo', id: x.id }, { redraw: i === yesAll.length - 1 }); } }, `Yes to all ${yesAll.length}`)))(A.ask.filter(x => !x.choices)) : null,
             ...A.ask.map(x => item(x, 'Yes', 'No, I’ll handle it')),
             A.coming.length ? h('div', { class: 'cap' }, 'Coming up') : null,
             ...A.coming.map(x => item(x, 'Do it now', 'I’ll handle it', `Goes through at ${time(x.at)}`)),

@@ -175,7 +175,7 @@ export function autopilotModel(s) {
     const o = Object.values(s.outlets ?? {}).find(x => x.registered && x.marketing?.ads?.length);
     return { on: a.on, paused: a.paused, maxCents: a.maxCents, adId: a.adId, voice: a.voice,
         parts: Object.entries(AUTOPILOT_PARTS).map(([id, d]) => ({ id, label: d.label, modes: d.modes, mode: a.parts[id] })),
-        ask: a.queue.filter(x => x.ask).map(x => ({ id: x.id, text: x.text })),
+        ask: a.queue.filter(x => x.ask).map(x => ({ id: x.id, text: x.text, ...(x.choices ? { choices: x.choices.map(c => c.label) } : {}) })),
         coming: a.queue.filter(x => !x.ask).map(x => ({ id: x.id, text: x.text, at: x.at })),
         today: reportText(a.days[day]), yesterday: reportText(a.days[yday]),
         ads: (o?.marketing?.ads ?? []).map(x => ({ id: x.id, name: x.name, cents: x.costCents })),

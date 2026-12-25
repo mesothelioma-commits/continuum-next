@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.99.78
+
+- Autopilot: a booked call is no longer held off-screen when its time comes, since the story is going on and the record would say everyone was on a call during the scene. Its time puts it under **Waiting for you** with **Take the call now**, **Move it to tomorrow, same time** or **Cancel it**; left unanswered for two hours, the fan's call is missed. On Auto, calls are still booked by themselves.
+- The reply is told about a call or meetup booked to start within the hour, or due and waiting, so someone can notice the time. It happens only if the player takes it.
+- New op `request.move` (by hand or the phone only): move an accepted call or meetup to a new time, or cancel it.
+
 ## 0.99.77
 
 - An income split shares out only income: channel payouts, meetup cash and cash sponsorships. Money put into the split account any other way (a house sale, a gift, a transfer from the bank app) now stays there as the account's own. Before, the next payout shared it out with the payout, so a one-off deposit ended up in everyone's checking.

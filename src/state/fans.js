@@ -857,6 +857,20 @@ export const FAN_OPS = {
             r.answerAt = addMinutes(s.clock.now, between(120, 480, `${x.id}|wait`, 10));
         } else fail('answer must be accept, decline or counter');
     },
+    /**
+     * v0.99.78: { request, callAt } moves an accepted call or meetup to a new time; { request, cancel: true }
+     * calls it off (the fan is told; nobody is paid). By hand or the autopilot, not the story.
+     */
+    'request.move'(s, op, ctx) {
+        if (ctx?.src === 'model') fail('A booking is moved or cancelled from the phone');
+        const { x } = find(s, 'inbox', op.request, m => m.req);
+        const r = x.req;
+        if (!BOOKED_KINDS.includes(r.kind) || r.status !== 'accepted') fail('Only an accepted call or meetup can be moved or cancelled');
+        if (op.cancel) { r.status = 'cancelled'; return; }
+        const at = String(op.callAt ?? '').slice(0, 19);
+        if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(at) || diffMinutes(s.clock.now, at) < 0) fail('callAt: a time from now on, like 2026-10-12T21:00');
+        r.callAt = at.length === 16 ? `${at}:00` : at;
+    },
     /** The finished item is sent, or the call took place: the fan pays. */
     'request.deliver'(s, op, ctx, { OPS }) {
         const { o, x } = find(s, 'inbox', op.request, m => m.req);

@@ -81,9 +81,11 @@ export const AUTOPILOT_OPS = {
         if (op.voice !== undefined) a.voice = op.voice ? charId(s, op.voice) : null;
         if (op.queue !== undefined) for (const it of [].concat(op.queue)) {
             if (!it?.key || !Array.isArray(it.ops) || !AUTOPILOT_PARTS[it.part]) fail('A queue item needs key, part and ops');
+            if (it.choices != null && (!Array.isArray(it.choices) || it.choices.some(c => !c?.label || !Array.isArray(c.ops)))) fail('choices: [{ label, ops, did? }]');
             const q = (a.queue ??= []);
             if (q.some(x => x.id === it.key)) continue;
-            q.push({ id: String(it.key), part: it.part, text: String(it.text ?? '').slice(0, 300), ...(it.did ? { did: String(it.did).slice(0, 300) } : {}), ops: it.ops, ask: !!it.ask, at: it.ask ? null : addMinutes(s.clock.now, GRACE), added: s.clock.now, ...(it.tally ? { tally: it.tally } : {}) });
+            q.push({ id: String(it.key), part: it.part, text: String(it.text ?? '').slice(0, 300), ...(it.did ? { did: String(it.did).slice(0, 300) } : {}), ops: it.ops, ask: !!it.ask,
+                ...(it.choices ? { choices: it.choices.slice(0, 4).map(c => ({ label: String(c.label).slice(0, 60), did: String(c.did ?? c.label).slice(0, 300), ops: c.ops, ...(c.tally ? { tally: c.tally } : {}) })) } : {}), at: it.ask ? null : addMinutes(s.clock.now, GRACE), added: s.clock.now, ...(it.tally ? { tally: it.tally } : {}) });
             if (q.length > 60) q.splice(0, q.length - 60);
         }
         if (op.drop !== undefined) for (const id of [].concat(op.drop).map(String)) {
@@ -149,9 +151,17 @@ export function candidates(s) {
                     if (a.parts[part] !== 'off' && !booked.some(x => x.id === m.id)) booked.push({ id: m.id, from: r.callAt, to: end });
                     out.push({ key: `book:${m.id}`, part, text: `Book ${m.user}'s ${KIND[r.kind]} for ${when(r.callAt)} (${usd(cents)})`, did: `booked ${m.user}'s ${KIND[r.kind]} for ${when(r.callAt)} (${usd(cents)})`, ops: [{ op: 'request.answer', request: m.id, answer: 'accept', ...by }], tally: { [part]: 1 } });
                 }
-                // A call on Auto is held at its time, off-screen: marked done once it is over.
-                else if (part === 'calls' && r.status === 'accepted' && diffMinutes(end, now) >= 0)
-                    out.push({ key: `held:${m.id}`, part, text: `The ${KIND[r.kind]} with ${m.user} (${usd(cents)})`, did: `held the ${KIND[r.kind]} with ${m.user} (${usd(cents)})`, ops: [{ op: 'request.deliver', request: m.id, minutes: r.minutes }], tally: { earned: cents }, now: true });
+                // v0.99.78: when a booked call's time comes the story is going on, so it is never held
+                // off-screen: the player takes it now, moves it to the same time tomorrow, or cancels it.
+                else if (part === 'calls' && r.status === 'accepted' && diffMinutes(r.callAt, now) >= 0) {
+                    const what = `${KIND[r.kind]} with ${m.user}`, later = addMinutes(r.callAt, 1440);
+                    out.push({ key: `due:${m.id}`, part, always: 'ask', text: `The ${r.minutes ?? 60}-minute ${what} (${usd(cents)}) is due now (booked for ${formatClock(r.callAt)})`,
+                        choices: [
+                            { label: 'Take the call now', did: `took the ${what} (${usd(cents)}), just now`, ops: [{ op: 'request.deliver', request: m.id, minutes: r.minutes }], tally: { earned: cents } },
+                            { label: 'Move it to tomorrow, same time', did: `moved the ${what} to ${when(later)}`, ops: [{ op: 'request.move', request: m.id, callAt: later }] },
+                            { label: 'Cancel it', did: `cancelled the ${what}`, ops: [{ op: 'request.move', request: m.id, cancel: true }] },
+                        ] });
+                }
             }
         }
     }
@@ -193,18 +203,40 @@ export function autopilotPlan(s) {
     for (const c of all) {
         if (done.has(c.key)) continue;
         let mode = a.parts[c.part];
-        if (mode === 'auto' && c.credit) mode = 'ask';
+        if (mode === 'auto' && (c.credit || c.always === 'ask')) mode = 'ask';
         const q = queued.get(c.key);
         if (q) { if (!q.ask && mode === 'auto' && diffMinutes(q.at, now) >= 0) go.push(q); continue; }
         if (mode === 'off') continue;
         if (mode === 'auto' && c.now) { go.push({ id: c.key, part: c.part, text: c.text, did: c.did, ops: c.ops, tally: c.tally }); continue; }
-        add.push({ key: c.key, part: c.part, text: c.text, did: c.did, ops: c.ops, tally: c.tally, ask: mode === 'ask' });
+        add.push({ key: c.key, part: c.part, text: c.text, did: c.did, ops: c.ops ?? c.choices[0].ops, tally: c.tally, ask: mode === 'ask', ...(c.choices ? { choices: c.choices } : {}) });
     }
     return { go, add, drop };
 }
 
 /** The ops that carry out a queue item: its own, then its record (off the queue, logged, counted). */
-export const goOps = item => [...item.ops, { op: 'autopilot.set', drop: item.id, log: item.did ?? item.text.replace(/^./, c => c.toLowerCase()), ...(item.tally ? { tally: item.tally } : {}) }];
+export const goOps = (item, choice = null) => {
+    const c = item.choices?.[choice ?? 0];
+    if (c) return [...c.ops, { op: 'autopilot.set', drop: item.id, log: c.did, ...(c.tally ? { tally: c.tally } : {}) }];
+    return [...item.ops, { op: 'autopilot.set', drop: item.id, log: item.did ?? item.text.replace(/^./, cc => cc.toLowerCase()), ...(item.tally ? { tally: item.tally } : {}) }];
+};
+
+/**
+ * v0.99.78: for the story, calls and meetups booked to start within the next hour (or due now and not
+ * yet answered on the phone), so someone can notice the time. Whether it happens is the player's call.
+ */
+export function bookedSoon(s) {
+    const now = s.clock.now, out = [];
+    for (const o of fanOutlets(s)) for (const m of o.inbox ?? []) {
+        const r = m.req;
+        if (!r?.callAt || r.status !== 'accepted') continue;
+        const mins = diffMinutes(now, r.callAt);
+        if (mins > 60 || mins < -120) continue;
+        const what = `${r.minutes ?? 60}-minute ${KIND[r.kind]} with ${m.user}`;
+        out.push(mins > 0 ? `- In ${mins} minutes (${formatClock(r.callAt)}): the ${what} on the fan page is booked. Someone may notice the time; it happens only if the player takes it.`
+            : `- The ${what} was booked for ${formatClock(r.callAt)} and is waiting: it happens only if the player takes it; until then nobody is on it.`);
+    }
+    return out;
+}
 
 /** Is it time to answer fans again? */
 export const repliesDue = s => running(s, 'replies') && (!autopilotOf(s).repliedAt || diffMinutes(autopilotOf(s).repliedAt, s.clock.now) >= REPLY_EVERY);
