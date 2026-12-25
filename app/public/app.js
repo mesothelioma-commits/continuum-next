@@ -220,7 +220,7 @@ const videoPages = {}; // v0.99.53: a video's page as the server last gave it, b
 const meets = {};
 let autoN = 5, autoBusy = false, fanNote = null;
 // v0.99.30: Skip ahead's choices and its result line on the phone's home screen.
-const skipPick = { n: '1', unit: 'days', accept: true, deliver: true, reply: true, pay: true, videos: true, deals: true };
+const skipPick = { n: '1', unit: 'days', accept: true, deliver: true, reply: true, pay: true, videos: true, deals: true, promote: true, adId: '', budget: '' };
 let homeNote = null;
 const SHOT_NAMES = { wide: 'Wide', medium: 'Medium', close: 'Close-up', pov: 'POV', selfie: 'Selfie', overhead: 'Overhead' };
 const scoreWord = n => (n >= 80 ? 'Great' : n >= 60 ? 'Good' : n >= 40 ? 'Okay' : 'Rough');
@@ -615,14 +615,24 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
     function skipScreen() {
         const check = (k, label) => h('label', { class: 'ph-check' }, h('input', { type: 'checkbox', ...(skipPick[k] ? { checked: true } : {}), onchange: e => { skipPick[k] = e.target.checked; } }), h('span', {}, label));
         const err = h('div', { class: 'err small', role: 'alert' });
+        // v0.99.67: marketing the new videos while skipping.
+        const mk = o?.phone?.market ?? null;
+        const budgetBox = h('label', { class: 'ph-field', ...(skipPick.adId ? {} : { hidden: true }) }, h('span', { class: 'lbl' }, `Ad budget for the whole skip${mk?.pays ? ` (from ${mk.pays.name})` : ''}`),
+            h('input', { class: 'ph-input', inputmode: 'decimal', placeholder: '$300', value: skipPick.budget, oninput: e => { skipPick.budget = e.target.value; } }));
+        const adPick = mk?.ads.length ? h('label', { class: 'ph-field' }, h('span', { class: 'lbl' }, 'Paid ad on each new video'),
+            h('select', { class: 'select', onchange: e => { skipPick.adId = e.target.value; budgetBox.hidden = !e.target.value; } },
+                [['', 'No paid ads'], ...mk.ads.map(a => [a.id, `${a.name} · ${money(a.cents)}${a.note ? ` (${a.note})` : ''}`])].map(([v, l]) => h('option', { value: v, ...(v === skipPick.adId ? { selected: true } : {}) }, l)))) : null;
         const amount = h('input', { class: 'ph-input', inputmode: 'numeric', value: skipPick.n, 'aria-label': 'How long', oninput: e => { skipPick.n = e.target.value; } });
         const unit = h('select', { class: 'select', 'aria-label': 'Unit', onchange: e => { skipPick.unit = e.target.value; } }, [['hours', 'hours'], ['days', 'days']].map(([v, l]) => h('option', { value: v, ...(v === skipPick.unit ? { selected: true } : {}) }, l)));
         const go = h('button', { class: 'btn small gold', type: 'button', onclick: async e => {
             const b = e.currentTarget;
             const n = Number(String(skipPick.n).replace(',', '.'));
             if (!(n > 0)) { err.textContent = 'How long?'; return; }
+            const ad = mk?.ads.find(x => x.id === skipPick.adId);
+            if (ad && !(Number(String(skipPick.budget).replace(/[$,\s]/g, '')) * 100 >= ad.cents)) { err.textContent = `Set a budget of at least ${money(ad.cents)} for ${ad.name}, or pick No paid ads.`; return; }
             b.disabled = true; err.textContent = ''; b.textContent = 'Skipping…';
-            const r = await act({ kind: 'skipAhead', minutes: Math.round(n * (skipPick.unit === 'days' ? 1440 : 60)), accept: skipPick.accept, deliver: skipPick.deliver, reply: skipPick.reply, pay: skipPick.pay, videos: skipPick.videos, deals: skipPick.deals },
+            const r = await act({ kind: 'skipAhead', minutes: Math.round(n * (skipPick.unit === 'days' ? 1440 : 60)), accept: skipPick.accept, deliver: skipPick.deliver, reply: skipPick.reply, pay: skipPick.pay, videos: skipPick.videos, deals: skipPick.deals,
+                promote: !!(mk?.sites.length && skipPick.promote), adId: mk && skipPick.adId ? skipPick.adId : '', adBudgetCents: Math.round(Number(String(skipPick.budget).replace(/[$,\s]/g, '')) * 100) || 0 },
                 { to: x => { homeNote = x.note ?? null; return { id: null, sub: null }; } });
             if (r?.error) { err.textContent = r.error; b.disabled = false; b.textContent = 'Skip ahead'; }
         } }, 'Skip ahead');
@@ -635,6 +645,8 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
             check('pay', 'Pay what comes due (the minimum, from the account with the most money)'),
             check('videos', 'Film and post the videos on your posting schedule (one model call picks what each is about; set the schedule in the channel app)'),
             check('deals', 'Say yes to cash sponsorships and post the sponsored video before it is due (store-credit deals, like a shopping spree, are left for you)'),
+            mk?.sites.length ? check('promote', `Promote each new video on our accounts (${mk.sites.join(', ')}), keeping each site's weekly limit`) : null,
+            adPick, adPick ? budgetBox : null,
             h('div', { class: 'ph-row end' }, go), err,
             h('p', { class: 'muted small' }, 'A summary goes into your message box so the story knows what happened, including that each meetup stayed a simple paid meetup. Send it with whatever happens next.'));
     }

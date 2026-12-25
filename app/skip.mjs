@@ -129,6 +129,18 @@ export function videoCount(s, from, to) {
  * The line for the player's message, so the story knows what was done and makes nothing more of it.
  * Written without a length of time or activity words, so it is not read as another skip.
  */
+/** v0.99.67: what Skip ahead can do to market new videos: their promotion accounts and the paid ads (with the account that pays). */
+export function marketingPlan(s) {
+    const o = Object.values(s.outlets ?? {}).find(x => x.registered && x.marketing?.ads?.length) ?? Object.values(s.outlets ?? {}).find(x => x.registered);
+    const sites = Object.values(s.socials ?? {}).filter(a => !a.closed).map(a => a.site);
+    const ads = (o?.marketing?.ads ?? []).filter(a => !a.live).map(a => ({ id: a.id, name: a.name, cents: a.costCents, note: a.note ?? '' }));
+    const pays = Object.values(s.accounts ?? {}).find(a => /business/i.test(a.name)) ?? null;
+    return { outlet: o?.id ?? null, sites, ads, pays: pays ? { id: pays.id, name: pays.name } : null };
+}
+
+/** Followers across their promotion accounts (for the before-and-after in the summary). */
+export const socialFollowers = s => Math.floor(Object.values(s.socials ?? {}).filter(a => !a.closed).reduce((t, a) => t + (a.followers ?? 0), 0));
+
 export function skipLine(t) {
     const usd = c => `$${(c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     const n = (x, w) => `${x} ${w}${x === 1 ? '' : 's'}`;
@@ -149,6 +161,9 @@ export function skipLine(t) {
     if (t.dealsTaken?.length) bits.push(`said yes to ${t.dealsTaken.join(', ')}`);
     if (t.dealsLeft?.length) bits.push(`the store-credit deal${t.dealsLeft.length === 1 ? '' : 's'} from ${[...new Set(t.dealsLeft)].join(', ')} still waiting for us`);
     if (t.dealsDone?.length) bits.push(`posted the sponsored ${t.dealsDone.map(x => `${x.kind} for ${x.name}${x.cents ? ` (${usd(x.cents)})` : ''}`).join(', ')}`);
+    // v0.99.67: promotion posts and paid ads for the new videos.
+    if (t.promoPosts) bits.push(`promoted the new videos with ${n(t.promoPosts, 'post')} on our accounts${t.promoSites?.length ? ` (${t.promoSites.join(', ')})` : ''}${t.followersTo != null ? `, which went from ${t.followersFrom.toLocaleString('en-US')} to ${t.followersTo.toLocaleString('en-US')} followers in all` : ''}`);
+    if (t.ads?.length) bits.push(`ran ${n(t.ads.length, 'paid ad')} (${[...new Set(t.ads)].join(', ')}) for ${usd(t.adSpent)}${t.adFrom ? ` from ${t.adFrom}` : ''}`);
     if (t.paid.length) bits.push(`paid ${t.paid.map(p => `${p.name} (${usd(p.owe)})`).join(', ')}`);
     // v0.99.44: the scheduled videos, filmed and posted on their days.
     for (const [where, vs] of Object.entries((t.videos ?? []).reduce((a, v) => ({ ...a, [v.outlet]: [...(a[v.outlet] ?? []), v] }), {})))

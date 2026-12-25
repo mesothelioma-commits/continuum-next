@@ -12,7 +12,7 @@ import { directScene, imagineCommand, VIEWS } from '../src/director.js';
 import { autoReply, draftPerson, savePerson, writeFans } from '../src/fanwriter.js';
 import { cleanPerson, personSummary } from '../src/state/fanperson.js';
 import { catalogOf } from '../src/packs.js';
-import { MAX_SKIP_MINUTES, acceptPlan, dealPlan, deliverPlan, nextStop, payPlan, skipLine, videoCount, videoPlan } from './skip.mjs';
+import { MAX_SKIP_MINUTES, acceptPlan, dealPlan, deliverPlan, marketingPlan, nextStop, payPlan, skipLine, socialFollowers, videoCount, videoPlan } from './skip.mjs';
 import { ideaPrompt, parseIdeas, plainIdea, videoOps } from '../src/state/postplan.js';
 import { callModel } from '../src/model.js';
 import { addMinutes, diffMinutes } from '../src/clock.js';
@@ -674,6 +674,31 @@ export function phoneAction(db, user, chatId, action = {}) {
             }
             let made = 0;
             const commit = async ops => (ops.length ? store.commitOps(ops, 'user') : { applied: 0, rejected: [] });
+            // v0.99.67: promote each new video on their accounts (keeping each site's weekly limit), and run
+            // the chosen paid ad on each until the budget is spent, paid from the Business account.
+            const mk = marketingPlan(st());
+            const promote = action.promote === true && mk.outlet && mk.sites.length;
+            const ad = action.adId ? mk.ads.find(a => a.id === action.adId) : null;
+            let budget = ad ? Math.max(0, Math.round(Number(action.adBudgetCents) || 0)) : 0;
+            const adsBefore = ad ? { on: !!st().outlets[mk.outlet].ads?.on, account: st().outlets[mk.outlet].ads?.account ?? null } : null;
+            if (ad && budget >= ad.cents) {
+                const r = await commit([{ op: 'ads.set', outlet: mk.outlet, on: true, ...(mk.pays ? { account: mk.pays.id } : {}) }]);
+                if (r.rejected.length) budget = 0;
+            }
+            Object.assign(t, { promoPosts: 0, promoSites: [], followersFrom: socialFollowers(st()), followersTo: null, ads: [], adSpent: 0, adFrom: ad && mk.pays ? mk.pays.name : null });
+            const market = async pid => {
+                if (!pid || st().projects?.[pid]?.release?.outlet !== mk.outlet) return;
+                if (promote) {
+                    const o = () => st().outlets[mk.outlet];
+                    const was = (o().promos ?? []).length;
+                    await commit([{ op: 'promo.run', outlet: mk.outlet, project: pid, sites: mk.sites, by: 'agent' }]);
+                    for (const w of (o().promos ?? []).slice(was)) if (!w.ad && w.project === pid) { t.promoPosts++; if (!t.promoSites.includes(w.site)) t.promoSites.push(w.site); }
+                }
+                if (ad && budget >= ad.cents) {
+                    const r = await commit([{ op: 'ad.run', outlet: mk.outlet, ad: ad.id, project: pid }]);
+                    if (!r.rejected.length) { budget -= ad.cents; t.adSpent += ad.cents; t.ads.push(ad.name); } else budget = 0;
+                }
+            };
             const reqOf = id => Object.values(st().outlets ?? {}).flatMap(o => o.inbox ?? []).find(m => m.id === id);
             for (let i = 0; i < 100; i++) {
                 if (want('accept')) {
@@ -693,8 +718,10 @@ export function phoneAction(db, user, chatId, action = {}) {
                 }
                 if (want('videos')) for (const { plan, slot } of videoPlan(st(), from)) {
                     const idea = ideas[plan.outlet]?.shift() ?? plainIdea(slot, ++made);
-                    const r = await commit(videoOps(st(), plan, idea, slot));
+                    const vops = videoOps(st(), plan, idea, slot);
+                    const r = await commit(vops);
                     if (r.rejected.length) { t.videoFail++; continue; }
+                    await market(vops[0]?.id);
                     const day = new Date(slot.slice(0, 10) + 'T00:00:00Z').toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
                     t.videos.push({ title: idea.title, outlet: st().outlets[plan.outlet].name, day, cast: plan.cast.map(c => st().characters[c]?.name.split(' ')[0]).join(' and ') });
                 }
@@ -711,6 +738,7 @@ export function phoneAction(db, user, chatId, action = {}) {
                         const pid = ops[0].id;
                         const r = await commit([...ops, { op: 'sponsor.deliver', deal: x.deal, project: pid }]);
                         const d = st().sponsorDeals[x.deal];
+                        if (d.status === 'done') await market(pid);
                         if (d.status === 'done') t.dealsDone.push({ name: st().sponsors[d.sponsor].name, kind: d.deliver?.kind === 'photos' ? 'photo set' : 'video', cents: d.pay.kind === 'cash' ? d.pay.cents : 0 });
                         else if (r.rejected.length) t.videoFail++;
                     }
@@ -725,6 +753,8 @@ export function phoneAction(db, user, chatId, action = {}) {
                 if (diffMinutes(now, end) <= 0) break;
                 await commit([{ op: 'clock.advance', minutes: Math.max(1, diffMinutes(now, stop)), auto: 'skip', why: 'Skip ahead' }]);
             }
+            if (adsBefore) await commit([{ op: 'ads.set', outlet: mk.outlet, on: adsBefore.on, account: adsBefore.account }]);
+            if (promote || t.ads.length) t.followersTo = socialFollowers(st());
             // v0.99.57: about ten comments a week of skip (at least ten, at most forty), and the private
             // messages waiting, ten at a time: one model call per ten.
             if (want('reply')) {

@@ -20,6 +20,7 @@ import { dealsModel } from '../src/state/deals.js';
 import { identityLine, npcConfig, npcOf } from '../src/state/npc.js';
 import { LOVE_KINDS, loveConfig, loveOf } from '../src/state/love.js';
 import { gpsModel } from '../src/gps.js';
+import { marketingPlan } from './skip.mjs';
 import { PERSONA_LABELS, personaConfig, personaOf } from '../src/state/persona.js';
 import { growthText } from '../src/state/growth.js';
 
@@ -159,5 +160,7 @@ export function phoneModel(s, story = []) {
     // A story with texts, a fan page or a bank has a phone; any other keeps a journal (same apps, a book's look).
     // (Texts count only once someone has texted: every story with people has contacts.)
     const kind = apps.some(a => a.id === 'fans' || a.id === 'bank' || (a.id === 'texts' && a.threads.length)) ? 'phone' : 'journal';
-    return { owner: me, kind, apps: kind === 'journal' ? apps.filter(a => a.id !== 'texts') : apps };
+    // v0.99.67: what Skip ahead can do to market new videos.
+    const market = safe(() => marketingPlan(s));
+    return { owner: me, kind, apps: kind === 'journal' ? apps.filter(a => a.id !== 'texts') : apps, market: market?.outlet ? market : null };
 }

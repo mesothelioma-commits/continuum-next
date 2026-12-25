@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.99.67
+
+- Skip ahead can market the new videos: **Promote each new video** posts about each new video on the player's promotion accounts as the posting agent does (keeping each site's weekly limit), so the accounts stay active and stop losing followers; **Paid ad on each new video** runs the chosen ad on each until a budget for the skip is spent, paid from the Business account if there is one (the ads setting goes back to what it was afterwards). The summary says how many posts went up, how the accounts' followers moved and what the ads cost.
+
 ## 0.99.66
 
 - Every pack can go in the library and be switched on in any chat. The pack check accepted only some definitions in a switchable pack: it now also takes `persona.config` (the Personalities pack was refused by the library), `gear.define`, `task.define`, `shoot.concept` and `shoot.scoring`.
