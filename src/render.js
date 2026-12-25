@@ -27,7 +27,7 @@ import { KIND_TEXT } from './state/platforms.js';
 import { tubeLines } from './state/tube.js';
 import { liveLines } from './state/live.js';
 import { cyclePhase, marksOn } from './state/body.js';
-import { exposure, physicalLines } from './state/physical.js';
+import { coverage, exposure, physicalLines } from './state/physical.js';
 import { bedLines } from './state/bed.js';
 import { arrivedTexts, habitCount, habitNow, habitWhen, openAwaits, openStatus, partyName } from './state/life.js';
 import { beliefLines } from './state/knowledge.js';
@@ -41,7 +41,7 @@ import { cityLines } from './state/world.js';
 import { cityLifeLines } from './state/citylife.js';
 import { gearLines, skillLines, taskLines, timerLines, tripLines } from './state/gear.js';
 import { wetText } from './state/fluids.js';
-import { residentLines } from './state/residents.js';
+import { residentLines, staffAt } from './state/residents.js';
 import { economyLines, HERE_OFFERS, offerText } from './state/economy.js';
 import { serviceLines } from './state/services.js';
 import { calendarLines } from './state/calendar.js';
@@ -273,6 +273,10 @@ export function sections(s, opts = {}) {
             personaLine(s, c.id, `${opts.recentText ?? ''} ${opts.latestText ?? ''}`),
             // v0.84.2: known to have nothing on is said plainly, so a stray fact about underwear can't win.
             worn.length ? `wearing: ${worn.join(', ')}${worn.some(w => w.endsWith('[picked, not yet described]')) ? ' (when these first show, describe them this way; a different outfit the story gives instead replaces them)' : ''}` : exposure(s, c.id) ? 'wearing: nothing (naked)' : 'wearing: (nothing recorded)',
+            // v0.99.80: bared with no grooming on record: the model gave one woman the other's.
+            exposure(s, c.id)?.hips === 'bare' && !groomingKnown(s, c.id) && 'grooming: not on record (it is not anyone else\'s; if it shows, describe it once, plainly, and keep it)',
+            // v0.99.80: out at a business in only sleepwear or underwear (nobody dressed before leaving home).
+            (() => { const u = underdressedOut(s, c.id); return u && `wears only ${u.join(', ')} out at a public place: unless the story sent them out like this on purpose, they dressed before leaving home; show what they actually have on now`; })(),
             carried.length && `holding/carrying: ${carried.join(', ')}`,
             ...meterLine(s, c.id),
             ...Object.values(s.cycles ?? {}).filter(cy => cy.owner === c.id && !(cy.private && c.player)).map(cy => cyclePhase(s, cy)?.phase?.text).filter(Boolean),
@@ -530,7 +534,11 @@ export function sections(s, opts = {}) {
     if (shops.length) add(3, 'Businesses they know', shops, { trim: 'end' });
     const people = residentLines(s, opts.recentText);
     if (people.named.length) add(2, `People in ${s.campaign?.world?.title ?? 'town'} mentioned lately`, people.named, { trim: 'end' });
-    if (people.around.length) add(2, 'Who may be around here now', people.around, { trim: 'end' });
+    // v0.99.80: the people who work here are the ones the story uses (priority 1: a made-up piercer
+    // ran a whole visit while the studio's own staff were cut for room).
+    if (people.around.length) add(1, 'Who works or is usually here now (use these people for the jobs here; do not invent other staff)', people.around, { trim: 'end' });
+    const arriving = arrivalLines(s, opts.latestText);
+    if (arriving.length) add(0, 'Where the player\'s message takes them (they arrive there in this reply)', arriving, { keep: ALL });
     const econ = economyLines(s, opts.recentText);
     if (econ.work.length) add(1, 'Work', econ.work, { trim: 'end' });
     if (econ.going.length) add(3, `Jobs going in ${s.campaign?.world?.title ?? 'town'}`, econ.going, { trim: 'end' });
@@ -788,6 +796,62 @@ export function renderPrompt(s, { budget = 4000, header, ...opts } = {}) {
     const head = header ?? '[Story state — authoritative continuity notes. Keep the reply consistent with them (including how much time has passed); where the character description, scenario or World Info says otherwise, these notes are newer and win. Do not mention these notes.]';
     const { text, dropped, trimmed } = pack(sections(s, opts), Math.max(200, budget - head.length - 1));
     return { text: `${head}\n${text}`, dropped, trimmed };
+}
+
+// ---------- grooming and dressing for going out (v0.99.80) ----------
+const GROOM_FACT = /\b(groom\w*|pubic|landing strip|bush|trimmed|shaved smooth|waxed)\b/i;
+const aboutOf = f => [].concat(f.about ?? []);
+export function groomingKnown(s, id) {
+    if (Object.keys(s.traits?.[id] ?? {}).some(g => /groom/i.test(g))) return true;
+    return Object.values(s.facts ?? {}).some(f => aboutOf(f).includes(id) && GROOM_FACT.test(f.text));
+}
+const UNDER_WORDS = /\b(briefs|boxers?|panties|panty|thong|g-string|knickers|bra|bralette|undershirt|tanga|hipsters?|lingerie|underwear)\b/i;
+const SLEEP_WORDS = /\b(pajamas?|pyjamas?|sleep\w*|nightgown|nightie|nightshirt|bathrobe|robe|slippers|onesie)\b/i;
+const NOT_STREET = /\b(pool|beach|spa|sauna|bath\w*|swim\w*|gym|hot tub)\b/i;
+
+/** Names of what someone wears if that is only sleepwear or underwear and they are out at a business, else null. */
+export function underdressedOut(s, id) {
+    const c = s.characters?.[id];
+    let b = c?.location ? s.places[c.location] : null;
+    while (b && (b.kind === 'room' || !b.kind) && b.parent) b = s.places[b.parent];
+    if (!b || !(b.hours || Object.keys(b.offers ?? {}).length) || NOT_STREET.test(`${b.name} ${b.kind ?? ''}`)) return null;
+    const worn = Object.values(s.items ?? {}).filter(i => i.holder?.type === 'worn' && i.holder.ref === id && coverage(i).zones.length);
+    if (!worn.length) return null;
+    const words = i => `${i.name} ${i.kind ?? ''}`;
+    const street = i => coverage(i).zones.includes('hips') && !UNDER_WORDS.test(words(i)) && !SLEEP_WORDS.test(words(i));
+    const inside = x => { for (let p = x; p; p = s.places[p]?.parent) if (p === b.id) return true; return false; };
+    // Street clothes taken off here (on a piercing table, in a fitting room) mean they came dressed.
+    if (Object.values(s.items).some(i => i.owner === id && i.holder?.type === 'place' && inside(i.holder.ref) && street(i))) return null;
+    if (!worn.some(i => SLEEP_WORDS.test(words(i))) && worn.some(street)) return null;
+    return worn.map(i => i.name);
+}
+
+// ---------- arriving somewhere (v0.99.80) ----------
+// The reply to "we step inside the studio" was written while the scene was still at home, so the
+// prompt had neither the studio nor its staff, and the model made up a room and a piercer.
+const MOVE_WORDS = /\b(?:go(?:es|ing)?|went|head(?:s|ed|ing)?|walk(?:s|ed|ing)?|step(?:s|ped|ping)?|arriv\w*|get(?:s|ting)? to|got to|driv(?:e|es|ing)|drove|ride|rode|enter(?:s|ed|ing)?|pull(?:s|ed)? up|make (?:it|our way|their way) to|show up|turn up|inside|into)\b/i;
+const escRe = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** The known place (not a room, not where they are) the player's newest message goes to, or null. */
+export function arrivingAt(s, text) {
+    const t = String(text ?? '');
+    if (!t || !MOVE_WORDS.test(t)) return null;
+    const here = herePlace(s);
+    const inHere = id => { for (let x = here; x; x = s.places[x]?.parent) if (x === id) return true; return false; };
+    const hits = Object.values(s.places ?? {}).filter(p => p.name && p.name.length >= 5 && p.kind !== 'room'
+        && !inHere(p.id) && new RegExp(`(?<![\\w'’])${escRe(p.name)}(?![\\w'’])`, 'i').test(t));
+    return hits.sort((a, b) => b.name.length - a.name.length)[0] ?? null;
+}
+
+function arrivalLines(s, text) {
+    const p = arrivingAt(s, text);
+    if (!p) return [];
+    const detail = String(p.detail ?? '').trim();
+    const staff = staffAt(s, p.id);
+    return [
+        `- ${placePath(s, p.id).join(', ')}${p.hours ? ` (hours ${p.hours})` : ''}.${detail ? ` ${detail.length > 700 ? `${detail.slice(0, 700).replace(/\s+\S*$/, '')}…` : detail}` : ''} Describe it this way, not as some other room.`,
+        ...(staff.length ? ['Working there now (these are the people they meet; do not invent other staff for these jobs):', ...staff] : []),
+    ];
 }
 
 // ---------- texts people are waiting on, and texts from people who are not here (v0.57) ----------

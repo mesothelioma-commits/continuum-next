@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.99.80
+
+- When the player's message goes to a known place ("we step inside the studio"), the reply that answers it gets that place's description and the people working there now. The scene had not moved yet, so the model made up the room and a member of staff.
+- The world's people who work at or are usually at the scene's place are shown with their age, looks and manner, ranked higher, and the story is told to use them, not invent other staff.
+- Someone bared at the hips with no grooming on record is marked "not on record (it is not anyone else's)". A reply gave one woman the other's grooming.
+- Someone out at a business in only sleepwear or underwear is flagged: unless the story meant it, they dressed before leaving, and the reply says what they have on. Street clothes they took off there (a fitting, a piercing table) count as dressed.
+
 ## 0.99.79
 
 - Sending the phone's skip summary ("Time skipped from … to …") no longer moves the clock again. Its words ("videos filmed", "the shower set") were read as a movie and a shower, and a skip landing at 10 AM became 12:20 PM. "Film" now counts as a movie only when it is something watched ("the film is over"), never "ready to film".

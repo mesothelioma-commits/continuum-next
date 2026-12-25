@@ -155,10 +155,31 @@ export function residentLines(s, recentText = '') {
         }
         if (!here || life.away || life.sick) continue;
         const now = routineNow(s, r);
-        if (now?.place && (within(s, here, now.place) || within(s, now.place, here))) around.push(`- ${r.name}${r.job ? ` (${r.job})` : ''} is usually here at this time${now.doing ? `: ${now.doing}` : ''}.`);
+        // v0.99.80: with their looks and manner, so the story uses them (an invented piercer ran a whole visit).
+        if (now?.place && (within(s, here, now.place) || within(s, now.place, here))) around.push(`- ${r.name}${r.job ? ` (${r.job})` : ''} is usually here at this time${now.doing ? `: ${now.doing}` : ''}.${staffLooks(r)}`);
         else if (!r.routine?.length && r.work && within(s, here, r.work) && hoursOpen(s, r.work) !== false) around.push(`- ${r.name}${r.job ? ` (${r.job})` : ''} works here and may be on shift.`);
     }
     return { named: named.slice(0, 6), around: around.slice(0, 4) };
+}
+
+const staffLooks = r => `${r.age ? ` ${r.age}.` : ''}${r.look ? ` Looks: ${r.look}.` : ''}${r.manner ? ` Manner: ${r.manner}.` : ''}`;
+
+/**
+ * v0.99.80: the world's people working or usually at a place right now (not away or sick), as prompt
+ * lines with their looks and manner. For a place the player is just arriving at.
+ */
+export function staffAt(s, placeId) {
+    const cast = new Set(Object.values(s.characters).map(c => c.name.toLowerCase()));
+    const out = [];
+    for (const r of Object.values(s.residents ?? {})) {
+        if (cast.has(r.name.toLowerCase())) continue;
+        const life = lifeNow(s, r);
+        if (life.away || life.sick) continue;
+        const now = routineNow(s, r);
+        if (now?.place && (within(s, placeId, now.place) || within(s, now.place, placeId))) out.push(`- ${r.name}${r.job ? ` (${r.job})` : ''}${now.doing ? `, now ${now.doing}` : ''}.${staffLooks(r)}`);
+        else if (!r.routine?.length && r.work && within(s, r.work, placeId) && hoursOpen(s, r.work) !== false) out.push(`- ${r.name}${r.job ? ` (${r.job})` : ''}, may be on shift.${staffLooks(r)}`);
+    }
+    return out.slice(0, 4);
 }
 
 /** Short list for the tracker: who exists, so it uses the same names. */
