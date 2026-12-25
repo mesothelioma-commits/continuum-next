@@ -23,6 +23,7 @@ import { gpsModel } from '../src/gps.js';
 import { marketingPlan } from './skip.mjs';
 import { PERSONA_LABELS, personaConfig, personaOf } from '../src/state/persona.js';
 import { growthText } from '../src/state/growth.js';
+import { AUTOPILOT_PARTS, autopilotOf } from '../src/state/autopilot.js';
 
 /** The engine's record in a chat's metadata, or null when Continuum is off in it. */
 export function engineMeta(header) {
@@ -113,7 +114,7 @@ export function phoneModel(s, story = []) {
     const fm = o ? safe(() => fansModel(s, o)) : null;
     if (fm) {
         const studio = safe(() => dash.studioModel(s));
-        apps.push({ id: 'fans', name: o.name, badge: fm.inbox.filter(m => !m.read).length + fm.comments.filter(c => !c.read).length, studio, schedule: safe(() => postPlanModel(s, o.id)), deals: Object.keys(s.sponsors ?? {}).length ? safe(() => dealsModel(s)) : null, ...fm });
+        apps.push({ id: 'fans', name: o.name, badge: fm.inbox.filter(m => !m.read).length + fm.comments.filter(c => !c.read).length, studio, schedule: safe(() => postPlanModel(s, o.id)), deals: Object.keys(s.sponsors ?? {}).length ? safe(() => dealsModel(s)) : null, autopilot: safe(() => autopilotModel(s)), ...fm });
     }
     const texts = safe(() => dash.textsModel(s));
     if (texts && (texts.threads.length || texts.contacts.length)) apps.push({ id: 'texts', name: 'Texts', badge: texts.unread, ...texts });
@@ -163,4 +164,12 @@ export function phoneModel(s, story = []) {
     // v0.99.67: what Skip ahead can do to market new videos.
     const market = safe(() => marketingPlan(s));
     return { owner: me, kind, apps: kind === 'journal' ? apps.filter(a => a.id !== 'texts') : apps, market: market?.outlet ? market : null };
+}
+
+/** v0.99.73: the fan page's autopilot, for the phone: each part with its switch, and what it did lately (newest first). */
+export function autopilotModel(s) {
+    const a = autopilotOf(s);
+    return { on: a.on, paused: a.paused, maxCents: a.maxCents,
+        parts: Object.entries(AUTOPILOT_PARTS).map(([id, d]) => ({ id, label: d.label, on: a.parts[id] })),
+        log: a.log.slice(-12).reverse().map(x => ({ at: x.at, text: x.text })) };
 }

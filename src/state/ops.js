@@ -19,6 +19,7 @@ import { GALLERY_MODEL_OPS, GALLERY_OPS } from './gallery.js';
 import { ENCOUNTER_OPS } from './encounters.js';
 import { SHOOT_MODEL_OPS, SHOOT_OPS } from './shoot.js';
 import { FAN_MODEL_OPS, FAN_OPS } from './fans.js';
+import { AUTOPILOT_OPS } from './autopilot.js';
 import { MARKETING_MODEL_OPS, MARKETING_OPS, socialPass } from './marketing.js';
 import { BUSINESS_MODEL_OPS, BUSINESS_OPS, simulateBusinesses } from './business.js';
 import { WORLD_MODEL_OPS, WORLD_OPS } from './cityops.js';
@@ -1000,6 +1001,7 @@ Object.assign(OPS, TUBE_OPS, LIVE_OPS);
 for (const [k, fn] of Object.entries(SHOOT_OPS)) OPS[k] = (s, op, ctx) => fn(s, op, ctx, { OPS });
 for (const [k, fn] of Object.entries(GALLERY_OPS)) OPS[k] = (s, op, ctx) => fn(s, op, ctx, { OPS });
 for (const [k, fn] of Object.entries(FAN_OPS)) OPS[k] = (s, op, ctx) => fn(s, op, ctx, { OPS });
+Object.assign(OPS, AUTOPILOT_OPS);
 for (const [k, fn] of Object.entries(BUSINESS_OPS)) OPS[k] = (s, op, ctx) => fn(s, op, ctx, { OPS });
 for (const [k, fn] of Object.entries(BODY_OPS)) OPS[k] = (s, op, ctx) => fn(s, op, ctx, { applyOp, fill });
 

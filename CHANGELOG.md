@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.99.73
+
+- Autopilot for the fan page (new op `autopilot.set`, player only; Continuum app: fan app → Auto tab). Off until switched on. After each reply it accepts custom requests within a price limit and sends them once made, answers a few comments and fan messages every three story hours, promotes each new video on the player's accounts, and pays bills when due. Each part can be switched off, or everything paused; what it did is listed on the phone and told to the story as already handled. Calls, meetups, ads, sponsorships and requests from creepy fans are left to the player.
+
 ## 0.99.72
 
 - Where you are: when the scene is set to a building you are inside (the tower, while you stand in its penthouse), "here" is now the place you are in. Before, nobody in the penthouse counted as present, the story was not given the penthouse's layout, and the Outfits pack dressed no one.

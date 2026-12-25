@@ -694,7 +694,7 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
     const fanTabs = (a, tab) => {
         const reqs = a.inbox.filter(m => m.request && !m.outbound);
         const list = [['messages', 'Fans', a.threads.filter(t => t.waiting).length], ['requests', 'Requests', reqs.filter(m => m.open).length], ['comments', 'Comments', a.comments.filter(c => !c.read).length],
-            ...(a.studio ? [['stats', 'Stats', 0]] : []), ...(a.deals ? [['deals', 'Deals', a.deals.open]] : []), ...(a.shops?.length ? [['shops', 'Shops', 0]] : [])];
+            ...(a.studio ? [['stats', 'Stats', 0]] : []), ...(a.deals ? [['deals', 'Deals', a.deals.open]] : []), ...(a.autopilot ? [['autopilot', a.autopilot.on ? (a.autopilot.paused ? 'Auto (paused)' : 'Auto on') : 'Auto', 0]] : []), ...(a.shops?.length ? [['shops', 'Shops', 0]] : [])];
         return h('div', { class: 'tabs', role: 'tablist' }, list.map(([k, label, n]) =>
             h('button', { class: `tab${k === tab ? ' on' : ''}`, type: 'button', role: 'tab', 'aria-selected': String(k === tab), onclick: () => render('fans', k) }, n ? `${label} ${n}` : label)));
     };
@@ -823,6 +823,26 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
             D.deals.length ? D.deals.map(card) : h('p', { class: 'muted' }, 'No offers yet. They come as the channel grows.'));
     }
 
+    // v0.99.73: Autopilot: the fan page runs itself as the story moves; any part can be switched off,
+    // or everything paused, at any time. What it did is listed, newest first.
+    function autopilotScreen(a) {
+        const A = a.autopilot;
+        const sw = (label, checked, action, hint) => h('label', { class: 'ph-check' },
+            h('input', { type: 'checkbox', ...(checked ? { checked: true } : {}), disabled: !act || null, onchange: async e => { e.currentTarget.disabled = true; await act(action(e.target.checked)); } }),
+            h('span', {}, label, hint ? h('span', { class: 'small muted' }, ` ${hint}`) : null));
+        return h('div', { class: 'app-scr' }, bar('Autopilot', () => render('fans')), fanTabs(a, 'autopilot'),
+            h('p', { class: 'muted small' }, 'Runs the routine side of the fan page as the story moves, in your voices and at your prices. Calls, meetups, ads and sponsorships stay yours. Switch any part off, or pause it all, whenever you want to handle things yourself.'),
+            h('div', { class: 'card' },
+                sw('Autopilot on', A.on, v => ({ kind: 'autopilotSet', on: v })),
+                A.on ? sw('Pause everything', A.paused, v => ({ kind: 'autopilotSet', paused: v }), '(for a scene where you want full control)') : null),
+            h('div', { class: 'cap' }, 'What it handles'),
+            h('div', { class: 'card' }, A.parts.map(p => sw(p.label, p.on, v => ({ kind: 'autopilotSet', part: p.id, value: v })))),
+            act ? busyForm('ph-auto-max', dollarsIn('max', 'Largest custom request it accepts on its own', A.maxCents), 'Save', f => act({ kind: 'autopilotSet', maxCents: cents(f.elements.max) })) : null,
+            h('p', { class: 'muted small' }, 'Bigger requests, and anything from fans who wrote something creepy, wait for you in Requests.'),
+            h('div', { class: 'cap' }, 'Lately'),
+            A.log.length ? h('div', { class: 'rows' }, A.log.map(x => h('div', { class: 'row' }, h('div', { class: 'grow' }, h('div', { class: 'small muted' }, String(x.at).slice(0, 16).replace('T', ' ')), h('div', { class: 'tx' }, x.text))))) : h('p', { class: 'muted' }, A.on ? 'Nothing yet. It acts after each reply in the story.' : 'Off.'));
+    }
+
     function shopsScreen(a) {
         return h('div', { class: 'app-scr' }, bar(a.name), fanTabs(a, 'shops'),
             a.shops.map(b => h('div', { class: 'card' },
@@ -928,6 +948,7 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
             if (tab === 'schedule' && a.schedule) return scheduleScreen(a);
             if (tab === 'shops' && a.shops?.length) return shopsScreen(a);
             if (tab === 'deals' && a.deals) return dealsScreen(a);
+            if (tab === 'autopilot' && a.autopilot) return autopilotScreen(a);
             const note = fanNote; fanNote = null;
             const items = tab === 'requests' ? reqs : tab === 'comments' ? a.comments : [];
             const waiting = a.threads.filter(t => t.waiting).length;

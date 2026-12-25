@@ -18,6 +18,7 @@ import { callModel } from '../src/model.js';
 import { addMinutes, diffMinutes } from '../src/clock.js';
 import { profileNpc, writeNpcs } from '../src/npcwriter.js';
 import { pickOutfits, writeOutfits } from '../src/outfitwriter.js';
+import { writeAutopilot } from '../src/autopilotwriter.js';
 import { buildPersona, writePersonas } from '../src/personawriter.js';
 import { cleanPersona, personaConfig } from '../src/state/persona.js';
 import { checkPeople, fillPeople } from '../src/peoplewriter.js';
@@ -389,6 +390,7 @@ export function playTurn(db, user, chatId, { kind = 'send', text = '' } = {}, em
                 await writeFans();
                 await writeNpcs();
                 await writeOutfits();
+                await writeAutopilot();
                 await writePersonas();
                 await checkPeople();
                 await writeNews();

@@ -112,6 +112,15 @@ const need = (s, id) => itemOf(s, String(id ?? '')) ?? { error: 'That fan item i
 
 /** The fan app's actions, by kind. Each gives { ops, line? } or { line, dealt } or { error }. */
 export const FANS = {
+    // v0.99.73: the autopilot: on/off, pause, each part, the most a custom request may cost.
+    autopilotSet: (s, a) => {
+        const op = { op: 'autopilot.set' };
+        if (a.on !== undefined) op.on = !!a.on;
+        if (a.paused !== undefined) op.paused = !!a.paused;
+        if (a.part) op.parts = { [String(a.part)]: !!a.value };
+        if (a.maxCents !== undefined) op.maxCents = Math.round(Number(a.maxCents));
+        return { ops: [op] };
+    },
     // v0.99.48: sponsorship deals (accept, decline, ask for more, mark the post that delivered it).
     dealAccept: (s, a) => ({ ops: [{ op: 'sponsor.accept', deal: String(a.deal ?? '') }] }),
     dealDecline: (s, a) => ({ ops: [{ op: 'sponsor.decline', deal: String(a.deal ?? '') }] }),
