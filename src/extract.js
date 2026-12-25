@@ -8,7 +8,7 @@ import { headerDate } from './dates.js';
 import { residentIndex } from './state/residents.js';
 import { serviceIndex } from './state/services.js';
 import { calendarIndex } from './state/calendar.js';
-import { addMinutes, diffMinutes, formatLong } from './clock.js';
+import { addMinutes, diffMinutes, formatClock, formatLong } from './clock.js';
 import { MODEL_OPS, backEvents, clockTarget, factLive } from './state/ops.js';
 import { sigWords } from './state/words.js';
 import { statusText } from './state/bonds.js';
@@ -460,6 +460,52 @@ export function skipSync(state, ops, playerText, { timeAlreadySet = false } = {}
         if (String(t).slice(0, 10) >= d.day) return { ops, note: null };
     }
     return { ops: [{ op: 'clock.set', time: d.at }, ...ops], note: `The player moved the story to ${d.text}; the clock goes to ${d.at.slice(0, 16).replace('T', ' ')} first.` };
+}
+
+/**
+ * v0.99.61: the clock catching up with the story. The narration saying what time it is now ("The
+ * lock turns at 1:06" while the tracker moved the clock to 12:22), or someone who was out until a
+ * time coming back when the player skipped to it ("Eventually Robin walks in"), sets the clock to
+ * that time when it is ahead of where the ops leave it. Returns {ops, note}.
+ */
+const LATER = /\b(eventually|later|after a while|finally|some time|hours? (?:later|pass)|the rest of the|by the time)\b/i;
+export function catchUpSync(state, ops, replyText, playerText = '') {
+    const now = state.clock.now;
+    let t = now;
+    for (const o of ops) {
+        if (o.op === 'clock.advance') t = addMinutes(t, Number(o.minutes) || 0);
+        else if (o.op === 'clock.set' && (o.time ?? o.at ?? o.to)) t = clockTarget(t, String(o.time ?? o.at ?? o.to)) ?? t;
+    }
+    const day = String(now).slice(0, 10);
+    const pick = (h, min) => {
+        const at = hh => `${day}T${String(hh).padStart(2, '0')}:${String(min).padStart(2, '0')}:00`;
+        return [h % 12, (h % 12) + 12].filter(x => x < 24).map(at).filter(x => diffMinutes(now, x) >= -10).sort((a, b) => diffMinutes(now, a) - diffMinutes(now, b))[0] ?? null;
+    };
+    let to = null, why = '';
+    // Narration only (spoken lines are left to the spoken-time check), and not a plan or an estimate.
+    const narration = String(replyText ?? '').replace(/["“][^"“”]*["”]/g, ' ');
+    for (const sent of narration.split(/(?<=[.!?…])\s+|\n+/)) {
+        if (/\b(until|till|tomorrow|tonight|later|scheduled|due|plans?|booked|alarm|set for|estimate|will|would|by then|ago)\b/i.test(sent)) continue;
+        for (const m of sent.matchAll(/\b(\d{1,2}):(\d{2})(?:\s*([ap])\.?m\b\.?)?/gi)) {
+            let h = Number(m[1]); const min = Number(m[2]);
+            if (h > 23 || min > 59) continue;
+            if (m[3]?.toLowerCase() === 'p' && h < 12) h += 12;
+            const x = m[3] ? `${day}T${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}:00` : pick(h, min);
+            if (x && diffMinutes(t, x) > 10 && diffMinutes(now, x) <= 6 * 60) { to = x; why = `The narration says ${m[0].trim()}`; }
+        }
+    }
+    if (!to && LATER.test(String(playerText))) {
+        const here = Object.values(state.characters ?? {}).find(c => c.player)?.location;
+        for (const o of ops) {
+            if (o.op !== 'char.move') continue;
+            const c = Object.values(state.characters ?? {}).find(x => !x.player && (x.id === o.char || x.name === o.char || x.name.split(' ')[0] === o.char));
+            const ev = c && backEvents(state, c)[0];
+            if (ev && diffMinutes(t, ev.at) > 20 && diffMinutes(now, ev.at) <= 6 * 60) { to = String(ev.at).slice(0, 19); why = `${c.name.split(' ')[0]} came back after the player skipped ahead, and was out until ${formatClock(ev.at)}`; }
+        }
+    }
+    if (!to) return { ops, note: null };
+    const rest = ops.filter(o => o.op !== 'clock.advance' && o.op !== 'clock.set');
+    return { ops: [{ op: 'clock.set', time: to.slice(0, 16) }, ...rest], note: `${why}; the clock goes to ${formatClock(to)} instead of ${formatClock(t)}.` };
 }
 
 /**

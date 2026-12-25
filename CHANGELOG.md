@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.99.61
+
+- The clock catches up with the story. When the narration says the time now ("The lock turns at 1:06") and it is ahead of where the tracker's ops leave the clock, the clock goes to it; spoken lines, plans, estimates and anything with until, tomorrow, booked or due are left alone. When the player skips ahead ("Eventually Robin walks in") and someone out until a time comes back, the clock goes to that time. Before, "The lock turns at 1:06" came with a 40-minute advance that left the clock at 12:22.
+
 ## 0.99.60
 
 - Who says each line: new `src/speakers.js` credits each quote in a reply to whoever speaks it (a tag after it, else the person the narration is following), not to the card's character. The pet-phrase tracker now counts each character's own lines.

@@ -1,7 +1,7 @@
 // Automatic tracking: after an AI reply, ask the same model for state changes.
 
 import { packText, resolveActs } from './packs.js';
-import { buildExtractionPrompt, cameBack, durationOff, morningSync, parseOps, partOfDaySync, screen, sendGuard, skipSync, spokenTimeOff } from './extract.js';
+import { buildExtractionPrompt, cameBack, catchUpSync, durationOff, morningSync, parseOps, partOfDaySync, screen, sendGuard, skipSync, spokenTimeOff } from './extract.js';
 import { applyOp } from './state/ops.js';
 import { clone, messageKey, offStory } from './state/history.js';
 import { chatActions, ctx, meta, settings, setTurn, stateBefore, save, invalidate, turnFor, replaceMessageText } from './store.js';
@@ -129,8 +129,11 @@ export async function track(index, { force = false } = {}) {
         const part = partOfDaySync(before, skip.ops, userMsgs.map(x => x.mes).join('\n'), { timeAlreadySet: timeSet || !!skip.note });
         if (part.note) dropped.push({ op: { op: 'clock.set', note: 'automatic correction' }, reason: part.note });
         const sync = morningSync(before, part.ops, msg.mes);
-        const keep = sync.ops;
         if (sync.note) dropped.push({ op: { op: 'clock.set', note: 'automatic correction' }, reason: sync.note });
+        // v0.99.61: the narration says the time, or someone out until a time comes back after a skip.
+        const caught = timeSet || skip.note || part.note || sync.note ? { ops: sync.ops, note: null } : catchUpSync(before, sync.ops, msg.mes, userMsgs.map(x => x.mes).join('\n'));
+        const keep = caught.ops;
+        if (caught.note) dropped.push({ op: { op: 'clock.set', note: 'automatic correction' }, reason: caught.note });
 
         // Try them on the state as it was before this message.
         const scratch = clone(before);
