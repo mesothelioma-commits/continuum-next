@@ -2,7 +2,7 @@
 
 ## 0.99.73
 
-- Autopilot for the fan page (new op `autopilot.set`, player only; Continuum app: fan app → Auto tab). Off until switched on. After each reply it accepts custom requests within a price limit and sends them once made, answers a few comments and fan messages every three story hours, promotes each new video on the player's accounts, and pays bills when due. Each part can be switched off, or everything paused; what it did is listed on the phone and told to the story as already handled. Calls, meetups, ads, sponsorships and requests from creepy fans are left to the player.
+- Autopilot for the fan page (new op `autopilot.set`, player only; Continuum app: fan app → Auto tab). Off until switched on; runs after each reply. Each part is Auto, Ask or Off: custom requests within a price limit (accepted after an hour, sent once made), bigger requests, calls (no clashes; on Auto held at their time), meetups (Ask or Off only), promos and a paid ad for each new video, sponsorship offers (store credit is always asked), bills, and comment and message replies every three story hours. Auto items wait two story hours on a Coming up list where the player can do them now or take them over; Ask items wait for a yes; everything can be paused. A daily report counts what it did, and once a story day a crew member the player picks may mention it in the story. What it did is told to the story as already handled; requests from creepy fans always wait for the player.
 
 ## 0.99.72
 

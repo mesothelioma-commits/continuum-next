@@ -3,7 +3,9 @@
 // a few comment and message replies in the creators' voices. Saved as the player's ops, with one
 // log line so the phone and the story know what was done. Never blocks the story.
 import { ctx, current, commitOps } from './store.js';
-import { autopilotOf, autopilotPlan, repliesDue, running } from './state/autopilot.js';
+import { autopilotOf, autopilotPlan, crewNote, goOps, repliesDue, running } from './state/autopilot.js';
+
+const usd = c => `$${(c / 100).toLocaleString('en-US', { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
 import { owedNow, spendable } from './dashboard.js';
 import { diffMinutes } from './clock.js';
 import { autoReply } from './fanwriter.js';
@@ -35,21 +37,31 @@ export async function writeAutopilot() {
     if (!s || busy || !autopilotOf(s).on || autopilotOf(s).paused || generating()) return 0;
     busy = true;
     try {
-        const { ops, did } = autopilotPlan(s, { bills: running(s, 'bills') ? billsDue(s) : [] });
         let done = 0;
-        if (ops.length) {
-            const r = await commitOps(ops, 'user');
-            done += r.applied;
-            if (did.length && r.applied) await commitOps([{ op: 'autopilot.set', log: did.join('; ') }], 'user');
+        const st = () => current()?.state ?? s;
+        // The reply just written was given today's report for the crew member to mention: once a day.
+        if (crewNote(st())) await commitOps([{ op: 'autopilot.set', mentioned: true }], 'user');
+        const { go, add, drop } = autopilotPlan(st());
+        if (drop.length) await commitOps([{ op: 'autopilot.set', drop }], 'user');
+        // Each item on its own, so one that no longer fits (done by hand meanwhile) does not stop the rest.
+        for (const item of go) {
+            const r = await commitOps(item.ops, 'user');
+            await commitOps([{ op: 'autopilot.set', drop: item.id, ...(r.applied && !r.rejected.length ? { log: goOps(item).at(-1).log, ...(item.tally ? { tally: item.tally } : {}) } : {}) }], 'user');
+            if (r.applied && !r.rejected.length) done++;
         }
-        if (repliesDue(current()?.state ?? s)) {
+        if (add.length) await commitOps([{ op: 'autopilot.set', queue: add }], 'user');
+        if (running(st(), 'bills')) for (const b of billsDue(st())) {
+            const r = await commitOps(b.ops, 'user');
+            if (!r.rejected.length) { await commitOps([{ op: 'autopilot.set', log: `paid ${String(b.name).toLowerCase()} (${usd(b.owe)}) from ${b.from}`, tally: { bills: 1, billCents: b.owe } }], 'user'); done++; }
+        }
+        if (repliesDue(st())) {
             const c = await autoReply({ n: 4 }).catch(() => ({ done: 0 }));
             const m = await autoReply({ n: 4, what: 'messages' }).catch(() => ({ done: 0 }));
             const line = [c.done ? `answered ${c.done} comment${c.done === 1 ? '' : 's'}` : '', m.done ? `answered ${m.done} fan message${m.done === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and ');
-            await commitOps([{ op: 'autopilot.set', replied: true, ...(line ? { log: line } : {}) }], 'user');
+            await commitOps([{ op: 'autopilot.set', replied: true, ...(line ? { log: line, tally: { comments: c.done ?? 0, messages: m.done ?? 0 } } : {}) }], 'user');
             done += (c.done ?? 0) + (m.done ?? 0);
         }
-        if (done) host().changed();
+        if (done || add.length) host().changed();
         return done;
     } finally {
         busy = false;

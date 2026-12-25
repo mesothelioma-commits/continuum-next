@@ -13,7 +13,7 @@ import { herePlace, playerId } from '../src/state/model.js';
 import { outfitConfig } from '../src/state/outfits.js';
 import { identityOf, peopleConfig, peopleGaps } from '../src/state/people.js';
 import { anatomyOf } from '../src/state/acts.js';
-import { formatClock, toMs } from '../src/clock.js';
+import { addMinutes, formatClock, toMs } from '../src/clock.js';
 import { postPlanModel } from '../src/state/postplan.js';
 import { billReserve } from '../src/state/split.js';
 import { dealsModel } from '../src/state/deals.js';
@@ -23,7 +23,7 @@ import { gpsModel } from '../src/gps.js';
 import { marketingPlan } from './skip.mjs';
 import { PERSONA_LABELS, personaConfig, personaOf } from '../src/state/persona.js';
 import { growthText } from '../src/state/growth.js';
-import { AUTOPILOT_PARTS, autopilotOf } from '../src/state/autopilot.js';
+import { AUTOPILOT_PARTS, autopilotOf, reportText } from '../src/state/autopilot.js';
 
 /** The engine's record in a chat's metadata, or null when Continuum is off in it. */
 export function engineMeta(header) {
@@ -114,7 +114,7 @@ export function phoneModel(s, story = []) {
     const fm = o ? safe(() => fansModel(s, o)) : null;
     if (fm) {
         const studio = safe(() => dash.studioModel(s));
-        apps.push({ id: 'fans', name: o.name, badge: fm.inbox.filter(m => !m.read).length + fm.comments.filter(c => !c.read).length, studio, schedule: safe(() => postPlanModel(s, o.id)), deals: Object.keys(s.sponsors ?? {}).length ? safe(() => dealsModel(s)) : null, autopilot: safe(() => autopilotModel(s)), ...fm });
+        apps.push({ id: 'fans', name: o.name, badge: fm.inbox.filter(m => !m.read).length + fm.comments.filter(c => !c.read).length + (s.autopilot?.on ? (s.autopilot.queue ?? []).filter(x => x.ask).length : 0), studio, schedule: safe(() => postPlanModel(s, o.id)), deals: Object.keys(s.sponsors ?? {}).length ? safe(() => dealsModel(s)) : null, autopilot: safe(() => autopilotModel(s)), ...fm });
     }
     const texts = safe(() => dash.textsModel(s));
     if (texts && (texts.threads.length || texts.contacts.length)) apps.push({ id: 'texts', name: 'Texts', badge: texts.unread, ...texts });
@@ -166,10 +166,16 @@ export function phoneModel(s, story = []) {
     return { owner: me, kind, apps: kind === 'journal' ? apps.filter(a => a.id !== 'texts') : apps, market: market?.outlet ? market : null };
 }
 
-/** v0.99.73: the fan page's autopilot, for the phone: each part with its switch, and what it did lately (newest first). */
+/** v0.99.73: the fan page's autopilot, for the phone: parts and modes, what waits, today's report, what it did lately. */
 export function autopilotModel(s) {
-    const a = autopilotOf(s);
-    return { on: a.on, paused: a.paused, maxCents: a.maxCents,
-        parts: Object.entries(AUTOPILOT_PARTS).map(([id, d]) => ({ id, label: d.label, on: a.parts[id] })),
+    const a = autopilotOf(s), day = s.clock.now.slice(0, 10), yday = addMinutes(`${day}T12:00`, -1440).slice(0, 10);
+    const o = Object.values(s.outlets ?? {}).find(x => x.registered && x.marketing?.ads?.length);
+    return { on: a.on, paused: a.paused, maxCents: a.maxCents, adId: a.adId, voice: a.voice,
+        parts: Object.entries(AUTOPILOT_PARTS).map(([id, d]) => ({ id, label: d.label, modes: d.modes, mode: a.parts[id] })),
+        ask: a.queue.filter(x => x.ask).map(x => ({ id: x.id, text: x.text })),
+        coming: a.queue.filter(x => !x.ask).map(x => ({ id: x.id, text: x.text, at: x.at })),
+        today: reportText(a.days[day]), yesterday: reportText(a.days[yday]),
+        ads: (o?.marketing?.ads ?? []).map(x => ({ id: x.id, name: x.name, cents: x.costCents })),
+        people: Object.values(s.characters ?? {}).filter(c => !c.player).map(c => ({ id: c.id, name: c.name })).sort((x, y) => x.name.localeCompare(y.name)),
         log: a.log.slice(-12).reverse().map(x => ({ at: x.at, text: x.text })) };
 }

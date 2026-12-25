@@ -457,7 +457,7 @@ Columns:
 
 | Op | Fields | AI may send | Guide | What it does |
 |---|---|---|---|---|
-| `autopilot.set` | `on`, `paused`, `parts`, `maxCents`, `replied`, `promoted`, `log` | no | — | Is this part running right now? */ export const running = (s, part) => { const a = autopilotOf(s); return a.on && !a.paused && a.parts[part]; }; export const AUTOPILOT_OPS = { /** Switch the autopilot or its parts. on, paused: true/false; parts: {replies: false, ...}; maxCents: the most a custom request it accepts may cost. The writer also records what it did (log: text), when it last answered fans (replied: true), and videos it promoted (promoted: id). |
+| `autopilot.set` | `on`, `paused`, `parts`, `maxCents`, `adId`, `voice`, `queue`, `drop`, `promoted`, `replied`, `mentioned`, `tally`, `log` | no | — |  |
 
 ## `src/state/business.js`
 

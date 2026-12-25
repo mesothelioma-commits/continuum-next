@@ -694,7 +694,7 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
     const fanTabs = (a, tab) => {
         const reqs = a.inbox.filter(m => m.request && !m.outbound);
         const list = [['messages', 'Fans', a.threads.filter(t => t.waiting).length], ['requests', 'Requests', reqs.filter(m => m.open).length], ['comments', 'Comments', a.comments.filter(c => !c.read).length],
-            ...(a.studio ? [['stats', 'Stats', 0]] : []), ...(a.deals ? [['deals', 'Deals', a.deals.open]] : []), ...(a.autopilot ? [['autopilot', a.autopilot.on ? (a.autopilot.paused ? 'Auto (paused)' : 'Auto on') : 'Auto', 0]] : []), ...(a.shops?.length ? [['shops', 'Shops', 0]] : [])];
+            ...(a.studio ? [['stats', 'Stats', 0]] : []), ...(a.deals ? [['deals', 'Deals', a.deals.open]] : []), ...(a.autopilot ? [['autopilot', a.autopilot.on ? (a.autopilot.paused ? 'Auto (paused)' : 'Auto on') : 'Auto', a.autopilot.ask.length]] : []), ...(a.shops?.length ? [['shops', 'Shops', 0]] : [])];
         return h('div', { class: 'tabs', role: 'tablist' }, list.map(([k, label, n]) =>
             h('button', { class: `tab${k === tab ? ' on' : ''}`, type: 'button', role: 'tab', 'aria-selected': String(k === tab), onclick: () => render('fans', k) }, n ? `${label} ${n}` : label)));
     };
@@ -823,22 +823,37 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
             D.deals.length ? D.deals.map(card) : h('p', { class: 'muted' }, 'No offers yet. They come as the channel grows.'));
     }
 
-    // v0.99.73: Autopilot: the fan page runs itself as the story moves; any part can be switched off,
-    // or everything paused, at any time. What it did is listed, newest first.
+    // v0.99.73: Autopilot: the fan page runs itself as the story moves. Each part is Auto (done after a
+    // short wait on Coming up, where you can still take it), Ask (waits for your yes) or Off.
     function autopilotScreen(a) {
         const A = a.autopilot;
         const sw = (label, checked, action, hint) => h('label', { class: 'ph-check' },
             h('input', { type: 'checkbox', ...(checked ? { checked: true } : {}), disabled: !act || null, onchange: async e => { e.currentTarget.disabled = true; await act(action(e.target.checked)); } }),
             h('span', {}, label, hint ? h('span', { class: 'small muted' }, ` ${hint}`) : null));
+        const MODE = { auto: 'Auto', ask: 'Ask me', off: 'Off' };
+        const sel = (label, value, options, action) => h('label', { class: 'ph-field' }, h('span', { class: 'lbl' }, label),
+            h('select', { class: 'select', disabled: !act || null, onchange: async e => { e.currentTarget.disabled = true; await act(action(e.target.value)); } },
+                options.map(([v, t]) => h('option', { value: v, ...(v === value ? { selected: true } : {}) }, t))));
+        const item = (x, yes, no, sub) => h('div', { class: 'card' }, h('div', { class: 'tx' }, x.text), sub ? h('div', { class: 'small muted' }, sub) : null,
+            act ? h('div', { class: 'ph-row' }, quick(yes, { kind: 'autopilotGo', id: x.id }, 'btn small gold'), quick(no, { kind: 'autopilotDrop', id: x.id })) : null);
+        const time = t => String(t).slice(11, 16);
         return h('div', { class: 'app-scr' }, bar('Autopilot', () => render('fans')), fanTabs(a, 'autopilot'),
-            h('p', { class: 'muted small' }, 'Runs the routine side of the fan page as the story moves, in your voices and at your prices. Calls, meetups, ads and sponsorships stay yours. Switch any part off, or pause it all, whenever you want to handle things yourself.'),
+            h('p', { class: 'muted small' }, 'Runs the fan page as the story moves, in your voices and at your prices. Auto items wait two story hours on Coming up first, so you can still take one over. Ask items wait for your yes.'),
             h('div', { class: 'card' },
                 sw('Autopilot on', A.on, v => ({ kind: 'autopilotSet', on: v })),
                 A.on ? sw('Pause everything', A.paused, v => ({ kind: 'autopilotSet', paused: v }), '(for a scene where you want full control)') : null),
+            A.ask.length ? h('div', { class: 'cap' }, `Waiting for you (${A.ask.length})`) : null,
+            A.ask.length > 2 && act ? h('div', { class: 'ph-row' }, h('button', { class: 'btn small gold', type: 'button', onclick: async e => { e.currentTarget.disabled = true; for (const [i, x] of A.ask.entries()) await act({ kind: 'autopilotGo', id: x.id }, { redraw: i === A.ask.length - 1 }); } }, `Yes to all ${A.ask.length}`)) : null,
+            ...A.ask.map(x => item(x, 'Yes', 'No, I’ll handle it')),
+            A.coming.length ? h('div', { class: 'cap' }, 'Coming up') : null,
+            ...A.coming.map(x => item(x, 'Do it now', 'I’ll handle it', `Goes through at ${time(x.at)}`)),
+            A.on ? h('div', { class: 'card' }, kv('Today', A.today || 'nothing yet'), A.yesterday ? kv('Yesterday', A.yesterday) : null) : null,
             h('div', { class: 'cap' }, 'What it handles'),
-            h('div', { class: 'card' }, A.parts.map(p => sw(p.label, p.on, v => ({ kind: 'autopilotSet', part: p.id, value: v })))),
-            act ? busyForm('ph-auto-max', dollarsIn('max', 'Largest custom request it accepts on its own', A.maxCents), 'Save', f => act({ kind: 'autopilotSet', maxCents: cents(f.elements.max) })) : null,
-            h('p', { class: 'muted small' }, 'Bigger requests, and anything from fans who wrote something creepy, wait for you in Requests.'),
+            h('div', { class: 'card' }, A.parts.map(p => sel(p.label, p.mode, p.modes.map(m => [m, MODE[m]]), v => ({ kind: 'autopilotSet', part: p.id, value: v })))),
+            act ? busyForm('ph-auto-max', dollarsIn('max', 'Largest custom request on Auto (bigger ones are asked)', A.maxCents), 'Save', f => act({ kind: 'autopilotSet', maxCents: cents(f.elements.max) })) : null,
+            A.ads.length ? sel('Paid ad to use', A.adId ?? '', [['', 'The first one'], ...A.ads.map(x => [x.id, `${x.name} (${money(x.cents)})`])], v => ({ kind: 'autopilotSet', adId: v })) : null,
+            sel('Who brings it up in the story, once a day', A.voice ?? '', [['', 'Nobody'], ...A.people.map(x => [x.id, x.name])], v => ({ kind: 'autopilotSet', voice: v })),
+            h('p', { class: 'muted small' }, 'Requests from fans who wrote something creepy always wait for you in Requests. Store-credit sponsorships are always asked.'),
             h('div', { class: 'cap' }, 'Lately'),
             A.log.length ? h('div', { class: 'rows' }, A.log.map(x => h('div', { class: 'row' }, h('div', { class: 'grow' }, h('div', { class: 'small muted' }, String(x.at).slice(0, 16).replace('T', ' ')), h('div', { class: 'tx' }, x.text))))) : h('p', { class: 'muted' }, A.on ? 'Nothing yet. It acts after each reply in the story.' : 'Off.'));
     }
