@@ -185,9 +185,31 @@ export function ideaPrompt(s, plan, n) {
 // v0.99.69: an idea that brings in someone outside the cast (a guest, a friend, a collab, a threesome, or
 // another character by name) is dropped; the spare ideas the model was asked for take its place.
 const GUEST_RE = /\b(guests?|friends?|girlfriend|boyfriend|threesomes?|foursomes?|three-?way|collab\w*|another creator|other creators?|third|joins them|joined by|the three|all three|two on one|stranger|neighbou?r|swap\w*|orgy|group)\b/i;
+/**
+ * v0.99.84: the list of ideas in a model's answer: the complete JSON array with the most titled entries.
+ * Models sometimes ramble on after the list (more fenced blocks, "final answer" arrays), and reading from the
+ * first "[" to the last "]" then failed and left every video with a plain title.
+ */
+export function ideaList(text) {
+    const t = String(text ?? '').slice(0, 30000);
+    const opens = [], closes = [];
+    for (let i = 0; i < t.length; i++) { if (t[i] === '[') opens.push(i); else if (t[i] === ']') closes.push(i); }
+    let best = [], score = 0;
+    for (const i of opens.slice(0, 400)) {
+        for (const j of closes) {
+            if (j <= i) continue;
+            let v;
+            try { v = JSON.parse(t.slice(i, j + 1)); } catch { continue; }
+            const n = Array.isArray(v) ? v.filter(x => x && typeof x === 'object' && typeof x.title === 'string' && x.title.trim()).length : 0;
+            if (n > score) { best = v; score = n; }
+            break; // the shortest complete array from this "[" is the one it opens
+        }
+    }
+    return best;
+}
+
 export function parseIdeas(text, n, { taken = [], castSize = 2, outsiders = [] } = {}) {
-    let raw = [];
-    try { raw = JSON.parse(String(text ?? '').match(/\[[\s\S]*\]/)?.[0] ?? '[]'); } catch { raw = []; }
+    const raw = ideaList(text);
     const seen = new Set(taken.map(t => String(t).toLowerCase()));
     const out = [];
     for (const x of Array.isArray(raw) ? raw : []) {

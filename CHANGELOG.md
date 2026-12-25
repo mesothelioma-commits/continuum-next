@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.99.84
+
+- Video ideas (Skip ahead, scheduled and banked videos) are read from the first complete list in the model's answer. A model that rambled on after its list (more code blocks, "final answer" arrays) used to spoil the whole answer, and every video got a plain title like "Monday session, Dec 21".
+
 ## 0.99.83
 
 - Skip ahead no longer lets banked videos take the schedule's posting times while it films the schedule itself: the bank is held through the skip and goes up afterwards, when nobody films. `clock.advance` takes `holdBank: true` (by hand or Skip ahead only).
