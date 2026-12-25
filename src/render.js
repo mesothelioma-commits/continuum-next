@@ -277,6 +277,11 @@ export function sections(s, opts = {}) {
         return `- ${c.name}${c.player ? ' (player)' : ''}: ${bits.join('; ')}`;
     };
     add(1, 'Present', here.map(charBlock), { keep: ALL });
+    // v0.99.58: written profiles (char.profile), every turn, never cut: the card describes one person,
+    // and a second lead with only a line of identity was given the card's history, family and words.
+    const profiled = Object.values(s.characters).filter(c => c.profile && !c.player);
+    add(0, 'Who they are (each is their own person: their history, family, job, body and words are theirs alone, never another\'s; the reply is written under one card but anyone may speak in it)',
+        profiled.map(c => `- ${c.name}: ${c.profile.replace(/\s*\n+\s*/g, ' ')}`), { keep: ALL });
     // Someone in another room of the same home can be heard, called, or walk in.
     const home = loc && s.places[loc]?.kind === 'room' ? s.places[loc].parent : null;
     add(home ? 1 : 4, 'Elsewhere', away.map(c => {

@@ -71,7 +71,7 @@ export function buildJobPrompt(job, chat) {
             prompt: `Combine these consecutive summaries into one summary of at most 150 words. Keep decisions, agreements, promises, revealed secrets, changes in relationships, money and anything later scenes may refer to. Drop small talk.\n\n${job.parts.map((p, i) => `Part ${i + 1}: ${p}`).join('\n\n')}\n\nSummary:`,
         };
     }
-    const lines = chat.slice(job.start, job.end + 1).filter(m => !offStory(m)).map(m => `${m.name || (m.is_user ? 'Player' : 'Character')}: ${clip(String(m.mes || '').replace(/\s+/g, ' ').trim(), 1800)}`);
+    const lines = chat.slice(job.start, job.end + 1).filter(m => !offStory(m)).map(m => `${m.is_user ? (m.name || 'Player') : 'Story'}: ${clip(String(m.mes || '').replace(/\s+/g, ' ').trim(), 1800)}`);
     return {
         systemPrompt,
         prompt: `${job.previous ? `Story so far: ${job.previous}\n\n` : ''}Summarize what happens in these messages in at most 120 words. Keep decisions, agreements, promises, revealed secrets, changes in relationships, money, and details later scenes may refer to. Do not repeat the story so far.\n\n${lines.join('\n\n')}\n\nSummary:`,

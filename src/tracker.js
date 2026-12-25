@@ -190,10 +190,10 @@ export async function track(index, { force = false } = {}) {
             if (settings().continuityCall !== false) {
                 try {
                     const idx = chat.indexOf(msg);
-                    const earlier = chat.slice(0, idx < 0 ? index : idx).filter(x => !offStory(x)).slice(-8).map(x => ({ name: x.name ?? (x.is_user ? 'Player' : 'Story'), text: x.mes }));
+                    const earlier = chat.slice(0, idx < 0 ? index : idx).filter(x => !offStory(x)).slice(-8).map(x => ({ name: x.is_user ? (x.name ?? 'Player') : 'Story', text: x.mes }));
                     const notes = `${renderPrompt(before, { budget: 16000, latestText: msg.mes, header: '' }).text.trim()}\n\nAll facts (backstory and everything established):\n${allFactLines(before)}`;
                     // Reasoning models think before answering: leave room for it.
-                    const raw = await callModel({ systemPrompt: CHECK_SYSTEM, prompt: buildCheckPrompt(notes, earlier, msg.mes, msg.name, Object.values(before.characters ?? {}).find(c => c.player)?.name || ctx().name1 || ''), maxTokens: Math.max(4000, settings().responseLength || 0), purpose: 'check' });
+                    const raw = await callModel({ systemPrompt: CHECK_SYSTEM, prompt: buildCheckPrompt(notes, earlier, msg.mes, `the story reply, written under ${msg.name}'s card`, Object.values(before.characters ?? {}).find(c => c.player)?.name || ctx().name1 || ''), maxTokens: Math.max(4000, settings().responseLength || 0), purpose: 'check' });
                     if (meta() !== m) return null;
                     found.push(...parseCheck(raw));
                 } catch (e) {

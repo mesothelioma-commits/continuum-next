@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.99.58
+
+- Second leads hold steady. New op `char.profile` (by hand only) stores a written profile for someone who is not the card's character: looks, voice, history, habits, likes. Profiles go into every prompt under "Who they are", never cut for space, with a line saying each person's history, family, job, body and words are theirs alone. Before, a second lead had only a line of identity and the card's character filled the gaps.
+- The tracker reads each reply as "Story reply (written under <card>'s card; anyone may speak or act in it)", not under the card character's name, and is told to credit each fact to whoever the text shows saying or doing it. Labeled with the card's name, a story another character told about her own mother was saved as the card character's. Chapter summaries and the reply check label replies the same way.
+- A fact about someone who is away, recorded from a scene they are not in and not known to them ("Robin showed her mother the video" while Robin was at the gym), is held for review with who was there, not saved.
+
 ## 0.99.57
 
 - Skip ahead runs up to 31 days in one go (was 14).

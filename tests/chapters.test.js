@@ -56,7 +56,7 @@ test('prompts and cleanup', () => {
     const chat = chatOf(40);
     const p = buildJobPrompt({ kind: 'summarize', start: 0, end: 3, previous: 'Earlier stuff.' }, chat);
     assert.match(p.prompt, /Story so far: Earlier stuff\./);
-    assert.match(p.prompt, /Robin: message 0\n\nSam: message 1/);
+    assert.match(p.prompt, /Story: message 0\n\nSam: message 1/);
     assert.equal(cleanSummary('Summary: Robin\nlaughed.'), 'Robin laughed.');
     assert.throws(() => cleanSummary('  '));
 });

@@ -381,6 +381,15 @@ export const OPS = {
         s.characters[id] = c;
         return id;
     },
+    // v0.99.58: a written profile for someone who is not the card's character (looks, voice, history,
+    // habits, likes), sent with every turn so a second lead holds as steady as the card does. By hand only.
+    'char.profile'(s, op, ctx) {
+        if (ctx?.src === 'model') fail('A profile is written by hand');
+        const c = s.characters[charId(s, op.char)];
+        const t = String(op.text ?? '').replace(/\r/g, '').trim();
+        if (!t) delete c.profile;
+        else c.profile = t.slice(0, 4000);
+    },
     'char.set'(s, op) {
         const c = s.characters[charId(s, op.char)];
         if (op.name !== undefined) c.name = text(op.name, 'name', { max: 80 });

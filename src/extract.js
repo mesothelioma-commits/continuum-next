@@ -180,6 +180,7 @@ const RULES = `Rules:
 - Milestones and drives: milestone.add only for a real first between two people that just happened (check Milestones so nothing is recorded twice). rel.status only when the characters themselves clearly name or agree to the change; attraction, flirting or one kiss is not a status change. drive.shift when a listed drive is clearly fed or frustrated; never for the player character. permit.add when someone clearly says another may do something whenever they like, without asking: a blanket or standing permission is always permit.add, never only a fact, one per thing allowed (check Standing go-aheads first: widen one with "permit" rather than adding a second); permit.use each time the one who has it actually does it. push.record only when someone clearly said no and the other pressed again in the same stretch, not for a first ask; stance.shift rarely, only for a real change of heart shown in the story.
 - Beliefs: a guess, suspicion, assumption, rumor or something someone was told but could not check is belief.set, not fact.add. If it is false (including a lie the player character tells), set wrong:true and give the truth. Only what a character saw for themselves, or can be sure of, is a fact. When the truth comes out, belief.confirm or belief.drop. Never infer what the player character believes beyond what their message says.
 - A fact the player character keeps to themselves is knownBy only them. Something said aloud is known by everyone present.
+- Who did it: a story reply is written under one character's card, but any character may speak or act in it. Credit every fact, memory and change to the character the text shows saying or doing it, never to the card's character by default. Someone listed under Elsewhere is not in the scene and says or does nothing in it except by phone. A character telling about their own life ("my mother", "after I got home") is a fact about that character.
 - Video plans: how a planned video will go (who does what on camera, the order, props, light, angles, a dry run, things to try) is part of that video's plan: shoot.plan or project.set script, written whole and rewritten whole when it changes. Never fact.add, memory.add or thread.add for those details.
 - Moods are feelings (giggly, cozy, nervous, turned on, sleepy, sore and happy), never a work mode like practical, businesslike or focused unless the text plainly shows someone all business. Someone shown with a usual mood ("usually bubbly") goes back to it when the moment that changed it passes; do not carry a passing mood forward out of habit.
 - Shared happenings: when several people do it together (showering or bathing together, both cleaning up), record the happening once for each of them.
@@ -400,7 +401,9 @@ function compactState(s, msgText = '', groups = null) {
 }
 
 export function buildExtractionPrompt(s, messages, { campaignNotes = '', alreadyRecorded = [] } = {}) {
-    const convo = messages.map(m => `### ${m.name}${m.is_user ? ' (player)' : ''}:\n${String(m.mes).slice(0, 6000)}`).join('\n\n');
+    // v0.99.58: a reply is labeled as the story, not as the card's character: labeled with the card's
+    // name, what another character said in it was recorded as the card character's (her mother, her trip).
+    const convo = messages.map(m => `### ${m.is_user ? `${m.name} (player)` : `Story reply (written under ${m.name}'s card; anyone may speak or act in it)`}:\n${String(m.mes).slice(0, 6000)}`).join('\n\n');
     const groups = trackerGroups(s, convo);
     const guide = trackerGuide(groups);
     // Stable text first (core guide, campaign notes), so providers that cache prompt prefixes can.
@@ -630,6 +633,33 @@ function fanPhone(state, o) {
     return [o.from, o.to, o.who].some(p => { const v = String(p ?? '').toLowerCase().replace(/^@/, ''); return v && fans.has(v) && !known(v); });
 }
 
+/**
+ * v0.99.58: a fact about someone who is away, that they are not told, recorded from a scene they are
+ * not in ("Robin showed her mother the video" while Robin was at the gym and Sam told the story):
+ * the reply was credited to the card's character. Not about where they are or a message from them.
+ * Returns { name, here } or null.
+ */
+export function absentSubject(state, o) {
+    const kb = Array.isArray(o.knownBy) ? o.knownBy : o.knownBy == null ? null : [o.knownBy];
+    if (!kb || !kb.length || kb.includes('all')) return null;
+    const text = String(o.text ?? '').trim();
+    if (/\b(until|back|home|away|out|gym|text|texts|texted|messaged|called|phoned|left|went|will|plans?|wants?)\b/i.test(text)) return null;
+    const player = Object.values(state.characters ?? {}).find(c => c.player);
+    const loc = player?.location;
+    if (!loc) return null;
+    const people = Object.values(state.characters ?? {}).filter(c => !c.player);
+    const lc = t => String(t).toLowerCase();
+    const known = new Set(kb.map(lc));
+    for (const c of people) {
+        const names = [c.name, c.name.split(' ')[0]].filter(n => n.length >= 3);
+        if (!names.some(n => new RegExp(`^${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:'s|’s)?\\b`).test(text))) continue;
+        if (c.location === loc || known.has(lc(c.id)) || names.some(n => known.has(lc(n)))) return null;
+        const here = people.filter(x => x.location === loc).map(x => x.name.split(' ')[0]);
+        return here.length ? { name: c.name.split(' ')[0], here } : null;
+    }
+    return null;
+}
+
 export function fanClaim(state, text) {
     const outlets = Object.values(state.outlets ?? {}).filter(o => o.fans);
     if (!outlets.length) return false;
@@ -680,6 +710,7 @@ export function screen(ops, { timeAlreadySet = false, already = [], state = null
         // new name when they turned up, so two people were the same fan. Checked here, when a reply is
         // tracked, so chats that already have such a person still replay.
         else if (o.op === 'char.add' && state && fanTaken(state, o)) dropped.push({ op: o, reason: `The fan ${fanTaken(state, o).fan.user} is ${fanTaken(state, o).name}: move ${fanTaken(state, o).name} into the scene instead of adding someone new` });
+        else if (o.op === 'fact.add' && state && absentSubject(state, o)) { const a = absentSubject(state, o); dropped.push({ op: o, reason: `${a.name} is not here and is not among those who know this: the story may have credited ${a.name} with what ${a.here.join(' or ')} said or did. Check who it was before keeping it` }); }
         else if (o.op === 'fact.add' && state && fanClaim(state, o.text)) dropped.push({ op: o, reason: 'What fans write, offer or ask lives on the platform page, not in facts; the story described a fan message the page does not have' });
         else keep.push(o);
     }
