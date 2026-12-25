@@ -228,6 +228,22 @@ export const partyName = (s, v) => s.characters[v]?.name ?? v;
 const AWAIT_KINDS = ['person', 'business'];
 const sameParty = (s, a, b) => !!a && !!b && (a === b || String(partyName(s, a)).toLowerCase() === String(partyName(s, b)).toLowerCase());
 
+/**
+ * v0.99.74: waiting on someone's reply ends when you are with them (the same room, or rooms of the same
+ * home): you talk in person. Before, a wait for a text stayed open through a whole meeting, and the
+ * story kept writing that person texting from across the room.
+ */
+export function closeAwaitsTogether(s, id) {
+    const near = (a, b) => {
+        const x = s.characters[a]?.location, y = s.characters[b]?.location;
+        return !!x && !!y && (x === y || (!!s.places?.[x]?.parent && s.places[x].parent === s.places?.[y]?.parent));
+    };
+    for (const w of Object.values(s.awaits ?? {})) {
+        if (w.status !== 'waiting' || !s.characters[w.who] || !s.characters[w.from] || (w.who !== id && w.from !== id)) continue;
+        if (near(w.who, w.from)) { w.status = 'answered'; w.answeredAt = s.clock.now; w.how = 'in person'; }
+    }
+}
+
 export function replyTime(since, key, kind = 'person') {
     const r = parseInt(hash(key).slice(-6), 36);
     let t = addMinutes(since, kind === 'business' ? 60 + (r % 300) : 40 + (r % 200));

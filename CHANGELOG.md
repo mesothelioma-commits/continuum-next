@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.99.74
+
+- Waiting on a reply ends when you meet the person: once you are in the same room as them, or in rooms of the same home or building, the wait is over. Before, a wait started by a text stayed open through the whole meeting, and the story kept writing that person texting from across the room.
+
 ## 0.99.73
 
 - Autopilot for the fan page (new op `autopilot.set`, player only; Continuum app: fan app → Auto tab). Off until switched on; runs after each reply. Each part is Auto, Ask or Off: custom requests within a price limit (accepted after an hour, sent once made), bigger requests, calls (no clashes; on Auto held at their time), meetups (Ask or Off only), promos and a paid ad for each new video, sponsorship offers (store credit is always asked), bills, and comment and message replies every three story hours. Auto items wait two story hours on a Coming up list where the player can do them now or take them over; Ask items wait for a yes; everything can be paused. A daily report counts what it did, and once a story day a crew member the player picks may mention it in the story. What it did is told to the story as already handled; requests from creepy fans always wait for the player.

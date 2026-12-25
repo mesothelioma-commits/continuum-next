@@ -11,7 +11,7 @@ import { BODY_MODEL_OPS, BODY_OPS, UPKEEP_OPS, expireMarks, offscreenUpkeep } fr
 import { GAME_OPS } from './games.js';
 import { fill } from '../rules.js';
 import { PHYSICAL_MODEL_OPS, PHYSICAL_OPS, ZONES, coverage, dressOver, expireContacts, poseOf, resetVisitLights, undressIfNaked } from './physical.js';
-import { LIFE_MODEL_OPS, LIFE_OPS, checkHours, runBills, runDeliveries, skipHabits } from './life.js';
+import { LIFE_MODEL_OPS, LIFE_OPS, checkHours, closeAwaitsTogether, runBills, runDeliveries, skipHabits } from './life.js';
 import { KNOWLEDGE_MODEL_OPS, KNOWLEDGE_OPS } from './knowledge.js';
 import { BOND_MODEL_OPS, BOND_OPS, growDrives } from './bonds.js';
 import { MEDIA_MODEL_OPS, MEDIA_OPS, simulateAudience } from './media.js';
@@ -300,6 +300,7 @@ function sceneCarries(s, was, to) {
         // v0.99.51: what they were doing stays in the room they left, as with char.move.
         if (c.activity) c.activity = '';
         c.location = to;
+        closeAwaitsTogether(s, c.id);
     }
 }
 /** Is place `id` the place `outer` or inside it (a chair in the bedroom)? */
@@ -443,6 +444,7 @@ export const OPS = {
         // what they are doing at the breakfast counter); the tracker says what they do next.
         if (to !== c.location && c.activity && op.activity === undefined) c.activity = '';
         c.location = to;
+        closeAwaitsTogether(s, c.id);
         // v0.99.54: back with the player: the "<Name> back home" event is done, so it never comes due later.
         const pl = Object.values(s.characters).find(x => x.player);
         if (!c.player && pl && to && (to === pl.location || (s.places[to]?.parent && s.places[to].parent === s.places[pl.location]?.parent))) for (const e of backEvents(s, c)) e.status = 'done';
