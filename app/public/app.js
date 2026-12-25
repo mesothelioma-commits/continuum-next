@@ -959,6 +959,8 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
                 const t = a.threads.find(x => x.name === sub);
                 return h('div', { class: 'app-scr' }, bar(sub, () => render('texts')),
                     h('div', { class: 'bubbles' }, (t?.messages ?? []).map(m => h('div', { class: `bub${m.mine ? ' mine' : ''}` }, m.text, h('div', { class: 'when' }, m.when)))),
+                    act && t?.messages.some(m => !m.mine) ? h('div', { class: 'ph-row end' }, h('button', { class: 'btn small', type: 'button', title: 'Show the people with you their latest text (it goes in your message box)', onclick: async e => {
+                        e.currentTarget.disabled = true; await act({ kind: 'textShow', from: sub }); } }, 'Show in chat')) : null,
                     act ? replyBox(`Text ${first(sub)}`, text => ({ kind: 'text', to: sub, text })) : null,
                     act ? h('p', { class: 'muted small' }, 'A text you send here is also put in your next message, so the story sees it.') : null);
             }

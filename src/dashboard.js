@@ -486,6 +486,24 @@ export function needsModel(s, max = 6) {
  * The player's phone: one thread per person they text with (newest first, unread counted), the
  * replies anyone is waiting on, and who they can text (characters, and residents tied to them).
  */
+/**
+ * v0.99.70: the player shows the people with them the latest text from someone: a line for the message
+ * (so the story sees the words and who saw them) and, if it was unread, the op that marks it read.
+ */
+export function showTextLine(s, from) {
+    const pid = playerId(s);
+    if (!pid) throw new Error('No player.');
+    const key = String(from ?? '').toLowerCase();
+    const got = arrivedTexts(s).filter(x => x.to === pid && String(partyName(s, x.from)).toLowerCase() === key);
+    const t = got.at(-1);
+    if (!t) throw new Error(`No text from ${from} to show.`);
+    const loc = s.characters[pid].location;
+    const with_ = Object.values(s.characters).filter(c => c.id !== pid && loc && c.location === loc).map(c => c.name.split(' ')[0]);
+    const who = with_.length ? with_.length === 1 ? with_[0] : `${with_.slice(0, -1).join(', ')} and ${with_.at(-1)}` : null;
+    const line = `*${who ? `I show ${who} the text` : 'I read the text'} from ${partyName(s, t.from)}:* "${t.text}"`;
+    return { line, ops: got.some(x => !x.read) ? [{ op: 'text.read', who: s.characters[pid].name, from: partyName(s, t.from) }] : [] };
+}
+
 export function textsModel(s) {
     const pid = playerId(s);
     if (!pid) return null;

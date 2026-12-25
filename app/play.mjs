@@ -36,7 +36,7 @@ import { overview, trimCache } from './engine.mjs';
 import { validChapters } from '../src/chapters.js';
 import { goPlan, tripChoices } from '../src/gps.js';
 import { registerDealt } from '../src/actions.js';
-import { moveOps, payOps, sendTextOps } from '../src/dashboard.js';
+import { moveOps, payOps, sendTextOps, showTextLine } from '../src/dashboard.js';
 import { STUDIO } from './studio.mjs';
 import { FANS, fanOutlet, videoPageModel } from './fans.mjs';
 import { buildPrompt, estimateTokens } from './prompt.mjs';
@@ -505,6 +505,8 @@ export const PHONE = {
     },
     text: (s, a) => sendTextOps(s, { to: a.to, text: a.text }),
     textRead: (s, a) => ({ ops: [{ op: 'text.read', who: playerOf(s)?.name, from: String(a.from ?? '') }] }),
+    // v0.99.70: show the people here the latest text from someone (the line goes in the message box).
+    textShow: (s, a) => { try { return showTextLine(s, a.from); } catch (e) { return { error: e.message }; } },
     fansRead: (s, a) => ({ ops: [{ op: 'fans.read', what: a.what === 'comments' ? 'comments' : 'inbox' }] }),
     // v0.99.26: the player's own corrections to someone's NPC profile (locked against the tracker).
     npcSet: (s, a) => {

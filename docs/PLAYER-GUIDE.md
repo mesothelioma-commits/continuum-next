@@ -127,6 +127,7 @@ With the **Love languages** pack on, each person has the love languages they fee
 | Pay a bill or debt | "I pay the $1,250 rent from my checking", or the Money page | "We'll sort rent out" |
 | Agree to a plan | "Yes, let's do it" to their proposal | Flirting or a shrug (not a yes) |
 | Text someone | The Texts page, or "I text Robin: 'on my way'" | "I'll text her later" |
+| Show the people with you a text you got (Continuum app) | Texts → open the conversation → **Show in chat**: their latest text goes in your message box, quoted, naming who is with you, and counts as read | Saying "I show them the text" without the words: the story has to guess what it said |
 | Answer a fan | "I type the reply and hit send: '…'" | Drafting it together (stays a draft) |
 | Set a price | "We set the video price to $12.99" | "Maybe $12.99?" |
 | Sign up on a platform | "We finish signing up as @yourhandle" | Choosing a name |

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.99.70
+
+- Texts: **Show in chat** in a conversation puts the person's latest text in the message box, quoted, with who the player shows it to (everyone in the same place), and marks it read, so the story sees the words.
+
 ## 0.99.69
 
 - Skip ahead's scheduled videos keep to the posting schedule's cast. The idea prompt says only the cast appears (no guests, friends, other creators, collaborations or threesomes), asks for three spare ideas, and an idea that brings in a guest or names another character is dropped for a spare. Before, a skip could post a video with an unnamed guest the story then had to guess about.
