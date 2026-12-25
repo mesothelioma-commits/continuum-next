@@ -231,6 +231,8 @@ export const SHOOT_OPS = {
             cast: Math.max(1, Math.min(6, Math.round(Number(op.cast ?? 2)) || 2)),
             weights: op.weights ? weightsOf(op.weights) : null,
             tags: [].concat(op.tags ?? []).map(t => str(t, 30).toLowerCase()).filter(Boolean).slice(0, 8),
+            // v0.99.68: a heading to list it under, so a long list of kinds stays easy to pick from.
+            group: str(op.group, 40) || null,
         };
         return id;
     },
@@ -433,6 +435,20 @@ export function fillNames(s, beats, cast) {
     return beats.map(b => ({ ...b, text: fillText(s, b.text, cast) }));
 }
 
+/**
+ * v0.99.68: a few kinds of video to pitch from a long list: the campaign's own first, then kinds they have not
+ * filmed lately, a different handful each day (so a list of dozens does not cost dozens of lines).
+ */
+export function pitchConcepts(s, concepts, n) {
+    const recent = new Set(Object.values(s.shoots ?? {}).map(x => x.concept).filter(Boolean).slice(-12));
+    const list = [...concepts].reverse();
+    if (list.length <= n) return list;
+    const fresh = list.filter(c => !recent.has(c.id));
+    const pool = fresh.length >= n ? fresh : list;
+    const start = parseInt(String(s.clock?.now ?? '').slice(0, 10).replace(/\D/g, '') || '0', 10) * 7 % pool.length;
+    return Array.from({ length: n }, (_, i) => pool[(start + i * Math.max(1, Math.floor(pool.length / n))) % pool.length]).filter((c, i, a) => a.indexOf(c) === i);
+}
+
 /** Concepts for a cast of this size (all of them when it is not known), the closest fit first. */
 export function conceptsFor(s, castSize = null) {
     const all = Object.values(s.shootConcepts ?? {});
@@ -460,7 +476,7 @@ export function shootLines(s, recentText = null) {
         const talk = String(recentText ?? '').toLowerCase();
         const concepts = Object.values(s.shootConcepts ?? {});
         if (!planned.length && concepts.length && /\b(video|videos|film|filming|shoot|record|recording|content|clip|scene|idea for)\b/.test(talk))
-            out.push(`- Kinds of video they could pitch (each picks what suits who they are; mix or invent freely): ${[...concepts].reverse().slice(0, 14).map(c => `${c.name}${c.describe ? ` (${c.describe.replace(/\{a\}|\{b\}/g, 'one of them').replace(/\.$/, '')})` : ''}`).join('; ')}.`);
+            out.push(`- Kinds of video they could pitch (each picks what suits who they are; mix or invent freely): ${pitchConcepts(s, concepts, 14).map(c => `${c.name}${c.describe ? ` (${c.describe.replace(/\{a\}|\{b\}/g, 'one of them').replace(/\.$/, '')})` : ''}`).join('; ')}.`);
         const waiting = Object.values(s.shoots ?? {}).filter(x => x.status === 'wrapped' && !x.private && !s.projects?.[x.project]?.release).slice(-2);
         for (const w of waiting) {
             if (!w.edit) { out.push(`- Filmed, not edited yet: "${w.title}" (${shootLength(s, w).footage} min of footage). NOT posted anywhere.`); continue; }
@@ -494,7 +510,7 @@ export function shootTrackerLine(s) {
     if (!sh) {
         const planned = Object.values(s.shoots ?? {}).filter(x => x.status === 'planned').map(x => `"${x.title}" [${x.id}]`);
         const ids = Object.keys(s.shootConcepts ?? {});
-        return [planned.length ? `Planned shoots: ${planned.join(', ')}` : '', ids.length ? `Video concepts (shoot.plan concept): ${ids.join(', ')}` : ''].filter(Boolean).join('; ');
+        return [planned.length ? `Planned shoots: ${planned.join(', ')}` : '', ids.length ? (ids.length <= 20 ? `Video concepts (shoot.plan concept): ${ids.join(', ')}` : `Video concepts: ${ids.length} kinds defined; for shoot.plan give concept as the kind's name (e.g. "${s.shootConcepts[ids[0]].name}") when they settle on one`) : ''].filter(Boolean).join('; ');
     }
     const b = sh.beats[sh.beat];
     return `Shoot on set: "${sh.title}" [${sh.id}]${sh.project ? `, project ${sh.project}` : ', private'}; ${rollingFor(s, sh).length ? 'recording' : 'not recording'}${b ? `; beat ${sh.beat + 1}/${sh.beats.length}: ${b.text.slice(0, 80)}` : ''}${sh.ooc ? '; out of character' : ''}`;

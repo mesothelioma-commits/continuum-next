@@ -2,44 +2,9 @@
   "format": "continuum-next/pack@1",
   "id": "adult-studio",
   "title": "Adult studio",
-  "version": "1.0.0",
-  "describe": "Kinds of adult video for amateur creators to plan and film with the Shoots planner and director bar: a POV wake-up, shower, try-on tease, solo, massage, quickie, full scene, strangers roleplay, new toy, mirror, a behind-the-scenes teaser and a guest threesome, each with beats, length and how it plays. The edit is scored the way their audience watches: genuine reactions and a good thumbnail weigh most.",
+  "version": "2.0.0",
+  "describe": "114 kinds of adult video for amateur creators to plan and film with the Shoots planner and director bar, under 11 headings (everyday and intimate, teases and solo, pov and camera play, oral and specific acts, roleplay, kink and power play, toys, games and challenges, places and getaways, guests and collabs, free and promo (clothed)), each with beats, length and how it plays. The edit is scored the way their audience watches: genuine reactions and a good thumbnail weigh most.",
   "ops": [
-    {
-      "op": "shoot.concept",
-      "id": "pov-wake-up",
-      "name": "POV wake-up",
-      "describe": "Filmed from the waker's eyes: a slow, sleepy morning that turns into sex",
-      "direction": "Their real morning: soft voices, sleepy smiles, nobody performing for the camera; whoever holds it barely speaks.",
-      "beats": [
-        {
-          "text": "{b} asleep under the sheets; the camera finds them in the morning light",
-          "minutes": 2,
-          "angle": "wide"
-        },
-        {
-          "text": "{a} wakes {b} with kisses and wandering hands; sleepy reactions",
-          "minutes": 4,
-          "angle": "pov"
-        },
-        {
-          "text": "{b} pulls {a} in; slow, half-awake sex, mostly from {a}'s eyes",
-          "minutes": 8,
-          "angle": "pov"
-        },
-        {
-          "text": "A lazy finish, tangled up; a drowsy word to the camera",
-          "minutes": 2,
-          "angle": "close"
-        }
-      ],
-      "length": 16,
-      "wardrobe": "whatever they slept in, or nothing",
-      "tags": [
-        "pov",
-        "slow"
-      ]
-    },
     {
       "op": "shoot.concept",
       "id": "shower",
@@ -72,76 +37,8 @@
       "props": "a waterproof spot or tripod for the phone, towels",
       "tags": [
         "wet"
-      ]
-    },
-    {
-      "op": "shoot.concept",
-      "id": "try-on",
-      "name": "Lingerie try-on",
-      "describe": "A tease: {b} models outfits for {a}'s camera, getting barer each time",
-      "direction": "A flirty show with running commentary from behind the camera; it can stay a tease (good for promotion) or end in sex.",
-      "beats": [
-        {
-          "text": "{b} shows the outfits laid out on the bed and picks the first",
-          "minutes": 1,
-          "angle": "medium"
-        },
-        {
-          "text": "The first outfit: a slow turn for the camera, {a} asking for more",
-          "minutes": 3,
-          "angle": "medium"
-        },
-        {
-          "text": "The second, barer: posing closer to the lens",
-          "minutes": 3,
-          "angle": "close"
-        },
-        {
-          "text": "The last one comes off; {b} beckons the camera over",
-          "minutes": 3,
-          "angle": "pov"
-        }
       ],
-      "length": 10,
-      "wardrobe": "three outfits, each barer than the last",
-      "tags": [
-        "tease",
-        "promo"
-      ]
-    },
-    {
-      "op": "shoot.concept",
-      "id": "solo",
-      "name": "Solo for the fans",
-      "describe": "{a} alone with the camera: talking to the viewers, touching, building to a climax",
-      "direction": "Intimate and direct: eye contact with the lens, talking to the fans as if one of them were in the room.",
-      "beats": [
-        {
-          "text": "{a} sets up the camera and says hello to the fans",
-          "minutes": 1,
-          "angle": "medium"
-        },
-        {
-          "text": "Slowly undressing while talking to the lens",
-          "minutes": 3,
-          "angle": "medium"
-        },
-        {
-          "text": "Touching, building, describing out loud what feels good",
-          "minutes": 6,
-          "angle": "close"
-        },
-        {
-          "text": "The climax, and catching their breath with a smile for the camera",
-          "minutes": 2,
-          "angle": "close"
-        }
-      ],
-      "length": 12,
-      "cast": 1,
-      "tags": [
-        "solo"
-      ]
+      "group": "Everyday and intimate"
     },
     {
       "op": "shoot.concept",
@@ -175,7 +72,8 @@
       "props": "massage oil, towels",
       "tags": [
         "slow"
-      ]
+      ],
+      "group": "Everyday and intimate"
     },
     {
       "op": "shoot.concept",
@@ -203,7 +101,8 @@
       "length": 6,
       "tags": [
         "short"
-      ]
+      ],
+      "group": "Everyday and intimate"
     },
     {
       "op": "shoot.concept",
@@ -246,74 +145,797 @@
       "length": 26,
       "tags": [
         "long"
-      ]
-    },
-    {
-      "op": "shoot.concept",
-      "id": "strangers",
-      "name": "Strangers roleplay",
-      "describe": "They meet as strangers in character: a pickup that goes all the way",
-      "direction": "Played in character the whole way (names, small talk, nerves of meeting someone new); stepping out of character is a break in the take.",
-      "beats": [
-        {
-          "text": "The meeting: two strangers, an excuse to talk",
-          "minutes": 3,
-          "angle": "medium"
-        },
-        {
-          "text": "Flirting turns into an invitation",
-          "minutes": 3,
-          "angle": "medium"
-        },
-        {
-          "text": "First touch, still in character",
-          "minutes": 3,
-          "angle": "close"
-        },
-        {
-          "text": "Sex as two people who just met",
-          "minutes": 7,
-          "angle": "medium"
-        }
       ],
-      "length": 16,
-      "tags": [
-        "roleplay"
-      ]
+      "group": "Everyday and intimate"
     },
     {
       "op": "shoot.concept",
-      "id": "new-toy",
-      "name": "First time with a new toy",
-      "describe": "Unboxing and trying a toy for the first time, reactions and all",
-      "direction": "Honest first impressions: real surprise, real verdicts; the viewers want to know if it is worth buying.",
+      "id": "bath-together",
+      "name": "Bath together",
+      "describe": "A long soak for two that drifts from talking to touching to sex in the water",
+      "direction": "Slow and warm: candles or low light, real conversation first; the camera sits on the edge of the tub.",
       "beats": [
         {
-          "text": "Unboxing on the bed; first impressions to the camera",
+          "text": "Running the bath, undressing, sinking in together",
           "minutes": 2,
-          "angle": "medium"
+          "angle": "wide"
         },
         {
-          "text": "{a} tries it on {b}, figuring it out together",
-          "minutes": 5,
-          "angle": "close"
-        },
-        {
-          "text": "It works: {b} lets go",
+          "text": "Talking and kissing, hands under the water",
           "minutes": 4,
           "angle": "close"
         },
         {
-          "text": "The verdict to the camera",
+          "text": "{b} straddles {a} in the water",
+          "minutes": 6,
+          "angle": "medium"
+        },
+        {
+          "text": "Wrapped in towels afterwards",
           "minutes": 1,
           "angle": "medium"
         }
       ],
-      "length": 12,
-      "props": "the new toy, lube",
+      "length": 13,
+      "props": "bubbles or bath oil, candles",
       "tags": [
-        "toy"
-      ]
+        "wet",
+        "slow"
+      ],
+      "group": "Everyday and intimate"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "lazy-sunday",
+      "name": "Lazy Sunday in bed",
+      "describe": "No plans, no clothes: dozing, snacks, and sex whenever the mood comes back",
+      "direction": "Unhurried and real, in long easy takes; it can include two rounds with a nap between.",
+      "beats": [
+        {
+          "text": "Late morning in bed, coffee and scrolling, legs tangled",
+          "minutes": 2,
+          "angle": "wide"
+        },
+        {
+          "text": "Kissing that turns into slow sex",
+          "minutes": 7,
+          "angle": "medium"
+        },
+        {
+          "text": "Dozing, talking, snacks in bed",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "Round two, lazier and dirtier",
+          "minutes": 6,
+          "angle": "close"
+        }
+      ],
+      "length": 17,
+      "tags": [
+        "slow",
+        "long"
+      ],
+      "group": "Everyday and intimate"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "kitchen-counter",
+      "name": "Kitchen counter",
+      "describe": "Cooking together until one of them ends up on the counter",
+      "direction": "Playful: real cooking at first, flour and teasing, then the food is forgotten.",
+      "beats": [
+        {
+          "text": "Cooking side by side, flirting, a taste off the spoon",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "Hands wandering; clothes start coming off",
+          "minutes": 2,
+          "angle": "close"
+        },
+        {
+          "text": "{b} up on the counter",
+          "minutes": 6,
+          "angle": "medium"
+        },
+        {
+          "text": "Back to the burnt dinner, laughing",
+          "minutes": 1,
+          "angle": "wide"
+        }
+      ],
+      "length": 11,
+      "tags": [
+        "playful"
+      ],
+      "group": "Everyday and intimate"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "movie-night",
+      "name": "Movie night on the couch",
+      "describe": "A blanket, a film nobody watches, and sex on the couch",
+      "direction": "Low light from the screen; whispered, teasing, a slow escalation under the blanket.",
+      "beats": [
+        {
+          "text": "Settling in under a blanket, the film starting",
+          "minutes": 1,
+          "angle": "wide"
+        },
+        {
+          "text": "A hand under the blanket; trying to keep a straight face",
+          "minutes": 3,
+          "angle": "close"
+        },
+        {
+          "text": "The blanket comes off; sex on the couch",
+          "minutes": 7,
+          "angle": "medium"
+        },
+        {
+          "text": "Back under the blanket, the credits rolling",
+          "minutes": 1,
+          "angle": "wide"
+        }
+      ],
+      "length": 12,
+      "tags": [
+        "slow"
+      ],
+      "group": "Everyday and intimate"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "candlelight",
+      "name": "Candlelight and slow sex",
+      "describe": "The romantic one: candles, music, eye contact and lovemaking taken slowly",
+      "direction": "Tender rather than wild; the camera stays back, close-ups on faces and hands.",
+      "beats": [
+        {
+          "text": "Lighting candles, music on, undressing each other slowly",
+          "minutes": 3,
+          "angle": "wide"
+        },
+        {
+          "text": "Long kissing and touching everywhere",
+          "minutes": 4,
+          "angle": "close"
+        },
+        {
+          "text": "Slow missionary, eyes locked",
+          "minutes": 6,
+          "angle": "close"
+        },
+        {
+          "text": "Finishing together; holding each other",
+          "minutes": 3,
+          "angle": "medium"
+        }
+      ],
+      "length": 16,
+      "props": "candles, music",
+      "tags": [
+        "romantic",
+        "slow"
+      ],
+      "group": "Everyday and intimate"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "after-workout",
+      "name": "After the workout",
+      "describe": "Sweaty and back from the gym: they don't make it to the shower",
+      "direction": "Physical and a little rough; real sweat, gym clothes peeled off.",
+      "beats": [
+        {
+          "text": "Coming in from a workout, breathless, teasing about the sweat",
+          "minutes": 1,
+          "angle": "medium"
+        },
+        {
+          "text": "Peeling off the gym clothes",
+          "minutes": 2,
+          "angle": "close"
+        },
+        {
+          "text": "Sex right there, sweaty and hard",
+          "minutes": 6,
+          "angle": "medium"
+        },
+        {
+          "text": "Finally into the shower",
+          "minutes": 1,
+          "angle": "wide"
+        }
+      ],
+      "length": 10,
+      "wardrobe": "gym clothes",
+      "tags": [
+        "sweaty"
+      ],
+      "group": "Everyday and intimate"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "getting-ready",
+      "name": "Getting ready to go out",
+      "describe": "Dressing up for a night out, and not leaving on time",
+      "direction": "Glamorous to start: makeup, the outfit, the shoes; the dress ends up pushed up rather than off.",
+      "beats": [
+        {
+          "text": "{b} getting ready at the mirror; {a} watching",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "A kiss on the neck that becomes more",
+          "minutes": 2,
+          "angle": "close"
+        },
+        {
+          "text": "Bent over the dresser, dressed up",
+          "minutes": 5,
+          "angle": "medium"
+        },
+        {
+          "text": "Fixing lipstick, running late",
+          "minutes": 1,
+          "angle": "close"
+        }
+      ],
+      "length": 10,
+      "wardrobe": "going-out clothes, heels",
+      "tags": [
+        "dressed"
+      ],
+      "group": "Everyday and intimate"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "rainy-window",
+      "name": "Rainy afternoon",
+      "describe": "Rain on the window, grey light, and slow sex with nowhere to be",
+      "direction": "Moody and quiet; let the rain be heard, soft natural light from the window.",
+      "beats": [
+        {
+          "text": "Watching the rain together by the window",
+          "minutes": 2,
+          "angle": "wide"
+        },
+        {
+          "text": "Undressing in the grey light",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "Slow sex by the window or on the bed",
+          "minutes": 7,
+          "angle": "medium"
+        },
+        {
+          "text": "Listening to the rain afterwards",
+          "minutes": 1,
+          "angle": "wide"
+        }
+      ],
+      "length": 12,
+      "tags": [
+        "slow",
+        "moody"
+      ],
+      "group": "Everyday and intimate"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "bedtime",
+      "name": "Before sleep",
+      "describe": "Lights low, almost asleep, and one more time before bed",
+      "direction": "Whispered and sleepy: spooning, little movement, very intimate.",
+      "beats": [
+        {
+          "text": "Lights off but one; settling into bed",
+          "minutes": 1,
+          "angle": "wide"
+        },
+        {
+          "text": "Spooning; a hand wandering",
+          "minutes": 3,
+          "angle": "close"
+        },
+        {
+          "text": "Slow spooning sex, whispering",
+          "minutes": 6,
+          "angle": "close"
+        },
+        {
+          "text": "Falling asleep tangled up",
+          "minutes": 1,
+          "angle": "medium"
+        }
+      ],
+      "length": 11,
+      "tags": [
+        "slow"
+      ],
+      "group": "Everyday and intimate"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "make-up-sex",
+      "name": "Making up",
+      "describe": "A pretend argument that ends in heated make-up sex",
+      "direction": "Played tongue-in-cheek: the fight is obviously staged, the sex is not.",
+      "beats": [
+        {
+          "text": "A silly staged argument about nothing",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "Silence, a look, a grab",
+          "minutes": 1,
+          "angle": "close"
+        },
+        {
+          "text": "Heated, urgent sex",
+          "minutes": 7,
+          "angle": "medium"
+        },
+        {
+          "text": "Apologies and laughing",
+          "minutes": 1,
+          "angle": "medium"
+        }
+      ],
+      "length": 11,
+      "tags": [
+        "playful",
+        "roleplay"
+      ],
+      "group": "Everyday and intimate"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "try-on",
+      "name": "Lingerie try-on",
+      "describe": "A tease: {b} models outfits for {a}'s camera, getting barer each time",
+      "direction": "A flirty show with running commentary from behind the camera; it can stay a tease (good for promotion) or end in sex.",
+      "beats": [
+        {
+          "text": "{b} shows the outfits laid out on the bed and picks the first",
+          "minutes": 1,
+          "angle": "medium"
+        },
+        {
+          "text": "The first outfit: a slow turn for the camera, {a} asking for more",
+          "minutes": 3,
+          "angle": "medium"
+        },
+        {
+          "text": "The second, barer: posing closer to the lens",
+          "minutes": 3,
+          "angle": "close"
+        },
+        {
+          "text": "The last one comes off; {b} beckons the camera over",
+          "minutes": 3,
+          "angle": "pov"
+        }
+      ],
+      "length": 10,
+      "wardrobe": "three outfits, each barer than the last",
+      "tags": [
+        "tease",
+        "promo"
+      ],
+      "group": "Teases and solo"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "solo",
+      "name": "Solo for the fans",
+      "describe": "{a} alone with the camera: talking to the viewers, touching, building to a climax",
+      "direction": "Intimate and direct: eye contact with the lens, talking to the fans as if one of them were in the room.",
+      "beats": [
+        {
+          "text": "{a} sets up the camera and says hello to the fans",
+          "minutes": 1,
+          "angle": "medium"
+        },
+        {
+          "text": "Slowly undressing while talking to the lens",
+          "minutes": 3,
+          "angle": "medium"
+        },
+        {
+          "text": "Touching, building, describing out loud what feels good",
+          "minutes": 6,
+          "angle": "close"
+        },
+        {
+          "text": "The climax, and catching their breath with a smile for the camera",
+          "minutes": 2,
+          "angle": "close"
+        }
+      ],
+      "length": 12,
+      "cast": 1,
+      "tags": [
+        "solo"
+      ],
+      "group": "Teases and solo"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "strip-tease",
+      "name": "Striptease",
+      "describe": "{b} dances and strips for {a} (and the fans), one piece at a time",
+      "direction": "A performance with music; confident or shy, both work. It can end on the reveal or go further.",
+      "beats": [
+        {
+          "text": "Music on, {b} in a full outfit, the first moves",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "Layer by layer, teasing the camera",
+          "minutes": 4,
+          "angle": "medium"
+        },
+        {
+          "text": "Down to nothing, a lap dance for {a}",
+          "minutes": 3,
+          "angle": "close"
+        },
+        {
+          "text": "{a} can't keep their hands off",
+          "minutes": 3,
+          "angle": "medium"
+        }
+      ],
+      "length": 12,
+      "wardrobe": "an outfit with layers",
+      "props": "music",
+      "tags": [
+        "tease",
+        "promo"
+      ],
+      "group": "Teases and solo"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "oil-show",
+      "name": "Oiled up",
+      "describe": "Slowly oiling up the whole body for the camera, glistening in the light",
+      "direction": "All about the shine and the hands; side light makes the oil glow.",
+      "beats": [
+        {
+          "text": "Pouring the oil",
+          "minutes": 1,
+          "angle": "close"
+        },
+        {
+          "text": "Rubbing it in everywhere, slowly",
+          "minutes": 5,
+          "angle": "close"
+        },
+        {
+          "text": "Touching, building to a climax",
+          "minutes": 5,
+          "angle": "close"
+        }
+      ],
+      "length": 11,
+      "cast": 1,
+      "props": "body oil, a towel underneath",
+      "tags": [
+        "solo",
+        "tease"
+      ],
+      "group": "Teases and solo"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "talk-to-you",
+      "name": "Talking you through it",
+      "describe": "Solo, speaking straight to the viewer: telling them what to do as they watch",
+      "direction": "Eye contact with the lens the whole time; a voice that guides the viewer to the end, with a countdown.",
+      "beats": [
+        {
+          "text": "Hello to the viewer; what they're going to do together",
+          "minutes": 2,
+          "angle": "close"
+        },
+        {
+          "text": "Undressing, instructions getting dirtier",
+          "minutes": 4,
+          "angle": "close"
+        },
+        {
+          "text": "Speeding up and slowing down on command",
+          "minutes": 5,
+          "angle": "close"
+        },
+        {
+          "text": "The countdown and the finish",
+          "minutes": 2,
+          "angle": "close"
+        }
+      ],
+      "length": 13,
+      "cast": 1,
+      "tags": [
+        "solo",
+        "pov"
+      ],
+      "group": "Teases and solo"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "shower-solo",
+      "name": "Solo shower",
+      "describe": "Alone in the shower: soap, water, and touching until the finish",
+      "direction": "The camera stays outside the spray; steam and wet skin, unhurried.",
+      "beats": [
+        {
+          "text": "Undressing, stepping into the water",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "Soaping up slowly",
+          "minutes": 3,
+          "angle": "close"
+        },
+        {
+          "text": "Touching under the water to a climax",
+          "minutes": 5,
+          "angle": "close"
+        }
+      ],
+      "length": 10,
+      "cast": 1,
+      "tags": [
+        "solo",
+        "wet"
+      ],
+      "group": "Teases and solo"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "mutual-masturbation",
+      "name": "Watching each other",
+      "describe": "Side by side or facing each other, each touching themselves, no touching allowed",
+      "direction": "The tension is the rule: they can look and talk, not touch, until they finish (or break the rule).",
+      "beats": [
+        {
+          "text": "Setting the rule: no touching each other",
+          "minutes": 1,
+          "angle": "medium"
+        },
+        {
+          "text": "Undressing, starting slowly, watching",
+          "minutes": 4,
+          "angle": "medium"
+        },
+        {
+          "text": "Talking dirty, getting closer",
+          "minutes": 4,
+          "angle": "close"
+        },
+        {
+          "text": "Finishing in front of each other",
+          "minutes": 2,
+          "angle": "close"
+        }
+      ],
+      "length": 11,
+      "tags": [
+        "tease"
+      ],
+      "group": "Teases and solo"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "edging-solo",
+      "name": "Edging session",
+      "describe": "Solo, brought to the edge again and again before finally letting go",
+      "direction": "Long and intense; the struggle on the face is the point.",
+      "beats": [
+        {
+          "text": "Starting slowly",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "First edge: stopping just in time",
+          "minutes": 3,
+          "angle": "close"
+        },
+        {
+          "text": "Second and third edges, harder",
+          "minutes": 5,
+          "angle": "close"
+        },
+        {
+          "text": "The release",
+          "minutes": 2,
+          "angle": "close"
+        }
+      ],
+      "length": 12,
+      "cast": 1,
+      "tags": [
+        "solo",
+        "edging"
+      ],
+      "group": "Teases and solo"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "whisper-asmr",
+      "name": "Whispered ASMR",
+      "describe": "A whispered, close-mic video: soft sounds, breathing and touching",
+      "direction": "Sound first: a good mic close in, whispering, slow movements; light is soft and dim.",
+      "beats": [
+        {
+          "text": "Whispered hello close to the mic",
+          "minutes": 2,
+          "angle": "close"
+        },
+        {
+          "text": "Slow touches, breathing, wet sounds",
+          "minutes": 5,
+          "angle": "close"
+        },
+        {
+          "text": "A quiet, trembling finish",
+          "minutes": 3,
+          "angle": "close"
+        }
+      ],
+      "length": 10,
+      "cast": 1,
+      "props": "a good microphone",
+      "tags": [
+        "solo",
+        "audio"
+      ],
+      "group": "Teases and solo"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "dance-tease",
+      "name": "Dance tease",
+      "describe": "A short, sexy dance to a song, clothed or nearly: perfect for promotion",
+      "direction": "Music-driven and short; keeps it suggestive rather than explicit.",
+      "beats": [
+        {
+          "text": "The song starts; the first moves",
+          "minutes": 1,
+          "angle": "medium"
+        },
+        {
+          "text": "Dancing closer to the camera",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "Ending on a tease",
+          "minutes": 1,
+          "angle": "close"
+        }
+      ],
+      "length": 4,
+      "cast": 1,
+      "wardrobe": "something tight or short",
+      "tags": [
+        "tease",
+        "promo",
+        "short"
+      ],
+      "group": "Teases and solo"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "cosplay-tease",
+      "name": "Costume tease",
+      "describe": "Dressed in a costume, teasing in character, slowly out of it",
+      "direction": "The costume and the attitude carry it; small props help.",
+      "beats": [
+        {
+          "text": "Showing off the costume in character",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "Teasing pieces off",
+          "minutes": 3,
+          "angle": "medium"
+        },
+        {
+          "text": "Out of the costume, touching",
+          "minutes": 5,
+          "angle": "close"
+        }
+      ],
+      "length": 10,
+      "cast": 1,
+      "wardrobe": "a costume",
+      "tags": [
+        "tease",
+        "costume"
+      ],
+      "group": "Teases and solo"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "pillow-ride",
+      "name": "Riding a pillow",
+      "describe": "Solo, grinding on a pillow until the finish",
+      "direction": "Bodies in motion; a side angle shows it best.",
+      "beats": [
+        {
+          "text": "Undressing and climbing onto the pillow",
+          "minutes": 1,
+          "angle": "medium"
+        },
+        {
+          "text": "Grinding slowly, then faster",
+          "minutes": 5,
+          "angle": "medium"
+        },
+        {
+          "text": "The finish, collapsing on it",
+          "minutes": 2,
+          "angle": "close"
+        }
+      ],
+      "length": 8,
+      "cast": 1,
+      "tags": [
+        "solo"
+      ],
+      "group": "Teases and solo"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "pov-wake-up",
+      "name": "POV wake-up",
+      "describe": "Filmed from the waker's eyes: a slow, sleepy morning that turns into sex",
+      "direction": "Their real morning: soft voices, sleepy smiles, nobody performing for the camera; whoever holds it barely speaks.",
+      "beats": [
+        {
+          "text": "{b} asleep under the sheets; the camera finds them in the morning light",
+          "minutes": 2,
+          "angle": "wide"
+        },
+        {
+          "text": "{a} wakes {b} with kisses and wandering hands; sleepy reactions",
+          "minutes": 4,
+          "angle": "pov"
+        },
+        {
+          "text": "{b} pulls {a} in; slow, half-awake sex, mostly from {a}'s eyes",
+          "minutes": 8,
+          "angle": "pov"
+        },
+        {
+          "text": "A lazy finish, tangled up; a drowsy word to the camera",
+          "minutes": 2,
+          "angle": "close"
+        }
+      ],
+      "length": 16,
+      "wardrobe": "whatever they slept in, or nothing",
+      "tags": [
+        "pov",
+        "slow"
+      ],
+      "group": "POV and camera play"
     },
     {
       "op": "shoot.concept",
@@ -347,36 +969,2426 @@
       "props": "a full-length mirror",
       "tags": [
         "angles"
-      ]
+      ],
+      "group": "POV and camera play"
     },
     {
       "op": "shoot.concept",
-      "id": "behind-scenes",
-      "name": "Behind the scenes",
-      "describe": "A clothed chat to camera about making their videos: a free teaser",
-      "direction": "Relaxed and funny, nothing explicit; a way for new followers to meet them. Good to post for free before a paid video.",
+      "id": "pov-oral",
+      "name": "POV oral",
+      "describe": "Oral filmed entirely from the receiver's eyes, with eye contact to the lens",
+      "direction": "The giver looks up into the camera; the holder keeps it steady and close.",
       "beats": [
         {
-          "text": "Hello, who they are, how this started",
+          "text": "Looking down: {b} kneels or settles between {a}'s legs",
+          "minutes": 1,
+          "angle": "pov"
+        },
+        {
+          "text": "Slow, teasing, eye contact",
+          "minutes": 4,
+          "angle": "pov"
+        },
+        {
+          "text": "Deeper and faster",
+          "minutes": 4,
+          "angle": "pov"
+        },
+        {
+          "text": "The finish, from {a}'s eyes",
+          "minutes": 1,
+          "angle": "pov"
+        }
+      ],
+      "length": 10,
+      "tags": [
+        "pov",
+        "oral"
+      ],
+      "group": "POV and camera play"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "pov-riding",
+      "name": "POV riding",
+      "describe": "{b} rides {a}, filmed looking up from below",
+      "direction": "The camera is held by the one underneath; {b} performs to it.",
+      "beats": [
+        {
+          "text": "{b} climbs on top",
+          "minutes": 1,
+          "angle": "pov"
+        },
+        {
+          "text": "Slow grinding, eye contact",
+          "minutes": 4,
+          "angle": "pov"
+        },
+        {
+          "text": "Faster, bouncing",
+          "minutes": 4,
+          "angle": "pov"
+        },
+        {
+          "text": "The finish, from below",
           "minutes": 2,
-          "angle": "medium"
+          "angle": "pov"
+        }
+      ],
+      "length": 11,
+      "tags": [
+        "pov"
+      ],
+      "group": "POV and camera play"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "pov-from-behind",
+      "name": "POV from behind",
+      "describe": "Filmed from the eyes of the one behind",
+      "direction": "A steady handheld from above; the one in front looks back at the camera.",
+      "beats": [
+        {
+          "text": "{b} on all fours, looking back",
+          "minutes": 1,
+          "angle": "pov"
         },
         {
-          "text": "Bloopers and confessions from their shoots",
-          "minutes": 3,
-          "angle": "medium"
+          "text": "Slow from behind",
+          "minutes": 4,
+          "angle": "pov"
         },
         {
-          "text": "A teaser for the next video",
+          "text": "Harder, a hand in the hair",
+          "minutes": 4,
+          "angle": "pov"
+        },
+        {
+          "text": "The finish from behind",
+          "minutes": 1,
+          "angle": "pov"
+        }
+      ],
+      "length": 10,
+      "tags": [
+        "pov"
+      ],
+      "group": "POV and camera play"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "pass-the-camera",
+      "name": "Passing the camera",
+      "describe": "They hand the camera back and forth, each filming the other",
+      "direction": "Messy and honest: each filmer shows what turns them on about the other.",
+      "beats": [
+        {
+          "text": "{a} films {b} undressing",
+          "minutes": 2,
+          "angle": "pov"
+        },
+        {
+          "text": "{b} takes the camera and films {a}",
+          "minutes": 2,
+          "angle": "pov"
+        },
+        {
+          "text": "Sex, the camera changing hands",
+          "minutes": 7,
+          "angle": "pov"
+        },
+        {
+          "text": "Both faces in the last shot",
           "minutes": 1,
           "angle": "close"
         }
       ],
-      "length": 6,
+      "length": 12,
       "tags": [
-        "promo",
-        "clothed"
-      ]
+        "pov",
+        "angles"
+      ],
+      "group": "POV and camera play"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "two-cameras",
+      "name": "Two cameras",
+      "describe": "One fixed wide and one handheld, cut together in the edit",
+      "direction": "Plan the wide first; the handheld hunts close-ups. Good practice for editing.",
+      "beats": [
+        {
+          "text": "Both cameras set: the wide on a tripod",
+          "minutes": 1,
+          "angle": "wide"
+        },
+        {
+          "text": "Foreplay, handheld close",
+          "minutes": 4,
+          "angle": "close"
+        },
+        {
+          "text": "Sex, the wide catching all of it",
+          "minutes": 7,
+          "angle": "wide"
+        },
+        {
+          "text": "Close-ups of the finish",
+          "minutes": 2,
+          "angle": "close"
+        }
+      ],
+      "length": 14,
+      "props": "two cameras or phones, a tripod",
+      "tags": [
+        "angles"
+      ],
+      "group": "POV and camera play"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "overhead",
+      "name": "From above",
+      "describe": "Filmed from directly overhead: the whole bed as a picture",
+      "direction": "The camera mounted above the bed; they play to it by looking up.",
+      "beats": [
+        {
+          "text": "Mounting the camera over the bed",
+          "minutes": 1,
+          "angle": "wide"
+        },
+        {
+          "text": "Foreplay seen from above",
+          "minutes": 4,
+          "angle": "wide"
+        },
+        {
+          "text": "Positions that read from above",
+          "minutes": 7,
+          "angle": "wide"
+        },
+        {
+          "text": "Lying still, looking up",
+          "minutes": 1,
+          "angle": "wide"
+        }
+      ],
+      "length": 13,
+      "props": "an overhead mount or high tripod",
+      "tags": [
+        "angles"
+      ],
+      "group": "POV and camera play"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "one-take",
+      "name": "One take",
+      "describe": "A single unbroken take: no cuts, start to finish",
+      "direction": "Nothing staged; a fixed or very steady camera and the nerve to keep rolling through the awkward bits.",
+      "beats": [
+        {
+          "text": "Rolling; they walk in",
+          "minutes": 1,
+          "angle": "wide"
+        },
+        {
+          "text": "Everything as it happens, no cuts",
+          "minutes": 14,
+          "angle": "wide"
+        },
+        {
+          "text": "Still rolling as they catch their breath",
+          "minutes": 1,
+          "angle": "wide"
+        }
+      ],
+      "length": 16,
+      "tags": [
+        "long",
+        "real"
+      ],
+      "group": "POV and camera play"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "close-ups-only",
+      "name": "Close-ups only",
+      "describe": "Nothing but close-ups: mouths, hands, skin and penetration",
+      "direction": "Macro and tight framing all the way; the audio carries the rest.",
+      "beats": [
+        {
+          "text": "Lips and hands",
+          "minutes": 3,
+          "angle": "close"
+        },
+        {
+          "text": "Skin, nipples, goosebumps",
+          "minutes": 3,
+          "angle": "close"
+        },
+        {
+          "text": "Penetration, tight",
+          "minutes": 6,
+          "angle": "close"
+        },
+        {
+          "text": "The finish, close",
+          "minutes": 2,
+          "angle": "close"
+        }
+      ],
+      "length": 14,
+      "tags": [
+        "angles",
+        "close"
+      ],
+      "group": "POV and camera play"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "hidden-angle",
+      "name": "Caught on the side camera",
+      "describe": "Shot as if a forgotten camera caught them: a fixed side angle, no performing",
+      "direction": "Played as though they forgot the camera was there; nobody looks at the lens.",
+      "beats": [
+        {
+          "text": "A camera left on a shelf, rolling",
+          "minutes": 1,
+          "angle": "wide"
+        },
+        {
+          "text": "They come in mid-kiss",
+          "minutes": 2,
+          "angle": "wide"
+        },
+        {
+          "text": "Sex, unaware of the lens",
+          "minutes": 8,
+          "angle": "wide"
+        },
+        {
+          "text": "One of them notices the camera at the end",
+          "minutes": 1,
+          "angle": "wide"
+        }
+      ],
+      "length": 12,
+      "tags": [
+        "angles",
+        "real"
+      ],
+      "group": "POV and camera play"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "blowjob",
+      "name": "Blowjob focus",
+      "describe": "A whole video of oral on {a}: slow, sloppy and to the finish",
+      "direction": "All about the giver's enjoyment and skill; vary the angle between side and POV.",
+      "beats": [
+        {
+          "text": "Kneeling, kissing and teasing",
+          "minutes": 2,
+          "angle": "close"
+        },
+        {
+          "text": "Slow and wet",
+          "minutes": 4,
+          "angle": "close"
+        },
+        {
+          "text": "Deep and fast",
+          "minutes": 4,
+          "angle": "medium"
+        },
+        {
+          "text": "The finish, shown",
+          "minutes": 1,
+          "angle": "close"
+        }
+      ],
+      "length": 11,
+      "tags": [
+        "oral"
+      ],
+      "group": "Oral and specific acts"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "eating-out",
+      "name": "Eating out",
+      "describe": "A whole video of oral on {b}: worshipping, slowly, to one or more orgasms",
+      "direction": "Patience shows: legs shaking and real reactions are the payoff.",
+      "beats": [
+        {
+          "text": "Kissing down the body",
+          "minutes": 2,
+          "angle": "close"
+        },
+        {
+          "text": "Slow licking, teasing",
+          "minutes": 4,
+          "angle": "close"
+        },
+        {
+          "text": "Fingers added, faster",
+          "minutes": 4,
+          "angle": "close"
+        },
+        {
+          "text": "{b} comes, legs shaking",
+          "minutes": 2,
+          "angle": "close"
+        }
+      ],
+      "length": 12,
+      "tags": [
+        "oral"
+      ],
+      "group": "Oral and specific acts"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "sixty-nine",
+      "name": "69",
+      "describe": "Oral on each other at the same time",
+      "direction": "Side angle and close-ups of both faces; whoever comes first loses.",
+      "beats": [
+        {
+          "text": "Getting into position",
+          "minutes": 1,
+          "angle": "medium"
+        },
+        {
+          "text": "Slow, both at once",
+          "minutes": 5,
+          "angle": "close"
+        },
+        {
+          "text": "Harder, struggling to focus",
+          "minutes": 4,
+          "angle": "close"
+        },
+        {
+          "text": "One finishes, then the other",
+          "minutes": 2,
+          "angle": "close"
+        }
+      ],
+      "length": 12,
+      "tags": [
+        "oral"
+      ],
+      "group": "Oral and specific acts"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "face-sitting",
+      "name": "Face sitting",
+      "describe": "{b} sits on {a}'s face and rides it",
+      "direction": "{b} in control; low angles from below and the side.",
+      "beats": [
+        {
+          "text": "{b} climbs up and settles",
+          "minutes": 1,
+          "angle": "medium"
+        },
+        {
+          "text": "Grinding slowly",
+          "minutes": 4,
+          "angle": "close"
+        },
+        {
+          "text": "Riding harder, holding the headboard",
+          "minutes": 4,
+          "angle": "medium"
+        },
+        {
+          "text": "Coming on {a}'s face",
+          "minutes": 1,
+          "angle": "close"
+        }
+      ],
+      "length": 10,
+      "tags": [
+        "oral",
+        "control"
+      ],
+      "group": "Oral and specific acts"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "anal-first",
+      "name": "First time anal",
+      "describe": "Their first try at anal, slow and honest, with lots of lube and talking",
+      "direction": "A real first: nerves, check-ins, stopping and starting; it is fine if it doesn't go all the way.",
+      "beats": [
+        {
+          "text": "Talking about it, nervous and excited",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "Lots of foreplay, lube, fingers first",
+          "minutes": 5,
+          "angle": "close"
+        },
+        {
+          "text": "Slowly, an inch at a time, checking in",
+          "minutes": 5,
+          "angle": "close"
+        },
+        {
+          "text": "How it was, honestly, to the camera",
+          "minutes": 2,
+          "angle": "medium"
+        }
+      ],
+      "length": 14,
+      "props": "lube, towels",
+      "tags": [
+        "anal",
+        "first"
+      ],
+      "group": "Oral and specific acts"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "anal",
+      "name": "Anal",
+      "describe": "Anal sex with experience: positions, pace and a finish",
+      "direction": "Confident and lubed; build up rather than start hard.",
+      "beats": [
+        {
+          "text": "Foreplay and lube",
+          "minutes": 3,
+          "angle": "close"
+        },
+        {
+          "text": "Slowly in from behind",
+          "minutes": 4,
+          "angle": "close"
+        },
+        {
+          "text": "A change of position, faster",
+          "minutes": 5,
+          "angle": "medium"
+        },
+        {
+          "text": "The finish",
+          "minutes": 2,
+          "angle": "close"
+        }
+      ],
+      "length": 14,
+      "props": "lube",
+      "tags": [
+        "anal"
+      ],
+      "group": "Oral and specific acts"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "creampie",
+      "name": "Creampie finish",
+      "describe": "Sex that builds to finishing inside, shown in close-up",
+      "direction": "The finish is the money shot: plan the angle for it and hold still after.",
+      "beats": [
+        {
+          "text": "Foreplay",
+          "minutes": 3,
+          "angle": "medium"
+        },
+        {
+          "text": "Sex, building",
+          "minutes": 7,
+          "angle": "medium"
+        },
+        {
+          "text": "Finishing inside",
+          "minutes": 1,
+          "angle": "close"
+        },
+        {
+          "text": "The close-up after",
+          "minutes": 1,
+          "angle": "close"
+        }
+      ],
+      "length": 12,
+      "tags": [
+        "finish"
+      ],
+      "group": "Oral and specific acts"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "facial",
+      "name": "Facial finish",
+      "describe": "Sex or oral that ends with finishing on {b}'s face",
+      "direction": "Plan the light on the face for the finish; the reaction after matters.",
+      "beats": [
+        {
+          "text": "Foreplay and oral",
+          "minutes": 4,
+          "angle": "close"
+        },
+        {
+          "text": "Sex, building",
+          "minutes": 6,
+          "angle": "medium"
+        },
+        {
+          "text": "Kneeling for the finish",
+          "minutes": 1,
+          "angle": "close"
+        },
+        {
+          "text": "The reaction, smiling",
+          "minutes": 1,
+          "angle": "close"
+        }
+      ],
+      "length": 12,
+      "tags": [
+        "finish"
+      ],
+      "group": "Oral and specific acts"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "titjob",
+      "name": "Between the breasts",
+      "describe": "Oil or lube and sex between the breasts, to a finish on the chest",
+      "direction": "Close, from above; slick and slow.",
+      "beats": [
+        {
+          "text": "Oiling up",
+          "minutes": 1,
+          "angle": "close"
+        },
+        {
+          "text": "Slow sliding, eye contact",
+          "minutes": 4,
+          "angle": "close"
+        },
+        {
+          "text": "Faster, with the mouth",
+          "minutes": 3,
+          "angle": "close"
+        },
+        {
+          "text": "Finish on the chest",
+          "minutes": 1,
+          "angle": "close"
+        }
+      ],
+      "length": 9,
+      "props": "oil or lube",
+      "tags": [
+        "finish"
+      ],
+      "group": "Oral and specific acts"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "footjob",
+      "name": "Feet",
+      "describe": "Foot worship and a footjob, for the fans who ask",
+      "direction": "Pedicured feet, close-ups and slow movement; something nice on the feet helps.",
+      "beats": [
+        {
+          "text": "Showing off the feet, a slow tease",
+          "minutes": 2,
+          "angle": "close"
+        },
+        {
+          "text": "Kissing and worshipping them",
+          "minutes": 3,
+          "angle": "close"
+        },
+        {
+          "text": "A footjob to the finish",
+          "minutes": 5,
+          "angle": "close"
+        }
+      ],
+      "length": 10,
+      "wardrobe": "nail polish, stockings optional",
+      "tags": [
+        "feet",
+        "fetish"
+      ],
+      "group": "Oral and specific acts"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "squirting",
+      "name": "Trying to squirt",
+      "describe": "An honest attempt at squirting: fingers, toys, patience and towels",
+      "direction": "Real and patient: it might happen or not, and the honesty is what fans like.",
+      "beats": [
+        {
+          "text": "Towels down; talking about it",
+          "minutes": 1,
+          "angle": "medium"
+        },
+        {
+          "text": "Fingers and a toy, building",
+          "minutes": 6,
+          "angle": "close"
+        },
+        {
+          "text": "The moment (or a big orgasm anyway)",
+          "minutes": 2,
+          "angle": "close"
+        },
+        {
+          "text": "The verdict, laughing",
+          "minutes": 1,
+          "angle": "medium"
+        }
+      ],
+      "length": 10,
+      "props": "towels, a wand or curved toy",
+      "tags": [
+        "real"
+      ],
+      "group": "Oral and specific acts"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "multiple-orgasms",
+      "name": "How many times",
+      "describe": "Making {b} come as many times as possible, counted on camera",
+      "direction": "Count out loud; the later ones are the payoff, shaky and overwhelmed.",
+      "beats": [
+        {
+          "text": "The challenge stated",
+          "minutes": 1,
+          "angle": "medium"
+        },
+        {
+          "text": "The first, with the mouth",
+          "minutes": 4,
+          "angle": "close"
+        },
+        {
+          "text": "The second and third, fingers and a toy",
+          "minutes": 6,
+          "angle": "close"
+        },
+        {
+          "text": "One more, overwhelmed",
+          "minutes": 3,
+          "angle": "close"
+        }
+      ],
+      "length": 14,
+      "tags": [
+        "challenge"
+      ],
+      "group": "Oral and specific acts"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "strangers",
+      "name": "Strangers roleplay",
+      "describe": "They meet as strangers in character: a pickup that goes all the way",
+      "direction": "Played in character the whole way (names, small talk, nerves of meeting someone new); stepping out of character is a break in the take.",
+      "beats": [
+        {
+          "text": "The meeting: two strangers, an excuse to talk",
+          "minutes": 3,
+          "angle": "medium"
+        },
+        {
+          "text": "Flirting turns into an invitation",
+          "minutes": 3,
+          "angle": "medium"
+        },
+        {
+          "text": "First touch, still in character",
+          "minutes": 3,
+          "angle": "close"
+        },
+        {
+          "text": "Sex as two people who just met",
+          "minutes": 7,
+          "angle": "medium"
+        }
+      ],
+      "length": 16,
+      "tags": [
+        "roleplay"
+      ],
+      "group": "Roleplay"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "delivery",
+      "name": "The delivery",
+      "describe": "A delivery at the door, an invitation in, and a very good tip",
+      "direction": "Cheesy on purpose; the opening lines can be bad, the sex should not be.",
+      "beats": [
+        {
+          "text": "A knock: the order arrives",
+          "minutes": 1,
+          "angle": "medium"
+        },
+        {
+          "text": "Short on cash; another offer",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "Sex just inside the door",
+          "minutes": 7,
+          "angle": "medium"
+        },
+        {
+          "text": "The tip and the exit",
+          "minutes": 1,
+          "angle": "medium"
+        }
+      ],
+      "length": 11,
+      "tags": [
+        "roleplay",
+        "classic"
+      ],
+      "group": "Roleplay"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "boss",
+      "name": "Boss and employee",
+      "describe": "Late at the office: a deal is struck over the desk",
+      "direction": "Power and dress clothes; played straight, with a desk as the set.",
+      "beats": [
+        {
+          "text": "Called in for a late review",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "A suggestive offer",
+          "minutes": 2,
+          "angle": "close"
+        },
+        {
+          "text": "On the desk",
+          "minutes": 7,
+          "angle": "medium"
+        },
+        {
+          "text": "Straightening clothes: \"Same time tomorrow\"",
+          "minutes": 1,
+          "angle": "medium"
+        }
+      ],
+      "length": 12,
+      "wardrobe": "work clothes",
+      "tags": [
+        "roleplay",
+        "power"
+      ],
+      "group": "Roleplay"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "massage-client",
+      "name": "Massage therapist and client",
+      "describe": "A professional massage, and a client who asks for something extra",
+      "direction": "Starts like a real appointment with the patter of a therapist.",
+      "beats": [
+        {
+          "text": "Booked in, undressing behind a towel",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "A real massage",
+          "minutes": 4,
+          "angle": "close"
+        },
+        {
+          "text": "\"Anything else today?\"",
+          "minutes": 1,
+          "angle": "close"
+        },
+        {
+          "text": "The extra service",
+          "minutes": 6,
+          "angle": "medium"
+        }
+      ],
+      "length": 13,
+      "props": "oil, towels",
+      "tags": [
+        "roleplay",
+        "slow"
+      ],
+      "group": "Roleplay"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "photographer-model",
+      "name": "Photographer and model",
+      "describe": "A photo session that gets more and more revealing",
+      "direction": "Shoot real photos too: the stills make a bonus set.",
+      "beats": [
+        {
+          "text": "Posing clothed, the shutter going",
+          "minutes": 3,
+          "angle": "medium"
+        },
+        {
+          "text": "\"Can we try a few without the top?\"",
+          "minutes": 3,
+          "angle": "medium"
+        },
+        {
+          "text": "Nude poses, getting closer",
+          "minutes": 2,
+          "angle": "close"
+        },
+        {
+          "text": "The camera goes down",
+          "minutes": 6,
+          "angle": "medium"
+        }
+      ],
+      "length": 14,
+      "props": "a stills camera",
+      "tags": [
+        "roleplay",
+        "photos"
+      ],
+      "group": "Roleplay"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "trainer",
+      "name": "Personal trainer",
+      "describe": "A home training session with very hands-on corrections",
+      "direction": "Gym wear and real exercises at first; the stretches give it away.",
+      "beats": [
+        {
+          "text": "Warm-up, counting reps",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "Stretching, hands-on",
+          "minutes": 3,
+          "angle": "close"
+        },
+        {
+          "text": "The workout turns into sex",
+          "minutes": 7,
+          "angle": "medium"
+        },
+        {
+          "text": "Cool down",
+          "minutes": 1,
+          "angle": "wide"
+        }
+      ],
+      "length": 13,
+      "wardrobe": "gym clothes",
+      "tags": [
+        "roleplay",
+        "sweaty"
+      ],
+      "group": "Roleplay"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "doctor",
+      "name": "The checkup",
+      "describe": "A doctor's exam that gets more thorough than usual",
+      "direction": "Clinical voice and props; the humor helps.",
+      "beats": [
+        {
+          "text": "The patient describes the problem",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "A careful exam",
+          "minutes": 3,
+          "angle": "close"
+        },
+        {
+          "text": "\"This calls for a special treatment\"",
+          "minutes": 1,
+          "angle": "close"
+        },
+        {
+          "text": "The treatment",
+          "minutes": 7,
+          "angle": "medium"
+        }
+      ],
+      "length": 13,
+      "props": "a stethoscope, a lab coat",
+      "tags": [
+        "roleplay",
+        "costume"
+      ],
+      "group": "Roleplay"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "neighbor",
+      "name": "The neighbor",
+      "describe": "A neighbor borrowing something, and staying longer than planned",
+      "direction": "Casual, flirty small talk at the door; a slow realization.",
+      "beats": [
+        {
+          "text": "A knock: borrowing a cup of something",
+          "minutes": 1,
+          "angle": "medium"
+        },
+        {
+          "text": "Small talk, lingering looks",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "An invitation in",
+          "minutes": 1,
+          "angle": "close"
+        },
+        {
+          "text": "Sex, hurried, before anyone notices",
+          "minutes": 7,
+          "angle": "medium"
+        }
+      ],
+      "length": 11,
+      "tags": [
+        "roleplay"
+      ],
+      "group": "Roleplay"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "room-service",
+      "name": "Room service",
+      "describe": "A hotel guest, room service, and a request not on the menu",
+      "direction": "The bed made like a hotel bed, a robe, a tray.",
+      "beats": [
+        {
+          "text": "The tray arrives; the guest in a robe",
+          "minutes": 1,
+          "angle": "medium"
+        },
+        {
+          "text": "The robe slips",
+          "minutes": 1,
+          "angle": "close"
+        },
+        {
+          "text": "On the hotel bed",
+          "minutes": 7,
+          "angle": "medium"
+        },
+        {
+          "text": "Signing the bill",
+          "minutes": 1,
+          "angle": "medium"
+        }
+      ],
+      "length": 10,
+      "props": "a robe, a tray",
+      "tags": [
+        "roleplay"
+      ],
+      "group": "Roleplay"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "first-date",
+      "name": "First date",
+      "describe": "Playing a first date: nervous, sweet, and going home together",
+      "direction": "The nervousness is the fun; they act as if they barely know each other.",
+      "beats": [
+        {
+          "text": "Coming home after the date, awkward goodbye at the door",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "\"Do you want to come in?\"",
+          "minutes": 1,
+          "angle": "medium"
+        },
+        {
+          "text": "The first kiss, shy",
+          "minutes": 2,
+          "angle": "close"
+        },
+        {
+          "text": "First-time sex, a little clumsy",
+          "minutes": 8,
+          "angle": "medium"
+        }
+      ],
+      "length": 13,
+      "tags": [
+        "roleplay",
+        "sweet"
+      ],
+      "group": "Roleplay"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "repair",
+      "name": "The repair visit",
+      "describe": "Someone fixing something at home, and the homeowner who distracts them",
+      "direction": "Tool belt, a bent-over shot under the sink, very cheesy lines.",
+      "beats": [
+        {
+          "text": "The repair begins",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "The homeowner gets bored, and bold",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "Sex in the middle of the repair",
+          "minutes": 7,
+          "angle": "medium"
+        },
+        {
+          "text": "\"I'll have to come back\"",
+          "minutes": 1,
+          "angle": "medium"
+        }
+      ],
+      "length": 12,
+      "props": "tools",
+      "tags": [
+        "roleplay",
+        "classic"
+      ],
+      "group": "Roleplay"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "bartender",
+      "name": "After closing",
+      "describe": "A bartender and the last customer after the bar closes",
+      "direction": "Set it at the home bar or kitchen; dim lights, a drink poured.",
+      "beats": [
+        {
+          "text": "Last call; the customer won't leave",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "A drink on the house",
+          "minutes": 2,
+          "angle": "close"
+        },
+        {
+          "text": "On the bar",
+          "minutes": 7,
+          "angle": "medium"
+        },
+        {
+          "text": "Lights off",
+          "minutes": 1,
+          "angle": "wide"
+        }
+      ],
+      "length": 12,
+      "tags": [
+        "roleplay"
+      ],
+      "group": "Roleplay"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "job-interview",
+      "name": "The job interview",
+      "describe": "An interview where the candidate will do anything to get hired",
+      "direction": "Formal clothes, a stern interviewer; the power flips halfway.",
+      "beats": [
+        {
+          "text": "The interview, formal and stiff",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "\"How badly do you want this job?\"",
+          "minutes": 1,
+          "angle": "close"
+        },
+        {
+          "text": "Proving it",
+          "minutes": 7,
+          "angle": "medium"
+        },
+        {
+          "text": "\"You're hired\"",
+          "minutes": 1,
+          "angle": "medium"
+        }
+      ],
+      "length": 11,
+      "wardrobe": "formal clothes",
+      "tags": [
+        "roleplay",
+        "power"
+      ],
+      "group": "Roleplay"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "maid",
+      "name": "The maid",
+      "describe": "Cleaning in a short uniform, and getting distracted",
+      "direction": "Costume-led; feather duster, bending over, playing it up.",
+      "beats": [
+        {
+          "text": "Cleaning, in uniform",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "Caught bending over",
+          "minutes": 1,
+          "angle": "medium"
+        },
+        {
+          "text": "Sex in the middle of the cleaning",
+          "minutes": 7,
+          "angle": "medium"
+        },
+        {
+          "text": "Back to work",
+          "minutes": 1,
+          "angle": "medium"
+        }
+      ],
+      "length": 11,
+      "wardrobe": "a maid costume",
+      "tags": [
+        "roleplay",
+        "costume"
+      ],
+      "group": "Roleplay"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "traffic-stop",
+      "name": "Pulled over",
+      "describe": "An officer and a driver who talks their way out of a ticket",
+      "direction": "Costume and attitude; staged at home or in the parked car, somewhere private.",
+      "beats": [
+        {
+          "text": "License and registration",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "Trying to talk out of it",
+          "minutes": 2,
+          "angle": "close"
+        },
+        {
+          "text": "The deal, in the car or against it",
+          "minutes": 6,
+          "angle": "medium"
+        },
+        {
+          "text": "\"Drive safe\"",
+          "minutes": 1,
+          "angle": "medium"
+        }
+      ],
+      "length": 11,
+      "wardrobe": "an officer costume",
+      "tags": [
+        "roleplay",
+        "costume",
+        "power"
+      ],
+      "group": "Roleplay"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "tied-up",
+      "name": "Tied up",
+      "describe": "{b} tied to the bed and teased until begging",
+      "direction": "Agreed beforehand, with a safe word said on camera; the tie-up is shown carefully.",
+      "beats": [
+        {
+          "text": "The safe word, then tying the wrists",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "Teasing a helpless {b}",
+          "minutes": 4,
+          "angle": "close"
+        },
+        {
+          "text": "Making them beg",
+          "minutes": 3,
+          "angle": "close"
+        },
+        {
+          "text": "Sex while tied, then untying and holding",
+          "minutes": 6,
+          "angle": "medium"
+        }
+      ],
+      "length": 15,
+      "props": "soft rope or cuffs",
+      "tags": [
+        "bondage",
+        "kink"
+      ],
+      "group": "Kink and power play"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "blindfold",
+      "name": "Blindfolded",
+      "describe": "Blindfolded and guessing what comes next: ice, feathers, mouth",
+      "direction": "The surprise on the face is everything; stay quiet so they can't tell where you are.",
+      "beats": [
+        {
+          "text": "Putting on the blindfold",
+          "minutes": 1,
+          "angle": "close"
+        },
+        {
+          "text": "Feather, ice, warm breath: guessing",
+          "minutes": 4,
+          "angle": "close"
+        },
+        {
+          "text": "Oral, unexpectedly",
+          "minutes": 3,
+          "angle": "close"
+        },
+        {
+          "text": "Sex, still blindfolded",
+          "minutes": 6,
+          "angle": "medium"
+        }
+      ],
+      "length": 14,
+      "props": "a blindfold, ice, a feather",
+      "tags": [
+        "sensory",
+        "kink"
+      ],
+      "group": "Kink and power play"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "spanking",
+      "name": "Spanking",
+      "describe": "A playful spanking that builds to sex",
+      "direction": "Agreed and counted out loud; show the marks and the grin.",
+      "beats": [
+        {
+          "text": "Over the knee; counting",
+          "minutes": 3,
+          "angle": "medium"
+        },
+        {
+          "text": "Harder; reactions",
+          "minutes": 2,
+          "angle": "close"
+        },
+        {
+          "text": "Rubbing it better",
+          "minutes": 1,
+          "angle": "close"
+        },
+        {
+          "text": "Sex from behind, a few more swats",
+          "minutes": 6,
+          "angle": "medium"
+        }
+      ],
+      "length": 12,
+      "tags": [
+        "impact",
+        "kink"
+      ],
+      "group": "Kink and power play"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "dom-sub",
+      "name": "In charge",
+      "describe": "One gives every order, the other obeys: positions, pace, when to come",
+      "direction": "Firm voice, clear rules; aftercare at the end is part of the video.",
+      "beats": [
+        {
+          "text": "The rules for tonight",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "Orders: undress, kneel, wait",
+          "minutes": 3,
+          "angle": "medium"
+        },
+        {
+          "text": "Used how the dominant likes",
+          "minutes": 7,
+          "angle": "medium"
+        },
+        {
+          "text": "Permission to come; then aftercare",
+          "minutes": 3,
+          "angle": "close"
+        }
+      ],
+      "length": 15,
+      "tags": [
+        "power",
+        "kink"
+      ],
+      "group": "Kink and power play"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "role-swap",
+      "name": "Switching who's in charge",
+      "describe": "Whoever usually leads gives up control for the night",
+      "direction": "Show the switch: the usual leader nervous, the other relishing it.",
+      "beats": [
+        {
+          "text": "Announcing the switch",
+          "minutes": 1,
+          "angle": "medium"
+        },
+        {
+          "text": "The new boss takes over",
+          "minutes": 4,
+          "angle": "medium"
+        },
+        {
+          "text": "Sex on the new terms",
+          "minutes": 7,
+          "angle": "medium"
+        },
+        {
+          "text": "Talking about how that felt",
+          "minutes": 2,
+          "angle": "medium"
+        }
+      ],
+      "length": 14,
+      "tags": [
+        "power"
+      ],
+      "group": "Kink and power play"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "orgasm-denial",
+      "name": "Denied",
+      "describe": "Taken to the edge again and again, and not allowed to come until the end",
+      "direction": "The frustration is the show; count the edges.",
+      "beats": [
+        {
+          "text": "The rule: no coming without permission",
+          "minutes": 1,
+          "angle": "medium"
+        },
+        {
+          "text": "First edge; stopped",
+          "minutes": 3,
+          "angle": "close"
+        },
+        {
+          "text": "More edges, begging",
+          "minutes": 5,
+          "angle": "close"
+        },
+        {
+          "text": "Finally allowed",
+          "minutes": 2,
+          "angle": "close"
+        }
+      ],
+      "length": 11,
+      "tags": [
+        "edging",
+        "power"
+      ],
+      "group": "Kink and power play"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "temperature",
+      "name": "Ice and wax",
+      "describe": "Temperature play with ice cubes and low-temperature candle wax",
+      "direction": "Body-safe wax only, poured from a height; slow, with close-ups of the skin.",
+      "beats": [
+        {
+          "text": "Ice traced over the body",
+          "minutes": 3,
+          "angle": "close"
+        },
+        {
+          "text": "Warm wax drips, gasps",
+          "minutes": 4,
+          "angle": "close"
+        },
+        {
+          "text": "Peeling it off; teasing",
+          "minutes": 2,
+          "angle": "close"
+        },
+        {
+          "text": "Sex to finish",
+          "minutes": 6,
+          "angle": "medium"
+        }
+      ],
+      "length": 15,
+      "props": "ice, low-temperature wax candles, a towel",
+      "tags": [
+        "sensory",
+        "kink"
+      ],
+      "group": "Kink and power play"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "collar",
+      "name": "Collar and leash",
+      "describe": "A collar, a leash and a pet who crawls",
+      "direction": "Agreed play with a playful tone; the leash leads to the bed.",
+      "beats": [
+        {
+          "text": "Putting on the collar",
+          "minutes": 1,
+          "angle": "close"
+        },
+        {
+          "text": "Led around on the leash",
+          "minutes": 3,
+          "angle": "medium"
+        },
+        {
+          "text": "Kneeling and obeying",
+          "minutes": 3,
+          "angle": "medium"
+        },
+        {
+          "text": "Sex, pulling on the leash",
+          "minutes": 6,
+          "angle": "medium"
+        }
+      ],
+      "length": 13,
+      "props": "a collar and leash",
+      "tags": [
+        "power",
+        "kink"
+      ],
+      "group": "Kink and power play"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "rough",
+      "name": "Rough",
+      "describe": "Hard, rough sex they have agreed on: hair pulling, pinning, dirty talk",
+      "direction": "Agreed first, with a safe word on camera; intensity, not real harm.",
+      "beats": [
+        {
+          "text": "The safe word, a grin",
+          "minutes": 1,
+          "angle": "medium"
+        },
+        {
+          "text": "Thrown on the bed, pinned",
+          "minutes": 3,
+          "angle": "medium"
+        },
+        {
+          "text": "Hard and fast, hair pulled",
+          "minutes": 7,
+          "angle": "medium"
+        },
+        {
+          "text": "Checking in, cuddling",
+          "minutes": 2,
+          "angle": "close"
+        }
+      ],
+      "length": 13,
+      "tags": [
+        "rough",
+        "kink"
+      ],
+      "group": "Kink and power play"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "body-worship",
+      "name": "Worship",
+      "describe": "One worships every inch of the other's body before sex",
+      "direction": "Slow, devoted, close; praise spoken out loud.",
+      "beats": [
+        {
+          "text": "Undressing them like a gift",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "Kissing and praising every part",
+          "minutes": 6,
+          "angle": "close"
+        },
+        {
+          "text": "Oral, worshipful",
+          "minutes": 4,
+          "angle": "close"
+        },
+        {
+          "text": "Sex on their terms",
+          "minutes": 5,
+          "angle": "medium"
+        }
+      ],
+      "length": 17,
+      "tags": [
+        "slow",
+        "praise"
+      ],
+      "group": "Kink and power play"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "new-toy",
+      "name": "First time with a new toy",
+      "describe": "Unboxing and trying a toy for the first time, reactions and all",
+      "direction": "Honest first impressions: real surprise, real verdicts; the viewers want to know if it is worth buying.",
+      "beats": [
+        {
+          "text": "Unboxing on the bed; first impressions to the camera",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "{a} tries it on {b}, figuring it out together",
+          "minutes": 5,
+          "angle": "close"
+        },
+        {
+          "text": "It works: {b} lets go",
+          "minutes": 4,
+          "angle": "close"
+        },
+        {
+          "text": "The verdict to the camera",
+          "minutes": 1,
+          "angle": "medium"
+        }
+      ],
+      "length": 12,
+      "props": "the new toy, lube",
+      "tags": [
+        "toy"
+      ],
+      "group": "Toys"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "toy-review",
+      "name": "Toy review",
+      "describe": "Reviewing a toy properly: features, a full test, a score out of ten",
+      "direction": "Half review, half porn; a clear verdict at the end, good for affiliate links.",
+      "beats": [
+        {
+          "text": "The toy, its features and price",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "The test, explained as it goes",
+          "minutes": 6,
+          "angle": "close"
+        },
+        {
+          "text": "The verdict and score",
+          "minutes": 1,
+          "angle": "medium"
+        }
+      ],
+      "length": 9,
+      "props": "the toy, lube",
+      "tags": [
+        "toy",
+        "review"
+      ],
+      "group": "Toys"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "remote-toy",
+      "name": "Remote control",
+      "describe": "A wearable vibrator with the remote in {a}'s hand, at random moments",
+      "direction": "At home: during cooking, a call, folding laundry; the reactions sell it.",
+      "beats": [
+        {
+          "text": "Putting it in; handing over the remote",
+          "minutes": 1,
+          "angle": "close"
+        },
+        {
+          "text": "Going about the day; sudden buzzes",
+          "minutes": 5,
+          "angle": "medium"
+        },
+        {
+          "text": "Can't take any more",
+          "minutes": 2,
+          "angle": "close"
+        },
+        {
+          "text": "Sex to finish",
+          "minutes": 5,
+          "angle": "medium"
+        }
+      ],
+      "length": 13,
+      "props": "a remote-controlled vibrator",
+      "tags": [
+        "toy",
+        "tease"
+      ],
+      "group": "Toys"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "strap-on",
+      "name": "Strap-on",
+      "describe": "{b} wears a strap-on and takes {a}",
+      "direction": "Role reversal; slow and lubed, checking in.",
+      "beats": [
+        {
+          "text": "Putting on the harness",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "Oral on the strap",
+          "minutes": 2,
+          "angle": "close"
+        },
+        {
+          "text": "Slowly taking {a}",
+          "minutes": 6,
+          "angle": "medium"
+        },
+        {
+          "text": "Swapping back to finish",
+          "minutes": 3,
+          "angle": "medium"
+        }
+      ],
+      "length": 13,
+      "props": "a strap-on harness and dildo, lube",
+      "tags": [
+        "toy",
+        "pegging"
+      ],
+      "group": "Toys"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "wand",
+      "name": "The wand",
+      "describe": "A wand vibrator held in place until they can't take it",
+      "direction": "Strong and fast; the legs shaking are the shot.",
+      "beats": [
+        {
+          "text": "Turning it on low",
+          "minutes": 2,
+          "angle": "close"
+        },
+        {
+          "text": "Turning it up",
+          "minutes": 3,
+          "angle": "close"
+        },
+        {
+          "text": "Held in place through the climax",
+          "minutes": 2,
+          "angle": "close"
+        },
+        {
+          "text": "Once more, overwhelmed",
+          "minutes": 3,
+          "angle": "close"
+        }
+      ],
+      "length": 10,
+      "props": "a wand vibrator",
+      "tags": [
+        "toy"
+      ],
+      "group": "Toys"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "dildo-ride",
+      "name": "Riding a dildo",
+      "describe": "Riding a suction-cup dildo on the floor or a chair",
+      "direction": "Low side angle; slow to fast, a mirror helps.",
+      "beats": [
+        {
+          "text": "Sticking it down; lubing up",
+          "minutes": 1,
+          "angle": "close"
+        },
+        {
+          "text": "Sinking down slowly",
+          "minutes": 3,
+          "angle": "medium"
+        },
+        {
+          "text": "Riding hard",
+          "minutes": 4,
+          "angle": "medium"
+        },
+        {
+          "text": "The finish",
+          "minutes": 1,
+          "angle": "close"
+        }
+      ],
+      "length": 9,
+      "cast": 1,
+      "props": "a suction-cup dildo, lube",
+      "tags": [
+        "toy",
+        "solo"
+      ],
+      "group": "Toys"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "toy-and-sex",
+      "name": "Toy during sex",
+      "describe": "A vibrator on during sex, both feeling it",
+      "direction": "A couple's toy or a bullet; shows how to use one together.",
+      "beats": [
+        {
+          "text": "Showing the toy",
+          "minutes": 1,
+          "angle": "close"
+        },
+        {
+          "text": "Foreplay with it",
+          "minutes": 3,
+          "angle": "close"
+        },
+        {
+          "text": "Sex with the toy on",
+          "minutes": 6,
+          "angle": "medium"
+        },
+        {
+          "text": "Finishing together",
+          "minutes": 2,
+          "angle": "close"
+        }
+      ],
+      "length": 12,
+      "props": "a couple's vibrator or bullet",
+      "tags": [
+        "toy"
+      ],
+      "group": "Toys"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "toy-drawer",
+      "name": "The whole toy drawer",
+      "describe": "Going through every toy they own, trying each one",
+      "direction": "A tour and a marathon in one; quick verdicts as they go.",
+      "beats": [
+        {
+          "text": "Tipping the drawer out on the bed",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "Toy after toy, quick tries",
+          "minutes": 8,
+          "angle": "close"
+        },
+        {
+          "text": "The favorite, to the finish",
+          "minutes": 4,
+          "angle": "close"
+        }
+      ],
+      "length": 14,
+      "props": "all their toys",
+      "tags": [
+        "toy",
+        "long"
+      ],
+      "group": "Toys"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "dont-come",
+      "name": "Try not to come",
+      "describe": "A timed challenge: whoever comes first loses",
+      "direction": "A visible timer; trash talk and real struggle.",
+      "beats": [
+        {
+          "text": "The rules and the timer",
+          "minutes": 1,
+          "angle": "medium"
+        },
+        {
+          "text": "Taking turns teasing",
+          "minutes": 6,
+          "angle": "close"
+        },
+        {
+          "text": "The loser gives in",
+          "minutes": 1,
+          "angle": "close"
+        },
+        {
+          "text": "The loser's forfeit",
+          "minutes": 3,
+          "angle": "medium"
+        }
+      ],
+      "length": 11,
+      "tags": [
+        "challenge",
+        "game"
+      ],
+      "group": "Games and challenges"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "position-roulette",
+      "name": "Position roulette",
+      "describe": "A new position every minute, picked by a spinner or the fans",
+      "direction": "A beeping timer; fast changes and laughter.",
+      "beats": [
+        {
+          "text": "Explaining the game",
+          "minutes": 1,
+          "angle": "medium"
+        },
+        {
+          "text": "Spin, a minute, spin again",
+          "minutes": 10,
+          "angle": "medium"
+        },
+        {
+          "text": "The last one to the finish",
+          "minutes": 2,
+          "angle": "medium"
+        }
+      ],
+      "length": 13,
+      "tags": [
+        "game",
+        "positions"
+      ],
+      "group": "Games and challenges"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "sex-dice",
+      "name": "Sex dice",
+      "describe": "Rolling dice for an action and a body part",
+      "direction": "Close-ups of the dice; roll until someone breaks.",
+      "beats": [
+        {
+          "text": "Showing the dice",
+          "minutes": 1,
+          "angle": "close"
+        },
+        {
+          "text": "Roll after roll, doing what they say",
+          "minutes": 8,
+          "angle": "close"
+        },
+        {
+          "text": "The last roll decides the finish",
+          "minutes": 3,
+          "angle": "medium"
+        }
+      ],
+      "length": 12,
+      "props": "sex dice",
+      "tags": [
+        "game"
+      ],
+      "group": "Games and challenges"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "strip-cards",
+      "name": "Strip poker",
+      "describe": "A card game where every lost hand costs a piece of clothing, then more",
+      "direction": "Real cards; losing should get progressively bolder.",
+      "beats": [
+        {
+          "text": "Dealing; fully dressed",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "Losing hands, losing clothes",
+          "minutes": 4,
+          "angle": "medium"
+        },
+        {
+          "text": "Naked forfeits",
+          "minutes": 3,
+          "angle": "close"
+        },
+        {
+          "text": "Game over: sex",
+          "minutes": 6,
+          "angle": "medium"
+        }
+      ],
+      "length": 15,
+      "props": "a deck of cards",
+      "tags": [
+        "game",
+        "tease"
+      ],
+      "group": "Games and challenges"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "truth-or-dare",
+      "name": "Truth or dare",
+      "describe": "Truth or dare that escalates from confessions to dares on camera",
+      "direction": "The truths are part of the content; fans love the answers.",
+      "beats": [
+        {
+          "text": "Easy truths",
+          "minutes": 3,
+          "angle": "medium"
+        },
+        {
+          "text": "Daring dares",
+          "minutes": 4,
+          "angle": "medium"
+        },
+        {
+          "text": "A dare that goes all the way",
+          "minutes": 7,
+          "angle": "medium"
+        }
+      ],
+      "length": 14,
+      "tags": [
+        "game",
+        "talk"
+      ],
+      "group": "Games and challenges"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "fan-choice",
+      "name": "Fans' choice",
+      "describe": "Everything chosen by the fans: outfit, positions, finish",
+      "direction": "Read the votes on camera; credit the fans who asked.",
+      "beats": [
+        {
+          "text": "Reading the fans' votes",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "The outfit they picked",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "The positions, in order",
+          "minutes": 8,
+          "angle": "medium"
+        },
+        {
+          "text": "The finish they voted for",
+          "minutes": 1,
+          "angle": "close"
+        }
+      ],
+      "length": 13,
+      "tags": [
+        "fans",
+        "game"
+      ],
+      "group": "Games and challenges"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "silent",
+      "name": "Silent challenge",
+      "describe": "Sex without making a sound: first to moan loses",
+      "direction": "The suppressed faces are the show; quiet audio up close.",
+      "beats": [
+        {
+          "text": "The rule: total silence",
+          "minutes": 1,
+          "angle": "medium"
+        },
+        {
+          "text": "Trying to make the other moan",
+          "minutes": 8,
+          "angle": "close"
+        },
+        {
+          "text": "Someone breaks",
+          "minutes": 1,
+          "angle": "close"
+        },
+        {
+          "text": "Laughing it out",
+          "minutes": 1,
+          "angle": "medium"
+        }
+      ],
+      "length": 11,
+      "tags": [
+        "challenge",
+        "game"
+      ],
+      "group": "Games and challenges"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "how-many-positions",
+      "name": "Every position we know",
+      "describe": "Going through as many positions as they can in one session",
+      "direction": "Name each one; count them on screen in the edit.",
+      "beats": [
+        {
+          "text": "The goal stated",
+          "minutes": 1,
+          "angle": "medium"
+        },
+        {
+          "text": "Position after position, named",
+          "minutes": 12,
+          "angle": "medium"
+        },
+        {
+          "text": "The final count and the finish",
+          "minutes": 2,
+          "angle": "medium"
+        }
+      ],
+      "length": 15,
+      "tags": [
+        "positions",
+        "long"
+      ],
+      "group": "Games and challenges"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "car",
+      "name": "In the car",
+      "describe": "Parked somewhere private, the back seat steaming up",
+      "direction": "Cramped and urgent; only where nobody can see or walk by.",
+      "beats": [
+        {
+          "text": "Parked, somewhere secluded",
+          "minutes": 1,
+          "angle": "medium"
+        },
+        {
+          "text": "Kissing across the seats",
+          "minutes": 2,
+          "angle": "close"
+        },
+        {
+          "text": "Climbing into the back",
+          "minutes": 6,
+          "angle": "medium"
+        },
+        {
+          "text": "Fogged windows",
+          "minutes": 1,
+          "angle": "close"
+        }
+      ],
+      "length": 10,
+      "tags": [
+        "location",
+        "private"
+      ],
+      "group": "Places and getaways"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "hotel",
+      "name": "Hotel room",
+      "describe": "A night away: a fresh bed, a big window, and no neighbors who know them",
+      "direction": "Make the room part of it: the view, the robes, the room service.",
+      "beats": [
+        {
+          "text": "Checking in, the door closing",
+          "minutes": 1,
+          "angle": "medium"
+        },
+        {
+          "text": "The view, then each other",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "Sex across the room: bed, chair, window",
+          "minutes": 9,
+          "angle": "medium"
+        },
+        {
+          "text": "Robes and room service",
+          "minutes": 1,
+          "angle": "wide"
+        }
+      ],
+      "length": 13,
+      "tags": [
+        "location",
+        "getaway"
+      ],
+      "group": "Places and getaways"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "hot-tub",
+      "name": "Hot tub",
+      "describe": "Steam, jets and sex in the hot tub",
+      "direction": "Night and steam; waterproof the camera or keep it dry on the edge.",
+      "beats": [
+        {
+          "text": "Sliding into the water",
+          "minutes": 1,
+          "angle": "wide"
+        },
+        {
+          "text": "Kissing in the jets",
+          "minutes": 3,
+          "angle": "close"
+        },
+        {
+          "text": "Sex on the edge of the tub",
+          "minutes": 6,
+          "angle": "medium"
+        },
+        {
+          "text": "Floating, after",
+          "minutes": 1,
+          "angle": "wide"
+        }
+      ],
+      "length": 11,
+      "tags": [
+        "wet",
+        "location"
+      ],
+      "group": "Places and getaways"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "balcony",
+      "name": "On the balcony",
+      "describe": "Outside on their own private balcony, the city or sky behind them",
+      "direction": "Only where nobody can see in; the view makes it.",
+      "beats": [
+        {
+          "text": "Out on the balcony, the view",
+          "minutes": 1,
+          "angle": "wide"
+        },
+        {
+          "text": "Hands under clothes",
+          "minutes": 2,
+          "angle": "close"
+        },
+        {
+          "text": "Sex against the railing",
+          "minutes": 6,
+          "angle": "medium"
+        },
+        {
+          "text": "Back inside",
+          "minutes": 1,
+          "angle": "medium"
+        }
+      ],
+      "length": 10,
+      "tags": [
+        "location",
+        "private",
+        "outdoor"
+      ],
+      "group": "Places and getaways"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "cabin",
+      "name": "Cabin weekend",
+      "describe": "A cabin, a fire, and a weekend away",
+      "direction": "Firelight and blankets; the getaway feel matters.",
+      "beats": [
+        {
+          "text": "Arriving; lighting the fire",
+          "minutes": 2,
+          "angle": "wide"
+        },
+        {
+          "text": "Wine on the rug",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "Sex by the fire",
+          "minutes": 8,
+          "angle": "medium"
+        },
+        {
+          "text": "Under blankets after",
+          "minutes": 1,
+          "angle": "wide"
+        }
+      ],
+      "length": 13,
+      "tags": [
+        "location",
+        "getaway",
+        "romantic"
+      ],
+      "group": "Places and getaways"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "tent",
+      "name": "Camping",
+      "describe": "In a tent in a remote spot, trying to be quiet",
+      "direction": "Headlamps and sleeping bags; somewhere with no one else for miles.",
+      "beats": [
+        {
+          "text": "Zipping up the tent",
+          "minutes": 1,
+          "angle": "medium"
+        },
+        {
+          "text": "Fumbling in the sleeping bag",
+          "minutes": 3,
+          "angle": "close"
+        },
+        {
+          "text": "Sex, trying to stay quiet",
+          "minutes": 6,
+          "angle": "close"
+        },
+        {
+          "text": "Stars through the open flap",
+          "minutes": 1,
+          "angle": "wide"
+        }
+      ],
+      "length": 11,
+      "tags": [
+        "location",
+        "outdoor"
+      ],
+      "group": "Places and getaways"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "beach-private",
+      "name": "Secluded beach",
+      "describe": "A beach with nobody else around, at sunrise or dusk",
+      "direction": "Only truly private spots; golden light and sand everywhere.",
+      "beats": [
+        {
+          "text": "Walking to the empty spot",
+          "minutes": 1,
+          "angle": "wide"
+        },
+        {
+          "text": "Swimwear off",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "Sex on a blanket",
+          "minutes": 6,
+          "angle": "medium"
+        },
+        {
+          "text": "A swim after",
+          "minutes": 1,
+          "angle": "wide"
+        }
+      ],
+      "length": 10,
+      "tags": [
+        "location",
+        "outdoor"
+      ],
+      "group": "Places and getaways"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "every-room",
+      "name": "Every room in the house",
+      "describe": "Sex in every room of the home, one after another",
+      "direction": "A tour of the home; a quick scene in each room, the finish in the last.",
+      "beats": [
+        {
+          "text": "Starting at the front door",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "Room after room",
+          "minutes": 10,
+          "angle": "medium"
+        },
+        {
+          "text": "The last room, to the finish",
+          "minutes": 3,
+          "angle": "medium"
+        }
+      ],
+      "length": 15,
+      "tags": [
+        "long",
+        "location"
+      ],
+      "group": "Places and getaways"
     },
     {
       "op": "shoot.concept",
@@ -411,7 +3423,510 @@
       "tags": [
         "guest",
         "collab"
-      ]
+      ],
+      "group": "Guests and collabs"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "ffm",
+      "name": "Two women and a man",
+      "describe": "A threesome with two women and one man, everyone agreed",
+      "direction": "Everyone agreed beforehand; attention shared and the guest checked on.",
+      "beats": [
+        {
+          "text": "Introductions, drinks, nerves",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "The women kiss; he watches",
+          "minutes": 3,
+          "angle": "medium"
+        },
+        {
+          "text": "Taking turns with him",
+          "minutes": 7,
+          "angle": "medium"
+        },
+        {
+          "text": "All three to the finish",
+          "minutes": 4,
+          "angle": "wide"
+        }
+      ],
+      "length": 16,
+      "cast": 3,
+      "tags": [
+        "guest",
+        "threesome"
+      ],
+      "group": "Guests and collabs"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "mmf",
+      "name": "Two men and a woman",
+      "describe": "A threesome with two men and one woman, everyone agreed",
+      "direction": "Everyone agreed beforehand; she sets the pace.",
+      "beats": [
+        {
+          "text": "Introductions, nerves",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "Both of them on her",
+          "minutes": 4,
+          "angle": "medium"
+        },
+        {
+          "text": "Both at once",
+          "minutes": 7,
+          "angle": "medium"
+        },
+        {
+          "text": "The finish",
+          "minutes": 3,
+          "angle": "close"
+        }
+      ],
+      "length": 16,
+      "cast": 3,
+      "tags": [
+        "guest",
+        "threesome"
+      ],
+      "group": "Guests and collabs"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "girl-girl",
+      "name": "Girl-girl",
+      "describe": "Two women together, with a partner filming or joining at the end",
+      "direction": "Everyone agreed to all of it; tender or wild, as they like.",
+      "beats": [
+        {
+          "text": "Kissing, undressing each other",
+          "minutes": 3,
+          "angle": "close"
+        },
+        {
+          "text": "Oral on each other",
+          "minutes": 6,
+          "angle": "close"
+        },
+        {
+          "text": "Toys or scissoring",
+          "minutes": 4,
+          "angle": "medium"
+        },
+        {
+          "text": "A last kiss to the camera",
+          "minutes": 1,
+          "angle": "close"
+        }
+      ],
+      "length": 14,
+      "cast": 2,
+      "tags": [
+        "guest",
+        "girl-girl"
+      ],
+      "group": "Guests and collabs"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "swap",
+      "name": "Couple swap",
+      "describe": "Two couples who swap partners, everyone on camera and agreed",
+      "direction": "Rules agreed off camera first; every couple checks in with each other.",
+      "beats": [
+        {
+          "text": "Two couples, drinks, the rules",
+          "minutes": 3,
+          "angle": "medium"
+        },
+        {
+          "text": "Swapping partners",
+          "minutes": 3,
+          "angle": "medium"
+        },
+        {
+          "text": "Sex side by side",
+          "minutes": 8,
+          "angle": "wide"
+        },
+        {
+          "text": "Swapping back",
+          "minutes": 3,
+          "angle": "medium"
+        }
+      ],
+      "length": 17,
+      "cast": 4,
+      "tags": [
+        "guest",
+        "collab"
+      ],
+      "group": "Guests and collabs"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "watching",
+      "name": "One watches",
+      "describe": "One partner watches from a chair while the other is with a guest",
+      "direction": "Everyone agreed; the watcher's reactions are filmed too.",
+      "beats": [
+        {
+          "text": "The watcher sits; the guest arrives",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "The guest and partner, slowly",
+          "minutes": 6,
+          "angle": "medium"
+        },
+        {
+          "text": "The watcher's reactions",
+          "minutes": 2,
+          "angle": "close"
+        },
+        {
+          "text": "The watcher joins, or not",
+          "minutes": 5,
+          "angle": "medium"
+        }
+      ],
+      "length": 15,
+      "cast": 3,
+      "tags": [
+        "guest",
+        "voyeur"
+      ],
+      "group": "Guests and collabs"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "creator-collab",
+      "name": "Creator collab",
+      "describe": "A video with another creator, posted on both channels",
+      "direction": "Agreed terms (credit, split, who posts what) before filming; plays to both audiences.",
+      "beats": [
+        {
+          "text": "Introducing the collab and the other creator",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "Getting to know each other on camera",
+          "minutes": 3,
+          "angle": "medium"
+        },
+        {
+          "text": "The scene",
+          "minutes": 8,
+          "angle": "medium"
+        },
+        {
+          "text": "Shout-outs to each other's channels",
+          "minutes": 1,
+          "angle": "medium"
+        }
+      ],
+      "length": 14,
+      "cast": 3,
+      "tags": [
+        "collab",
+        "promo"
+      ],
+      "group": "Guests and collabs"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "guest-interview",
+      "name": "Guest interview",
+      "describe": "A clothed chat with a guest or another creator: a free teaser for a collab",
+      "direction": "Nothing explicit; funny questions and chemistry that makes fans want the full video.",
+      "beats": [
+        {
+          "text": "Introductions",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "Questions and stories",
+          "minutes": 5,
+          "angle": "medium"
+        },
+        {
+          "text": "A teaser of what's coming",
+          "minutes": 1,
+          "angle": "close"
+        }
+      ],
+      "length": 8,
+      "cast": 3,
+      "tags": [
+        "collab",
+        "promo",
+        "clothed"
+      ],
+      "group": "Guests and collabs"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "behind-scenes",
+      "name": "Behind the scenes",
+      "describe": "A clothed chat to camera about making their videos: a free teaser",
+      "direction": "Relaxed and funny, nothing explicit; a way for new followers to meet them. Good to post for free before a paid video.",
+      "beats": [
+        {
+          "text": "Hello, who they are, how this started",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "Bloopers and confessions from their shoots",
+          "minutes": 3,
+          "angle": "medium"
+        },
+        {
+          "text": "A teaser for the next video",
+          "minutes": 1,
+          "angle": "close"
+        }
+      ],
+      "length": 6,
+      "tags": [
+        "promo",
+        "clothed"
+      ],
+      "group": "Free and promo (clothed)"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "qa",
+      "name": "Fan Q&A",
+      "describe": "Answering fans' questions on camera, clothed: who they are, what they like",
+      "direction": "Free to post; read real questions, honest and funny answers.",
+      "beats": [
+        {
+          "text": "Hello, how this works",
+          "minutes": 1,
+          "angle": "medium"
+        },
+        {
+          "text": "Questions, from easy to spicy",
+          "minutes": 7,
+          "angle": "medium"
+        },
+        {
+          "text": "Ask the next ones in the comments",
+          "minutes": 1,
+          "angle": "medium"
+        }
+      ],
+      "length": 9,
+      "tags": [
+        "promo",
+        "clothed",
+        "talk"
+      ],
+      "group": "Free and promo (clothed)"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "comments-read",
+      "name": "Reading the comments",
+      "describe": "Reading the best, weirdest and sweetest comments aloud",
+      "direction": "Reactions are the content; thank the regulars by name.",
+      "beats": [
+        {
+          "text": "The sweetest comments",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "The weirdest",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "The thirstiest",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "Thank you, see you next time",
+          "minutes": 1,
+          "angle": "medium"
+        }
+      ],
+      "length": 7,
+      "tags": [
+        "promo",
+        "clothed",
+        "fans"
+      ],
+      "group": "Free and promo (clothed)"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "trailer",
+      "name": "Trailer cut",
+      "describe": "A short, clothed-enough trailer for an upcoming paid video",
+      "direction": "Cut from the best bits that can be shown for free; ends on a date.",
+      "beats": [
+        {
+          "text": "The hook shot",
+          "minutes": 1,
+          "angle": "close"
+        },
+        {
+          "text": "Quick teasing cuts",
+          "minutes": 1,
+          "angle": "medium"
+        },
+        {
+          "text": "Title and when it comes out",
+          "minutes": 1,
+          "angle": "medium"
+        }
+      ],
+      "length": 3,
+      "tags": [
+        "promo",
+        "short"
+      ],
+      "group": "Free and promo (clothed)"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "day-in-life",
+      "name": "A day in our life",
+      "describe": "A clothed vlog of an ordinary day: coffee, errands, work, home",
+      "direction": "Makes them real people to the fans; keep it light and honest.",
+      "beats": [
+        {
+          "text": "Morning",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "The day: errands, work, lunch",
+          "minutes": 4,
+          "angle": "medium"
+        },
+        {
+          "text": "Evening at home",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "Good night",
+          "minutes": 1,
+          "angle": "close"
+        }
+      ],
+      "length": 9,
+      "tags": [
+        "promo",
+        "clothed",
+        "vlog"
+      ],
+      "group": "Free and promo (clothed)"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "outtakes",
+      "name": "Outtakes reel",
+      "describe": "The funniest failures from their shoots: falls, giggles, cramps",
+      "direction": "Self-deprecating fun; fans love seeing it go wrong.",
+      "beats": [
+        {
+          "text": "Intro: \"it doesn't always go to plan\"",
+          "minutes": 1,
+          "angle": "medium"
+        },
+        {
+          "text": "Failure after failure",
+          "minutes": 4,
+          "angle": "medium"
+        },
+        {
+          "text": "The best one last",
+          "minutes": 1,
+          "angle": "medium"
+        }
+      ],
+      "length": 6,
+      "tags": [
+        "promo",
+        "funny"
+      ],
+      "group": "Free and promo (clothed)"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "milestone",
+      "name": "Milestone thank-you",
+      "describe": "Thanking the fans for a milestone: followers, subscribers or an anniversary",
+      "direction": "Genuine and warm; say what is coming next.",
+      "beats": [
+        {
+          "text": "The milestone",
+          "minutes": 1,
+          "angle": "medium"
+        },
+        {
+          "text": "What it means to them",
+          "minutes": 2,
+          "angle": "medium"
+        },
+        {
+          "text": "What's next, a little surprise",
+          "minutes": 1,
+          "angle": "close"
+        }
+      ],
+      "length": 4,
+      "tags": [
+        "promo",
+        "clothed",
+        "fans"
+      ],
+      "group": "Free and promo (clothed)"
+    },
+    {
+      "op": "shoot.concept",
+      "id": "photo-set-bts",
+      "name": "Photo shoot behind the scenes",
+      "describe": "Behind the scenes of a photo set: posing, laughing, the best stills",
+      "direction": "Show the work and the fun; the explicit stills go in the paid set.",
+      "beats": [
+        {
+          "text": "Setting up the lights",
+          "minutes": 1,
+          "angle": "medium"
+        },
+        {
+          "text": "Posing and swapping outfits",
+          "minutes": 3,
+          "angle": "medium"
+        },
+        {
+          "text": "Picking the best shots together",
+          "minutes": 2,
+          "angle": "medium"
+        }
+      ],
+      "length": 6,
+      "tags": [
+        "promo",
+        "photos"
+      ],
+      "group": "Free and promo (clothed)"
     },
     {
       "op": "shoot.scoring",

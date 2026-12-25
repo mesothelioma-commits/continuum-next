@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.99.68
+
+- Adult studio pack 2.0.0: 114 kinds of video instead of 12, under 11 headings (everyday and intimate, teases and solo, POV and camera play, oral and specific acts, roleplay, kink and power play, toys, games and challenges, places and getaways, guests and collabs, free and promo). The first twelve keep their ids. The switchable copy follows.
+- `shoot.concept` takes an optional `group` (a heading). The Shoots planner in Continuum and the SillyTavern shoot bar list kinds under their headings.
+- With a long list the story is offered 14 kinds a day, a different handful each day and ones not filmed lately first, and the tracker is told to name the kind rather than being given every id.
+
 ## 0.99.67
 
 - Skip ahead can market the new videos: **Promote each new video** posts about each new video on the player's promotion accounts as the posting agent does (keeping each site's weekly limit), so the accounts stay active and stop losing followers; **Paid ad on each new video** runs the chosen ad on each until a budget for the skip is spent, paid from the Business account if there is one (the ads setting goes back to what it was afterwards). The summary says how many posts went up, how the accounts' followers moved and what the ads cost.

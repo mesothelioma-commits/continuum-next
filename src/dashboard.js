@@ -772,7 +772,10 @@ export function shootDraft(s, id = null) {
 /** Concepts to start from, the ones that fit this many people first. */
 export function conceptChoices(s, d) {
     const cast = Object.entries(d?.roles ?? {}).filter(([, v]) => v === 'cast').length || null;
-    return conceptsFor(s, cast).map(c => ({ id: c.id, name: c.name, cast: c.cast, length: c.length, describe: c.describe }));
+    // v0.99.68: grouped under their headings (in the order the headings first come), the best fit first in each.
+    const order = [...new Set(Object.values(s.shootConcepts ?? {}).map(c => c.group ?? ''))];
+    return conceptsFor(s, cast).map(c => ({ id: c.id, name: c.name, cast: c.cast, length: c.length, describe: c.describe, group: c.group ?? null }))
+        .map((c, i) => ({ c, i })).sort((x, y) => order.indexOf(x.c.group ?? '') - order.indexOf(y.c.group ?? '') || x.i - y.i).map(x => x.c);
 }
 
 /** Fill a draft from a concept: its idea, beats (with the cast's names), length, wardrobe and props. */

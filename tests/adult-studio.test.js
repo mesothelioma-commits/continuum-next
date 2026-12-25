@@ -15,12 +15,13 @@ const base = () => buildBase({ format: 'continuum-next/campaign@1', id: 'tt', ti
         { op: 'item.add', name: "Sam's phone", holder: 'Sam' }, { op: 'scene.set', location: 'Bedroom' }] } });
 const ok = (s, op, src = 'user') => { const r = applyOp(s, op, { src }); assert.equal(r.ok, true, `${JSON.stringify(op)}: ${r.reason}`); shootPass(s, OPS); return r; };
 
-test('the pack: twelve concepts and its own scoring weights', () => {
+test('the pack: a long list of concepts and its own scoring weights', () => {
     const s = base();
-    assert.equal(Object.keys(s.shootConcepts).length, 12);
+    // v0.99.68 (pack 2.0.0): over a hundred kinds, the first twelve kept.
+    assert.ok(Object.keys(s.shootConcepts).length > 100);
     assert.deepEqual(s.shootScoring.weights, { light: 15, angles: 15, beats: 10, moments: 25, retakes: 5, editing: 15, thumb: 10, length: 5 });
-    assert.deepEqual(conceptsFor(s, 1).map(c => c.id), ['solo']);
-    assert.equal(conceptsFor(s, 3)[0].id, 'with-guest');
+    assert.ok(conceptsFor(s, 1).some(c => c.id === 'solo') && conceptsFor(s, 1).every(c => c.cast === 1));
+    assert.equal(conceptsFor(s, 3)[0].cast, 3);
     // Concepts are definitions: the tracker cannot add one.
     assert.equal(applyOp(s, { op: 'shoot.concept', id: 'x', name: 'X' }, { src: 'model' }).ok, false);
 });
@@ -47,7 +48,7 @@ test('a plan from a concept: beats with the cast\'s names, length, the idea, and
 test('talk of making a video brings up the kinds they could pitch, only then', () => {
     const s = base();
     assert.doesNotMatch(renderPrompt(s, { budget: 9000, recentText: 'What do you want for breakfast?' }).text, /Kinds of video/);
-    assert.match(renderPrompt(s, { budget: 9000, recentText: 'Any idea what video we should film next?' }).text, /Kinds of video they could pitch \(each picks what suits who they are; mix or invent freely\): With a guest \(A threesome with a guest/);
+    assert.match(renderPrompt(s, { budget: 9000, recentText: 'Any idea what video we should film next?' }).text, /Kinds of video they could pitch \(each picks what suits who they are; mix or invent freely\): \S/);
 });
 
 test('the planner: pick a concept, fill the draft, save it', () => {

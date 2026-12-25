@@ -401,7 +401,18 @@ function planner(a, id, P) {
     const field = (label, el) => h('label', { class: 'ph-field' }, h('span', { class: 'lbl' }, label), el);
     const input = (k, attrs = {}) => h('input', { class: 'ph-input', value: d[k] ?? '', autocomplete: 'off', ...attrs, oninput: e => { d[k] = e.target.value; if (k === 'length') relength(); } });
     const area = (k, attrs = {}) => h('textarea', { class: 'ph-input', rows: 2, ...attrs, oninput: e => { d[k] = e.target.value; } }, d[k] ?? '');
-    const select = (options, value, on, attrs = {}) => h('select', { class: 'select', ...attrs, onchange: e => on(e.target.value) }, options.map(([v, t]) => h('option', { value: v, ...(String(v) === String(value ?? '') ? { selected: true } : {}) }, t)));
+    // v0.99.68: an option with a third entry goes under that heading.
+    const select = (options, value, on, attrs = {}) => {
+        const opt = ([v, t]) => h('option', { value: v, ...(String(v) === String(value ?? '') ? { selected: true } : {}) }, t);
+        const kids = [];
+        for (const o of options) {
+            if (!o[2]) { kids.push(opt(o)); continue; }
+            const last = kids.at(-1);
+            if (last?.tagName === 'OPTGROUP' && last.label === o[2]) last.append(opt(o));
+            else kids.push(h('optgroup', { label: o[2] }, opt(o)));
+        }
+        return h('select', { class: 'select', ...attrs, onchange: e => on(e.target.value) }, kids);
+    };
     const beats = d.beats.map((b, i) => h('li', { class: 'sd-beat' },
         h('textarea', { class: 'ph-input', rows: 2, maxlength: 300, placeholder: 'What happens in this beat', 'aria-label': `Beat ${i + 1}`, oninput: e => { b.text = e.target.value; relength(); } }, b.text),
         h('div', { class: 'ph-row' },
@@ -421,7 +432,7 @@ function planner(a, id, P) {
     };
     const onSetOther = a.onSet && a.onSet.id !== d.id;
     return h('div', { class: 'app-scr sd-plan' }, bar(d.id ? 'Edit the plan' : 'New plan', back),
-        a.concepts && plan.concepts?.length ? field('Start from', select([['', d.concept ? 'My own plan' : 'My own plan (or pick a kind of video)'], ...plan.concepts.map(c => [c.id, `${c.name}${c.cast !== 2 ? ` (${c.cast === 1 ? 'solo' : `${c.cast} people`})` : ''}${c.length ? ` · ~${c.length} min` : ''}`])], d.concept, async v => {
+        a.concepts && plan.concepts?.length ? field('Start from', select([['', d.concept ? 'My own plan' : 'My own plan (or pick a kind of video)'], ...plan.concepts.map(c => [c.id, `${c.name}${c.cast !== 2 ? ` (${c.cast === 1 ? 'solo' : `${c.cast} people`})` : ''}${c.length ? ` · ~${c.length} min` : ''}`, c.group])], d.concept, async v => {
             if (d.beats.some(b => String(b.text).trim()) && v && !confirm('Replace your beats with this kind of video\'s?')) return redraw();
             const r = await act({ kind: 'shootConcept', draft: d, concept: v });
             if (r?.data) { plan = { key: plan.key, ...r.data }; redraw(); }

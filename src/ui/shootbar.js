@@ -145,7 +145,7 @@ function plannerHtml(st) {
     return `<div class="cn-sb-top"><b>🎬 Plan a shoot</b><span class="cn-sb-title"></span><button type="button" class="menu_button cn-sb-b" data-sb="full" title="Beats with minutes and framing, room, wardrobe, props, and your shoots so far">Full planner</button><button type="button" class="menu_button cn-sb-b cn-sb-min" data-sb="closeplan" title="Close">✕</button></div>
       ${list}
       <form class="cn-sb-form" data-sb-form>
-        ${Object.keys(st.shootConcepts ?? {}).length ? `<label class="cn-sb-wide">Kind of video<select class="text_pole" name="concept"><option value="">My own plan</option>${conceptsFor(st, start.filter(r => r.role === 'cast').length).map(c => `<option value="${esc(c.id)}">${esc(c.name)}${c.length ? ` · ~${c.length} min` : ''}</option>`).join('')}</select></label>` : ''}
+        ${Object.keys(st.shootConcepts ?? {}).length ? `<label class="cn-sb-wide">Kind of video<select class="text_pole" name="concept"><option value="">My own plan</option>${conceptOptions(conceptsFor(st, start.filter(r => r.role === 'cast').length))}</select></label>` : ''}
         <label>Title<input class="text_pole" name="title" maxlength="120" placeholder="What is this video?"></label>
         <label>For<select class="text_pole" name="for"><option value="channel">The channel</option><option value="private">Just for us (private)</option></select></label>
         <label class="cn-sb-wide">Idea<input class="text_pole" name="idea" maxlength="400" placeholder="One line: the concept"></label>
@@ -271,4 +271,11 @@ document.addEventListener('change', e => {
 /** After a message is sent, the pending lines were recorded (or edited away). */
 export function clearPending() {
     pending.length = 0;
+}
+
+// v0.99.68: kinds of video under their headings (the order the headings first come in).
+function conceptOptions(list) {
+    const order = [...new Set(list.map(c => c.group ?? ''))];
+    const opt = c => `<option value="${esc(c.id)}">${esc(c.name)}${c.length ? ` · ~${c.length} min` : ''}</option>`;
+    return order.map(g => { const xs = list.filter(c => (c.group ?? '') === g).map(opt).join(''); return g ? `<optgroup label="${esc(g)}">${xs}</optgroup>` : xs; }).join('');
 }
