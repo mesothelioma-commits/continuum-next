@@ -1,6 +1,6 @@
 # Operation reference
 
-Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.99.61). Do not edit by hand: change the code or its doc comments and regenerate.
+Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.99.62). Do not edit by hand: change the code or its doc comments and regenerate.
 
 Every change to the story state is an **op**: a JSON object with an `"op"` name and fields. Campaigns, packs, buttons, hand edits and the AI tracker all send ops, and `applyOp` in `src/state/ops.js` validates each one before it changes anything. See [ARCHITECTURE.md](ARCHITECTURE.md) for how ops flow, and [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) for worked examples of most of them.
 
@@ -9,7 +9,7 @@ Columns:
 - **AI may send**: whether the tracking model may propose it. Ops marked "no" are for campaigns, packs, buttons and hand edits only; the tracker's proposals of them are refused.
 - **Guide**: whether [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) has an example.
 
-235 ops in 41 modules; 151 may be sent by the AI tracker.
+236 ops in 41 modules; 151 may be sent by the AI tracker.
 
 ## `src/state/ops.js`
 
@@ -251,6 +251,7 @@ Columns:
 
 | Op | Fields | AI may send | Guide | What it does |
 |---|---|---|---|---|
+| `outfit.prefer` | `who`, `clear`, `home`, `note` | no | — | v0.99.62: { who, home: 'lingerie' \| [words], note?, clear? } What someone chooses to wear at home. By hand or the campaign. |
 | `outfit.config` | `on`, `auto` | no | — | { on?, auto? } — by the Outfits pack. |
 | `outfit.pick` | `who`, `wear`, `naked`, `replace` | no | — | { who, wear: [{ name, item?, detail? }], replace?, naked? } — by the outfit writer or by hand. item: a put-away piece they own (taken from where it is kept). replace: take off what they have on first (picks go back, the story's own clothes are put away). naked: known to be wearing nothing. |
 | `outfit.tried` | `who` | no | — | { who } — the writer asked about someone and got nothing usable: wait before asking again. |

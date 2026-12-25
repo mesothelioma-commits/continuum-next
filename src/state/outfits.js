@@ -6,6 +6,28 @@
 import { charId, fail, herePlace, itemId } from './model.js';
 import { coverage, exposure } from './physical.js';
 import { diffMinutes, formatClock, formatLong } from '../clock.js';
+import { hash } from './hash.js';
+
+// v0.99.62: what someone wears at home by choice ("lingerie"), set by hand. A standing rule lost to
+// 600 clothes in the room list: dressing, the model reached for bike shorts. Now dressing at home names
+// pieces of the kind they own, and the Outfits pack sees those first.
+const PREF_KINDS = {
+    lingerie: {
+        top: /\b(bra|bralette|balconette|plunge|bustier|corset|camisole|cami|chemise|babydoll|teddy|bodysuit|negligee|slip|basque)\b/i,
+        bottom: /\b(panties|panty|thong|g-string|knickers|hipsters?|tanga)\b/i,
+        extra: /\b(stockings?|garter|suspenders?|thigh-highs?|robe|kimono|peignoir)\b/i,
+    },
+};
+const prefOf = (s, id) => s.dressPrefs?.[id] ?? null;
+/** Whether a piece is of the kind someone prefers, and which part (top, bottom, extra). */
+function prefPart(pref, it) {
+    const k = PREF_KINDS[pref?.home];
+    const name = `${it.name} ${it.detail ?? ''}`;
+    if (k) { for (const part of ['top', 'bottom', 'extra']) if (k[part].test(it.name)) return part; return null; }
+    const words = [].concat(pref?.home ?? []).map(w => String(w).toLowerCase());
+    return words.some(w => name.toLowerCase().includes(w)) ? 'top' : null;
+}
+const buildingOf = (s, id) => { let p = s.places?.[id]; while (p && (p.kind === 'room' || !p.kind) && p.parent) p = s.places[p.parent]; return p?.id ?? null; };
 
 export const outfitConfig = s => (s.outfitConf?.on ? s.outfitConf : null);
 // Someone picked for (or tried and left) is not asked about again for this long, unless by hand.
@@ -50,7 +72,9 @@ export function closetOf(s, id) {
     return Object.values(s.items ?? {}).filter(i => isGarment(i) && (i.holder?.type === 'place' || i.holder?.type === 'nowhere')
         && !i.movedAt && (i.owner === id || (!i.owner && home && i.holder.ref === home))
         // Clothes, not watches, ties and caps: what covers more than the head.
-        && coverage(i).zones.some(z => z !== 'head')).slice(0, 50);
+        && coverage(i).zones.some(z => z !== 'head'))
+        // v0.99.62: what they choose to wear at home comes first, so it is among the 50.
+        .sort((a, b) => (prefPart(prefOf(s, id), b) ? 1 : 0) - (prefPart(prefOf(s, id), a) ? 1 : 0)).slice(0, 50);
 }
 
 /** Where someone's put-away clothes are kept (the place most of their owned clothes sit), else where they are. */
@@ -93,7 +117,51 @@ export function shownOps(s, replyText) {
     return out;
 }
 
+const DRESSING = /\b(get(?:s|ting)? dressed|dress(?:es|ing)?\b(?! up as)|chang(?:e|es|ing) (?:into|clothes|out of)|puts? (?:something|clothes|some clothes) on|putting (?:something|clothes) on|throws? (?:something|some clothes) on|pulls? (?:on|something on)|slips? (?:into|on)|after (?:the|our|a) shower|getting ready)\b/i;
+const OUT = /\b(gym|heading out|head out|go(?:ing)? out|errands?|leav(?:e|ing) for|work|restaurant|out to (?:dinner|lunch|eat))\b/i;
+/**
+ * v0.99.62: someone in the scene with a home-wear choice is getting dressed at home: name pieces of
+ * that kind from their own clothes (a different set each hour), as a line for the scene note, or ''.
+ */
+export function dressingNote(s, text) {
+    if (!DRESSING.test(String(text ?? ''))) return '';
+    const player = Object.values(s.characters ?? {}).find(c => c.player);
+    const here = player?.location;
+    const lines = [];
+    for (const c of Object.values(s.characters ?? {})) {
+        const pref = prefOf(s, c.id);
+        if (!pref || c.player || c.location !== here) continue;
+        const closet = closetPlace(s, c.id);
+        if (!closet || buildingOf(s, closet) !== buildingOf(s, c.location)) continue;
+        const mine = Object.values(s.items ?? {}).filter(i => isGarment(i) && i.holder?.type === 'place' && (i.owner === c.id || (!i.owner && i.holder.ref === closet)));
+        const parts = { top: [], bottom: [], extra: [] };
+        for (const i of mine) { const p = prefPart(pref, i); if (p) parts[p].push(i); }
+        const seed = parseInt(hash(`${c.id}|${String(s.clock.now).slice(0, 13)}`).slice(-6), 36);
+        const pick = (list, k) => (list.length ? list[(seed + k * 7919) % list.length].name : null);
+        const set = [pick(parts.top, 0), pick(parts.bottom, 1), pick(parts.extra, 2)].filter(Boolean);
+        if (!set.length) continue;
+        const first = c.name.split(' ')[0];
+        const kind = PREF_KINDS[pref.home] ? pref.home : [].concat(pref.home).join(', ');
+        const out = OUT.test(String(text));
+        lines.push(`${first} is getting dressed at home, and ${kind} is ${first}'s first pick at home${pref.note ? ` (${pref.note})` : ''}. From ${first}'s own drawers, for example: ${set.join(', ')}. ${out
+            ? `${first} is heading out, so ${kind} goes underneath whatever ${first} wears out.`
+            : `Dress ${first} in these or other ${kind} of ${first}'s own; a shirt or robe over it is fine. Not bike shorts, joggers, gym or everyday clothes at home.`}`);
+    }
+    return lines.join('\n');
+}
+
 export const OUTFIT_OPS = {
+    /** v0.99.62: { who, home: 'lingerie' | [words], note?, clear? } What someone chooses to wear at home. By hand or the campaign. */
+    'outfit.prefer'(s, op, ctx) {
+        if (ctx?.src === 'model') fail('What someone wears by choice is set by hand');
+        const id = charId(s, op.who);
+        s.dressPrefs ??= {};
+        if (op.clear) { delete s.dressPrefs[id]; return; }
+        const home = typeof op.home === 'string' && PREF_KINDS[op.home.toLowerCase()] ? op.home.toLowerCase()
+            : [].concat(op.home ?? []).flatMap(x => String(x).split(',')).map(x => x.trim().toLowerCase()).filter(Boolean).slice(0, 12);
+        if (!home || (Array.isArray(home) && !home.length)) fail('home is "lingerie" or a list of words for the clothes');
+        s.dressPrefs[id] = { home, ...(op.note ? { note: String(op.note).trim().slice(0, 200) } : {}) };
+    },
     /** { on?, auto? } — by the Outfits pack. */
     'outfit.config'(s, op, ctx) {
         if (ctx?.src === 'model') fail('Outfits are switched on by their pack');
@@ -190,6 +258,7 @@ Answer with one line per piece, exactly "Name | piece | id or -", or "Name | nak
             c.description && `  Description: ${str(c.description, 900)}`,
             c.appearance && `  Looks: ${str(c.appearance, 400)}`,
             s.npcs?.[id]?.style && `  Style: ${str(s.npcs[id].style, 300)}`,
+            prefOf(s, id) && `  At home ${c.name.split(' ')[0]} chooses to wear: ${PREF_KINDS[prefOf(s, id).home] ? prefOf(s, id).home : [].concat(prefOf(s, id).home).join(', ')}${prefOf(s, id).note ? ` (${prefOf(s, id).note})` : ''}`,
             (c.posture || c.activity) && `  Now: ${str([c.posture, c.activity].filter(Boolean).join('; '), 200)}`,
             facts.length && `  Facts:\n${facts.join('\n')}`,
             closet.length ? `  Clothes they own, put away: ${closet.join(', ')}` : '  No clothes of theirs are recorded.',

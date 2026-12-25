@@ -8,6 +8,7 @@ import { messageKey, offStory } from './state/history.js';
 import { scriptNote } from './state/production.js';
 import { shootFocus } from './state/shoot.js';
 import { pageNote } from './state/fans.js';
+import { dressingNote } from './state/outfits.js';
 import { handoffText } from './handoff.js';
 import { gazeAt, sceneFocus, sceneStage } from './state/physical.js';
 import { activeClosing, activeNotes } from './rules.js';
@@ -125,6 +126,9 @@ export function buildStyle(chatOverride = null) {
         // On the fan page: the comments that exist ride on the player's message, where the model follows them.
         const page = pageNote(state, tail.map(x => x.mes).join('\n'));
         if (page) scene = scene ? `${scene}\n${page}` : `[This scene]\n${page}`;
+        // v0.99.62: getting dressed at home, for someone who chooses what they wear there.
+        const dress = dressingNote(state, tail.map(x => x.mes).join('\n'));
+        if (dress) scene = scene ? `${scene}\n${dress}` : `[This scene]\n${dress}`;
         if (answers.lines.length) scene = `${scene ? `${scene}\n\n` : ''}[The player's message: how the others answer it]\n${answers.lines.join('\n')}`;
     }
     // When the voice drifts (tics, the same gestures, the wrong dialect), recall who they are.
