@@ -13,6 +13,7 @@ const world = () => {
         { op: 'char.add', name: 'Robin Hale', location: 'Bedroom' },
         { op: 'scene.set', location: 'Bedroom' },
         ...Array.from({ length: 60 }, (_, i) => ({ op: 'item.add', name: `Gray cotton tee ${i}`, kind: 'garment', owner: 'Robin Hale', at: 'Bedroom' })),
+        { op: 'item.add', name: 'Gray sports bra', kind: 'garment', owner: 'Robin Hale', at: 'Bedroom' },
         { op: 'item.add', name: 'Black stretch bike shorts', kind: 'garment', owner: 'Robin Hale', at: 'Bedroom' },
         { op: 'item.add', name: 'Black lace balconette bra', kind: 'garment', owner: 'Robin Hale', at: 'Bedroom' },
         { op: 'item.add', name: 'Black lace thong', kind: 'garment', owner: 'Robin Hale', at: 'Bedroom' },
@@ -31,6 +32,7 @@ test('v0.99.62: dressing at home names lingerie from her own drawers; heading ou
     assert.match(n, /Robin is getting dressed at home, and lingerie is Robin's first pick at home \(it makes her feel good\)/);
     assert.match(n, /Black lace balconette bra, Black lace thong, Ivory silk robe/);
     assert.match(n, /Not bike shorts/);
+    assert.doesNotMatch(n, /sports bra/);
     assert.match(dressingNote(s, 'We get dressed to go out to dinner.'), /lingerie goes underneath/);
     assert.equal(dressingNote(s, 'We watch the film.'), '');
     // The Outfits pack sees the lingerie among the 50 pieces it is shown.

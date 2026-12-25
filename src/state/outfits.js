@@ -16,6 +16,7 @@ const PREF_KINDS = {
         top: /\b(bra|bralette|balconette|plunge|bustier|corset|camisole|cami|chemise|babydoll|teddy|bodysuit|negligee|slip|basque)\b/i,
         bottom: /\b(panties|panty|thong|g-string|knickers|hipsters?|tanga)\b/i,
         extra: /\b(stockings?|garter|suspenders?|thigh-highs?|robe|kimono|peignoir)\b/i,
+        not: /\b(sports?|t-shirt|athletic|running|nursing|stretch cotton|seamless)\b/i,
     },
 };
 const prefOf = (s, id) => s.dressPrefs?.[id] ?? null;
@@ -23,7 +24,8 @@ const prefOf = (s, id) => s.dressPrefs?.[id] ?? null;
 function prefPart(pref, it) {
     const k = PREF_KINDS[pref?.home];
     const name = `${it.name} ${it.detail ?? ''}`;
-    if (k) { for (const part of ['top', 'bottom', 'extra']) if (k[part].test(it.name)) return part; return null; }
+    // v0.99.63: a sports or t-shirt bra is a bra, but not what someone means by lingerie.
+    if (k) { if (k.not?.test(it.name)) return null; for (const part of ['top', 'bottom', 'extra']) if (k[part].test(it.name)) return part; return null; }
     const words = [].concat(pref?.home ?? []).map(w => String(w).toLowerCase());
     return words.some(w => name.toLowerCase().includes(w)) ? 'top' : null;
 }

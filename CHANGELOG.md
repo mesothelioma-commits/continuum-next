@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.99.63
+
+- "Lingerie" at home leaves out sports, t-shirt, running and nursing bras: the first real suggestion was a stretch sports bra.
+
 ## 0.99.62
 
 - What someone chooses to wear at home. New op `outfit.prefer` (`who`, `home`: `"lingerie"` or a list of words, `note?`, `clear?`), by hand or the campaign. When the last messages show them getting dressed at home, the scene note names a set from their own clothes (a top, a bottom and an extra, a different set each hour) and says those, or others of that kind, come first; heading out, it goes underneath. The Outfits pack is shown those pieces first and told the choice. Before, a standing rule lost to some 600 clothes in the room: dressing after a shower, the model reached for bike shorts.
