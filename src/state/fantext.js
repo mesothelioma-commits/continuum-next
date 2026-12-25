@@ -208,14 +208,16 @@ export function channelCreators(s, o) {
  * Up to n unanswered comments, picked at random from the 40 newest. Never a creepy one, or one
  * by someone who wrote a creepy one: those stay for the player.
  */
-export function replyPicks(s, { n = 5, outlet = null, rand } = {}) {
+export function replyPicks(s, { n = 5, outlet = null, rand, what = 'comments' } = {}) {
     // The caller brings the randomness (a button press): state modules never roll their own.
     if (typeof rand !== 'function') throw new Error('replyPicks needs rand');
     const pool = [];
     for (const o of Object.values(s.outlets ?? {})) {
         if (!o.fans || (outlet && o.id !== outlet) || !channelCreators(s, o).length) continue;
         const creeps = new Set((o.comments ?? []).filter(c => c.kind === 'creepy').map(c => c.user));
-        for (const x of o.comments ?? []) {
+        // v0.99.57: private messages too (not requests, which have their own answers, nor what the channel sent).
+        const items = what === 'messages' ? (o.inbox ?? []).filter(x => !x.outbound && !x.req && x.kind !== 'creepy' && x.text) : (o.comments ?? []);
+        for (const x of items) {
             if (x.reply || x.removed || x.blocked || x.kind === 'creepy' || creeps.has(x.user) || x.at > s.clock.now) continue;
             pool.push({ o, x });
         }
@@ -241,7 +243,8 @@ export function spokenSamples(messages, { max = 10 } = {}) {
 }
 
 /** The prompt for auto-replies. voices: voice-sheet lines ("- Robin: …"); playerLines: the player's own spoken lines. */
-export function replyPrompt(s, o, picks, { store = null, voices = [], playerLines = [] } = {}) {
+export function replyPrompt(s, o, picks, { store = null, voices = [], playerLines = [], what = 'comments' } = {}) {
+    const dm = what === 'messages';
     const creators = channelCreators(s, o).map(id => s.characters[id]);
     const firsts = creators.map(c => c.name.split(' ')[0]);
     const who = firsts.length > 1 ? `${firsts.slice(0, -1).join(', ')} and ${firsts.at(-1)}` : firsts[0];
@@ -262,20 +265,20 @@ export function replyPrompt(s, o, picks, { store = null, voices = [], playerLine
         if (x.badge) bits.push(`badge ${x.badge}`);
         if (x.regular) bits.push('a regular they have answered before');
         if (x.project) bits.push(`on "${s.projects?.[x.project]?.release?.title ?? s.projects?.[x.project]?.title}"`);
-        return `- ${bits.join('; ')}\n  comment: ${x.text}`;
+        return `- ${bits.join('; ')}\n  ${dm ? 'message' : 'comment'}: ${x.text}`;
     };
-    const systemPrompt = `You write replies to fans' comments on ${o.name}, an adult subscription site. ${who} run the channel ${o.handle ?? ''} together and answer comments themselves. Rules:
+    const systemPrompt = `You write replies to fans' ${dm ? 'private messages' : 'comments'} on ${o.name}, an adult subscription site. ${who} run the channel ${o.handle ?? ''} together and answer ${dm ? 'their messages' : 'comments'} themselves. Rules:
 - Each reply is from one of them, in that person's own voice as described below. Pick whoever fits the comment${firsts.length > 1 ? ', and share the batch between them' : ''}. No signature.
 - Answer what that fan actually said: thank them, tease, flirt, joke, answer the question. Explicit talk is fine. One to three sentences, under 280 characters. Vary the length and wording; no two replies alike, and none like the earlier replies.
-- Public replies: only what is in the videos and on the channel. Never mention where they live, their jobs, money, family, real places or plans that are not posted.
+- ${dm ? 'Private replies, but to a stranger' : 'Public replies'}: only what is in the videos and on the channel. Never mention where they live, their jobs, money, family, real places or plans that are not posted.
 - Never promise a new video, a custom, a price, a date or meeting up. A fan asking for something gets a playful answer and, if it fits, a nudge to send it as a request.
 - A critique gets a good-natured answer, never a defensive one.
-- Answer with JSON only: {"<id>": {"by": "<first name>", "reply": "<words>"}, ...} for every comment.`;
+- Answer with JSON only: {"<id>": {"by": "<first name>", "reply": "<words>"}, ...} for every ${dm ? 'message' : 'comment'}.`;
     const prompt = [
         `Voices:\n${creators.map(c => `- ${voiceOf(c)}`).join('\n')}`,
         releases.length ? 'Videos:\n' + releases.map(p => `- "${p.release.title ?? p.title}"${store?.releases?.[p.id]?.text ? `: ${store.releases[p.id].text}` : ''}`).join('\n') : '',
         earlier.length ? 'Earlier replies (do not repeat these):\n' + earlier.join('\n') : '',
-        'Reply to these comments:\n' + picks.map(line).join('\n'),
+        `Reply to these ${dm ? 'private messages' : 'comments'}:\n` + picks.map(line).join('\n'),
     ].filter(Boolean).join('\n\n');
     return { systemPrompt, prompt };
 }

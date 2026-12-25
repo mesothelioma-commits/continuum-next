@@ -12,7 +12,7 @@ import { directScene, imagineCommand, VIEWS } from '../src/director.js';
 import { autoReply, draftPerson, savePerson, writeFans } from '../src/fanwriter.js';
 import { cleanPerson, personSummary } from '../src/state/fanperson.js';
 import { catalogOf } from '../src/packs.js';
-import { MAX_SKIP_MINUTES, acceptPlan, deliverPlan, nextStop, payPlan, skipLine, videoCount, videoPlan } from './skip.mjs';
+import { MAX_SKIP_MINUTES, acceptPlan, dealPlan, deliverPlan, nextStop, payPlan, skipLine, videoCount, videoPlan } from './skip.mjs';
 import { ideaPrompt, parseIdeas, plainIdea, videoOps } from '../src/state/postplan.js';
 import { callModel } from '../src/model.js';
 import { addMinutes, diffMinutes } from '../src/clock.js';
@@ -613,11 +613,11 @@ export function phoneAction(db, user, chatId, action = {}) {
         // meetups held, and what comes due paid; then up to 10 comments are answered (one model call).
         if (action.kind === 'skipAhead') {
             const minutes = Math.round(Number(action.minutes));
-            if (!(minutes >= 30 && minutes <= MAX_SKIP_MINUTES)) return { error: 'Skip from 30 minutes to 14 days.' };
+            if (!(minutes >= 30 && minutes <= MAX_SKIP_MINUTES)) return { error: 'Skip from 30 minutes to 31 days.' };
             const want = k => action[k] !== false;
             const st = () => store.current().state;
             const from = st().clock.now, end = addMinutes(from, minutes);
-            const t = { from, to: end, accepted: [], delivered: [], paid: [], replied: 0, left: 0, short: [], videos: [], videoFail: 0 };
+            const t = { from, to: end, accepted: [], delivered: [], paid: [], replied: 0, messaged: 0, left: 0, short: [], videos: [], videoFail: 0, dealsTaken: [], dealsDone: [], dealsLeft: [] };
             // v0.99.44: what each scheduled video is about: one model call per channel, plain titles if it fails.
             const ideas = {};
             if (want('videos')) for (const [outlet, n] of Object.entries(videoCount(st(), from, end))) {
@@ -652,8 +652,25 @@ export function phoneAction(db, user, chatId, action = {}) {
                     const day = new Date(slot.slice(0, 10) + 'T00:00:00Z').toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
                     t.videos.push({ title: idea.title, outlet: st().outlets[plan.outlet].name, day, cast: plan.cast.map(c => st().characters[c]?.name.split(' ')[0]).join(' and ') });
                 }
+                // v0.99.57: sponsorships: say yes to offers, then post the sponsored video before it is due.
+                if (want('deals')) {
+                    const dp = dealPlan(st());
+                    t.dealsLeft = dp.left;
+                    for (const id of dp.accept) {
+                        const r = await commit([{ op: 'sponsor.accept', deal: id }]);
+                        if (!r.rejected.length) t.dealsTaken.push(st().sponsors[st().sponsorDeals[id].sponsor].name);
+                    }
+                    for (const x of dp.make) {
+                        const ops = videoOps(st(), x.plan, x.idea, x.slot);
+                        const pid = ops[0].id;
+                        const r = await commit([...ops, { op: 'sponsor.deliver', deal: x.deal, project: pid }]);
+                        const d = st().sponsorDeals[x.deal];
+                        if (d.status === 'done') t.dealsDone.push({ name: st().sponsors[d.sponsor].name, kind: d.deliver?.kind === 'photos' ? 'photo set' : 'video', cents: d.pay.kind === 'cash' ? d.pay.cents : 0 });
+                        else if (r.rejected.length) t.videoFail++;
+                    }
+                }
                 const now = st().clock.now;
-                const stop = diffMinutes(now, end) > 0 ? nextStop(st(), end, { videos: want('videos') }) : now;
+                const stop = diffMinutes(now, end) > 0 ? nextStop(st(), end, { videos: want('videos'), deals: want('deals') }) : now;
                 if (want('pay')) for (const p of payPlan(st(), stop)) {
                     if (p.short) { t.short.push(p.d.name); continue; }
                     const r = await commit(p.ops);
@@ -662,9 +679,20 @@ export function phoneAction(db, user, chatId, action = {}) {
                 if (diffMinutes(now, end) <= 0) break;
                 await commit([{ op: 'clock.advance', minutes: Math.max(1, diffMinutes(now, stop)), auto: 'skip', why: 'Skip ahead' }]);
             }
+            // v0.99.57: about ten comments a week of skip (at least ten, at most forty), and the private
+            // messages waiting, ten at a time: one model call per ten.
             if (want('reply')) {
-                const r = await autoReply({ n: 10 }).catch(() => ({ done: 0 }));
-                t.replied = r.done ?? 0;
+                const rounds = Math.min(4, Math.max(1, Math.round(minutes / (7 * 1440))));
+                for (let k = 0; k < rounds; k++) {
+                    const r = await autoReply({ n: 10 }).catch(() => ({ done: 0 }));
+                    t.replied += r.done ?? 0;
+                    if (!r.done) break;
+                }
+                for (let k = 0; k < 4; k++) {
+                    const r = await autoReply({ n: 10, what: 'messages' }).catch(() => ({ done: 0 }));
+                    t.messaged += r.done ?? 0;
+                    if (!r.done) break;
+                }
             }
             persist(s);
             saveReplay(s);

@@ -73,24 +73,24 @@ async function describe(m, d, pid) {
  * Returns { done, asked } or { done: 0, reason }.
  */
 let replying = false;
-export async function autoReply({ n = 5 } = {}) {
+export async function autoReply({ n = 5, what = 'comments' } = {}) {
     const m = meta();
     if (!m?.enabled) return { done: 0, reason: 'Continuum Next is not on in this chat' };
     if (replying) return { done: 0, reason: 'Already writing replies' };
     if (generating()) return { done: 0, reason: 'Wait for the reply to finish' };
     const s = current()?.state;
-    const picks = s ? replyPicks(s, { n, rand: Math.random }) : [];
-    if (!picks.length) return { done: 0, reason: 'No unanswered comments to reply to' };
+    const picks = s ? replyPicks(s, { n, rand: Math.random, what }) : [];
+    if (!picks.length) return { done: 0, reason: `No unanswered ${what} to reply to` };
     replying = true;
     try {
         const chat = (ctx().chat || []).filter(x => !offStory(x));
         const playerLines = spokenSamples(chat.filter(x => x.is_user).slice(-60).map(x => x.mes));
-        const { systemPrompt, prompt } = replyPrompt(s, picks[0].o, picks, { store: m.fanText, voices: voiceLines(s, { max: 6 }), playerLines });
+        const { systemPrompt, prompt } = replyPrompt(s, picks[0].o, picks, { store: m.fanText, voices: voiceLines(s, { max: 6 }), playerLines, what });
         const raw = await callModel({ systemPrompt, prompt, maxTokens: 200 + 130 * picks.length, purpose: 'fans' });
         if (meta() !== m) return { done: 0, reason: 'The chat changed' };
         const replies = parseReplies(raw, picks, s);
         if (!replies.length) return { done: 0, reason: 'The model gave no usable replies; try again' };
-        const { applied, rejected } = await commitOps(replies.map(r => ({ op: 'comment.set', comment: r.x.id, reply: r.reply, by: r.by })), 'user');
+        const { applied, rejected } = await commitOps(replies.map(r => (what === 'messages' ? { op: 'message.reply', message: r.x.id, text: r.reply, by: r.by } : { op: 'comment.set', comment: r.x.id, reply: r.reply, by: r.by })), 'user');
         host().changed();
         return { done: applied, asked: picks.length, rejected: rejected.length, by: [...new Set(replies.map(r => r.by.split(' ')[0]))] };
     } finally {

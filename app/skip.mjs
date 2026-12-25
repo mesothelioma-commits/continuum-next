@@ -11,7 +11,9 @@ import { slots, uncovered } from '../src/state/postplan.js';
 const fanOutlets = s => Object.values(s.outlets ?? {}).filter(o => o.fans);
 const creeps = o => new Set((o.comments ?? []).filter(c => c.kind === 'creepy').map(c => c.user));
 const playerName = s => s.characters?.[playerId(s)]?.name;
-export const MAX_SKIP_MINUTES = 14 * 24 * 60;
+const OPEN_DEAL = ['offered', 'accepted'];
+// v0.99.57: a month (was 14 days), so a long skip is one go.
+export const MAX_SKIP_MINUTES = 31 * 24 * 60;
 
 /** New requests to accept: everything except from fans who wrote something creepy (those stay for the player). */
 export function acceptPlan(s) {
@@ -61,7 +63,7 @@ export function payPlan(s, until) {
 }
 
 /** Where the clock stops next: the end, a day on, or the next booked call or meetup. */
-export function nextStop(s, end, { videos = false } = {}) {
+export function nextStop(s, end, { videos = false, deals = false } = {}) {
     const now = s.clock.now;
     let stop = addMinutes(now, 24 * 60);
     if (diffMinutes(end, stop) > 0) stop = end;
@@ -71,6 +73,12 @@ export function nextStop(s, end, { videos = false } = {}) {
     }
     // v0.99.44: and at each scheduled posting time, so a video goes up when it is due.
     if (videos) for (const p of Object.values(s.postPlans ?? {})) for (const t of slots(p, now, stop)) if (diffMinutes(t, stop) > 0) stop = t.slice(0, 16);
+    // v0.99.57: when a sponsor's offer arrives, and when a sponsored post is ready to make.
+    if (deals) for (const d of Object.values(s.sponsorDeals ?? {})) {
+        if (d.pay?.kind === 'credit') continue;
+        const at = d.status === 'scheduled' ? d.at : d.status === 'accepted' ? [addMinutes(d.accepted, 2 * 1440), addMinutes(d.due, -1440)].sort()[0] : null;
+        if (at && diffMinutes(now, at) > 0 && diffMinutes(at, stop) > 0) stop = String(at).slice(0, 16);
+    }
     return stop;
 }
 
@@ -84,6 +92,32 @@ export function videoPlan(s, from) {
         for (const t of slots(p, from, now)) if (uncovered(s, p, t) && !postedOn(t.slice(0, 10))) out.push({ plan: p, slot: t });
     }
     return out;
+}
+
+/**
+ * v0.99.57: sponsorships along a skip: offers waiting for an answer are accepted (not from a sponsor
+ * they let down), and an accepted deal is filmed and posted two days after the yes, or the day before
+ * it is due if that comes first. Store-credit deals (a shopping spree, then a shoot with what was
+ * bought) are the story's to play: they are left for the player. Returns { accept: [deal ids],
+ * make: [{ deal, plan, idea, slot }], left: [sponsor names] }.
+ */
+export function dealPlan(s) {
+    const now = s.clock.now, accept = [], make = [], left = [];
+    for (const d of Object.values(s.sponsorDeals ?? {})) {
+        const sp = s.sponsors?.[d.sponsor];
+        if (!sp || !s.outlets?.[d.outlet]) continue;
+        if (d.pay?.kind === 'credit') { if (OPEN_DEAL.includes(d.status)) left.push(sp.name); continue; }
+        if (d.status === 'offered' && !sp.burned) accept.push(d.id);
+        if (d.status !== 'accepted') continue;
+        const ready = diffMinutes(d.accepted, now) >= 2 * 1440 || diffMinutes(now, d.due) <= 1440;
+        if (!ready) continue;
+        const sched = s.postPlans?.[d.outlet];
+        const cast = sched?.cast?.length ? sched.cast : [d.to].filter(Boolean);
+        const kind = d.deliver?.kind === 'photos' ? 'photo set' : 'video';
+        make.push({ deal: d.id, plan: { outlet: d.outlet, cast, access: sched?.access ?? null },
+            idea: { title: `${sp.name} ${kind}`, idea: `Sponsored by ${sp.name}: ${d.deliver?.text ?? 'their products'}.`, minutes: kind === 'video' ? 12 : 1 }, slot: now });
+    }
+    return { accept, make, left };
 }
 
 /** How many scheduled videos fall in (from, to], per plan id, ignoring what is already up. */
@@ -110,6 +144,11 @@ export function skipLine(t) {
     if (calls.length) bits.push(`${list(calls, 'with')} done (${usd(calls.reduce((a, x) => a + x.cents, 0))})`);
     if (meets.length) bits.push(`${meets.map(x => `a paid meetup with ${x.user}`).join(', ')} (${usd(meets.reduce((a, x) => a + x.cents, 0))}): each stayed a simple paid meetup, the fan went home after, and nothing else came of it`);
     if (t.replied) bits.push(`${n(t.replied, 'comment')} answered`);
+    if (t.messaged) bits.push(`${n(t.messaged, 'private message')} answered`);
+    // v0.99.57: sponsorships taken on and delivered.
+    if (t.dealsTaken?.length) bits.push(`said yes to ${t.dealsTaken.join(', ')}`);
+    if (t.dealsLeft?.length) bits.push(`the store-credit deal${t.dealsLeft.length === 1 ? '' : 's'} from ${[...new Set(t.dealsLeft)].join(', ')} still waiting for us`);
+    if (t.dealsDone?.length) bits.push(`posted the sponsored ${t.dealsDone.map(x => `${x.kind} for ${x.name}${x.cents ? ` (${usd(x.cents)})` : ''}`).join(', ')}`);
     if (t.paid.length) bits.push(`paid ${t.paid.map(p => `${p.name} (${usd(p.owe)})`).join(', ')}`);
     // v0.99.44: the scheduled videos, filmed and posted on their days.
     for (const [where, vs] of Object.entries((t.videos ?? []).reduce((a, v) => ({ ...a, [v.outlet]: [...(a[v.outlet] ?? []), v] }), {})))

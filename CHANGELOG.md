@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.99.57
+
+- Skip ahead runs up to 31 days in one go (was 14).
+- Skip ahead takes care of sponsorships: it says yes to cash offers as they arrive (not from a sponsor they let down) and films and posts the sponsored video two days after the yes, or the day before it is due if sooner, so the sponsor pays. Store-credit deals, a shopping spree then a shoot with what was bought, are the story's to play: they are left alone and named in the summary. A box on the Skip ahead screen turns it off.
+- Skip ahead answers about ten comments a week skipped (up to forty) and the private messages waiting (up to forty), ten to a model call, in the creators' voices. Before, it answered ten comments and no messages.
+
 ## 0.99.56
 
 - Savings and investment accounts: `account.grow` (by hand) makes an account earn on the 1st of each month. Savings pay interest (APY, 4% unless set). Investments move with a simulated market (7.5% a year on average, 15% volatility unless set): up most months, sometimes down, and the same on every replay. Each month's change is in the ledger; the story and the phone's Bank app show what each account is and how it did last month.

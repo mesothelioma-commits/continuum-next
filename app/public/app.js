@@ -219,7 +219,7 @@ const videoPages = {}; // v0.99.53: a video's page as the server last gave it, b
 const meets = {};
 let autoN = 5, autoBusy = false, fanNote = null;
 // v0.99.30: Skip ahead's choices and its result line on the phone's home screen.
-const skipPick = { n: '1', unit: 'days', accept: true, deliver: true, reply: true, pay: true, videos: true };
+const skipPick = { n: '1', unit: 'days', accept: true, deliver: true, reply: true, pay: true, videos: true, deals: true };
 let homeNote = null;
 const SHOT_NAMES = { wide: 'Wide', medium: 'Medium', close: 'Close-up', pov: 'POV', selfie: 'Selfie', overhead: 'Overhead' };
 const scoreWord = n => (n >= 80 ? 'Great' : n >= 60 ? 'Good' : n >= 40 ? 'Okay' : 'Rough');
@@ -538,7 +538,7 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
             const n = Number(String(skipPick.n).replace(',', '.'));
             if (!(n > 0)) { err.textContent = 'How long?'; return; }
             b.disabled = true; err.textContent = ''; b.textContent = 'Skipping…';
-            const r = await act({ kind: 'skipAhead', minutes: Math.round(n * (skipPick.unit === 'days' ? 1440 : 60)), accept: skipPick.accept, deliver: skipPick.deliver, reply: skipPick.reply, pay: skipPick.pay, videos: skipPick.videos },
+            const r = await act({ kind: 'skipAhead', minutes: Math.round(n * (skipPick.unit === 'days' ? 1440 : 60)), accept: skipPick.accept, deliver: skipPick.deliver, reply: skipPick.reply, pay: skipPick.pay, videos: skipPick.videos, deals: skipPick.deals },
                 { to: x => { homeNote = x.note ?? null; return { id: null, sub: null }; } });
             if (r?.error) { err.textContent = r.error; b.disabled = false; b.textContent = 'Skip ahead'; }
         } }, 'Skip ahead');
@@ -547,9 +547,10 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
             h('div', { class: 'ph-two' }, amount, unit),
             check('accept', 'Accept new fan requests (not from fans who wrote something creepy)'),
             check('deliver', 'Send what is made, and hold calls and meetups at their time, kept brief'),
-            check('reply', 'Answer up to 10 comments at the end (one model call)'),
+            check('reply', 'Answer comments (about 10 a week skipped) and waiting private messages at the end (one model call per 10)'),
             check('pay', 'Pay what comes due (the minimum, from the account with the most money)'),
             check('videos', 'Film and post the videos on your posting schedule (one model call picks what each is about; set the schedule in the channel app)'),
+            check('deals', 'Say yes to cash sponsorships and post the sponsored video before it is due (store-credit deals, like a shopping spree, are left for you)'),
             h('div', { class: 'ph-row end' }, go), err,
             h('p', { class: 'muted small' }, 'A summary goes into your message box so the story knows what happened, including that each meetup stayed a simple paid meetup. Send it with whatever happens next.'));
     }

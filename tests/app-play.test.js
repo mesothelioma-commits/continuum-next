@@ -911,7 +911,7 @@ test('v0.99.30: Skip ahead accepts requests, sends made things, holds a meetup a
         },
     });
     try {
-        assert.match((await phoneAction(db, user, id, { kind: 'skipAhead', minutes: 5 })).error, /30 minutes to 14 days/);
+        assert.match((await phoneAction(db, user, id, { kind: 'skipAhead', minutes: 5 })).error, /30 minutes to 31 days/);
         const r = await phoneAction(db, user, id, { kind: 'skipAhead', minutes: 3 * 24 * 60 });
         assert.ok(!r.error, r.error);
         const s = (await import('../src/store.js')).current().state;
