@@ -18,6 +18,7 @@ import { SHOTS, waveText } from './state/media.js';
 import { tubeModel } from './state/tube.js';
 import { marketingModel } from './state/marketing.js';
 import { liveModel } from './state/live.js';
+import { growthText } from './state/growth.js';
 
 /** Every tile there is. `fixed`: always shown (it cannot be turned off). */
 export const TILES = {
@@ -341,6 +342,8 @@ export const owedNow = d => (d.min > 0 ? Math.min(d.min, d.cents) : d.cents);
  */
 const HELD = /\b(pending|reserve|reserved|escrow|held|holding|hold)\b/i;
 export function spendable(s, a) {
+    // v0.99.56: savings and investments are never drawn on to pay a bill.
+    if (a.growth) return false;
     return owned(s, a) || (!a.owner && !HELD.test(a.name ?? ''));
 }
 
@@ -352,7 +355,7 @@ export function moneyModel(s) {
         const list = accounts.filter(a => a.owner === id);
         return { id, name: s.characters[id].name, total: list.reduce((t, a) => t + a.cents, 0), accounts: list.map(a => ({ id: a.id, name: a.name, cents: a.cents })) };
     });
-    const shared = accounts.filter(a => !owned(s, a)).map(a => ({ id: a.id, name: a.name, cents: a.cents }));
+    const shared = accounts.filter(a => !owned(s, a)).map(a => ({ id: a.id, name: a.name, cents: a.cents, ...(a.growth ? { growth: growthText(a) } : {}) }));
     const debts = Object.values(s.debts ?? {}).filter(d => d.cents > 0)
         .map(d => ({ id: d.id, name: d.name, cents: d.cents, ...(d.min > 0 ? { min: owedNow(d) } : {}), owner: s.characters?.[d.owner]?.name ?? '', due: d.due, left: d.due ? diffMinutes(now, d.due) : null }))
         .sort((a, b) => (a.left ?? Infinity) - (b.left ?? Infinity));

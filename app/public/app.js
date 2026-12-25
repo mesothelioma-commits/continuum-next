@@ -896,7 +896,7 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
             }
             return h('div', { class: 'app-scr' }, bar('Bank'),
                 a.people.map(p => [h('div', { class: 'cap' }, `${p.name} · ${money(p.total)}`), p.accounts.map(x => kv(x.name, money(x.cents)))]),
-                a.shared.length ? [h('div', { class: 'cap' }, 'Shared'), a.shared.map(x => kv(x.name, money(x.cents)))] : null,
+                a.shared.length ? [h('div', { class: 'cap' }, 'Shared'), a.shared.map(x => x.growth ? h('div', {}, kv(x.name, money(x.cents)), h('div', { class: 'small muted' }, x.growth)) : kv(x.name, money(x.cents)))] : null,
                 a.splits?.map(sp => h('p', { class: 'small muted' }, `Income split on ${sp.name}: bills first, then ${sp.shares.map(x => `${x.pct}% to ${x.name}`).join(', ')}; the rest stays.`)),
                 act && accounts.length > 1 ? h('div', { class: 'ph-row end' }, payable.length ? h('button', { class: 'btn small', type: 'button', onclick: () => render('bank', 'move') }, 'Move money') : null, h('button', { class: 'btn small', type: 'button', onclick: () => render('bank', 'split') }, a.splits?.length ? 'Income split' : 'Income split…')) : null,
                 a.debts.length ? [h('div', { class: 'cap' }, 'Owed'), a.debts.map(d => act && payable.length

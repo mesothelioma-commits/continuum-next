@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.99.56
+
+- Savings and investment accounts: `account.grow` (by hand) makes an account earn on the 1st of each month. Savings pay interest (APY, 4% unless set). Investments move with a simulated market (7.5% a year on average, 15% volatility unless set): up most months, sometimes down, and the same on every replay. Each month's change is in the ledger; the story and the phone's Bank app show what each account is and how it did last month.
+- Savings and investments are never drawn on to pay bills, by Skip ahead or by a purchase that names no account.
+
 ## 0.99.55
 
 - A time said with its minutes in words ("One-thirteen", "ten-oh-five", "four forty-five") is caught like "half seven" already was. At 10:17 AM a character checked the time and said "One-thirteen", and it went through.

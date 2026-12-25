@@ -35,6 +35,7 @@ import { NPC_OPS } from './npc.js';
 import { OUTFIT_MODEL_OPS, OUTFIT_OPS, storyDresses } from './outfits.js';
 import { POSTPLAN_OPS } from './postplan.js';
 import { SPLIT_OPS } from './split.js';
+import { GROWTH_OPS, runGrowth } from './growth.js';
 import { KIT_MODEL_OPS, KIT_OPS } from './kit.js';
 import { DEAL_MODEL_OPS, DEAL_OPS, runDeals } from './deals.js';
 import { PEOPLE_OPS } from './people.js';
@@ -205,6 +206,7 @@ export function tick(s, from, to) {
     if (mins > 0) expireMarks(s, to);
     if (mins > 0) expireContacts(s, to);
     if (mins > 0) runBills(s, from, to, OPS);
+    if (mins > 0) runGrowth(s, from, to);
     if (mins > 0) runDeliveries(s, to, OPS);
     if (mins > 0) growDrives(s, mins);
     if (mins > 0) simulateAudience(s, from, to, OPS);
@@ -946,7 +948,7 @@ export const MODEL_OPS = new Set([
 ]);
 
 for (const [k, fn] of Object.entries(PRODUCTION_OPS)) OPS[k] = (s, op, ctx) => fn(s, op, ctx, { dealStatus });
-Object.assign(OPS, STANCE_OPS, PERMIT_OPS, KNOWLEDGE_OPS, BOND_OPS, MARKETING_OPS, UPKEEP_OPS, GAME_OPS, WORLD_OPS, RESIDENT_OPS, ECONOMY_OPS, CALENDAR_OPS, CITYLIFE_OPS, FLUID_OPS, VOICE_OPS, GEAR_OPS, TASK_OPS, BED_OPS, NPC_OPS, LOVE_OPS, OUTFIT_OPS, PEOPLE_OPS, POSTPLAN_OPS, SPLIT_OPS);
+Object.assign(OPS, STANCE_OPS, PERMIT_OPS, KNOWLEDGE_OPS, BOND_OPS, MARKETING_OPS, UPKEEP_OPS, GAME_OPS, WORLD_OPS, RESIDENT_OPS, ECONOMY_OPS, CALENDAR_OPS, CITYLIFE_OPS, FLUID_OPS, VOICE_OPS, GEAR_OPS, TASK_OPS, BED_OPS, NPC_OPS, LOVE_OPS, OUTFIT_OPS, PEOPLE_OPS, POSTPLAN_OPS, SPLIT_OPS, GROWTH_OPS);
 bindGearOps(OPS);
 for (const [k, fn] of Object.entries(KIT_OPS)) OPS[k] = (s, op, ctx) => fn(s, op, ctx, { OPS });
 for (const [k, fn] of Object.entries(DEAL_OPS)) OPS[k] = (s, op, ctx) => fn(s, op, ctx, { OPS });

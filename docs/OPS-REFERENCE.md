@@ -1,6 +1,6 @@
 # Operation reference
 
-Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.99.55). Do not edit by hand: change the code or its doc comments and regenerate.
+Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.99.56). Do not edit by hand: change the code or its doc comments and regenerate.
 
 Every change to the story state is an **op**: a JSON object with an `"op"` name and fields. Campaigns, packs, buttons, hand edits and the AI tracker all send ops, and `applyOp` in `src/state/ops.js` validates each one before it changes anything. See [ARCHITECTURE.md](ARCHITECTURE.md) for how ops flow, and [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) for worked examples of most of them.
 
@@ -9,7 +9,7 @@ Columns:
 - **AI may send**: whether the tracking model may propose it. Ops marked "no" are for campaigns, packs, buttons and hand edits only; the tracker's proposals of them are refused.
 - **Guide**: whether [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) has an example.
 
-232 ops in 40 modules; 151 may be sent by the AI tracker.
+233 ops in 41 modules; 151 may be sent by the AI tracker.
 
 ## `src/state/ops.js`
 
@@ -273,6 +273,12 @@ Columns:
 | Op | Fields | AI may send | Guide | What it does |
 |---|---|---|---|---|
 | `money.split` | `account`, `off`, `shares`, `reserveDays` | no | — | { account, shares: [{ to, pct }], reserveDays? (31), off? } — the rest of each sum stays in `account`. |
+
+## `src/state/growth.js`
+
+| Op | Fields | AI may send | Guide | What it does |
+|---|---|---|---|---|
+| `account.grow` | `account`, `kind`, `apy`, `mean`, `vol` | no | yes | { account, kind: 'savings'\|'invest'\|'off', apy? (savings, % a year, 4), mean? (invest, % a year, 7.5), vol? (invest, % a year, 15) } |
 
 ## `src/state/kit.js`
 

@@ -115,6 +115,7 @@ export function keyHit(text, key) {
 import { STOP, sigWords } from './state/words.js';
 import { postPlanLines } from './state/postplan.js';
 import { splitLines } from './state/split.js';
+import { growthText } from './state/growth.js';
 import { kitLines } from './state/kit.js';
 import { dealLines } from './state/deals.js';
 export { sigWords };
@@ -441,7 +442,7 @@ export function sections(s, opts = {}) {
     add(3, 'World', meterLine(s, 'world'));
 
     // Money
-    const accounts = Object.values(s.accounts).map(a => `- ${a.name}: ${money(a.cents)}`);
+    const accounts = Object.values(s.accounts).map(a => `- ${a.name}: ${money(a.cents)}${a.growth ? ` (${growthText(a)}; kept, not spent on everyday things)` : ''}`);
     const debts = Object.values(s.debts).filter(d => d.cents).map(d => `- Owes ${money(d.cents)}: ${d.name}${d.due ? ` (${d.min > 0 ? `minimum payment ${money(Math.min(d.min, d.cents))} ` : ''}due ${formatLong(d.due)}, ${relative(now, d.due)})` : ''}`);
     add(2, 'Money', [...accounts, ...debts, ...splitLines(s)]);
 

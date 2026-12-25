@@ -101,8 +101,8 @@ export const KIT_OPS = {
         const owner = op.owner ? charId(s, op.owner) : playerId(s);
         let acct;
         if (op.account) acct = lookup(s.accounts ?? {}, op.account) ?? fail(`Unknown account "${op.account}"`);
-        else acct = Object.values(s.accounts ?? {}).filter(a => a.owner === owner || a.owner === s.characters[owner]?.name).sort((a, b) => b.cents - a.cents)[0]?.id
-            ?? Object.values(s.accounts ?? {}).sort((a, b) => b.cents - a.cents)[0]?.id;
+        else acct = Object.values(s.accounts ?? {}).filter(a => !a.growth && (a.owner === owner || a.owner === s.characters[owner]?.name)).sort((a, b) => b.cents - a.cents)[0]?.id
+            ?? Object.values(s.accounts ?? {}).filter(a => !a.growth).sort((a, b) => b.cents - a.cents)[0]?.id;
         // v0.99.48: sponsor store credit at this shop pays first; the account only the rest.
         const credit = Math.min(creditAt(s, place)?.left ?? 0, cents);
         const owe = cents - credit;
