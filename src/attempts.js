@@ -7,7 +7,7 @@
 
 import { test as conditionHolds } from './rules.js';
 import { NOT_BEFORE, QUESTION, anticipateAct, catalogOf, isNarration, packOptions } from './packs.js';
-import { playerId } from './state/model.js';
+import { herePlace, playerId } from './state/model.js';
 import { willingness } from './state/stances.js';
 
 // Raising it rather than presuming it: a suggestion, an offer, asking.
@@ -50,10 +50,12 @@ export function readAttempts(s, chatPacks, playerMsg) {
     const out = { attempts: [], general: [] };
     const msg = clean(playerMsg);
     const p = playerId(s);
-    const here = s.scene?.location;
+    // v0.99.76: where the player is (the scene may name the building they are inside).
+    const here = herePlace(s);
     if (!msg.trim() || !p || !here || s.characters[p]?.location !== here) return out;
     const others = Object.values(s.characters).filter(c => c.location === here && c.id !== p).map(c => c.id);
     if (!others.length) return out;
+    out.present = others;
     const impaired = id => !!s.capacityWhen && (() => { try { return conditionHolds(s, s.capacityWhen, id); } catch { return false; } })();
     const answer = (who, key, how, words = []) => willingness(s, who, p, key, { how, words, impaired: impaired(who) });
     const seen = new Set();
@@ -114,7 +116,7 @@ const money = c => `$${(c / 100).toLocaleString('en-US', { minimumFractionDigits
  * moment), 'talk' (only by talking it over outside the moment: conditions become not now), or
  * 'never' (anything short of yes is no).
  */
-export function attemptLines(s, read, { say = 'character', maybe = 'moment' } = {}) {
+export function attemptLines(s, read, { say = 'character', maybe = 'moment', strict = 'hope' } = {}) {
     const lines = [];
     const P = first(s, playerId(s));
     for (const a of read.attempts) {
@@ -148,12 +150,30 @@ export function attemptLines(s, read, { say = 'character', maybe = 'moment' } = 
             lines.push(`The player's message has ${W} agree to something. Agreeing is ${W}'s call: ${W} says yes only if it fits ${W} and the moment, and otherwise answers ${how}.`);
         }
     }
+    // v0.99.76: Firm: every message, whoever it names, with what each of them is like right now.
+    if (strict === 'firm' && read.present?.length) { lines.push(firmLine(s, read.present, P)); return lines; }
     const general = [...new Set(read.general)].map(id => first(s, id));
     if (general.length === 1) { const G = general[0]; lines.push(`The player writes only for ${P}. Where the message says what ${G} does, says or feels, take it as ${P}'s hope: ${G} goes along when it fits who ${G} is and how ${G} feels right now, and otherwise reacts in ${G}'s own way.`); }
     else if (general.length) lines.push(`The player writes only for ${P}. Where the message says what ${general.join(' or ')} do, say or feel, take it as ${P}'s hope: they go along when it fits who they are and how they feel right now, and otherwise react in their own way.`);
     return lines;
 }
 
+
+const NEG = ['hard limit', 'strongly dislikes', 'dislikes'];
+/** Who they are right now, for the firm rule: mood, what they are doing, and what they do not want. */
+export function nowOf(s, id) {
+    const c = s.characters[id];
+    const st = Object.values(s.stances?.[id] ?? {});
+    const by = k => st.filter(x => x.stance === k).map(x => x.what).slice(0, 6);
+    const no = [by('hard limit').length ? `never ${by('hard limit').join(', ')}` : '', by('strongly dislikes').length ? `strongly dislikes ${by('strongly dislikes').join(', ')}` : '', by('dislikes').length ? `dislikes ${by('dislikes').join(', ')}` : ''].filter(Boolean);
+    const bits = [c.mood ? `feeling ${c.mood}` : '', c.activity || c.posture ? `${c.activity || c.posture}` : '', ...no].filter(Boolean);
+    return `${first(s, id)}${bits.length ? ` (${bits.join('; ')})` : ''}`;
+}
+function firmLine(s, ids, P) {
+    const names = ids.map(id => first(s, id));
+    const they = names.length === 1 ? names[0] : names.length === 2 ? `${names[0]} and ${names[1]}` : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+    return `The player writes only for ${P}. Whatever the message says ${they} ${names.length === 1 ? 'does, says or feels' : 'do, say or feel'} is what ${P} does and hopes for, not what happened: ${names.length === 1 ? `${names[0]} is` : 'they are'} not bound by it. Decide every action, word and feeling of ${names.length === 1 ? names[0] : 'theirs'} yourself, from who ${names.length === 1 ? names[0] : 'each of them'} is and how they are right now: ${ids.map(id => nowOf(s, id)).join('; ')}. Often they will go along, when it fits them and the moment; when it does not, they answer it in their own way (hesitating, steering elsewhere, saying no, or wanting something first). Lines the message gives them to say are only the gist: they say it in their own words, something else, or nothing. Write ${P}'s own part as the message has it.`;
+}
 
 /** The switched-on pack that reads attempts, with its options; null when none is on. */
 export function attemptPack(chatPacks) {
@@ -171,8 +191,9 @@ export function answerMessage(s, chatPacks, playerMsg) {
     if (!ap) return { lines: [], refuse: new Set() };
     const read = readAttempts(s, chatPacks, playerMsg);
     if (ap.opts.general === false) read.general = [];
-    const say = ap.opts.say ?? 'character', maybe = ap.opts.maybe ?? 'moment';
-    const lines = attemptLines(s, read, { say, maybe });
+    const say = ap.opts.say ?? 'character', maybe = ap.opts.maybe ?? 'moment', strict = ap.opts.strict ?? 'firm';
+    if (ap.opts.general === false && strict !== 'firm') read.present = [];
+    const lines = attemptLines(s, read, { say, maybe, strict });
     const refuse = new Set(read.attempts.filter(a => a.kind === 'act' && finalAnswer(a, maybe) !== 'yes' && finalAnswer(a, maybe) !== 'conditions').map(a => a.key)
         .flatMap(k => [k, ...Object.values(s.stances ?? {}).flatMap(all => Object.values(all)).filter(st => st.id === k && st.act).map(st => st.act)]));
     return { lines, refuse };

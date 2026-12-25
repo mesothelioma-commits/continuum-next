@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.99.76
+
+- Their own choices pack 1.1.0: a new setting, **What your narration of others counts as**, Firm by default. With every message, the reply is told that the player writes only for their own character: what the message says the others do, say or feel is only what the player tries and hopes for, and each of them decides from who they are and how they feel right now (their mood, what they are doing and what they do not want are named). Lines written for them are only the gist. Before, the pack spoke up only when a character's name opened a clause or the message named a stance, so "she melts into my arms" went through as written. **Lighter** keeps the old behaviour.
+- The pack now finds who is present when the scene names a whole building and the player is in one of its rooms.
+- Continuum app, People → a person: **What they will and won't do** lists their stances (remove one with ×), and **Suggest more** drafts new ones from what is known about them (card, personality, in-bed profile, facts), including dislikes and firm limits and everyday things like money and being filmed. Untick or change any, then **Keep ticked**; nothing is saved until then.
+
 ## 0.99.75
 
 - The "then and now" line ("Eight days ago we were strangers to all this. Now look at us") is named in the reply's style notes whenever one of the last 30 replies used it, so the story stops measuring how far everyone has come. It had turned up in about one reply in twenty, often with the time span wrong.

@@ -7,6 +7,9 @@ import fs from 'fs';
 const ch = (id, label) => ({ id, label });
 
 const options = [
+    // v1.1.0: Firm (the default) says every message that the others decide what they do; Lighter is the 1.0 behaviour.
+    { id: 'strict', label: 'What your narration of others counts as', kind: 'choice', default: 'firm', choices: [ch('firm', 'Firm: only what you try and hope; they decide everything they do and say'), ch('hope', 'Lighter: they go along unless it is against their stances')],
+        describe: 'Firm tells the story, every message, that the others make their own choices, with each one\'s mood and what they do not want. Lighter steps in only when your message names them or something they dislike.' },
     { id: 'say', label: 'How they say no', kind: 'choice', default: 'character', choices: [ch('character', 'Their own way (playful to firm, as they feel)'), ch('gentle', 'Always gently'), ch('direct', 'Always plainly')],
         describe: 'The tone of a no or a not now. A hard limit is always firm.' },
     { id: 'maybe', label: 'Can a maybe become a yes?', kind: 'choice', default: 'moment', choices: [ch('moment', 'Yes, in the moment, on their terms'), ch('talk', 'Only by talking it over outside the moment'), ch('never', 'No: anything short of yes is a no')],
@@ -26,8 +29,8 @@ const rules = [
 
 const pack = {
     format: 'continuum-next/pack@1',
-    id: 'own-choices', title: 'Their own choices', version: '1.0.0', kind: 'narration', adult: false, attempts: true,
-    describe: 'Other characters keep their own will. When your message has someone do something they would not (a sex act they dislike, money they do not have, a secret they do not know, agreeing to something), the reply shows them answering it in the story: yes, yes on their terms, not now, or no, from how they feel about it and the moment. Nothing in your message is hidden from the story model. Pushing past a no can cost trust.',
+    id: 'own-choices', title: 'Their own choices', version: '1.1.0', kind: 'narration', adult: false, attempts: true,
+    describe: 'Other characters keep their own will. Your message writes only for your character: what it says the others do, say or feel is what you try and hope for, and the reply decides what they really do from who they are and how they feel right now. When your message has someone do something they would not (a sex act they dislike, money they do not have, a secret they do not know, agreeing to something), the reply shows them answering it in the story: yes, yes on their terms, not now, or no, from how they feel about it and the moment. Nothing in your message is hidden from the story model. Pushing past a no can cost trust.',
     options,
     rules,
     promptNotes: '',

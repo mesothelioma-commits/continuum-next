@@ -44,6 +44,9 @@ import { buildPrompt, estimateTokens } from './prompt.mjs';
 import { complete, stream } from './llm.mjs';
 import { IMAGE_SETTINGS, WORKFLOW_PREFIX, characterByName, connection, personaFor, readUserFile, saveUserSettings, userSettings, writeUserFile } from './setup.mjs';
 import { comfyRun, fillWorkflow, pictureRequest, saveImage } from './images.mjs';
+import { stanceSaveOps } from '../src/state/stancegen.js';
+import { suggestStances } from '../src/stancewriter.js';
+import { attemptPack } from '../src/attempts.js';
 
 let session = null; // the chat open in the engine
 let queue = Promise.resolve();
@@ -573,6 +576,14 @@ export const PHONE = {
         if (!p) return { error: 'Nothing to save.' };
         return { ops: [{ op: 'persona.set', who: c.name, ...p }] };
     },
+    // v0.99.76: keep some of a stance draft, or remove a stance.
+    stanceSave: (s, a) => {
+        const c = s.characters?.[a.who];
+        if (!c) return { error: 'Nobody by that name.' };
+        if (a.remove) return { ops: [{ op: 'stance.set', who: c.name, remove: String(a.remove) }] };
+        const items = (Array.isArray(a.items) ? a.items : []).filter(x => x && typeof x.what === 'string' && typeof x.stance === 'string').slice(0, 40);
+        return items.length ? { ops: stanceSaveOps(c.name, items) } : { error: 'Tick at least one.' };
+    },
     personaAnswer: (s, a) => (['accept', 'dismiss'].includes(a.answer) ? { ops: [{ op: 'persona.answer', suggestion: String(a.suggestion ?? ''), answer: a.answer }] } : { error: 'Accept or dismiss.' }),
     go: (s, a) => {
         const r = goPlan(s, { to: a.to, by: a.by, with: a.with });
@@ -604,6 +615,15 @@ export function phoneAction(db, user, chatId, action = {}) {
             return { ok: true, overview: storyOverview(now, s.messages) };
         }
         // v0.99.65: build someone's personality (Personalities pack): one background model call; a draft, not saved.
+        // v0.99.76: draft stances for someone (Their own choices pack): one model call, nothing saved.
+        if (action.kind === 'stanceSuggest') {
+            if (!attemptPack(store.meta()?.packs)) return { error: 'Switch on the Their own choices pack first.' };
+            const c = state.characters?.[action.who];
+            if (!c) return { error: 'Nobody by that name.' };
+            const items = await suggestStances(c.id, { seed: String(action.seed ?? '').slice(0, 300) }).catch(e => { throw Object.assign(new Error(`No stances came back: ${e.message}`), { code: 502 }); });
+            if (!items.length) return { error: 'The model gave no usable stances; try again.' };
+            return { ok: true, data: { who: c.id, items } };
+        }
         if (action.kind === 'personaBuild') {
             if (!personaConfig(state)) return { error: 'Switch on the Personalities pack first.' };
             const c = state.characters?.[action.who];

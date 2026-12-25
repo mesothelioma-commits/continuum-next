@@ -114,8 +114,11 @@ test('in a chat, the pack puts the answer after the player\u2019s message and ke
     chat = [{ is_user: false, mes: 'Hi.' }, { is_user: true, mes: '"Can I try your ass?" I whisper. *Robin laughs and kisses me.*' }];
     b = buildStyle();
     assert.match(b.text, /Sam asks Robin for anal sex\./);
-    assert.match(b.text, /Where the message says what Robin does/);
-    await store.setChatPack('own-choices', { options: { general: false, say: 'gentle' } });
+    // v0.99.76: Firm is the pack's default.
+    assert.match(b.text, /Whatever the message says Robin does, says or feels is what Sam does and hopes for/);
+    await store.setChatPack('own-choices', { options: { strict: 'hope' } });
+    assert.match(buildStyle().text, /Where the message says what Robin does/);
+    await store.setChatPack('own-choices', { options: { strict: 'hope', general: false, say: 'gentle' } });
     b = buildStyle();
     assert.doesNotMatch(b.text, /Where the message says what Robin does/);
     assert.match(b.text, /gently, with warmth/);

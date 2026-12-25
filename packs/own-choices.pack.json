@@ -2,12 +2,29 @@
   "format": "continuum-next/pack@1",
   "id": "own-choices",
   "title": "Their own choices",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "kind": "narration",
   "adult": false,
   "attempts": true,
-  "describe": "Other characters keep their own will. When your message has someone do something they would not (a sex act they dislike, money they do not have, a secret they do not know, agreeing to something), the reply shows them answering it in the story: yes, yes on their terms, not now, or no, from how they feel about it and the moment. Nothing in your message is hidden from the story model. Pushing past a no can cost trust.",
+  "describe": "Other characters keep their own will. Your message writes only for your character: what it says the others do, say or feel is what you try and hope for, and the reply decides what they really do from who they are and how they feel right now. When your message has someone do something they would not (a sex act they dislike, money they do not have, a secret they do not know, agreeing to something), the reply shows them answering it in the story: yes, yes on their terms, not now, or no, from how they feel about it and the moment. Nothing in your message is hidden from the story model. Pushing past a no can cost trust.",
   "options": [
+    {
+      "id": "strict",
+      "label": "What your narration of others counts as",
+      "kind": "choice",
+      "default": "firm",
+      "choices": [
+        {
+          "id": "firm",
+          "label": "Firm: only what you try and hope; they decide everything they do and say"
+        },
+        {
+          "id": "hope",
+          "label": "Lighter: they go along unless it is against their stances"
+        }
+      ],
+      "describe": "Firm tells the story, every message, that the others make their own choices, with each one's mood and what they do not want. Lighter steps in only when your message names them or something they dislike."
+    },
     {
       "id": "say",
       "label": "How they say no",

@@ -252,6 +252,7 @@ const gpsColor = k => (k === 'home' ? '#F3D9A4' : GPS_KINDS.find(x => x[0] === k
 let gpsFilter = 'all';
 // v0.99.65: a personality the builder came back with, waiting to be read, edited and saved.
 let personaDraft = null;
+let stanceDraft = null;
 
 function gpsScreen(a, sub, P) {
     const { bar, render, act, kv, busyForm } = P;
@@ -1147,6 +1148,30 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
                             : h('p', { class: 'muted small' }, P.canon ? 'None yet. A build fills only what the story leaves open, and you approve it before it is saved.' : 'None yet. Built on its own once they have been around on three story days, or now.'),
                     act && !draft ? [seed, h('div', { class: 'ph-row end' }, build), err] : null];
             };
+            // v0.99.76: Their own choices pack: how they feel about things; draft more from what is known, keep what you want.
+            const stanceBox = p => {
+                if (!p?.stances) return null;
+                const draft = stanceDraft?.who === p.id ? stanceDraft.items : null;
+                const err = h('p', { class: 'err small', role: 'alert' });
+                const seed = h('input', { class: 'ph-input', placeholder: 'A few words to steer it (optional)', autocomplete: 'off', 'aria-label': 'Seed' });
+                const suggest = h('button', { class: 'btn small gold', type: 'button', onclick: async e => {
+                    if (!act) return;
+                    const b = e.currentTarget; b.disabled = true; b.textContent = 'Thinking… (about a minute)'; err.textContent = '';
+                    const r = await act({ kind: 'stanceSuggest', who: p.id, seed: seed.value });
+                    if (r?.error || !r?.data) { err.textContent = r?.error ?? 'Nothing came back.'; b.disabled = false; b.textContent = 'Suggest more'; return; }
+                    stanceDraft = r.data; render('people', `p:${p.id}`);
+                } }, 'Suggest more');
+                const row = x => h('div', { class: 'kv' }, h('span', {}, x.what, x.note ? h('span', { class: 'muted small' }, ` · ${x.note}`) : null), h('b', {}, x.stance,
+                    act ? h('button', { class: 'btn small', type: 'button', 'aria-label': `Remove ${x.what}`, onclick: async () => { const r = await act({ kind: 'stanceSave', who: p.id, remove: x.id }); if (!r?.error) render('people', sub); } }, '×') : null));
+                return [h('div', { class: 'cap' }, 'What they will and won\u2019t do'),
+                    p.stances.length ? p.stances.map(row) : h('p', { class: 'muted small' }, 'Nothing recorded, so they have no reason on record to say no.'),
+                    draft ? [h('p', { class: 'small c-gold' }, 'Suggestions, not saved yet. Untick any you do not want, then keep the rest.'),
+                        busyForm('ph-stances', draft.map((x, i) => h('label', { class: 'kv' }, h('span', {}, h('input', { type: 'checkbox', name: `k${i}`, checked: true }), ' ', x.what, x.note ? h('span', { class: 'muted small' }, ` · ${x.note}`) : null),
+                            h('select', { name: `s${i}`, class: 'ph-input', 'aria-label': `How ${p.name.split(' ')[0]} feels about ${x.what}` }, ['hard limit', 'strongly dislikes', 'dislikes', 'neutral', 'enjoys', 'loves', 'favorite'].map(v => h('option', { value: v, ...(v === x.stance ? { selected: true } : {}) }, v))))), 'Keep ticked',
+                            async f => { const items = draft.map((x, i) => (f.elements[`k${i}`].checked ? { ...x, stance: f.elements[`s${i}`].value } : null)).filter(Boolean); const r = await act({ kind: 'stanceSave', who: p.id, items }); if (!r?.error) { stanceDraft = null; render('people', sub); } return r; }),
+                        h('div', { class: 'ph-row end' }, h('button', { class: 'btn small', type: 'button', onclick: () => { stanceDraft = null; render('people', sub); } }, 'Discard suggestions'))]
+                        : act ? [seed, h('div', { class: 'ph-row end' }, suggest), err] : null];
+            };
             // v0.99.34: what they have on, and what shows.
             const wearBox = p => {
                 const w = p?.wear;
@@ -1174,7 +1199,7 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
                         pick('anatomy', 'Anatomy', [['', '—'], ['vulva,breasts', 'vulva, breasts'], ['penis', 'penis'], ['penis,breasts', 'penis, breasts'], ['vulva', 'vulva']], b.anatomy.slice().sort().join(',') === 'breasts,vulva' ? 'vulva,breasts' : b.anatomy.slice().sort().join(',') === 'breasts,penis' ? 'penis,breasts' : b.anatomy.join(','))], 'Save',
                         async f => { const r = await act({ kind: 'personSet', who: p.id, age: f.elements.age.value, gender: f.elements.gender.value, pronouns: f.elements.pronouns.value, anatomy: f.elements.anatomy.value }); if (!r?.error) render('people', sub); return r; }) : null];
             };
-            if (p0 && !p0.npc) return h('div', { class: 'app-scr' }, bar(p0.you ? `${p0.name} (you)` : p0.name, () => render('people')), wearBox(p0), basicsBox(p0), loveBox(p0), personaBox(p0));
+            if (p0 && !p0.npc) return h('div', { class: 'app-scr' }, bar(p0.you ? `${p0.name} (you)` : p0.name, () => render('people')), wearBox(p0), basicsBox(p0), loveBox(p0), personaBox(p0), stanceBox(p0));
             if (p0?.npc) {
                 const n = p0.npc;
                 const text = (name, label, value) => h('label', { class: 'ph-field' }, h('span', { class: 'lbl' }, label), h('input', { name, class: 'ph-input', autocomplete: 'off', value: value ?? '' }));
@@ -1187,9 +1212,9 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
                     act && n.has ? [h('div', { class: 'cap' }, 'Correct (only you can change these)'),
                         busyForm('ph-npc', [text('age', 'Age', n.age), text('pronouns', 'Pronouns', n.pronouns), text('from', 'From', n.from), text('job', 'Job', n.job), text('home', 'Lives in', n.home)], 'Save',
                             async f => { const r = await act({ kind: 'npcSet', who: p0.id, ...Object.fromEntries(['age', 'pronouns', 'from', 'job', 'home'].map(k => [k, f.elements[k].value])) }); if (!r?.error) render('people', sub); return r; })] : null,
-                    loveBox(p0), personaBox(p0));
+                    loveBox(p0), personaBox(p0), stanceBox(p0));
             }
-            const open = p => !!(p.npc || p.love || p.wear || p.basics || p.persona);
+            const open = p => !!(p.npc || p.love || p.wear || p.basics || p.persona || p.stances);
             // v0.99.65: changes the story suggests to someone's personality, for you to accept or dismiss.
             const sugs = a.personas?.suggestions?.length ? [h('div', { class: 'cap' }, 'Personality changes to review'), a.personas.suggestions.map(x => h('div', { class: 'persona-sug' },
                 h('p', { class: 'small' }, h('b', {}, `${x.name}: `), x.change), x.why ? h('p', { class: 'muted small' }, x.why) : null,

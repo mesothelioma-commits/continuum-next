@@ -24,6 +24,7 @@ import { marketingPlan } from './skip.mjs';
 import { PERSONA_LABELS, personaConfig, personaOf } from '../src/state/persona.js';
 import { growthText } from '../src/state/growth.js';
 import { AUTOPILOT_PARTS, autopilotOf, reportText } from '../src/state/autopilot.js';
+import { STANCES } from '../src/state/stances.js';
 
 /** The engine's record in a chat's metadata, or null when Continuum is off in it. */
 export function engineMeta(header) {
@@ -146,6 +147,8 @@ export function phoneModel(s, story = []) {
     // v0.99.37: with the Outfits pack on, outfits can be picked from here.
     // v0.99.65: with the Personalities pack on, everyone's personality (or none yet), and suggested changes.
     const pc = personaConfig(s);
+    // v0.99.76: how each of the others feels about things (Their own choices pack), worst first.
+    for (const p of people) if (!p.you) p.stances = Object.values(s.stances?.[p.id] ?? {}).map(x => ({ id: x.id, what: x.what, stance: x.stance, note: x.note ?? '' })).sort((a, b) => STANCES.indexOf(a.stance) - STANCES.indexOf(b.stance) || a.what.localeCompare(b.what));
     if (pc) for (const p of people) p.persona = { has: !!personaOf(s, p.id), ...(personaOf(s, p.id) ?? {}), canon: (pc.canon ?? []).includes(p.id) };
     const personaSug = pc ? (pc.suggestions ?? []).map(x => ({ ...x, name: s.characters[x.who]?.name ?? x.who })) : [];
     if (people.length) apps.push({ id: 'people', name: 'People', badge: personaSug.length, people, ...(loveOn ? { loveKinds: LOVE_KINDS } : {}), ...(outfitConfig(s) ? { outfits: true } : {}),
