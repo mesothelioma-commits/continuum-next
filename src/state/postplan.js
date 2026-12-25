@@ -141,6 +141,22 @@ export function postPlanLines(s) {
 // ---------- Skip ahead: what each video is about (one background model call) ----------
 
 /** The prompt for `n` video ideas with the plan's cast, from their stances; never a hard limit. */
+/**
+ * v0.99.83: the rooms of the cast's home: the place whose rooms hold the most of the cast's own things.
+ * Video ideas keep to them (no stairwell or sunroom the home does not have).
+ */
+export function homeRooms(s, cast) {
+    const places = s.places ?? {}, count = {};
+    for (const it of Object.values(s.items ?? {})) {
+        if (!cast.includes(it.owner) || it.holder?.type !== 'place') continue;
+        const room = places[it.holder.ref];
+        if (room?.kind !== 'room' || !places[room.parent]) continue;
+        count[room.parent] = (count[room.parent] ?? 0) + 1;
+    }
+    const home = Object.keys(count).sort((a, b) => count[b] - count[a])[0];
+    return home ? Object.values(places).filter(p => p.parent === home && p.kind === 'room').map(p => p.name) : [];
+}
+
 export function ideaPrompt(s, plan, n) {
     const cast = plan.cast.filter(id => s.characters?.[id]);
     const likes = id => Object.values(s.stances?.[id] ?? {}).filter(x => ['enjoys', 'loves', 'favorite'].includes(x.stance)).map(x => `${x.what} (${x.stance})`);
@@ -149,12 +165,14 @@ export function ideaPrompt(s, plan, n) {
         const c = s.characters[id];
         return `${c.name}${c.player ? ' (the player)' : ''}: likes ${likes(id).join('; ') || 'not recorded'}. Never: ${noes(id).join('; ') || 'nothing recorded'}.`;
     });
+    const rooms = homeRooms(s, cast);
     const done = Object.values(s.projects ?? {}).filter(p => p.release?.outlet === plan.outlet).map(p => p.release.title ?? p.title).slice(-20);
     const systemPrompt = 'You plan short adult videos two consenting adults film for their own creator channel. Reply with JSON only.';
     const prompt = [
         `Plan ${n} different videos for ${s.outlets[plan.outlet]?.name ?? 'their channel'}, each starring ${and(cast.map(id => s.characters[id].name))} together.`,
         ...people,
         done.length ? `Already posted (do not repeat these): ${done.join(' | ')}` : '',
+        rooms.length ? `They film at home. Its rooms (use only these, by these names; no other rooms): ${rooms.join(', ')}.` : '',
         // v0.99.69: only the cast is in them: an invented guest has no name, and the story then guesses who it was.
         `Only ${and(cast.map(id => s.characters[id].name))} appear: no guests, friends, other creators, collaborations, threesomes or anyone else on camera.`,
         'Each video uses things they like (for anyone with no likes recorded, go by the others\' likes); nothing anyone listed under Never. Vary the acts, rooms, moods and times of day. Titles are short and catchy, like a real listing (no quotes inside).',

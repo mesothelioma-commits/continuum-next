@@ -55,3 +55,13 @@ test('v0.99.83: a clock step that holds the bank (Skip ahead filming the schedul
     ok(s, { op: 'clock.advance', minutes: 7 * 1440 - 60 });
     assert.deepEqual(Object.values(s.projects).filter(p => p.release).map(p => p.title), ['Kept Back']);
 });
+
+test('v0.99.83: video ideas keep to the rooms of the cast\'s home', async () => {
+    const { ideaPrompt, homeRooms } = await import('../src/state/postplan.js');
+    const s = story();
+    ok(s, { op: 'place.add', id: 'hv-bedroom', name: 'Main bedroom', parent: 'harbor-view', kind: 'room' });
+    ok(s, { op: 'place.add', id: 'hv-kitchen', name: 'Galley kitchen', parent: 'harbor-view', kind: 'room' });
+    ok(s, { op: 'item.add', id: 'robe', name: 'Silk robe', owner: 'robin-hale', at: 'hv-bedroom' });
+    assert.deepEqual(homeRooms(s, ['sam-carter', 'robin-hale']).sort(), ['Galley kitchen', 'Main bedroom']);
+    assert.match(ideaPrompt(s, s.postPlans.cliphub, 2).prompt, /use only these[^\n]*Main bedroom/);
+});

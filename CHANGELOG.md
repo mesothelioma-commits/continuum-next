@@ -3,6 +3,7 @@
 ## 0.99.83
 
 - Skip ahead no longer lets banked videos take the schedule's posting times while it films the schedule itself: the bank is held through the skip and goes up afterwards, when nobody films. `clock.advance` takes `holdBank: true` (by hand or Skip ahead only).
+- Scheduled and banked video ideas keep to the rooms of the cast's home (the place whose rooms hold most of their things), so no video is set in a room the home does not have.
 
 ## 0.99.82
 
