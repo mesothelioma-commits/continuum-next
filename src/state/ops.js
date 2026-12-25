@@ -213,7 +213,7 @@ function clampMeter(def, v) {
 // Small stable hash for ids that must be the same on every replay.
 const fnv = t => { let h = 2166136261; for (let k = 0; k < t.length; k++) { h ^= t.charCodeAt(k); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
 
-export function tick(s, from, to) {
+export function tick(s, from, to, opt = {}) {
     const mins = diffMinutes(from, to);
     // v0.99.30: the last jump of six hours or more, for the phone's "while you were away"; a jump that
     // follows straight on from the last (Skip ahead goes a day at a time) extends it.
@@ -243,7 +243,9 @@ export function tick(s, from, to) {
     if (mins > 0) runGrowth(s, from, to);
     if (mins > 0) runDeliveries(s, to, OPS);
     if (mins > 0) growDrives(s, mins);
-    if (mins > 0) runBank(s, from, to, OPS); // v0.99.82: banked videos go up at their posting times
+    // v0.99.82: banked videos go up at their posting times. v0.99.83: not while Skip ahead films the
+    // schedule itself (holdBank): the bank is for the time after, when nobody films.
+    if (mins > 0 && !opt.holdBank) runBank(s, from, to, OPS);
     if (mins > 0) simulateAudience(s, from, to, OPS);
     if (mins > 0) socialPass(s, from, to);
     if (mins > 0) simulateBusinesses(s, from, to);
@@ -336,7 +338,7 @@ export const OPS = {
         if (s.clock.paused && ctx.src === 'model') fail('Clock is paused');
         const from = s.clock.now;
         s.clock.now = addMinutes(from, m);
-        tick(s, from, s.clock.now);
+        tick(s, from, s.clock.now, { holdBank: op.holdBank === true && ctx.src !== 'model' });
     },
     'clock.set'(s, op, ctx) {
         // v0.66: the tracker wrote "at" or "to" for the time, and could not say "later that night".

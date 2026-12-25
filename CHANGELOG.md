@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.99.83
+
+- Skip ahead no longer lets banked videos take the schedule's posting times while it films the schedule itself: the bank is held through the skip and goes up afterwards, when nobody films. `clock.advance` takes `holdBank: true` (by hand or Skip ahead only).
+
 ## 0.99.82
 
 - Banked videos: finished videos filmed ahead and kept back for the posting schedule (for a break in filming). At each posting time the next banked video goes up by itself, dated then, and the story is told nobody needs to film while the bank lasts. The phone's posting schedule shows what is banked.

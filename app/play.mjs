@@ -791,7 +791,7 @@ export function phoneAction(db, user, chatId, action = {}) {
                     if (!r.rejected.length) t.paid.push({ name: p.d.name, owe: p.owe });
                 }
                 if (diffMinutes(now, end) <= 0) break;
-                await commit([{ op: 'clock.advance', minutes: Math.max(1, diffMinutes(now, stop)), auto: 'skip', why: 'Skip ahead' }]);
+                await commit([{ op: 'clock.advance', minutes: Math.max(1, diffMinutes(now, stop)), auto: 'skip', why: 'Skip ahead', ...(want('videos') ? { holdBank: true } : {}) }]);
             }
             // v0.99.82: any banked ones still to make (a short skip), then what the bank did meanwhile.
             while (bankN && (t.banked ??= []).length < bankN) {

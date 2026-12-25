@@ -44,3 +44,14 @@ test('the skip summary says what was banked', () => {
         banked: ['A', 'B'], bankCast: 'Sam and Robin', bankOutlet: 'ClipHub', bankLeft: 2, bankPosted: 0 });
     assert.match(line, /also filmed 2 extra videos with Sam and Robin for the bank on ClipHub, finished and not posted yet/);
 });
+
+test('v0.99.83: a clock step that holds the bank (Skip ahead filming the schedule) posts nothing from it; the model cannot hold it', () => {
+    const s = story();
+    for (const op of bankOps(s, s.postPlans.cliphub, { title: 'Kept Back', idea: '', minutes: 20 })) ok(s, op);
+    ok(s, { op: 'clock.advance', minutes: 7 * 1440, holdBank: true });
+    assert.ok(Object.values(s.projects).every(p => !p.release));
+    assert.equal(bankOf(s, 'cliphub').length, 1);
+    ok(s, { op: 'clock.advance', minutes: 60, holdBank: true }, 'model');
+    ok(s, { op: 'clock.advance', minutes: 7 * 1440 - 60 });
+    assert.deepEqual(Object.values(s.projects).filter(p => p.release).map(p => p.title), ['Kept Back']);
+});
