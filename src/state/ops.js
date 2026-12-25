@@ -136,9 +136,34 @@ function ensurePlace(s, ref, src) {
     const named = Object.values(s.places).filter(p => p.name.length >= 4 && low(name).includes(low(p.name)) && low(name) !== low(p.name))
         .sort((a, b) => b.name.length - a.name.length)[0];
     if (named && named.kind === 'room' && low(name).startsWith(low(named.name)) && name.length - named.name.length <= 24) return named.id;
+    // v0.99.64: "Low Tide Dispensary" for the "Low Tide Cannabis Co." the world has: a business named
+    // by its own words plus a word for what it is. One such place only, never a room or a district.
+    const core = placeCore(name);
+    if (core) {
+        // ...and the words for what it is agree (a dispensary is a cannabis shop; a bar is not a gym).
+        const kinds = placeSorts(name), fits = p => { const k = placeSorts(p.name); return !kinds.size || !k.size || [...kinds].some(x => k.has(x)); };
+        const same = Object.values(s.places).filter(p => !['room', 'district', 'city'].includes(p.kind) && placeCore(p.name)?.core === core.core && fits(p));
+        if (same.length === 1) return same[0].id;
+    }
     const nid = newId(s.places, name);
     s.places[nid] = { id: nid, name, parent: named ? named.id : newPlaceParent(s, name), kind: '', detail: '', auto: src === 'model' };
     return nid;
+}
+
+// What a business calls itself without the words for what it is ("Low Tide" of "Low Tide Cannabis Co.").
+const GENERIC_PLACE = new Set(['the', 'a', 'co', 'co.', 'company', 'inc', 'llc', 'ltd', '&', 'and', 'dispensary', 'cannabis', 'weed', 'shop', 'store', 'boutique', 'bar', 'pub', 'tavern', 'lounge', 'club', 'cafe', 'café', 'coffee', 'restaurant', 'grill', 'kitchen', 'diner', 'bakery', 'gym', 'fitness', 'studio', 'spa', 'salon', 'market', 'shoppe', 'house', 'hall', 'gallery', 'clinic', 'hotel', 'brewing', 'brewery', 'records', 'camera', 'cameras']);
+function placeCore(name) {
+    const words = String(name ?? '').toLowerCase().replace(/[’']s\b/g, '').replace(/[^a-z0-9&.\s-]/g, ' ').split(/\s+/).filter(Boolean);
+    const core = words.filter(w => !GENERIC_PLACE.has(w));
+    // Too little left to be a name ("The Bar"), or nothing generic taken away (a new name altogether).
+    if (core.length === words.length || core.join(' ').length < 5) return null;
+    return { core: core.join(' ') };
+}
+const PLACE_SORTS = { cannabis: /^(dispensary|cannabis|weed)$/, food: /^(cafe|café|coffee|restaurant|grill|kitchen|diner|bakery)$/, drink: /^(bar|pub|tavern|lounge|club|brewing|brewery)$/,
+    shop: /^(shop|store|boutique|shoppe|market|records|camera|cameras)$/, fitness: /^(gym|fitness|studio|spa|salon)$/, stay: /^(hotel|house|hall)$/, care: /^(clinic)$/, art: /^(gallery)$/ };
+function placeSorts(name) {
+    const words = String(name ?? '').toLowerCase().split(/[^a-zé]+/);
+    return new Set(Object.entries(PLACE_SORTS).filter(([, re]) => words.some(w => re.test(w))).map(([k]) => k));
 }
 
 const ROOM_WORDS = /\b(bedroom|bathroom|kitchen|hall(way)?|closet|wardrobe|laundry|balcony|living room|lounge|study|den|office|pantry|guest room|nursery|attic|basement|cellar|porch|garage|shower|en ?suite|landing|stairs?)\b/i;

@@ -2,7 +2,7 @@
 // phone, users. Pages are built with DOM calls and textContent: story text never becomes HTML.
 
 const app = document.getElementById('app');
-const SVG = new Set(['svg', 'path', 'circle', 'rect']);
+const SVG = new Set(['svg', 'path', 'circle', 'rect', 'g', 'text', 'line']);
 
 function h(tag, attrs = {}, ...kids) {
     const el = SVG.has(tag) ? document.createElementNS('http://www.w3.org/2000/svg', tag) : document.createElement(tag);
@@ -24,6 +24,7 @@ const ICONS = {
     bank: ['M3 10l9-6 9 6', 'M5 10v9', 'M19 10v9', 'M9 10v9', 'M15 10v9', 'M3 20h18'], people: ['C 9 8 3.5', 'M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6', 'C 17 9 2.5'],
     map: ['M9 4l-5 2v14l5-2 6 2 5-2V4l-5 2z', 'M9 4v14', 'M15 6v14'], camera: ['M4 8h4l2-3h4l2 3h4v11H4z', 'C 12 13 3.5'], redo: ['M20 11a8 8 0 1 0-2.3 5.7', 'M20 4v7h-7'], stop: ['R 6 6 12 12 2'],
     book: ['M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z', 'M4 19V5', 'M9 7h6'],
+    pin: ['M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z', 'C 12 9.5 2.5'],
 };
 function icon(name, size = 18) {
     const svg = h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' });
@@ -237,6 +238,86 @@ function scoreBox(score, text) {
     return h('div', { class: `sd-score ${scoreWord(score).toLowerCase()}` }, h('b', {}, String(score)), h('span', {}, `/ 100 · ${scoreWord(score)}${text ? ` · ${text}` : ''}`));
 }
 
+// ---------- the GPS (v0.99.64) ----------
+// What sort of place a pin is, for its color and the filter chips.
+const GPS_KINDS = [
+    ['food', 'Food & drink', /din|café|cafe|bakery|restaurant|diner|coffee|food|brew|kitchen/i, '#E8B86A'],
+    ['night', 'Nightlife', /bar|club|music|pub|lounge|cinema|theat|hall|games|bowl/i, '#C2506E'],
+    ['shop', 'Shops', /shop|boutique|store|market|books|record|gallery|tattoo|mall|outlet/i, '#8FB7E0'],
+    ['well', 'Wellness', /gym|spa|salon|yoga|clinic|studio|fitness|park|beach|trail/i, '#7FC7A8'],
+    ['stay', 'Stays & travel', /hotel|resort|transit|station|ferry|airport|parking|gas|garage/i, '#B89CD9'],
+];
+const gpsKind = p => (p.home ? 'home' : GPS_KINDS.find(k => k[2].test(`${p.kind} ${p.name}`))?.[0] ?? 'other');
+const gpsColor = k => (k === 'home' ? '#F3D9A4' : GPS_KINDS.find(x => x[0] === k)?.[3] ?? '#A8968C');
+let gpsFilter = 'all';
+
+function gpsScreen(a, sub, P) {
+    const { bar, render, act, kv, busyForm } = P;
+    const all = [...a.pins, ...a.elsewhere];
+    if (sub?.startsWith('pin:')) {
+        const p = all.find(x => x.id === sub.slice(4));
+        if (!p) return h('div', { class: 'app-scr' }, bar('GPS', () => render('gps')), h('p', { class: 'muted' }, 'That place is gone.'));
+        const go = h('div', { class: 'gps-go' });
+        const card = h('div', { class: 'app-scr' }, bar(p.name, () => render('gps')),
+            h('div', { class: 'gps-head' }, h('span', { class: 'gps-dot', style: `background:${gpsColor(gpsKind(p))}` }),
+                h('div', {}, h('div', { class: 'gps-name' }, p.name), h('div', { class: 'small muted' }, [p.kind, p.district].filter(Boolean).join(' · ')))),
+            p.price ? kv('Prices', `${p.price.text}${p.price.level && p.price.text !== p.price.level ? ` · ${p.price.level}` : ''}`) : kv('Prices', 'Not listed'),
+            p.hours ? kv('Hours', `${p.hours}${p.open === true ? ' · open now' : p.open === false ? ' · closed now' : ''}`, p.open === false ? 'neg' : '') : null,
+            p.here ? kv('You', 'are here') : null,
+            p.people.length ? kv('There now', p.people.join(', ')) : null,
+            p.detail ? h('p', { class: 'gps-detail' }, p.detail) : null,
+            p.offers.length ? [h('div', { class: 'cap' }, p.price?.items > p.offers.length ? `Some prices (${p.price.items} on the list)` : 'Prices'), p.offers.map(o => kv(`${o.item}${o.note ? ` · ${o.note}` : ''}`, o.cents ? money(o.cents) : 'free'))] : null,
+            p.here ? null : go);
+        // How to get there, and who comes: asked of the server when the card opens.
+        if (!p.here && act) {
+            go.append(h('p', { class: 'muted small' }, 'Working out the trip…'));
+            act({ kind: 'goOptions', to: p.id }).then(r => {
+                if (r?.error || !r?.data) { fill(go, h('p', { class: 'err small' }, r?.error ?? 'No route from here.')); return; }
+                const { choices, people } = r.data;
+                if (!choices.length) { fill(go, h('p', { class: 'muted small' }, 'The map has no route from where you are.')); return; }
+                const how = h('select', { name: 'by', class: 'select' }, choices.map((c, i) => h('option', { value: c.by, ...(i === (choices.length > 1 && choices[0].by === 'walk' && choices[0].minutes > 25 ? 1 : 0) ? { selected: true } : {}) },
+                    `${c.label} · about ${c.minutes} min${c.cost ? ` · ${money(c.cost)}` : ''}`)));
+                const who = people.map(x => h('label', { class: 'gps-who' }, h('input', { type: 'checkbox', name: 'with', value: x.id, checked: true }), x.name));
+                const done = h('p', { class: 'small c-gold', role: 'status' });
+                fill(go, h('div', { class: 'cap' }, 'Go there'),
+                    busyForm('ph-go', [h('label', { class: 'ph-field' }, h('span', { class: 'lbl' }, 'How'), how),
+                        people.length ? [h('div', { class: 'lbl' }, 'Who comes with you'), who] : null,
+                        h('p', { class: 'small muted' }, 'This puts the trip in your message. It happens when you send it: everyone going moves there, and fares are paid.')], 'Go there',
+                        async f => {
+                            const r2 = await act({ kind: 'go', to: p.id, by: f.elements.by.value, with: [...f.querySelectorAll('input[name=with]:checked')].map(i => i.value) });
+                            if (!r2?.error) done.textContent = 'Added to your message. Send it to go.';
+                            return r2;
+                        }), done);
+            });
+        }
+        return card;
+    }
+    // The map: districts as soft circles, a pin per place, the player's district marked.
+    const shown = all.filter(p => gpsFilter === 'all' || gpsKind(p) === gpsFilter);
+    const onMap = shown.filter(p => p.x != null);
+    const xs = [...a.districts.map(d => d.x), ...onMap.map(p => p.x)], ys = [...a.districts.map(d => d.y), ...onMap.map(p => p.y)];
+    const S = 40, pad = 1.2;
+    const minX = Math.min(...xs) - pad, maxX = Math.max(...xs) + pad, minY = Math.min(...ys) - pad, maxY = Math.max(...ys) + pad;
+    // North is up: the layout's y grows northward.
+    const X = x => (x - minX) * S, Y = y => (maxY - y) * S;
+    const map = h('svg', { class: 'gps-map', viewBox: `0 0 ${Math.round((maxX - minX) * S)} ${Math.round((maxY - minY) * S)}`, role: 'img', 'aria-label': 'Map of the city' },
+        a.districts.map(d => h('g', {}, h('circle', { cx: X(d.x), cy: Y(d.y), r: 26, class: 'gps-district' }),
+            h('text', { x: X(d.x), y: Y(d.y) + 38, class: 'gps-label', 'text-anchor': 'middle' }, d.name))),
+        a.here ? h('circle', { cx: X(a.here.x), cy: Y(a.here.y), r: 34, class: 'gps-here' }) : null,
+        onMap.map(p => h('g', { class: 'gps-pin', tabindex: 0, role: 'button', 'aria-label': p.name, onclick: () => render('gps', `pin:${p.id}`), onkeydown: e => { if (e.key === 'Enter') render('gps', `pin:${p.id}`); } },
+            h('circle', { cx: X(p.x), cy: Y(p.y), r: 14, class: 'gps-hit' }),
+            h('circle', { cx: X(p.x), cy: Y(p.y), r: p.here ? 7 : 5, fill: gpsColor(gpsKind(p)), class: p.here ? 'gps-me' : '' }))));
+    const chips = h('div', { class: 'chips gps-chips' }, [['all', 'All'], ['home', 'Homes'], ...GPS_KINDS.map(k => [k[0], k[1]])].filter(([k]) => k === 'all' || all.some(p => gpsKind(p) === k)).map(([k, t]) =>
+        h('button', { type: 'button', class: `chip${gpsFilter === k ? ' on' : ''}`, onclick: () => { gpsFilter = k; render('gps'); } }, k !== 'all' ? h('span', { class: 'gps-dot', style: `background:${gpsColor(k)}` }) : null, t)));
+    const byDistrict = new Map();
+    for (const p of shown) (byDistrict.get(p.district || 'Elsewhere') ?? byDistrict.set(p.district || 'Elsewhere', []).get(p.district || 'Elsewhere')).push(p);
+    return h('div', { class: 'app-scr' }, bar('GPS'),
+        a.here?.place ? h('p', { class: 'small muted' }, `You are at ${a.here.place}. Tap a pin or a place below.`) : null,
+        chips, h('div', { class: 'gps-wrap' }, map),
+        [...byDistrict].map(([d, list]) => [h('div', { class: 'cap' }, d), list.map(p => h('button', { class: 'kv kv-btn', type: 'button', onclick: () => render('gps', `pin:${p.id}`) },
+            h('span', {}, h('span', { class: 'gps-dot', style: `background:${gpsColor(gpsKind(p))}` }), ` ${p.name}${p.here ? ' · you are here' : ''}`), h('b', {}, p.price?.text ?? '')))]));
+}
+
 function shootsScreen(a, sub, P) {
     const { bar, render, act } = P;
     const err = h('div', { class: 'err small', role: 'alert' });
@@ -445,6 +526,7 @@ const APP_LOOK = {
     bank: { icon: 'bank', bg: 'linear-gradient(160deg,#5F8F86,#2F574F)' }, calendar: { bg: '#EFE4D8' }, people: { icon: 'people', bg: 'linear-gradient(160deg,#8A6A9E,#4E3A62)' },
     map: { icon: 'map', bg: 'linear-gradient(160deg,#5E7EA0,#2F4766)' }, shoots: { icon: 'camera', bg: 'linear-gradient(160deg,#6E5E52,#3E332B)' },
     story: { icon: 'book', bg: 'linear-gradient(160deg,#B8865A,#6E4A2E)' },
+    gps: { icon: 'pin', bg: 'linear-gradient(160deg,#4FA39A,#1F5C57)' },
 };
 function appIcon(a, size = 60) {
     const look = APP_LOOK[a.id] ?? { icon: 'more', bg: '#3A2E32' };
@@ -895,9 +977,34 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
                     busyForm('ph-move', [pick('from', 'From', payable.map(x => [x.id, `${x.name} · ${money(x.cents)}`]), payable[0]?.id), pick('to', 'To', accounts.map(x => [x.id, x.name]), accounts.find(x => x.id !== payable[0]?.id)?.id), dollarsIn('amount', 'Amount')], 'Move',
                         async f => { const r = await act({ kind: 'move', from: f.elements.from.value, to: f.elements.to.value, cents: cents(f.elements.amount) }); if (!r?.error) render('bank'); return r; }));
             }
+            // v0.99.64: one account: whose it is, how it grows (and changing that), its own history.
+            if (sub?.startsWith('acct:')) {
+                const x = a.accountInfo?.[sub.slice(5)];
+                if (!x) return h('div', { class: 'app-scr' }, bar('Account', () => render('bank')), h('p', { class: 'muted' }, 'That account is gone.'));
+                const g = x.growth;
+                const kindSel = h('select', { name: 'kind', class: 'select' }, [['off', 'None (a plain account)'], ['savings', 'Savings (interest)'], ['invest', 'Investments (the market)']].map(([v, t]) => h('option', { value: v, ...(v === (g?.kind ?? 'off') ? { selected: true } : {}) }, t)));
+                const num = (name, label, value, hint) => h('label', { class: 'ph-field', 'data-for': name }, h('span', { class: 'lbl' }, label), h('input', { name, class: 'ph-input', inputmode: 'decimal', autocomplete: 'off', value: value ?? '', placeholder: hint }));
+                const apy = num('apy', 'Interest, % a year', g?.kind === 'savings' ? g.apy : '', '4');
+                const mean = num('mean', 'Average return, % a year', g?.kind === 'invest' ? g.mean : '', '7.5');
+                const vol = num('vol', 'Swings (volatility), % a year', g?.kind === 'invest' ? g.vol : '', '15');
+                const show = () => { const k = kindSel.value; apy.hidden = k !== 'savings'; mean.hidden = vol.hidden = k !== 'invest'; };
+                kindSel.addEventListener('change', show); show();
+                return h('div', { class: 'app-scr' }, bar(x.name, () => render('bank')),
+                    h('div', { class: 'acct-bal' }, h('div', { class: 'cap' }, x.owner ? `${x.owner}'s account` : 'Shared account'), h('div', { class: 'acct-num' }, money(x.cents))),
+                    g ? [h('p', { class: 'small' }, g.text), g.since ? kv('Growing since', String(g.since).slice(0, 10)) : null, kv(g.earned >= 0 ? 'Earned so far' : 'Down so far', money(g.earned), g.earned < 0 ? 'neg' : 'pos')] : h('p', { class: 'small muted' }, 'A plain account: it does not earn interest or follow the market.'),
+                    x.months.length ? [h('div', { class: 'cap' }, 'Month by month'), x.months.map(m => kv(`${m.at} · ${m.memo}`, `${m.cents >= 0 ? '+' : ''}${money(m.cents)}`, m.cents < 0 ? 'neg' : 'pos'))] : null,
+                    act ? [h('div', { class: 'cap' }, 'How it grows'),
+                        busyForm('ph-grow', [h('label', { class: 'ph-field' }, h('span', { class: 'lbl' }, 'Kind'), kindSel), apy, mean, vol,
+                            h('p', { class: 'small muted' }, 'Savings earn interest on the 1st of each month. Investments move with a simulated market on the 1st: up most months, sometimes down, further the higher the swings. Leave a box empty for the usual figure.')], 'Save',
+                            async f => { const r = await act({ kind: 'grow', account: x.id, growKind: f.elements.kind.value, apy: f.elements.apy.value, mean: f.elements.mean.value, vol: f.elements.vol.value }); return r; })] : null,
+                    h('div', { class: 'cap' }, 'History'),
+                    x.ledger.length ? x.ledger.map(t => kv(`${String(t.at).slice(5, 10)} · ${t.memo}`, money(t.cents), t.cents < 0 ? 'neg' : 'pos')) : h('p', { class: 'muted small' }, 'Nothing yet.'));
+            }
+            const acctRow = x => h('button', { class: 'kv kv-btn', type: 'button', onclick: () => render('bank', `acct:${x.id}`) }, h('span', {}, x.name), h('b', {}, money(x.cents)));
             return h('div', { class: 'app-scr' }, bar('Bank'),
-                a.people.map(p => [h('div', { class: 'cap' }, `${p.name} · ${money(p.total)}`), p.accounts.map(x => kv(x.name, money(x.cents)))]),
-                a.shared.length ? [h('div', { class: 'cap' }, 'Shared'), a.shared.map(x => x.growth ? h('div', {}, kv(x.name, money(x.cents)), h('div', { class: 'small muted' }, x.growth)) : kv(x.name, money(x.cents)))] : null,
+                a.people.map(p => [h('div', { class: 'cap' }, `${p.name} · ${money(p.total)}`), p.accounts.map(acctRow)]),
+                a.shared.length ? [h('div', { class: 'cap' }, 'Shared'), a.shared.map(x => x.growth ? h('div', {}, acctRow(x), h('div', { class: 'small muted' }, x.growth)) : acctRow(x))] : null,
+                h('p', { class: 'small muted' }, 'Tap an account for its history and how it grows.'),
                 a.splits?.map(sp => h('p', { class: 'small muted' }, `Income split on ${sp.name}: bills first, then ${sp.shares.map(x => `${x.pct}% to ${x.name}`).join(', ')}; the rest stays.`)),
                 act && accounts.length > 1 ? h('div', { class: 'ph-row end' }, payable.length ? h('button', { class: 'btn small', type: 'button', onclick: () => render('bank', 'move') }, 'Move money') : null, h('button', { class: 'btn small', type: 'button', onclick: () => render('bank', 'split') }, a.splits?.length ? 'Income split' : 'Income split…')) : null,
                 a.debts.length ? [h('div', { class: 'cap' }, 'Owed'), a.debts.map(d => act && payable.length
@@ -984,6 +1091,7 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
             return h('div', { class: 'app-scr' }, bar('Map'), [...groups].map(([parent, list]) => [h('div', { class: 'cap' }, parent || 'Places'),
                 list.map(p => kv(p.here ? `${p.name} · you are here` : p.name, p.people.map(first).join(', '), p.here ? 'here' : ''))]));
         }
+        if (a.id === 'gps') return gpsScreen(a, sub, { bar, render, act, kv, pick, busyForm });
         if (a.id === 'shoots') return shootsScreen(a, sub, { bar, render, act });
         if (a.id === 'story') {
             const before = a.parts.filter(p => p.before), here = a.parts.filter(p => !p.before);

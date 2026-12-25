@@ -19,6 +19,8 @@ import { billReserve } from '../src/state/split.js';
 import { dealsModel } from '../src/state/deals.js';
 import { identityLine, npcConfig, npcOf } from '../src/state/npc.js';
 import { LOVE_KINDS, loveConfig, loveOf } from '../src/state/love.js';
+import { gpsModel } from '../src/gps.js';
+import { growthText } from '../src/state/growth.js';
 
 /** The engine's record in a chat's metadata, or null when Continuum is off in it. */
 export function engineMeta(header) {
@@ -70,6 +72,22 @@ export function overview(state, messages, { story = [] } = {}) {
     };
 }
 
+/** v0.99.64: each account in full for the Bank app: whose it is, how it grows, its own history. */
+function accountInfo(s) {
+    const out = {};
+    for (const a of Object.values(s.accounts ?? {})) {
+        const own = (s.ledger ?? []).filter(t => t.account === a.id);
+        const g = a.growth;
+        out[a.id] = {
+            id: a.id, name: a.name, cents: a.cents, owner: s.characters?.[a.owner]?.name ?? '',
+            growth: g ? { kind: g.kind, apy: g.apy ?? null, mean: g.mean ?? null, vol: g.vol ?? null, earned: g.earned ?? 0, last: g.last ?? null, since: g.since, text: growthText(a) } : null,
+            months: own.filter(t => /^(Interest|Market )/.test(t.memo ?? '')).slice(-24).reverse().map(t => ({ at: String(t.at).slice(0, 7), cents: t.cents, memo: t.memo })),
+            ledger: own.slice(-40).reverse().map(t => ({ at: t.at, cents: t.cents, memo: t.memo ?? '' })),
+        };
+    }
+    return out;
+}
+
 /** Who is in the scene with the player, the player first. */
 function herePeople(s) {
     const loc = s.scene?.location, pid = playerId(s);
@@ -99,7 +117,7 @@ export function phoneModel(s, story = []) {
     if (texts && (texts.threads.length || texts.contacts.length)) apps.push({ id: 'texts', name: 'Texts', badge: texts.unread, ...texts });
     const money = safe(() => dash.moneyModel(s));
     if (money && (money.people.length || money.shared.length || money.debts.length)) apps.push({ id: 'bank', name: 'Bank', badge: 0, ...money,
-        splits: Object.values(s.splits ?? {}).filter(sp => s.accounts?.[sp.account]).map(sp => ({ account: sp.account, name: s.accounts[sp.account].name, shares: sp.shares.map(x => ({ ...x, name: s.accounts[x.to]?.name ?? x.to })), reserveDays: sp.reserveDays, kept: sp.kept, reserve: safe(() => billReserve(s, sp.reserveDays)) ?? 0 })) });
+        accountInfo: safe(() => accountInfo(s)) ?? {}, splits: Object.values(s.splits ?? {}).filter(sp => s.accounts?.[sp.account]).map(sp => ({ account: sp.account, name: s.accounts[sp.account].name, shares: sp.shares.map(x => ({ ...x, name: s.accounts[x.to]?.name ?? x.to })), reserveDays: sp.reserveDays, kept: sp.kept, reserve: safe(() => billReserve(s, sp.reserveDays)) ?? 0 })) });
     const today = safe(() => dash.todayModel(s));
     const ahead = Object.values(s.schedule ?? {}).filter(e => ['pending', 'due'].includes(e.status) && toMs(e.at) >= toMs(now)).sort((a, b) => toMs(a.at) - toMs(b.at)).slice(0, 12)
         .map(e => ({ title: e.title, at: formatClock(e.at), day: String(e.at).slice(0, 10) }));
@@ -126,6 +144,9 @@ export function phoneModel(s, story = []) {
     if (people.length) apps.push({ id: 'people', name: 'People', badge: 0, people, ...(loveOn ? { loveKinds: LOVE_KINDS } : {}), ...(outfitConfig(s) ? { outfits: true } : {}) });
     const places = Object.values(s.places ?? {}).map(p => ({ id: p.id, name: p.name, parent: s.places?.[p.parent]?.name ?? '', here: p.id === s.scene?.location, people: Object.values(s.characters ?? {}).filter(c => c.location === p.id).map(c => c.name) }));
     if (places.length) apps.push({ id: 'map', name: 'Map', badge: 0, places });
+    // v0.99.64: the city map, when the world has a district layout.
+    const gps = safe(() => gpsModel(s));
+    if (gps && (gps.pins.length || gps.elsewhere.length)) apps.push({ id: 'gps', name: 'GPS', badge: 0, ...gps });
     const shoots = safe(() => studioView(s));
     if (shoots && (shoots.count || shoots.hasChannel || shoots.ready.length)) apps.push({ id: 'shoots', name: 'Shoots', badge: shoots.ready.length + shoots.wrapped.filter(x => x.edit && !x.edit.done).length, ...shoots, wrapped: shoots.wrapped.slice(0, 20) });
     if (story.length) apps.push({ id: 'story', name: 'Story so far', badge: 0, parts: story });

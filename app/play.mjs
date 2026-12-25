@@ -32,6 +32,8 @@ import { libraryItems } from './library.mjs';
 import { compareVersions } from '../src/campaign.js';
 import { overview, trimCache } from './engine.mjs';
 import { validChapters } from '../src/chapters.js';
+import { goPlan, tripChoices } from '../src/gps.js';
+import { registerDealt } from '../src/actions.js';
 import { moveOps, payOps, sendTextOps } from '../src/dashboard.js';
 import { STUDIO } from './studio.mjs';
 import { FANS, fanOutlet, videoPageModel } from './fans.mjs';
@@ -539,6 +541,28 @@ export const PHONE = {
         return { ops: [{ op: 'request.answer', request: String(a.request ?? ''), answer: a.answer, ...(d?.text ? { text: d.text, by: d.by } : {}) }] };
     },
     deliver: (s, a) => ({ ops: [{ op: 'request.deliver', request: String(a.request ?? '') }] }),
+    // v0.99.64: how an account grows (savings interest, investments' market), from its Bank screen.
+    grow: (s, a) => {
+        if (!s.accounts?.[a.account]) return { error: 'Pick an account.' };
+        const kind = ['savings', 'invest', 'off'].includes(a.growKind) ? a.growKind : null;
+        if (!kind) return { error: 'Pick savings, investments or none.' };
+        const n = v => (v === undefined || v === null || String(v).trim() === '' ? undefined : Number(v));
+        return { ops: [{ op: 'account.grow', account: a.account, kind, ...(kind === 'savings' && n(a.apy) !== undefined ? { apy: n(a.apy) } : {}),
+            ...(kind === 'invest' && n(a.mean) !== undefined ? { mean: n(a.mean) } : {}), ...(kind === 'invest' && n(a.vol) !== undefined ? { vol: n(a.vol) } : {}) }] };
+    },
+    // v0.99.64: the GPS. The ways to get somewhere and who could come; then "go there", whose trip
+    // waits for the line in the player's message to be sent.
+    goOptions: (s, a) => {
+        if (!s.places?.[a.to]) return { error: 'Pick a place.' };
+        const me = playerOf(s);
+        return { data: { choices: tripChoices(s, a.to), people: Object.values(s.characters ?? {}).filter(c => !c.player && me && c.location === me.location).map(c => ({ id: c.id, name: c.name })) } };
+    },
+    go: (s, a) => {
+        const r = goPlan(s, { to: a.to, by: a.by, with: a.with });
+        if (r.error) return r;
+        registerDealt(r.line, r.ops);
+        return { line: r.line, dealt: true };
+    },
 };
 const playerOf = s => Object.values(s.characters ?? {}).find(c => c.player);
 const words = t => (String(t ?? '').trim() ? null : { error: 'Write something first.' });

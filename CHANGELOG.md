@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.99.64
+
+- Phone: a **GPS** app (Continuum app). A map of the story's city from the world's district layout (`travel.map` coords), a pin for every place people can go (colored by kind, with filter chips) and a list by district. A place shows its kind, district, hours and whether it is open now, its price range from its own price list (else its price level), some prices, who is there, and its description. **Go there** offers walking (under an hour), the bus, a rideshare and the player's own vehicles with minutes and cost, and who comes along; it puts a line in the message, and the trip (`travel`, `scene.set`) happens when that line is sent.
+- Bank: tap an account for its own screen: balance, whose it is, how it grows, earned so far, month-by-month results and its history; savings and investments are set there (kind, interest, average return, swings).
+- A business named by its own words plus another word for what it is ("Low Tide Dispensary") is the place the world has ("Low Tide Cannabis Co."), when the words for what each is agree; before, the tracker made an empty second place, off the map.
+
 ## 0.99.63
 
 - "Lingerie" at home leaves out sports, t-shirt, running and nursing bras: the first real suggestion was a stretch sports bra.

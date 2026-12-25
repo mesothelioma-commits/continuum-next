@@ -382,3 +382,26 @@ button.row { width: 100%; text-align: left; border: 0; color: inherit; font: inh
 .lib-group { margin: 8px 0; }
 .lib-row { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid #2A2124; }
 .sr-file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+/* v0.99.64: the Bank's account screen and the GPS */
+.acct-bal { padding: 8px 0 4px; }
+.acct-num { font: 600 28px var(--sans); color: var(--text); }
+.gps-wrap { background: #16201F; border: 1px solid var(--line); border-radius: 14px; overflow: auto; max-height: 62vh; touch-action: pan-x pan-y pinch-zoom; }
+.gps-map { display: block; width: 100%; min-width: 520px; height: auto; }
+.gps-district { fill: rgba(79,163,154,.10); stroke: rgba(79,163,154,.35); stroke-width: 1; }
+.gps-label { fill: var(--dim); font: 600 11px var(--sans); }
+.gps-here { fill: rgba(232,184,106,.12); stroke: var(--gold); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.gps-pin { cursor: pointer; }
+.gps-pin .gps-hit { fill: transparent; }
+.gps-pin:hover circle:last-child, .gps-pin:focus circle:last-child { stroke: #fff; stroke-width: 2; }
+.gps-pin:focus { outline: none; }
+.gps-me { stroke: #fff; stroke-width: 2; }
+.gps-dot { display: inline-block; width: 10px; height: 10px; border-radius: 5px; flex: none; vertical-align: middle; }
+.gps-chips .chip.on { background: var(--gold); color: var(--gold-ink); border-color: var(--gold); }
+.gps-head { display: flex; gap: 12px; align-items: center; padding: 6px 0; }
+.gps-head .gps-dot { width: 14px; height: 14px; border-radius: 7px; }
+.gps-name { font: 600 18px var(--sans); }
+.gps-detail { line-height: 1.5; color: var(--soft); }
+.gps-who { display: flex; align-items: center; gap: 10px; min-height: 40px; }
+.gps-who input { width: 20px; height: 20px; }
+.ph-field[hidden] { display: none; }
