@@ -495,13 +495,24 @@ export function morningSync(state, ops, replyText) {
  */
 const HOUR_WORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
 const HW = Object.keys(HOUR_WORDS).join('|');
+// v0.99.55: minutes said as words ("one-thirteen", "ten-oh-five", "four forty-five"); before, only "-thirty".
+const UNITS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+const TEENS = ['ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+const TENS = { twenty: 20, thirty: 30, forty: 40, fifty: 50 };
+const MW = `oh[- ](?:${UNITS.join('|')})|(?:${Object.keys(TENS).join('|')})(?:[- ](?:${UNITS.join('|')}))?|${TEENS.join('|')}`;
+function minuteWords(w) {
+    const t = w.toLowerCase().split(/[- ]/);
+    if (t[0] === 'oh') return UNITS.indexOf(t[1]) + 1;
+    if (TEENS.includes(t[0])) return 10 + TEENS.indexOf(t[0]);
+    return (TENS[t[0]] ?? NaN) + (t[1] ? UNITS.indexOf(t[1]) + 1 : 0);
+}
 const SPOKEN = new RegExp(`\\bit(?:'s|’s| is| was)\\s+(?:(?:what,?|only|already|just|nearly|almost|about|around|barely|gone|past|like|not even|still|now)\\s+)*`
-    + `((?:half|quarter)\\s+(?:past|to)\\s+(?:${HW}|\\d{1,2})|half\\s+(?:${HW}|\\d{1,2})|(?:${HW})[- ]thirty|(?:${HW}|\\d{1,2})(?::\\d{2})?\\s*(?:[ap]\\.?m\\.?|o'clock|o’clock)|\\d{1,2}:\\d{2}|midnight|noon)`
+    + `((?:half|quarter)\\s+(?:past|to)\\s+(?:${HW}|\\d{1,2})|half\\s+(?:${HW}|\\d{1,2})|(?:${HW})[- ](?:${MW})|(?:${HW}|\\d{1,2})(?::\\d{2})?\\s*(?:[ap]\\.?m\\.?|o'clock|o’clock)|\\d{1,2}:\\d{2}|midnight|noon)`
     + `(?!\\s+(?:tomorrow|tonight|on|next|in the morning\\s+tomorrow))`, 'i');
 // A bare hour ("it's only about seven") counts only after a word like "only" or "about", and when the sentence stops there.
 const SPOKEN_BARE = new RegExp(`\\bit(?:'s|’s| is| was)\\s+(?:(?:what,?|only|already|just|nearly|almost|about|around|barely|gone|past|not even|still)\\s+)+((?:${HW}|\\d{1,2}))(?=\\s*(?:[.,!?;—]|$|\\s+(?:already|now|and|so|but)\\b))`, 'i');
 // v0.77.3: a time said on its own as a sentence ("Half eight." "Quarter past nine?"), as people answer "what time is it".
-const SPOKEN_ALONE = new RegExp(`(?:^|[.!?"“]\\s*)((?:(?:half|quarter)\\s+(?:past|to)\\s+|half\\s+)(?:${HW}|\\d{1,2})|(?:${HW})[- ]thirty|\\d{1,2}:\\d{2}\\s*(?:[ap]\\.?m\\.?)?)(?=\\s*(?:[.!?,]|$|\\s+(?:already|now|maybe|probably)\\b))`, 'gi');
+const SPOKEN_ALONE = new RegExp(`(?:^|[.!?"“]\\s*)((?:(?:half|quarter)\\s+(?:past|to)\\s+|half\\s+)(?:${HW}|\\d{1,2})|(?:${HW})[- ](?:${MW})|\\d{1,2}:\\d{2}\\s*(?:[ap]\\.?m\\.?)?)(?=\\s*(?:[.!?,]|$|\\s+(?:already|now|maybe|probably)\\b))`, 'gi');
 export function spokenTimeOff(now, replyText, slack = 30) {
     // Every time said in the reply; the first one that is off by more than the slack counts.
     const text = String(replyText ?? '');
@@ -521,7 +532,7 @@ function readSpoken(now, m, slack) {
     else if (t === 'noon') { h = 12; ampm = 'abs'; }
     else if ((r = t.match(/^(half|quarter)\s+(past|to)\s+(\S+)/))) { h = num(r[3]); min = r[1] === 'half' ? 30 : 15; if (r[2] === 'to') { h -= 1; min = 60 - min; } }
     else if ((r = t.match(/^half\s+(\S+)/))) { h = num(r[1]); min = 30; }
-    else if ((r = t.match(/^(\S+)[- ]thirty/))) { h = num(r[1]); min = 30; }
+    else if ((r = t.match(new RegExp(`^(${HW})[- ](${MW})$`)))) { h = num(r[1]); min = minuteWords(r[2]); }
     else if ((r = t.match(/^(\w+)(?::(\d{2}))?\s*(?:([ap])\.?m\.?|o'clock)?/))) { h = num(r[1]); min = Number(r[2] ?? 0); ampm = r[3] ?? null; }
     if (!Number.isFinite(h) || h < 0 || h > 23 || min > 59) return null;
     if (ampm === 'p' && h < 12) h += 12;

@@ -78,3 +78,16 @@ test('v0.78.2: "It\'s for this scene." in a fact\'s text makes it a scene fact, 
     assert.equal(f.text, 'For the first take: lights low.');
     assert.equal(f.until, 'scene');
 });
+
+test('v0.99.55: an hour and minutes said in words ("One-thirteen") is caught too', async () => {
+    const { spokenTimeOff: f } = await import('../src/extract.js');
+    const now = '2026-11-07T10:17:00';
+    const r = f(now, '"One-thirteen," *she notes, checking the time.* "She\'ll be home by one."');
+    assert.equal(r.at, '2026-11-07T13:13:00');
+    assert.equal(r.said, 'One-thirteen');
+    assert.equal(f(now, "It's ten-oh-five already"), null, 'twelve minutes off is within the slack');
+    assert.equal(f(now, "It's eleven-oh-five already").at, '2026-11-07T11:05:00');
+    assert.equal(f('2026-11-07T10:17:00', '"Ten-seventeen. Plenty of time."'), null);
+    assert.equal(f('2026-11-07T16:00:00', "It's four forty-five, we should go").at, '2026-11-07T16:45:00');
+    assert.equal(f('2026-11-07T10:17:00', '"Ten-fifteen-ish, relax."'), null);
+});

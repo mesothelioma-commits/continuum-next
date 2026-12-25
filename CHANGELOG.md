@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.99.55
+
+- A time said with its minutes in words ("One-thirteen", "ten-oh-five", "four forty-five") is caught like "half seven" already was. At 10:17 AM a character checked the time and said "One-thirteen", and it went through.
+- A spoken time the clock doesn't show is now put right in the reply itself: the clock already counts any time the reply skipped, so what is left is a slip. Before, it only went to review with an offer to move the clock to the wrong time. With reply repair off, the old review stays.
+
 ## 0.99.54
 
 - Someone out until a stated time (the tracker's "<Name> back home" event) is now marked OUT on their own line under Elsewhere, with the time and a plain rule: they don't walk in, call out or appear before then unless the player's message brings them back or they text first. A housemate who left for the gym "back by one" walked back in eighteen minutes later, because the return time was only on the schedule.

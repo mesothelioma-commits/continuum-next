@@ -22,7 +22,7 @@ import { checkPeople } from './peoplewriter.js';
 import { shownOps } from './state/outfits.js';
 import { writeNews } from './newswriter.js';
 import { publicPart } from './state/world.js';
-import { formatClock, formatLong } from './clock.js';
+import { formatClock, formatLong, spokenClock } from './clock.js';
 import { host } from './host.js';
 
 const inFlight = new Set();
@@ -210,7 +210,19 @@ export async function track(index, { force = false } = {}) {
 
         // v0.77.1: the reply says a time of day the clock does not show.
         const spoke = msg.is_user ? null : spokenTimeOff(scratch.clock.now, msg.mes);
-        if (spoke) review.push({ op: { op: 'clock.set', to: spoke.at.slice(0, 16) },
+        // v0.99.55: the clock already holds any time the reply skipped, so a time still off is a slip:
+        // the words are put right in the reply ("One-thirteen" at 10:17 AM, with an hour "left" until
+        // one). The old choice (move the clock to it) stays only when reply repair is off.
+        const fixSpoken = spoke && settings().replyRepair !== false && settings().continuityCheck !== false;
+        if (fixSpoken) {
+            const said = spoke.said.replace(/^it(?:'s|’s| is| was)\s+(?:(?:what,?|only|already|just|nearly|almost|about|around|barely|gone|past|like|not even|still|now)\s+)*/i, '');
+            const word = spokenClock(spoke.now);
+            const fix = /^[A-Z]/.test(said) ? word.charAt(0).toUpperCase() + word.slice(1) : word;
+            const op = { op: 'slip.add', said, truth: `the clock says ${formatClock(spoke.now)}`, find: said, fix, engine: 'time' };
+            const r = applyOp(scratch, op, { src: 'model', limits });
+            if (r.ok) accepted.push({ ...op, src: 'model' });
+        }
+        if (spoke && !fixSpoken) review.push({ op: { op: 'clock.set', to: spoke.at.slice(0, 16) },
             reason: `The reply says "${spoke.said}", but the clock says ${formatClock(spoke.now)}. Apply moves the clock to ${formatClock(spoke.at)}; dismiss keeps the clock (then edit the reply).` });
 
         let idxNow = (ctx().chat || []).findIndex(x => messageKey(x) === key);
