@@ -19,7 +19,7 @@ export function namedDaysPassed(words, at, now) {
     return names.every(n => from + ((n - wd + 7) % 7) * 864e5 < today);
 }
 import { activeNotes } from './rules.js';
-import { dealStatus, factLive } from './state/ops.js';
+import { backEvents, dealStatus, factLive } from './state/ops.js';
 import { outletMoney, outletFigures } from './state/production.js';
 import { releaseNumber } from './state/fans.js';
 import { KIND_TEXT } from './state/platforms.js';
@@ -283,7 +283,12 @@ export function sections(s, opts = {}) {
         // v0.89: a fan drafted for a meetup has no place until they turn up.
         if (c.fan && !c.location) return `- ${c.name}: the fan "${c.fan.user}" on ${s.outlets?.[c.fan.outlet]?.name ?? 'the fan site'}, not met in person yet. They know this person only by that handle until ${c.name.split(' ')[0]} gives their name.`;
         const who = shortIdentity(npcOf(s, c.id));
-        return `- ${c.name}${who ? ` (${who})` : ''}: ${c.location ? placePath(s, c.location)[0] : 'location unknown'}${same ? ' (same home, another room: can be heard or called, cannot see in here)' : ''}${c.activity ? ` (${c.activity})` : ''}`;
+        // v0.99.54: out until a stated time: said here, where the story looks for who can walk in.
+        // A housemate at the gym "back by one" walked in at 10:20 when only the schedule had it.
+        const back = same ? null : backEvents(s, c).find(e => diffMinutes(now, e.at) > 10);
+        const first = c.name.split(' ')[0];
+        const out = back ? ` — OUT until about ${formatClock(back.at)} (${relative(now, back.at)}). ${first} is not here and does not walk in, call out or appear before then, however natural an entrance would feel; ${first} comes back sooner only if the player's message brings ${first} back or ${first} texts first to say so` : '';
+        return `- ${c.name}${who ? ` (${who})` : ''}: ${c.location ? placePath(s, c.location)[0] : 'location unknown'}${same ? ' (same home, another room: can be heard or called, cannot see in here)' : ''}${c.activity ? ` (${c.activity})` : ''}${out}`;
     }), { trim: 'end' });
 
     // Items lying around the current place (and its sub-places, e.g. furniture)

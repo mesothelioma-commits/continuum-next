@@ -405,6 +405,9 @@ export const OPS = {
         // what they are doing at the breakfast counter); the tracker says what they do next.
         if (to !== c.location && c.activity && op.activity === undefined) c.activity = '';
         c.location = to;
+        // v0.99.54: back with the player: the "<Name> back home" event is done, so it never comes due later.
+        const pl = Object.values(s.characters).find(x => x.player);
+        if (!c.player && pl && to && (to === pl.location || (s.places[to]?.parent && s.places[to].parent === s.places[pl.location]?.parent))) for (const e of backEvents(s, c)) e.status = 'done';
         if (op.activity !== undefined) { c.activity = text(op.activity, 'activity', { optional: true }) ?? ''; c.doingAt = s.clock.now; }
         const before = c.posture;
         if (op.posture !== undefined) { c.posture = text(op.posture, 'posture', { optional: true }) ?? ''; c.doingAt = s.clock.now; }
@@ -838,6 +841,17 @@ function respond(s, d, who, answer, note, what = null) {
 }
 
 /** agreed | declined | withdrawn | pending | recheck | done | cancelled */
+/**
+ * v0.99.54: pending events that say when someone gets back ("Robin back home", the tracker's
+ * event for "back by one"), soonest first.
+ */
+export function backEvents(s, c) {
+    const first = String(c?.name ?? '').split(' ')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (!first) return [];
+    const re = new RegExp(`^${first}\\b.*\\b(back|returns?|home)\\b`, 'i');
+    return Object.values(s.schedule ?? {}).filter(e => ['pending', 'due'].includes(e.status) && re.test(e.title ?? '')).sort((a, b) => String(a.at).localeCompare(String(b.at)));
+}
+
 export function dealStatus(d) {
     if (d.closed) return d.closed;
     const r = Object.values(d.responses);

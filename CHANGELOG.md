@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.99.54
+
+- Someone out until a stated time (the tracker's "<Name> back home" event) is now marked OUT on their own line under Elsewhere, with the time and a plain rule: they don't walk in, call out or appear before then unless the player's message brings them back or they text first. A housemate who left for the gym "back by one" walked back in eighteen minutes later, because the return time was only on the schedule.
+- Coming back to the player closes that event, so it never comes due later with them already home. The tracker also says what someone went out to do ("at the gym") when it moves them out.
+
 ## 0.99.53
 
 - A video's own page: on the fan app's **Stats**, tap a video to see its numbers and every comment on it, oldest first, with replies; newer comments keep their buttons (reply, pin, message, delete, block). The "on …" line of a comment in **Comments** opens the same page.
