@@ -169,5 +169,9 @@ export function skipLine(t) {
     for (const [where, vs] of Object.entries((t.videos ?? []).reduce((a, v) => ({ ...a, [v.outlet]: [...(a[v.outlet] ?? []), v] }), {})))
         bits.push(`${n(vs.length, 'new video')} filmed and posted on ${where} with ${vs[0].cast} on the posting schedule: ${vs.map(v => `"${v.title}" (${v.day})`).join(', ')}`);
     const fans = bits.length ? ` On the fan page meanwhile: ${bits.join('; ')}.` : ' Nothing on the fan page needed us.';
-    return `*Time skipped from ${formatLong(t.from)} to ${formatLong(t.to)}.${fans}*`;
+    // v0.99.71: after a long skip the story carried the old scene on (the same shopping trip a month later,
+    // "yesterday" still meaning the day before the skip). Say plainly that it is over.
+    const long = diffMinutes(t.from, t.to) >= 12 * 60;
+    const over = long ? ` Whatever we were doing on ${formatLong(t.from).replace(/,? \d{1,2}(:\d\d)? ?[AP]M$/, '')} is long over: that moment is ${Math.round(diffMinutes(t.from, t.to) / 1440) >= 2 ? `${Math.round(diffMinutes(t.from, t.to) / 1440)} days` : 'a day'} in the past, and "yesterday", "this morning" and "today" mean the days around now.` : '';
+    return `*Time skipped from ${formatLong(t.from)} to ${formatLong(t.to)}.${fans}${over}*`;
 }

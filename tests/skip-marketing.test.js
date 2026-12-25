@@ -61,3 +61,9 @@ test('v0.99.67: the summary says what promotion and ads did', () => {
     assert.match(line, /promoted the new videos with 5 posts on our accounts \(Big Board, Couples Corner\), which went from 70 to 1,240 followers in all/);
     assert.match(line, /ran 2 paid ads \(Boosted post\) for \$40\.00 from Business/);
 });
+
+test('v0.99.71: a long skip says the old moment is over; a short one does not', () => {
+    const base = { accepted: [], delivered: [], paid: [], replied: 0, messaged: 0, short: [], videos: [] };
+    assert.match(skipLine({ ...base, from: '2026-11-07T14:30', to: '2026-12-07T15:04' }), /Whatever we were doing on Saturday, November 7, 2026 is long over: that moment is 30 days in the past/);
+    assert.doesNotMatch(skipLine({ ...base, from: '2026-11-07T14:30', to: '2026-11-07T18:30' }), /long over/);
+});

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.99.71
+
+- Skip ahead: a skip of 12 hours or more ends its summary by saying the moment before the skip is over, how long ago it was, and that "yesterday" and "today" now mean the days around the new time. After a month's skip the story had carried on the same shopping trip and counted days from before the skip.
+
 ## 0.99.70
 
 - Texts: **Show in chat** in a conversation puts the person's latest text in the message box, quoted, with who the player shows it to (everyone in the same place), and marks it read, so the story sees the words.
