@@ -111,14 +111,19 @@ export function ideaPrompt(s, plan, n) {
         `Plan ${n} different videos for ${s.outlets[plan.outlet]?.name ?? 'their channel'}, each starring ${and(cast.map(id => s.characters[id].name))} together.`,
         ...people,
         done.length ? `Already posted (do not repeat these): ${done.join(' | ')}` : '',
+        // v0.99.69: only the cast is in them: an invented guest has no name, and the story then guesses who it was.
+        `Only ${and(cast.map(id => s.characters[id].name))} appear: no guests, friends, other creators, collaborations, threesomes or anyone else on camera.`,
         'Each video uses things they like (for anyone with no likes recorded, go by the others\' likes); nothing anyone listed under Never. Vary the acts, rooms, moods and times of day. Titles are short and catchy, like a real listing (no quotes inside).',
-        `Answer: [{"title":"…","idea":"one sentence: what happens","minutes":10-40}, …] with exactly ${n} items.`,
+        `Answer: [{"title":"…","idea":"one sentence: what happens","minutes":10-40}, …] with exactly ${n + 3} items.`,
     ].filter(Boolean).join('\n');
     return { systemPrompt, prompt };
 }
 
 /** Ideas from the model's answer, cleaned; missing ones filled with plain titles. */
-export function parseIdeas(text, n, { taken = [] } = {}) {
+// v0.99.69: an idea that brings in someone outside the cast (a guest, a friend, a collab, a threesome, or
+// another character by name) is dropped; the spare ideas the model was asked for take its place.
+const GUEST_RE = /\b(guests?|friends?|girlfriend|boyfriend|threesomes?|foursomes?|three-?way|collab\w*|another creator|other creators?|third|joins them|joined by|the three|all three|two on one|stranger|neighbou?r|swap\w*|orgy|group)\b/i;
+export function parseIdeas(text, n, { taken = [], castSize = 2, outsiders = [] } = {}) {
     let raw = [];
     try { raw = JSON.parse(String(text ?? '').match(/\[[\s\S]*\]/)?.[0] ?? '[]'); } catch { raw = []; }
     const seen = new Set(taken.map(t => String(t).toLowerCase()));
@@ -126,6 +131,9 @@ export function parseIdeas(text, n, { taken = [] } = {}) {
     for (const x of Array.isArray(raw) ? raw : []) {
         const title = String(x?.title ?? '').replace(/["“”]/g, '').trim().slice(0, 90);
         if (!title || seen.has(title.toLowerCase())) continue;
+        const words = `${title} ${x?.idea ?? ''}`;
+        if (castSize <= 2 && GUEST_RE.test(words)) continue;
+        if (outsiders.some(o => o && new RegExp(`\\b${o.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(words))) continue;
         seen.add(title.toLowerCase());
         const m = Math.round(Number(x.minutes));
         out.push({ title, idea: String(x?.idea ?? '').trim().slice(0, 280), minutes: m >= 5 && m <= 90 ? m : 20 });

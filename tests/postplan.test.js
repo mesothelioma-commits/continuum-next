@@ -98,7 +98,8 @@ test('v0.99.44: ideas come from their likes and never a hard limit; the answer i
     ok(s, PLAN);
     const { prompt } = ideaPrompt(s, s.postPlans.starlight, 3);
     assert.match(prompt, /Robin Hale: likes Shower sex \(loves\)\. Never: Choking\./);
-    assert.match(prompt, /exactly 3 items/);
+    assert.match(prompt, /exactly 6 items/, 'three spare, in case some bring in a guest');
+    assert.match(prompt, /no guests, friends, other creators, collaborations, threesomes/);
     const got = parseIdeas('Sure!\n[{"title":"Steam \\"room\\"","idea":"x","minutes":200},{"title":"steam room"},{"title":"Second"}]', 3, { taken: ['Second'] });
     assert.deepEqual(got, [{ title: 'Steam room', idea: 'x', minutes: 20 }]);
     assert.deepEqual(parseIdeas('nonsense', 2), []);

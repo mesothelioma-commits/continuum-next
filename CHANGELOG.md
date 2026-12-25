@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.99.69
+
+- Skip ahead's scheduled videos keep to the posting schedule's cast. The idea prompt says only the cast appears (no guests, friends, other creators, collaborations or threesomes), asks for three spare ideas, and an idea that brings in a guest or names another character is dropped for a spare. Before, a skip could post a video with an unnamed guest the story then had to guess about.
+
 ## 0.99.68
 
 - Adult studio pack 2.0.0: 114 kinds of video instead of 12, under 11 headings (everyday and intimate, teases and solo, POV and camera play, oral and specific acts, roleplay, kink and power play, toys, games and challenges, places and getaways, guests and collabs, free and promo). The first twelve keep their ids. The switchable copy follows.

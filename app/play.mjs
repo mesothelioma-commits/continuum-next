@@ -670,7 +670,7 @@ export function phoneAction(db, user, chatId, action = {}) {
                 const plan = st().postPlans[outlet];
                 if (!n || !plan) continue;
                 const taken = Object.values(st().projects ?? {}).map(p => p.title);
-                try { ideas[outlet] = parseIdeas(await callModel({ ...ideaPrompt(st(), plan, n), maxTokens: 1500, purpose: 'videos' }), n, { taken }); } catch { ideas[outlet] = []; }
+                try { ideas[outlet] = parseIdeas(await callModel({ ...ideaPrompt(st(), plan, n), maxTokens: 1800, purpose: 'videos' }), n, { taken, castSize: plan.cast.length, outsiders: Object.values(st().characters ?? {}).filter(c => !plan.cast.includes(c.id)).map(c => c.name.split(' ')[0]) }); } catch { ideas[outlet] = []; }
             }
             let made = 0;
             const commit = async ops => (ops.length ? store.commitOps(ops, 'user') : { applied: 0, rejected: [] });
