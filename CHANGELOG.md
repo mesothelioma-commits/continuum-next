@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.99.65
+
+- New switchable pack **Personalities** (`packs/personalities.pack.json`): a deeper personality per person (core: traits, values, attachment, core belief; 2–4 contradictions; how they act in nine situations; formative history; growth), built by the background model from what the story says plus an optional seed, with the made-up parts marked. Kept in full; the Present line carries only what the scene calls for (core, up to two situations matched from the recent story, else "secure", one contradiction turning with the hour, the latest approved change). Ops: `persona.config`, `persona.set` (by hand or the builder), `persona.tried`, `persona.suggest` (the tracker, for real turning points; waits for the player), `persona.answer`.
+- The campaign's own characters (those present when the pack is switched on) are built only when asked and only to fill gaps; made-up people seen in the player's scene on three story days are built on their own after a reply (option `auto`).
+- Phone → People: each person's personality, Build (with a seed), an editable draft to save or discard, Edit, and suggested changes to accept or dismiss (counted on the app's badge).
+
 ## 0.99.64
 
 - Phone: a **GPS** app (Continuum app). A map of the story's city from the world's district layout (`travel.map` coords), a pin for every place people can go (colored by kind, with filter chips) and a list by district. A place shows its kind, district, hours and whether it is open now, its price range from its own price list (else its price level), some prices, who is there, and its description. **Go there** offers walking (under an hour), the bus, a rideshare and the player's own vehicles with minutes and cost, and who comes along; it puts a line in the message, and the trip (`travel`, `scene.set`) happens when that line is sent.

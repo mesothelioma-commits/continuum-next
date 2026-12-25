@@ -40,6 +40,7 @@ import { KIT_MODEL_OPS, KIT_OPS } from './kit.js';
 import { DEAL_MODEL_OPS, DEAL_OPS, runDeals } from './deals.js';
 import { PEOPLE_OPS } from './people.js';
 import { LOVE_OPS } from './love.js';
+import { PERSONA_MODEL_OPS, PERSONA_OPS } from './persona.js';
 import { PERMIT_MODEL_OPS, PERMIT_OPS } from './permits.js';
 import { STANCE_MODEL_OPS, STANCE_OPS } from './stances.js';
 import { ageGear, bindGearOps, GEAR_MODEL_OPS, GEAR_OPS, TASK_OPS } from './gear.js';
@@ -979,10 +980,11 @@ export const MODEL_OPS = new Set([
     ...TUBE_MODEL_OPS,
     ...LIVE_MODEL_OPS,
     ...OUTFIT_MODEL_OPS,
+    ...PERSONA_MODEL_OPS,
 ]);
 
 for (const [k, fn] of Object.entries(PRODUCTION_OPS)) OPS[k] = (s, op, ctx) => fn(s, op, ctx, { dealStatus });
-Object.assign(OPS, STANCE_OPS, PERMIT_OPS, KNOWLEDGE_OPS, BOND_OPS, MARKETING_OPS, UPKEEP_OPS, GAME_OPS, WORLD_OPS, RESIDENT_OPS, ECONOMY_OPS, CALENDAR_OPS, CITYLIFE_OPS, FLUID_OPS, VOICE_OPS, GEAR_OPS, TASK_OPS, BED_OPS, NPC_OPS, LOVE_OPS, OUTFIT_OPS, PEOPLE_OPS, POSTPLAN_OPS, SPLIT_OPS, GROWTH_OPS);
+Object.assign(OPS, STANCE_OPS, PERMIT_OPS, KNOWLEDGE_OPS, BOND_OPS, MARKETING_OPS, UPKEEP_OPS, GAME_OPS, WORLD_OPS, RESIDENT_OPS, ECONOMY_OPS, CALENDAR_OPS, CITYLIFE_OPS, FLUID_OPS, VOICE_OPS, GEAR_OPS, TASK_OPS, BED_OPS, NPC_OPS, LOVE_OPS, OUTFIT_OPS, PEOPLE_OPS, POSTPLAN_OPS, SPLIT_OPS, GROWTH_OPS, PERSONA_OPS);
 bindGearOps(OPS);
 for (const [k, fn] of Object.entries(KIT_OPS)) OPS[k] = (s, op, ctx) => fn(s, op, ctx, { OPS });
 for (const [k, fn] of Object.entries(DEAL_OPS)) OPS[k] = (s, op, ctx) => fn(s, op, ctx, { OPS });

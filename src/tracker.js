@@ -18,6 +18,7 @@ import { callModel } from './model.js';
 import { writeFans } from './fanwriter.js';
 import { writeNpcs } from './npcwriter.js';
 import { writeOutfits } from './outfitwriter.js';
+import { writePersonas } from './personawriter.js';
 import { checkPeople } from './peoplewriter.js';
 import { shownOps } from './state/outfits.js';
 import { writeNews } from './newswriter.js';
@@ -352,6 +353,7 @@ export function scheduleTrack(delay = 600) {
         await writeFans();
         await writeNpcs();
         await writeOutfits();
+        await writePersonas();
         await checkPeople();
         await writeNews();
     }, delay);

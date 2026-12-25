@@ -18,6 +18,8 @@ import { callModel } from '../src/model.js';
 import { addMinutes, diffMinutes } from '../src/clock.js';
 import { profileNpc, writeNpcs } from '../src/npcwriter.js';
 import { pickOutfits, writeOutfits } from '../src/outfitwriter.js';
+import { buildPersona, writePersonas } from '../src/personawriter.js';
+import { cleanPersona, personaConfig } from '../src/state/persona.js';
 import { checkPeople, fillPeople } from '../src/peoplewriter.js';
 import { peopleConfig } from '../src/state/people.js';
 import { outfitConfig } from '../src/state/outfits.js';
@@ -387,6 +389,7 @@ export function playTurn(db, user, chatId, { kind = 'send', text = '' } = {}, em
                 await writeFans();
                 await writeNpcs();
                 await writeOutfits();
+                await writePersonas();
                 await checkPeople();
                 await writeNews();
                 await publishWorld().catch(() => {});
@@ -557,6 +560,16 @@ export const PHONE = {
         const me = playerOf(s);
         return { data: { choices: tripChoices(s, a.to), people: Object.values(s.characters ?? {}).filter(c => !c.player && me && c.location === me.location).map(c => ({ id: c.id, name: c.name })) } };
     },
+    // v0.99.65: save a personality (a builder's draft, edited or not), clear it, or answer a suggested change.
+    personaSave: (s, a) => {
+        const c = s.characters?.[a.who];
+        if (!c) return { error: 'Nobody by that name.' };
+        if (a.clear) return { ops: [{ op: 'persona.set', who: c.name, clear: true }] };
+        const p = cleanPersona(a.persona);
+        if (!p) return { error: 'Nothing to save.' };
+        return { ops: [{ op: 'persona.set', who: c.name, ...p }] };
+    },
+    personaAnswer: (s, a) => (['accept', 'dismiss'].includes(a.answer) ? { ops: [{ op: 'persona.answer', suggestion: String(a.suggestion ?? ''), answer: a.answer }] } : { error: 'Accept or dismiss.' }),
     go: (s, a) => {
         const r = goPlan(s, { to: a.to, by: a.by, with: a.with });
         if (r.error) return r;
@@ -585,6 +598,15 @@ export function phoneAction(db, user, chatId, action = {}) {
             const now = store.current()?.state;
             if (!name) return { error: 'The model gave no usable profile; try again.', overview: storyOverview(now, s.messages) };
             return { ok: true, overview: storyOverview(now, s.messages) };
+        }
+        // v0.99.65: build someone's personality (Personalities pack): one background model call; a draft, not saved.
+        if (action.kind === 'personaBuild') {
+            if (!personaConfig(state)) return { error: 'Switch on the Personalities pack first.' };
+            const c = state.characters?.[action.who];
+            if (!c) return { error: 'Nobody by that name.' };
+            const r = await buildPersona(c.id, { seed: String(action.seed ?? '').slice(0, 300) }).catch(e => { throw Object.assign(new Error(`The personality could not be built: ${e.message}`), { code: 502 }); });
+            if (!r) return { error: 'The model gave no usable personality; try again.' };
+            return { ok: true, data: { who: c.id, persona: r.persona } };
         }
         // v0.99.37: pick outfits now (Outfits pack): one background model call; replaces what they have on.
         if (action.kind === 'outfitPick') {

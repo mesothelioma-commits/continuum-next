@@ -87,6 +87,16 @@ With the **NPC profiles** pack on, anyone the story invents along the way (a fan
 - **In the Continuum app:** phone → People, tap someone the story made up: read their profile, **Write profile now** or **Rewrite profile**, and correct their age, pronouns, origin, job or home.
 - The campaign's own characters are never touched.
 
+## Personalities: the Personalities pack
+
+With the **Personalities** pack on, anyone can have a deeper personality: traits, what they value, how they attach to people and a core belief about themselves; two or three contradictions that make them feel real; how they act stressed, hurt, in a fight, jealous, secure, with strangers, drunk or high, at the center of attention and sad; the history that explains it; and where they are heading.
+
+- **Build one.** Phone → **People** → tap someone → **Personality**. Type a few words to build from if you like ("guarded ex-dancer, funny when drunk"), then **Build personality**. A draft comes back, with the made-up parts marked **new**. Edit any part, then **Save this personality**, or **Discard draft**.
+- **The campaign's own characters** (the people there when you switch the pack on) are only built when you ask, and a build only fills what their story leaves open.
+- **On its own** (the pack's option, on by default): someone the story made up who has been in your scenes on three story days gets one built and saved after a reply. Edit or rebuild it any time.
+- **What the story gets:** only the lines the scene calls for, about 40 to 80 words: their core, how they act in the situation at hand (a fight, drinks, a quiet night), one contradiction and the latest change you approved.
+- **Growth.** After a real turning point the story may suggest a change ("trusts him with her fears now"). It waits at the top of People under **Personality changes to review**: **Accept** keeps it as part of them, **Dismiss** drops it.
+
 ## Love languages: the Love languages pack
 
 With the **Love languages** pack on, each person has the love languages they feel most loved through and the ones they show love through, in order, from words of affirmation, quality time, acts of service, gifts and physical touch.

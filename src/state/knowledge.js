@@ -4,6 +4,7 @@
 // character who was out of the room does not know what moved while they were away.
 
 import { diffMinutes } from '../clock.js';
+import { personaPass } from './persona.js';
 import { charId, fail, lookup, newId, playerId } from './model.js';
 import { lightAt } from './physical.js';
 
@@ -13,6 +14,7 @@ export const SOURCES = ['saw', 'told', 'heard', 'guess', 'assumes', 'remembers']
 // ---------- last seen ----------
 /** Update everyone's last-seen record from what is in front of them now. Deterministic. */
 export function knowledgePass(s) {
+    personaPass(s); // v0.99.65: who shares the player's scene, by day (Personalities pack)
     const seen = (s.lastSeen ??= {});
     const chars = Object.values(s.characters);
     const itemsAt = new Map();

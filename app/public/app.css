@@ -405,3 +405,7 @@ button.row { width: 100%; text-align: left; border: 0; color: inherit; font: inh
 .gps-who { display: flex; align-items: center; gap: 10px; min-height: 40px; }
 .gps-who input { width: 20px; height: 20px; }
 .ph-field[hidden] { display: none; }
+/* v0.99.65: personalities */
+.persona-new { display: inline-block; font: 600 10px var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--gold-ink); background: var(--gold); border-radius: 6px; padding: 1px 6px; vertical-align: middle; }
+.persona-area { width: 100%; min-height: 44px; resize: vertical; font: inherit; }
+.persona-sug { border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; margin: 6px 0; }

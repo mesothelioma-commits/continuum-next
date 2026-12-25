@@ -20,6 +20,7 @@ import { dealsModel } from '../src/state/deals.js';
 import { identityLine, npcConfig, npcOf } from '../src/state/npc.js';
 import { LOVE_KINDS, loveConfig, loveOf } from '../src/state/love.js';
 import { gpsModel } from '../src/gps.js';
+import { PERSONA_LABELS, personaConfig, personaOf } from '../src/state/persona.js';
 import { growthText } from '../src/state/growth.js';
 
 /** The engine's record in a chat's metadata, or null when Continuum is off in it. */
@@ -141,7 +142,12 @@ export function phoneModel(s, story = []) {
         ...(npcOn && !campaignPeople.has(c.id) ? { npc: { ...(npcOf(s, c.id) ?? {}), line: identityLine(npcOf(s, c.id)), about: c.description ?? '', looks: c.appearanceAt ? '' : c.appearance ?? '', has: !!npcOf(s, c.id), bed: !!s.bed?.profiles?.[c.id] } } : {}), ...love(c.id) }));
     if (pid && s.characters[pid]) people.unshift({ id: pid, name: s.characters[pid].name, you: true, where: s.places?.[s.characters[pid].location]?.name ?? '', here: true, mood: '', ...love(pid), ...wear(pid) });
     // v0.99.37: with the Outfits pack on, outfits can be picked from here.
-    if (people.length) apps.push({ id: 'people', name: 'People', badge: 0, people, ...(loveOn ? { loveKinds: LOVE_KINDS } : {}), ...(outfitConfig(s) ? { outfits: true } : {}) });
+    // v0.99.65: with the Personalities pack on, everyone's personality (or none yet), and suggested changes.
+    const pc = personaConfig(s);
+    if (pc) for (const p of people) p.persona = { has: !!personaOf(s, p.id), ...(personaOf(s, p.id) ?? {}), canon: (pc.canon ?? []).includes(p.id) };
+    const personaSug = pc ? (pc.suggestions ?? []).map(x => ({ ...x, name: s.characters[x.who]?.name ?? x.who })) : [];
+    if (people.length) apps.push({ id: 'people', name: 'People', badge: personaSug.length, people, ...(loveOn ? { loveKinds: LOVE_KINDS } : {}), ...(outfitConfig(s) ? { outfits: true } : {}),
+        ...(pc ? { personas: { labels: PERSONA_LABELS, suggestions: personaSug } } : {}) });
     const places = Object.values(s.places ?? {}).map(p => ({ id: p.id, name: p.name, parent: s.places?.[p.parent]?.name ?? '', here: p.id === s.scene?.location, people: Object.values(s.characters ?? {}).filter(c => c.location === p.id).map(c => c.name) }));
     if (places.length) apps.push({ id: 'map', name: 'Map', badge: 0, places });
     // v0.99.64: the city map, when the world has a district layout.

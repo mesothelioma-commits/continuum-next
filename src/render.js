@@ -52,6 +52,7 @@ import { encounterLines } from './state/encounters.js';
 import { identityLine, npcOf, shortIdentity } from './state/npc.js';
 import { personLine } from './state/people.js';
 import { loveLine } from './state/love.js';
+import { personaLine } from './state/persona.js';
 import { activeShoot, shootLines } from './state/shoot.js';
 import { stashLabel, substanceLines, substanceReadings } from './state/substances.js';
 
@@ -267,6 +268,8 @@ export function sections(s, opts = {}) {
             c.appearance && (!c.appearanceAt || diffMinutes(c.appearanceAt, now) <= 120) && `looks: ${c.appearance}`,
             // v0.99.32: how they feel loved and show it (Love languages pack).
             loveLine(s, c.id),
+            // v0.99.65: the lines of their personality this scene calls for (Personalities pack).
+            personaLine(s, c.id, `${opts.recentText ?? ''} ${opts.latestText ?? ''}`),
             // v0.84.2: known to have nothing on is said plainly, so a stray fact about underwear can't win.
             worn.length ? `wearing: ${worn.join(', ')}${worn.some(w => w.endsWith('[picked, not yet described]')) ? ' (when these first show, describe them this way; a different outfit the story gives instead replaces them)' : ''}` : exposure(s, c.id) ? 'wearing: nothing (naked)' : 'wearing: (nothing recorded)',
             carried.length && `holding/carrying: ${carried.join(', ')}`,

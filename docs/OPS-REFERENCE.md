@@ -1,6 +1,6 @@
 # Operation reference
 
-Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.99.64). Do not edit by hand: change the code or its doc comments and regenerate.
+Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.99.65). Do not edit by hand: change the code or its doc comments and regenerate.
 
 Every change to the story state is an **op**: a JSON object with an `"op"` name and fields. Campaigns, packs, buttons, hand edits and the AI tracker all send ops, and `applyOp` in `src/state/ops.js` validates each one before it changes anything. See [ARCHITECTURE.md](ARCHITECTURE.md) for how ops flow, and [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) for worked examples of most of them.
 
@@ -9,7 +9,7 @@ Columns:
 - **AI may send**: whether the tracking model may propose it. Ops marked "no" are for campaigns, packs, buttons and hand edits only; the tracker's proposals of them are refused.
 - **Guide**: whether [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) has an example.
 
-236 ops in 41 modules; 151 may be sent by the AI tracker.
+241 ops in 42 modules; 152 may be sent by the AI tracker.
 
 ## `src/state/ops.js`
 
@@ -282,6 +282,16 @@ Columns:
 | Op | Fields | AI may send | Guide | What it does |
 |---|---|---|---|---|
 | `account.grow` | `account`, `kind`, `apy`, `mean`, `vol` | no | yes | { account, kind: 'savings'\|'invest'\|'off', apy? (savings, % a year, 4), mean? (invest, % a year, 7.5), vol? (invest, % a year, 15) } |
+
+## `src/state/persona.js`
+
+| Op | Fields | AI may send | Guide | What it does |
+|---|---|---|---|---|
+| `persona.config` | `on`, `auto` | no | — | The builder's answer as a personality, or null. */ export function parsePersona(text) { const m = String(text ?? '').match(/\{[\s\S]*\}/); if (!m) return null; let raw; try { raw = JSON.parse(m[0]); } catch { return null; } const p = cleanPersona(raw); return p && !personaGaps(p).length ? p : null; } // ---------- ops ---------- export const PERSONA_OPS = { /** { on?, auto? } — by the Personalities pack. When it first goes on, the people already there are the campaign's own. |
+| `persona.set` | `who`, `clear` | no | — | { who, core?, contradictions?, situations?, history?, growth?, new?, clear? } — by hand or the builder (saved as the player's). |
+| `persona.tried` | `who` | no | — | { who } — a build that came back unusable (two tries per person, then it stops trying). |
+| `persona.suggest` | `who`, `change`, `why` | yes | — | { who } — a build that came back unusable (two tries per person, then it stops trying). */ 'persona.tried'(s, op) { const id = charId(s, op.who); const c = (s.personaConf ??= {}); (c.tried ??= {})[id] = (c.tried[id] ?? 0) + 1; }, /** { who, change, why? } — the tracker: something in the story shifted how someone feels or acts for good. Waits for the player. |
+| `persona.answer` | `suggestion`, `answer`, `text` | no | — | { suggestion, answer: 'accept'\|'dismiss', text? } — the player's answer; an accepted change is kept as one of their latest changes. |
 
 ## `src/state/kit.js`
 
