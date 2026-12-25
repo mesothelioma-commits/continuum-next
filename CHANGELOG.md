@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.99.81
+
+- What someone was doing, when it was set before their latest change of position, is shown as "earlier, before that change of position … (may be over)". Someone got off a piercing table while "being examined" stayed as current, and the reply put her back on it.
+- A scene summary older than ten minutes says when it was true ("as of 11:33 AM; things have moved on since").
+
 ## 0.99.80
 
 - When the player's message goes to a known place ("we step inside the studio"), the reply that answers it gets that place's description and the people working there now. The scene had not moved yet, so the model made up the room and a member of staff.

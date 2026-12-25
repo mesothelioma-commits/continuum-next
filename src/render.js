@@ -226,7 +226,8 @@ export function sections(s, opts = {}) {
         })() : '',
         s.offscreen && diffMinutes(s.offscreen.at, now) <= 30 ? `During the time skip (${formatClock(s.offscreen.from)}–${formatClock(s.offscreen.at)}) they also ${s.offscreen.text}; treat it as done, off-screen.` : '',
         // A scene summary goes stale: shown for 30 story minutes after it was set.
-        s.scene.summary && (!s.scene.summaryAt || diffMinutes(s.scene.summaryAt, now) <= 30) ? `Scene: ${s.scene.summary}` : '',
+        // v0.99.81: older than ten minutes it says so (a half-hour-old "prepares to measure him" read as now).
+        s.scene.summary && (!s.scene.summaryAt || diffMinutes(s.scene.summaryAt, now) <= 30) ? `Scene${s.scene.summaryAt && diffMinutes(s.scene.summaryAt, now) > 10 ? ` (as of ${formatClock(s.scene.summaryAt)}; things have moved on since)` : ''}: ${s.scene.summary}` : '',
     ]);
 
     add(0, 'Cards', gameLines(s, at => diffMinutes(at, now)));
@@ -256,7 +257,9 @@ export function sections(s, opts = {}) {
             // Posture and activity not updated for a while may be out of date; say when they were true.
             ...(() => {
                 const old = c.doingAt && diffMinutes(c.doingAt, now) >= 6 ? ` (as of ${formatClock(c.doingAt)}; may have changed since)` : '';
-                return [c.posture && `posture: ${c.posture}${c.activity ? '' : old}`, c.activity && `doing: ${c.activity}${old}`];
+                // v0.99.81: an activity set before their latest change of position may be over.
+                const before = c.activity && c.activityAt && c.postureAt && c.activityAt < c.postureAt;
+                return [c.posture && `posture: ${c.posture}${c.activity && !before ? '' : old}`, c.activity && (before ? `earlier, before that change of position: ${c.activity} (may be over; the posture is newer)` : `doing: ${c.activity}${old}`)];
             })(),
             // v0.92: a passing mood is shown next to the one they come back to, so a flat spell is not kept.
             (() => {

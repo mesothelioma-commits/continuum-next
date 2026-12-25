@@ -110,6 +110,13 @@ function syncPose(c, before) {
     else delete c.position.pose;
 }
 
+// v0.99.81: when posture and activity were each last set. Someone got off a piercing table (posture)
+// while "being examined on the table" (activity) stayed, shown as current, and the reply put her back.
+function stampDoing(s, c, op) {
+    if (op.activity !== undefined) c.activityAt = s.clock.now;
+    if (op.posture !== undefined) c.postureAt = s.clock.now;
+}
+
 function setCharFields(c, op) {
     // The picture look (age, sex, build for images) is set by the campaign or by hand.
     if (op.visual !== undefined && op._src === 'model') fail('The picture look is set by the campaign or by hand');
@@ -426,6 +433,7 @@ export const OPS = {
         // Looks the tracker writes ("towel wrapped around her") are momentary; the campaign's last.
         if (op.appearance !== undefined) { if (op._src === 'model') c.appearanceAt = s.clock.now; else delete c.appearanceAt; }
         if (op.posture !== undefined || op.activity !== undefined) c.doingAt = s.clock.now;
+        stampDoing(s, c, op);
         if (op.location !== undefined) c.location = op.location ? ensurePlace(s, op.location, op._src) : null;
         if (op._src === 'model') for (const k of ['posture', 'appearance']) if (op[k]) undressIfNaked(s, op[k], c.id);
     },
@@ -451,6 +459,7 @@ export const OPS = {
         if (op.activity !== undefined) { c.activity = text(op.activity, 'activity', { optional: true }) ?? ''; c.doingAt = s.clock.now; }
         const before = c.posture;
         if (op.posture !== undefined) { c.posture = text(op.posture, 'posture', { optional: true }) ?? ''; c.doingAt = s.clock.now; }
+        stampDoing(s, c, op);
         syncPose(c, before);
         if (op._src === 'model' && op.posture) undressIfNaked(s, op.posture, c.id);
     },

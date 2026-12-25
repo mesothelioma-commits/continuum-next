@@ -69,3 +69,18 @@ test('out at a business in only sleepwear or underwear is flagged, unless street
     ok(s, { op: 'item.add', name: 'Dark jeans', kind: 'garment', owner: 'Robin Hale', at: 'Copper Ring Studio' });
     assert.equal(underdressedOut(s, 'robin-hale'), null); // jeans off on the table
 });
+
+test('v0.99.81: an activity older than the latest change of position is marked as maybe over; an old scene summary shows its time', () => {
+    const s = story();
+    ok(s, { op: 'scene.set', location: 'Kitchen', summary: 'Robin is being examined on the table' });
+    ok(s, { op: 'char.set', char: 'Robin Hale', posture: 'lying on the table', activity: 'being examined' }, 'model');
+    ok(s, { op: 'clock.advance', minutes: 3 });
+    ok(s, { op: 'char.set', char: 'Robin Hale', posture: 'standing off the table, holding boots' }, 'model');
+    const p = renderPrompt(s, { budget: 8000 }).text;
+    assert.match(p, /posture: standing off the table, holding boots; earlier, before that change of position: being examined \(may be over/);
+    assert.doesNotMatch(p, /Scene \(as of/);
+    ok(s, { op: 'clock.advance', minutes: 12 });
+    assert.match(renderPrompt(s, { budget: 8000 }).text, /Scene \(as of 11:30 AM; things have moved on since\): Robin is being examined/);
+    ok(s, { op: 'char.set', char: 'Robin Hale', activity: 'writing in a notebook' }, 'model');
+    assert.match(renderPrompt(s, { budget: 8000 }).text, /doing: writing in a notebook/);
+});
