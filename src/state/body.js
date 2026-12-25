@@ -257,7 +257,10 @@ export function offscreenUpkeep(s, from, to, mins) {
         for (const id of Object.keys(s.characters)) {
             const c = s.characters[id];
             const first = c.name.split(' ')[0].toLowerCase();
-            const bed = Object.values(s.places).find(p => /bedroom/i.test(p.name) && p.name.toLowerCase().replace(/[’']/g, "'").startsWith(`${first}'s`));
+            // v0.99.72: a shared room counts too ("Robin and Sam's bedroom"); before, Sam's clothes stayed wherever Sam had been.
+            const nm = p => p.name.toLowerCase().replace(/[’']/g, "'");
+            const beds = Object.values(s.places).filter(p => /bedroom/i.test(p.name));
+            const bed = beds.find(p => nm(p).startsWith(`${first}'s`)) ?? beds.find(p => new RegExp(`\\b${first.replace(/[^a-z0-9]/g, '')}\\b`).test(nm(p)) && /'s bedroom/.test(nm(p)));
             const where = bed?.id ?? c.location ?? null;
             for (const it of Object.values(s.items)) {
                 if (it.holder?.type !== 'worn' || it.holder.ref !== id || STAYS_ON.test(`${it.name} ${it.kind ?? ''}`)) continue;

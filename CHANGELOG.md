@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.99.72
+
+- Where you are: when the scene is set to a building you are inside (the tower, while you stand in its penthouse), "here" is now the place you are in. Before, nobody in the penthouse counted as present, the story was not given the penthouse's layout, and the Outfits pack dressed no one.
+- After a night, clothes go back to a bedroom shared by name ("Robin and Sam's bedroom"); before, they stayed wherever the person had been.
+
 ## 0.99.71
 
 - Skip ahead: a skip of 12 hours or more ends its summary by saying the moment before the skip is over, how long ago it was, and that "yesterday" and "today" now mean the days around the new time. After a month's skip the story had carried on the same shopping trip and counted days from before the skip.

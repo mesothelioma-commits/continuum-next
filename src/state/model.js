@@ -173,7 +173,15 @@ export function herePlace(state) {
     // A scene set after the player's last move (a cutaway to someone else) stands.
     const p = Object.values(state.characters ?? {}).find(c => c.player);
     const moved = p?.location && state.places?.[p.location] && ((p.movedN ?? 0) > (state.scene?.setN ?? 0) || !state.scene?.location);
-    return (moved ? p.location : null) ?? state.scene?.location ?? null;
+    // v0.99.72: a scene set to a building the player is inside (The Tower, while they stand in its
+    // penthouse) means where they are: otherwise nobody in the penthouse counted as here.
+    const inside = p?.location && state.scene?.location && p.location !== state.scene.location && state.places?.[p.location] && within(state, p.location, state.scene.location);
+    return (moved || inside ? p.location : null) ?? state.scene?.location ?? null;
+}
+
+function within(state, id, outer) {
+    for (let q = state.places?.[id]?.parent, n = 0; q && n < 30; q = state.places?.[q]?.parent, n++) if (q === outer) return true;
+    return false;
 }
 
 export function playerId(state) {
