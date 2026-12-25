@@ -2,7 +2,7 @@
 // do (the same ops SillyTavern's fan desk commits; the browser sends ids, words and numbers only).
 import { registerDealt } from '../src/actions.js';
 import { formatClock } from '../src/clock.js';
-import { BOOKED_KINDS, CALL_KINDS, REQUEST_KINDS, bookedTerms, fanThread, requestText, showLine, soloFocus, talkLine } from '../src/state/fans.js';
+import { BOOKED_KINDS, CALL_KINDS, REQUEST_KINDS, bookedTerms, fanThread, requestText, showLine, soloFocus, talkLine, videoComments } from '../src/state/fans.js';
 import { playerId } from '../src/state/model.js';
 import { statsLine } from '../src/dashboard.js';
 import { fanPerson } from '../src/state/fanperson.js';
@@ -35,7 +35,7 @@ export function fansModel(s, o = fanOutlet(s)) {
     }));
     const comments = (o.comments ?? []).filter(c => !c.removed && !c.blocked).slice(-40).reverse().map(c => {
         const p = s.projects?.[c.project];
-        return { id: c.id, user: c.user, text: c.text ?? '', read: !!c.read, reply: c.reply ?? c.answer ?? null, when: c.at ? formatClock(c.at) : '', pinned: !!c.pinned, on: p ? (p.release?.title ?? p.title) : null, draft: c.reply ? null : draftOf(c), tags: tagNames(s, c) };
+        return { id: c.id, user: c.user, text: c.text ?? '', read: !!c.read, reply: c.reply ?? c.answer ?? null, when: c.at ? formatClock(c.at) : '', pinned: !!c.pinned, on: p ? (p.release?.title ?? p.title) : null, project: p?.release ? p.id : null, draft: c.reply ? null : draftOf(c), tags: tagNames(s, c) };
     });
     // One conversation per fan who wrote lately (comments, messages both ways, requests).
     const users = [...new Set([...inbox, ...comments].map(x => x.user).filter(u => u && u !== 'anonymous'))].slice(0, 30);
@@ -74,6 +74,26 @@ export function fansModel(s, o = fanOutlet(s)) {
     return {
         outlet: o.id, inbox, comments, threads, solo, shops,
         kinds: Object.entries(REQUEST_KINDS).filter(([k]) => !CALL_KINDS.includes(k)),
+    };
+}
+
+/**
+ * v0.99.53: one video's page: its numbers, and every comment kept on it, oldest first. Comments still
+ * live carry what the fan desk's buttons need; archived ones are read-only.
+ */
+export function videoPageModel(s, o, projectId) {
+    const p = s.projects?.[projectId];
+    if (!o || !p?.release || p.release.outlet !== o.id) return null;
+    const live = new Set((o.comments ?? []).map(c => c.id));
+    const access = ['free', 'subscribers'].includes(p.release.access) ? p.release.access : 'paid';
+    return {
+        id: p.id, title: p.release.title ?? p.title, posted: formatClock(p.release.at), access, price: p.release.priceCents ?? 0,
+        views: p.views ?? 0, sales: p.sales ?? 0, gross: (p.grossCents ?? 0) + (p.adCents ?? 0), newSubs: p.newSubs ?? 0,
+        comments: videoComments(o, p.id).map(c => ({
+            id: c.id, user: c.user, text: c.text ?? '', when: c.at ? formatClock(c.at) : '', badge: c.badge ?? null, kind: c.kind ?? null,
+            reply: c.reply ?? c.answer ?? null, by: c.by ? String(c.by).split(' ')[0] : null, pinned: !!c.pinned, live: live.has(c.id),
+            read: live.has(c.id) ? !!c.read : true, draft: live.has(c.id) && !c.reply ? draftOf(c) : null, tags: tagNames(s, c),
+        })),
     };
 }
 

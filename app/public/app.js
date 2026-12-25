@@ -214,6 +214,7 @@ async function chatsPage() {
 let plan = null;   // { key, draft, concepts, length }
 let cut = null;    // { id, model }
 const fanOpen = {}; // the fan app's open message and offer forms, by key (kept across redraws)
+const videoPages = {}; // v0.99.53: a video's page as the server last gave it, by video id
 // v0.99.29: Meet-this-fan drafts by fan, Auto-reply's count, and the last result line (kept across redraws).
 const meets = {};
 let autoN = 5, autoBusy = false, fanNote = null;
@@ -759,16 +760,56 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
                 kv('Followers', n(st.followers)), kv('Subscribers', n(st.subscribers)), kv('Views', n(st.views)),
                 kv('Earned after fees', money(st.cleared + st.holding + st.paid)), st.holding ? kv('On hold', money(st.holding)) : null, kv('Ready to pay out', money(st.cleared))),
             h('div', { class: 'cap' }, `Videos (${st.videos?.length ?? 0})`),
-            st.videos?.length ? h('div', { class: 'rows' }, st.videos.map(v => h('div', { class: 'row' },
+            st.videos?.length ? h('div', { class: 'rows' }, st.videos.map(v => h('button', { class: 'row', type: 'button', onclick: () => render('fans', `video:${v.id}`), 'aria-label': `Open ${v.title}: its numbers and comments` },
                 h('div', { class: 'grow' }, h('div', { class: 'nm' }, v.title, h('span', { class: 'muted' }, ` · ${access(v)}`)),
-                    h('div', { class: 'tx' }, [`${n(v.views)} views`, v.access === 'paid' ? `${n(v.sales)} sold` : '', v.gross ? `${money(v.gross)} in sales` : '', v.newSubs ? `${n(v.newSubs)} new subscribers` : ''].filter(Boolean).join(' · ')))))) : h('p', { class: 'muted' }, 'Nothing posted yet.'),
+                    h('div', { class: 'tx' }, [`${n(v.views)} views`, v.access === 'paid' ? `${n(v.sales)} sold` : '', v.gross ? `${money(v.gross)} in sales` : '', v.newSubs ? `${n(v.newSubs)} new subscribers` : ''].filter(Boolean).join(' · '))),
+                h('span', { class: 'flip', 'aria-hidden': 'true' }, icon('back', 16))))) : h('p', { class: 'muted' }, 'Nothing posted yet.'),
             h('div', { class: 'ph-row' }, share), err,
             h('p', { class: 'muted small' }, 'Bring it up puts these numbers in your message: you show them to whoever is with you, and the story talks about the real figures.'));
+    }
+
+    // v0.99.53: one video: its numbers and every comment on it, oldest first. Read from the server
+    // when opened and again whenever the phone changes (a reply, a new turn).
+    function videoScreen(a, vid) {
+        const n = x => Number(x ?? 0).toLocaleString('en-US');
+        let pg = videoPages[vid];
+        if (act && (!pg || pg.for !== a) && !pg?.busy) {
+            pg = videoPages[vid] = { ...(pg ?? {}), busy: true, for: a };
+            act({ kind: 'videoPage', project: vid }, { redraw: false }).then(r => {
+                videoPages[vid] = { data: r?.data ?? pg.data ?? null, error: r?.error ?? null, for: a };
+                if (phoneAt.id === 'fans' && phoneAt.sub === `video:${vid}` && root.isConnected) render('fans', `video:${vid}`);
+            });
+        }
+        const v = pg?.data;
+        const head = a.studio?.videos?.find(x => x.id === vid);
+        const title = v?.title ?? head?.title ?? 'Video';
+        const access = x => (x.access === 'free' ? 'Free' : x.access === 'subscribers' ? 'For subscribers' : `Pay-per-view ${money(x.price)}`);
+        const kids = [bar(title, () => render('fans', 'stats'))];
+        if (!act) kids.push(h('p', { class: 'muted' }, 'Open this story to read the comments.'));
+        else if (!v) kids.push(pg?.error ? h('div', { class: 'err small', role: 'alert' }, pg.error) : h('p', { class: 'muted', role: 'status' }, 'Loading…'));
+        if (v) {
+            kids.push(h('div', { class: 'card' },
+                kv('Posted', v.posted), kv('Access', access(v)), kv('Views', n(v.views)),
+                v.access === 'paid' ? kv('Sold', n(v.sales)) : null, v.gross ? kv('Sales', money(v.gross)) : null, v.newSubs ? kv('New subscribers', n(v.newSubs)) : null),
+                h('div', { class: 'cap' }, `Comments (${v.comments.length}), oldest first`));
+            kids.push(v.comments.length ? h('div', { class: 'rows' }, v.comments.map(m => h('div', { class: 'row' },
+                h('span', { class: 'av' }, initial(m.user)),
+                h('div', { class: 'grow' },
+                    h('div', { class: 'nm' }, h('button', { class: 'linkish', type: 'button', onclick: () => render('fans', `fan:${m.user}`) }, m.user),
+                        m.badge ? h('span', { class: 'muted' }, ` · ${m.badge}`) : null, m.pinned ? h('span', { class: 'muted' }, ' · pinned') : null, h('span', { class: 'muted' }, ` · ${m.when}`)),
+                    h('div', { class: 'tx' }, m.text),
+                    m.reply && h('div', { class: 'tx muted' }, `${m.by ?? 'You'}: ${m.reply}`),
+                    m.live && act ? fanActions('comments', m) : null),
+                !m.read && h('span', { class: 'dot', role: 'img', 'aria-label': 'unread' })))) : h('p', { class: 'muted' }, 'No comments on this one yet.'));
+            if (v.comments.some(m => !m.live)) kids.push(h('p', { class: 'muted small' }, 'Older comments are kept to read; answer and pin the newer ones.'));
+        }
+        return h('div', { class: 'app-scr' }, kids);
     }
 
     function appScreen(a, sub) {
         if (a.id === 'fans') {
             curShops = a.shops ?? [];
+            if (String(sub ?? '').startsWith('video:')) { redrawFans = () => render('fans', sub); return videoScreen(a, sub.slice(6)); }
             if (String(sub ?? '').startsWith('fan:')) { redrawFans = () => render('fans', sub); return fanScreen(a, sub.slice(4)); }
             if (String(sub ?? '').startsWith('meet:')) { redrawFans = () => render('fans', sub); return meetScreen(a, sub.slice(5)); }
             const tab = sub ?? 'messages';
@@ -800,7 +841,7 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
                     : items.length ? h('div', { class: 'rows' }, items.map(m => h('div', { class: `row${m.open ? ' hot' : ''}` },
                         h('span', { class: 'av' }, initial(m.user)),
                         h('div', { class: 'grow' }, h('div', { class: 'nm' }, h('button', { class: 'linkish', type: 'button', onclick: () => render('fans', `fan:${m.user}`) }, m.user), m.pinned ? h('span', { class: 'muted' }, ' · pinned') : null, h('span', { class: 'muted' }, ` · ${m.when}`)),
-                            m.on && h('div', { class: 'small muted' }, `on “${m.on}”`),
+                            m.on && h('div', { class: 'small muted' }, 'on ', m.project ? h('button', { class: 'linkish', type: 'button', onclick: () => render('fans', `video:${m.project}`) }, `“${m.on}”`) : `“${m.on}”`),
                             h('div', { class: 'tx' }, m.request ? m.request.replace(/^[^:]*: /, '') : m.text), m.request && h('div', { class: 'tx muted' }, `“${m.text}”`), m.reply && h('div', { class: 'tx muted' }, `You: ${m.reply}`),
                             act ? fanActions(tab, m) : null),
                         !m.read && h('span', { class: 'dot', role: 'img', 'aria-label': 'unread' })))) : h('p', { class: 'muted' }, 'Nothing here.'));

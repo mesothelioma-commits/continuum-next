@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.99.53
+
+- A video's own page: on the fan app's **Stats**, tap a video to see its numbers and every comment on it, oldest first, with replies; newer comments keep their buttons (reply, pin, message, delete, block). The "on …" line of a comment in **Comments** opens the same page.
+- Comments are no longer thrown away: the newest 300 stay live as before, and older ones move to an archive on the channel (up to 3,000) that the video pages read. Replaying a chat brings back the comments it had dropped.
+
 ## 0.99.52
 
 - Camera work counts: someone in a shoot's crew with the `camerawork` skill (set by hand with `skill.set`) adds up to 8 points to its score, as a "Camera work" line. Videos made by the posting schedule during a skip get the same lift from the best camera operator who isn't in them.

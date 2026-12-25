@@ -34,7 +34,7 @@ import { overview, trimCache } from './engine.mjs';
 import { validChapters } from '../src/chapters.js';
 import { moveOps, payOps, sendTextOps } from '../src/dashboard.js';
 import { STUDIO } from './studio.mjs';
-import { FANS } from './fans.mjs';
+import { FANS, fanOutlet, videoPageModel } from './fans.mjs';
 import { buildPrompt, estimateTokens } from './prompt.mjs';
 import { complete, stream } from './llm.mjs';
 import { IMAGE_SETTINGS, WORKFLOW_PREFIX, characterByName, connection, personaFor, readUserFile, saveUserSettings, userSettings, writeUserFile } from './setup.mjs';
@@ -582,6 +582,11 @@ export function phoneAction(db, user, chatId, action = {}) {
             saveReplay(s);
             const now = store.current()?.state;
             return names.length ? { ok: true, overview: storyOverview(now, s.messages) } : { error: 'Some of it is still missing; the model gave nothing usable. Set it below.', overview: storyOverview(now, s.messages) };
+        }
+        // v0.99.53: one video's page (read only: its numbers and every comment kept on it).
+        if (action.kind === 'videoPage') {
+            const page = videoPageModel(state, fanOutlet(state), String(action.project ?? ''));
+            return page ? { ok: true, data: page } : { error: 'That video is not on the channel.' };
         }
         // v0.99.29: the fan desk's model work: draft the person behind a fan, save them, auto-reply.
         if (action.kind === 'fanMeet') {

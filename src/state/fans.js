@@ -284,7 +284,22 @@ export function fanComments(s, o, p, w, views, subShare, at) {
         const hide = f.blocked?.[user] ? { blocked: true, read: true } : { read: false };
         (o.comments ??= []).push({ id, at, project: p.id, user, kind, badge, text, ...hide });
     }
-    if (o.comments?.length > 300) o.comments.splice(0, o.comments.length - 300);
+    trimComments(o);
+}
+
+/** v0.99.53: the newest 300 comments stay live; older ones move to an archive (a video's page shows them all). */
+export const LIVE_COMMENTS = 300, ARCHIVED_COMMENTS = 3000;
+function trimComments(o) {
+    if (!(o.comments?.length > LIVE_COMMENTS)) return;
+    const old = o.comments.splice(0, o.comments.length - LIVE_COMMENTS);
+    const arc = (o.pastComments ??= []);
+    for (const c of old) arc.push(Object.fromEntries(['id', 'at', 'project', 'user', 'kind', 'badge', 'text', 'reply', 'answer', 'by', 'pinned', 'blocked', 'removed', 'was'].filter(k => c[k] !== undefined && c[k] !== null).map(k => [k, c[k]])));
+    if (arc.length > ARCHIVED_COMMENTS) arc.splice(0, arc.length - ARCHIVED_COMMENTS);
+}
+
+/** Every comment kept on one video, live and archived, oldest first (v0.99.53). */
+export function videoComments(o, projectId) {
+    return [...(o.pastComments ?? []), ...(o.comments ?? [])].filter(c => c.project === projectId && !c.removed && !c.blocked).sort((a, b) => String(a.at).localeCompare(String(b.at)));
 }
 
 function newestRelease(s, o) {
@@ -657,7 +672,7 @@ export const FAN_OPS = {
         const id = fixed ? op.id : nextId(s, 'c');
         const x = { id, at: s.clock.now, project: p.id, user: say(op.user ?? 'anonymous', 'user', 40), kind: COMMENT_KINDS.includes(op.kind) ? op.kind : 'praise', badge: null, text: say(op.text, 'text', 300), read: true, added: true };
         (o.comments ??= []).push(x);
-        if (o.comments.length > 300) o.comments.shift();
+        trimComments(o);
         if (op.reply) setReply(s, o, x, say(op.reply, 'reply', 300), op.by);
         return id;
     },
@@ -685,7 +700,7 @@ export const FAN_OPS = {
             const same = u => String(u ?? '').toLowerCase() === from;
             // An existing fan keeps their own spelling of the handle.
             const into = [...(o.inbox ?? []), ...(o.comments ?? [])].find(x => String(x.user).toLowerCase() === to.toLowerCase())?.user ?? to;
-            for (const x of [...(o.inbox ?? []), ...(o.comments ?? [])]) if (same(x.user)) { x.was ??= x.user; x.user = into; }
+            for (const x of [...(o.inbox ?? []), ...(o.comments ?? []), ...(o.pastComments ?? [])]) if (same(x.user)) { x.was ??= x.user; x.user = into; }
             if (f.loyal) for (const k of Object.keys(f.loyal)) if (same(k)) { f.loyal[into] = (f.loyal[into] ?? 0) + f.loyal[k]; delete f.loyal[k]; }
             if (f.regulars) f.regulars = [...new Set(f.regulars.map(u => (same(u) ? into : u)))];
             if (f.blocked) for (const k of Object.keys(f.blocked)) if (same(k)) { f.blocked[into] ??= f.blocked[k]; delete f.blocked[k]; }
@@ -750,6 +765,7 @@ export const FAN_OPS = {
         if (op.undo) { delete o.fans.blocked?.[user]; return; }
         (o.fans.blocked ??= {})[user] = s.clock.now;
         for (const x of [...(o.inbox ?? []), ...(o.comments ?? [])]) if (x.user === user) { x.blocked = true; x.read = true; }
+        for (const x of o.pastComments ?? []) if (x.user === user) x.blocked = true;
         if (o.fans.focus) o.fans.focus = o.fans.focus.filter(f => [...o.inbox, ...o.comments].find(x => x.id === f.id)?.user !== user);
         delete o.fans.loyal?.[user];
     },
