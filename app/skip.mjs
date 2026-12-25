@@ -6,7 +6,7 @@ import { addMinutes, diffMinutes, formatLong } from '../src/clock.js';
 import { BOOKED_KINDS, REQUEST_KINDS } from '../src/state/fans.js';
 import { owedNow, spendable } from '../src/dashboard.js';
 import { playerId } from '../src/state/model.js';
-import { slots, uncovered } from '../src/state/postplan.js';
+import { bankOf, slots, uncovered } from '../src/state/postplan.js';
 
 const fanOutlets = s => Object.values(s.outlets ?? {}).filter(o => o.fans);
 const creeps = o => new Set((o.comments ?? []).filter(c => c.kind === 'creepy').map(c => c.user));
@@ -122,7 +122,8 @@ export function dealPlan(s) {
 
 /** How many scheduled videos fall in (from, to], per plan id, ignoring what is already up. */
 export function videoCount(s, from, to) {
-    return Object.fromEntries(Object.values(s.postPlans ?? {}).map(p => [p.outlet, slots(p, from, to).length]));
+    // v0.99.82: banked videos cover posting times first.
+    return Object.fromEntries(Object.values(s.postPlans ?? {}).map(p => [p.outlet, Math.max(0, slots(p, from, to).length - bankOf(s, p.outlet).length)]));
 }
 
 /**
@@ -168,6 +169,9 @@ export function skipLine(t) {
     // v0.99.44: the scheduled videos, filmed and posted on their days.
     for (const [where, vs] of Object.entries((t.videos ?? []).reduce((a, v) => ({ ...a, [v.outlet]: [...(a[v.outlet] ?? []), v] }), {})))
         bits.push(`${n(vs.length, 'new video')} filmed and posted on ${where} with ${vs[0].cast} on the posting schedule: ${vs.map(v => `"${v.title}" (${v.day})`).join(', ')}`);
+    // v0.99.82: filmed ahead and banked; and banked ones that went up on their days.
+    if (t.banked?.length) bits.push(`also filmed ${n(t.banked.length, 'extra video')} with ${t.bankCast} for the bank on ${t.bankOutlet}, finished and not posted yet: they go up on the posting schedule from now on (${t.bankLeft} banked)`);
+    if (t.bankPosted) bits.push(`${n(t.bankPosted, 'banked video')} went up on schedule`);
     const fans = bits.length ? ` On the fan page meanwhile: ${bits.join('; ')}.` : ' Nothing on the fan page needed us.';
     // v0.99.71: after a long skip the story carried the old scene on (the same shopping trip a month later,
     // "yesterday" still meaning the day before the skip). Say plainly that it is over.

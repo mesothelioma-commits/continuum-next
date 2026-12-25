@@ -1,6 +1,6 @@
 # Operation reference
 
-Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.99.80). Do not edit by hand: change the code or its doc comments and regenerate.
+Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.99.82). Do not edit by hand: change the code or its doc comments and regenerate.
 
 Every change to the story state is an **op**: a JSON object with an `"op"` name and fields. Campaigns, packs, buttons, hand edits and the AI tracker all send ops, and `applyOp` in `src/state/ops.js` validates each one before it changes anything. See [ARCHITECTURE.md](ARCHITECTURE.md) for how ops flow, and [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) for worked examples of most of them.
 
@@ -9,7 +9,7 @@ Columns:
 - **AI may send**: whether the tracking model may propose it. Ops marked "no" are for campaigns, packs, buttons and hand edits only; the tracker's proposals of them are refused.
 - **Guide**: whether [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) has an example.
 
-243 ops in 43 modules; 152 may be sent by the AI tracker.
+244 ops in 43 modules; 152 may be sent by the AI tracker.
 
 ## `src/state/ops.js`
 
@@ -270,6 +270,7 @@ Columns:
 | Op | Fields | AI may send | Guide | What it does |
 |---|---|---|---|---|
 | `post.plan` | `outlet`, `perWeek`, `days`, `time`, `cast`, `access` | no | — | Monday 00:00 of the week `t` is in. */ export function weekStart(t) { const back = (ORDER.indexOf(dayOf(t)) + 7) % 7; return addMinutes(dateOf(t) + 'T00:00:00', -back * 24 * 60); } export const POSTPLAN_OPS = { /** { outlet, perWeek (0 = off), cast: [names], days?: ['mon',…], time?: 'HH:MM', access? } |
+| `post.bank` | `outlet`, `project`, `remove` | no | — | v0.99.82: a finished video kept back for the posting schedule (filmed ahead, for a break in filming). { outlet, project } puts it at the back of the queue; { outlet, project, remove: true } takes it out. At each posting time the first banked video goes up by itself. By hand or Skip ahead only. |
 
 ## `src/state/split.js`
 

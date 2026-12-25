@@ -41,7 +41,48 @@ export const POSTPLAN_OPS = {
         if (!cast.length) fail('Who is in them (cast)?');
         s.postPlans[id] = { outlet: id, perWeek: n, days: ORDER.filter(d => days.includes(d)), time, cast, access: op.access ?? null, at: s.clock.now };
     },
+    /**
+     * v0.99.82: a finished video kept back for the posting schedule (filmed ahead, for a break in filming).
+     * { outlet, project } puts it at the back of the queue; { outlet, project, remove: true } takes it out.
+     * At each posting time the first banked video goes up by itself. By hand or Skip ahead only.
+     */
+    'post.bank'(s, op, ctx) {
+        if (ctx?.src === 'model') fail('Banked videos are set by hand or Skip ahead');
+        const id = lookup(s.outlets ?? {}, op.outlet) ?? fail(`Unknown channel "${op.outlet}"`);
+        const p = s.projects?.[op.project] ?? Object.values(s.projects ?? {}).find(x => x.title === op.project) ?? fail(`Unknown video "${op.project}"`);
+        const bank = ((s.postBanks ??= {})[id] ??= []);
+        if (op.remove) { const i = bank.indexOf(p.id); if (i < 0) fail(`"${p.title}" is not banked`); bank.splice(i, 1); return; }
+        if (p.release) fail(`"${p.title}" is already posted`);
+        if (bank.includes(p.id)) fail(`"${p.title}" is already banked`);
+        bank.push(p.id);
+    },
 };
+
+/** v0.99.82: banked videos still waiting on a channel (dropping any posted or gone since). */
+export function bankOf(s, outlet) {
+    return (s.postBanks?.[outlet] ?? []).filter(id => s.projects?.[id] && !s.projects[id].release);
+}
+
+/**
+ * v0.99.82: called as time passes: at each posting time in (from, to] still to do, the first banked
+ * video goes up, dated at that time. Runs before the audience, so the post earns like any other.
+ */
+export function runBank(s, from, to, OPS) {
+    for (const p of Object.values(s.postPlans ?? {})) {
+        if (!s.outlets?.[p.outlet] || !s.postBanks?.[p.outlet]?.length) continue;
+        s.postBanks[p.outlet] = bankOf(s, p.outlet);
+        for (const t of slots(p, from, to)) {
+            const id = s.postBanks[p.outlet][0];
+            if (!id) break;
+            if (!uncovered(s, p, t)) continue;
+            const keep = s.clock.now;
+            s.clock.now = t;
+            try { OPS['project.release'](s, { project: id, outlet: p.outlet, ...(p.access ? { access: p.access } : {}) }, { src: 'user' }, {}); s.postBanks[p.outlet].shift(); }
+            catch { s.postBanks[p.outlet].shift(); } // a banked video that cannot go up is dropped from the queue, not retried forever
+            finally { s.clock.now = keep; }
+        }
+    }
+}
 
 /** Posting times of a plan in (from, to]. */
 export function slots(plan, from, to) {
@@ -87,6 +128,9 @@ export function postPlanLines(s) {
         const w = weekStatus(s, p);
         const name = s.outlets[p.outlet].name;
         let line = `- Posting schedule on ${name} (their own plan): ${p.perWeek} video${p.perWeek === 1 ? '' : 's'} a week (${p.days.map(d => DAY_NAMES[d]).join(', ')}, up by ${clock12(p.time)}) with ${and(p.cast.map(id => firstName(s, id)))}. This week: ${w.posted} of ${w.total} posted.`;
+        // v0.99.82: filmed ahead: the next one goes up by itself; nobody films for the schedule meanwhile.
+        const banked = bankOf(s, p.outlet);
+        if (banked.length) return `${line} ${banked.length} finished video${banked.length === 1 ? ' is' : 's are'} banked (filmed ahead): at each posting time the next goes up by itself, so nobody needs to film for the schedule while the bank lasts (they may still film if they want). Next to go up: "${s.projects[banked[0]].title}"${w.next ? `, ${formatLong(w.next)}` : ''}.`;
         if (w.dueToday) line += ` One is due today: ${and(p.cast.map(id => firstName(s, id)))} plan, film and post one when it suits the story (by ${clock12(p.time)}); nobody forgets it, nobody makes it a chore.`;
         else if (w.behind) line += ` They are ${w.behind} behind this week.`;
         else if (w.next) line += ` Next one due ${formatLong(w.next)}.`;
@@ -154,12 +198,18 @@ export function postPlanModel(s, outletId) {
     const people = Object.values(s.characters ?? {}).filter(c => !c.npc).map(c => ({ id: c.id, name: c.name }));
     if (!p) return { on: false, perWeek: 3, days: DEFAULT_DAYS[3], time: '19:00', cast: people.slice(0, 2).map(c => c.id), people };
     const w = weekStatus(s, p);
-    return { on: true, perWeek: p.perWeek, days: p.days, time: p.time, cast: p.cast, people, posted: w.posted, total: w.total, dueToday: w.dueToday, behind: w.behind, next: w.next ? formatLong(w.next) : null };
+    return { on: true, banked: bankOf(s, outletId).map(id => s.projects[id].title), perWeek: p.perWeek, days: p.days, time: p.time, cast: p.cast, people, posted: w.posted, total: w.total, dueToday: w.dueToday, behind: w.behind, next: w.next ? formatLong(w.next) : null };
+}
+
+/** v0.99.82: the ops that film one video for the bank now (made like a scheduled one, not posted). */
+export function bankOps(s, plan, idea) {
+    const ops = videoOps(s, plan, idea, s.clock.now, { bank: true });
+    return [...ops.filter(o => o.op !== 'project.release'), { op: 'post.bank', outlet: plan.outlet, project: ops[0].id }];
 }
 
 /** The ops that make and post one scheduled video at its slot time (the clock is there already). */
-export function videoOps(s, plan, idea, slot) {
-    const id = `sched-${dateOf(slot)}-${idea.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`.slice(0, 48);
+export function videoOps(s, plan, idea, slot, { bank = false } = {}) {
+    const id = `${bank ? 'bank' : 'sched'}-${dateOf(slot)}-${idea.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`.slice(0, 48);
     const names = plan.cast.map(c => s.characters[c]?.name).filter(Boolean);
     // v0.99.47: their usual filming (gear taken out), plus what the gear they own now adds.
     const past = Object.values(s.projects ?? {}).filter(p => p.release?.outlet === plan.outlet && Number.isFinite(p.quality)).map(p => p.quality - (p.gear ?? 0) / 10);
@@ -170,7 +220,7 @@ export function videoOps(s, plan, idea, slot) {
     const gear = Math.round((kitBonus(s).points + operatorBonus(s, crew).points) * 10) / 10;
     const quality = Math.min(10, Math.round((base + gear / 10) * 10) / 10);
     return [
-        { op: 'project.add', id, title: idea.title, kind: 'video', stage: 'ready', participants: names, notes: `Filmed and posted on the posting schedule (${formatLong(slot)}).${idea.idea ? ` ${idea.idea}` : ''}` },
+        { op: 'project.add', id, title: idea.title, kind: 'video', stage: 'ready', participants: names, notes: bank ? `Filmed ahead for the bank (${formatLong(slot)}): finished, waiting to go up on the posting schedule.${idea.idea ? ` ${idea.idea}` : ''}` : `Filmed and posted on the posting schedule (${formatLong(slot)}).${idea.idea ? ` ${idea.idea}` : ''}` },
         { op: 'media.add', kind: 'video', title: idea.title, by: names, shows: names, purpose: 'channel', project: id, minutes: idea.minutes, on: `${names[0]}'s phone` },
         { op: 'project.quality', project: id, quality, ...(gear ? { gear } : {}) },
         { op: 'project.release', project: id, outlet: plan.outlet, ...(plan.access ? { access: plan.access } : {}) },

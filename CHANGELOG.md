@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.99.82
+
+- Banked videos: finished videos filmed ahead and kept back for the posting schedule (for a break in filming). At each posting time the next banked video goes up by itself, dated then, and the story is told nobody needs to film while the bank lasts. The phone's posting schedule shows what is banked.
+- Skip ahead: "Also film extra videos to bank" (0–40). They are filmed along the skip with the schedule's cast (ideas from the same model call), and the summary says how many were banked.
+- New op `post.bank` (by hand or Skip ahead only): bank a finished video, or take it out.
+
 ## 0.99.81
 
 - What someone was doing, when it was set before their latest change of position, is shown as "earlier, before that change of position … (may be over)". Someone got off a piercing table while "being examined" stayed as current, and the reply put her back on it.

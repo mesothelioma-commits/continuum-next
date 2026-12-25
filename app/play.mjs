@@ -13,7 +13,7 @@ import { autoReply, draftPerson, savePerson, writeFans } from '../src/fanwriter.
 import { cleanPerson, personSummary } from '../src/state/fanperson.js';
 import { catalogOf } from '../src/packs.js';
 import { MAX_SKIP_MINUTES, acceptPlan, dealPlan, deliverPlan, marketingPlan, nextStop, payPlan, skipLine, socialFollowers, videoCount, videoPlan } from './skip.mjs';
-import { ideaPrompt, parseIdeas, plainIdea, videoOps } from '../src/state/postplan.js';
+import { bankOf, bankOps, ideaPrompt, parseIdeas, plainIdea, videoOps } from '../src/state/postplan.js';
 import { callModel } from '../src/model.js';
 import { addMinutes, diffMinutes } from '../src/clock.js';
 import { profileNpc, writeNpcs } from '../src/npcwriter.js';
@@ -690,7 +690,13 @@ export function phoneAction(db, user, chatId, action = {}) {
             const t = { from, to: end, accepted: [], delivered: [], paid: [], replied: 0, messaged: 0, left: 0, short: [], videos: [], videoFail: 0, dealsTaken: [], dealsDone: [], dealsLeft: [] };
             // v0.99.44: what each scheduled video is about: one model call per channel, plain titles if it fails.
             const ideas = {};
-            if (want('videos')) for (const [outlet, n] of Object.entries(videoCount(st(), from, end))) {
+            // v0.99.82: extra videos filmed ahead along the skip and banked for the schedule (a break in filming).
+            const bankPlan = Object.values(st().postPlans ?? {}).find(p => !action.bankOutlet || p.outlet === action.bankOutlet) ?? null;
+            const bankN = bankPlan ? Math.max(0, Math.min(40, Math.round(Number(action.bank) || 0))) : 0;
+            const bank0 = bankPlan ? bankOf(st(), bankPlan.outlet) : [];
+            const counts = want('videos') ? videoCount(st(), from, end) : {};
+            if (bankN) counts[bankPlan.outlet] = (counts[bankPlan.outlet] ?? 0) + bankN;
+            for (const [outlet, n] of Object.entries(counts)) {
                 const plan = st().postPlans[outlet];
                 if (!n || !plan) continue;
                 const taken = Object.values(st().projects ?? {}).map(p => p.title);
@@ -749,6 +755,16 @@ export function phoneAction(db, user, chatId, action = {}) {
                     const day = new Date(slot.slice(0, 10) + 'T00:00:00Z').toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
                     t.videos.push({ title: idea.title, outlet: st().outlets[plan.outlet].name, day, cast: plan.cast.map(c => st().characters[c]?.name.split(' ')[0]).join(' and ') });
                 }
+                // v0.99.82: the banked ones, spread over the skip as it goes (all made by its end).
+                if (bankN) {
+                    const share = diffMinutes(from, st().clock.now) / Math.max(1, diffMinutes(from, end));
+                    while ((t.banked ??= []).length < Math.min(bankN, Math.ceil(bankN * share))) {
+                        const idea = ideas[bankPlan.outlet]?.pop() ?? plainIdea(st().clock.now, ++made);
+                        const r = await commit(bankOps(st(), bankPlan, idea));
+                        if (r.rejected.length) { t.videoFail++; break; }
+                        t.banked.push(idea.title);
+                    }
+                }
                 // v0.99.57: sponsorships: say yes to offers, then post the sponsored video before it is due.
                 if (want('deals')) {
                     const dp = dealPlan(st());
@@ -777,6 +793,14 @@ export function phoneAction(db, user, chatId, action = {}) {
                 if (diffMinutes(now, end) <= 0) break;
                 await commit([{ op: 'clock.advance', minutes: Math.max(1, diffMinutes(now, stop)), auto: 'skip', why: 'Skip ahead' }]);
             }
+            // v0.99.82: any banked ones still to make (a short skip), then what the bank did meanwhile.
+            while (bankN && (t.banked ??= []).length < bankN) {
+                const idea = ideas[bankPlan.outlet]?.pop() ?? plainIdea(st().clock.now, ++made);
+                const r = await commit(bankOps(st(), bankPlan, idea));
+                if (r.rejected.length) { t.videoFail++; break; }
+                t.banked.push(idea.title);
+            }
+            if (bankPlan) Object.assign(t, { bankPosted: bank0.filter(id => st().projects[id]?.release).length, bankLeft: bankOf(st(), bankPlan.outlet).length, bankOutlet: st().outlets[bankPlan.outlet].name, bankCast: bankPlan.cast.map(c => st().characters[c]?.name.split(' ')[0]).join(' and ') });
             if (adsBefore) await commit([{ op: 'ads.set', outlet: mk.outlet, on: adsBefore.on, account: adsBefore.account }]);
             if (promote || t.ads.length) t.followersTo = socialFollowers(st());
             // v0.99.57: about ten comments a week of skip (at least ten, at most forty), and the private

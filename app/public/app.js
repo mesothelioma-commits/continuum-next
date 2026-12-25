@@ -220,7 +220,7 @@ const videoPages = {}; // v0.99.53: a video's page as the server last gave it, b
 const meets = {};
 let autoN = 5, autoBusy = false, fanNote = null;
 // v0.99.30: Skip ahead's choices and its result line on the phone's home screen.
-const skipPick = { n: '1', unit: 'days', accept: true, deliver: true, reply: true, pay: true, videos: true, deals: true, promote: true, adId: '', budget: '' };
+const skipPick = { n: '1', unit: 'days', accept: true, deliver: true, reply: true, pay: true, videos: true, deals: true, promote: true, adId: '', budget: '', bank: '' };
 let homeNote = null;
 const SHOT_NAMES = { wide: 'Wide', medium: 'Medium', close: 'Close-up', pov: 'POV', selfie: 'Selfie', overhead: 'Overhead' };
 const scoreWord = n => (n >= 80 ? 'Great' : n >= 60 ? 'Good' : n >= 40 ? 'Okay' : 'Rough');
@@ -644,7 +644,8 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
             if (ad && !(Number(String(skipPick.budget).replace(/[$,\s]/g, '')) * 100 >= ad.cents)) { err.textContent = `Set a budget of at least ${money(ad.cents)} for ${ad.name}, or pick No paid ads.`; return; }
             b.disabled = true; err.textContent = ''; b.textContent = 'Skipping…';
             const r = await act({ kind: 'skipAhead', minutes: Math.round(n * (skipPick.unit === 'days' ? 1440 : 60)), accept: skipPick.accept, deliver: skipPick.deliver, reply: skipPick.reply, pay: skipPick.pay, videos: skipPick.videos, deals: skipPick.deals,
-                promote: !!(mk?.sites.length && skipPick.promote), adId: mk && skipPick.adId ? skipPick.adId : '', adBudgetCents: Math.round(Number(String(skipPick.budget).replace(/[$,\s]/g, '')) * 100) || 0 },
+                promote: !!(mk?.sites.length && skipPick.promote), adId: mk && skipPick.adId ? skipPick.adId : '', adBudgetCents: Math.round(Number(String(skipPick.budget).replace(/[$,\s]/g, '')) * 100) || 0,
+                bank: Math.max(0, Math.min(40, Math.round(Number(skipPick.bank) || 0))) },
                 { to: x => { homeNote = x.note ?? null; return { id: null, sub: null }; } });
             if (r?.error) { err.textContent = r.error; b.disabled = false; b.textContent = 'Skip ahead'; }
         } }, 'Skip ahead');
@@ -657,6 +658,9 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
             check('pay', 'Pay what comes due (the minimum, from the account with the most money)'),
             check('videos', 'Film and post the videos on your posting schedule (one model call picks what each is about; set the schedule in the channel app)'),
             check('deals', 'Say yes to cash sponsorships and post the sponsored video before it is due (store-credit deals, like a shopping spree, are left for you)'),
+            // v0.99.82: film extra videos ahead, kept back to go up on the posting schedule later.
+            h('label', { class: 'ph-field' }, h('span', { class: 'lbl' }, 'Also film extra videos to bank (0–40): finished but not posted; at each posting time after that, the next banked one goes up by itself'),
+                h('input', { class: 'ph-input', inputmode: 'numeric', value: skipPick.bank, placeholder: '0', oninput: e => { skipPick.bank = e.target.value; } })),
             mk?.sites.length ? check('promote', `Promote each new video on our accounts (${mk.sites.join(', ')}), keeping each site's weekly limit`) : null,
             adPick, adPick ? budgetBox : null,
             h('div', { class: 'ph-row end' }, go), err,
@@ -675,6 +679,7 @@ function phonePanel(o, { onAway = null, owner = '', act = null } = {}) {
         const vals = (f, name) => [...f.querySelectorAll(`input[name="${name}"]:checked`)].map(x => x.value);
         return h('div', { class: 'app-scr' }, bar('Posting schedule', () => render('fans')),
             P.on ? h('p', {}, `This week: ${P.posted} of ${P.total} posted.${P.dueToday ? ' One is due today.' : P.behind ? ` ${P.behind} behind.` : P.next ? ` Next: ${P.next}.` : ''}`) : h('p', { class: 'muted' }, 'No schedule yet.'),
+            P.banked?.length ? h('p', { class: 'small' }, `Banked (filmed ahead, go up one per posting time): ${P.banked.length} — next: "${P.banked[0]}".`) : null,
             h('p', { class: 'muted small' }, 'In play the story is told when a video is due, and the characters film and post one. Skip ahead films and posts the due ones itself, the AI picking each from their likes (never a hard limit).'),
             busyForm('ph-sched', [per, h('div', { class: 'lbl' }, 'Days'), daysBox,
                 h('label', { class: 'ph-field' }, h('span', { class: 'lbl' }, 'Up by'), h('input', { type: 'time', name: 'time', class: 'ph-input', value: P.time })),

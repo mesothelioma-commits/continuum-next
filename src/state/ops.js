@@ -34,7 +34,7 @@ import { ACT_MODEL_OPS, ACT_OPS } from './acts.js';
 import { BED_OPS } from './bed.js';
 import { NPC_OPS } from './npc.js';
 import { OUTFIT_MODEL_OPS, OUTFIT_OPS, storyDresses } from './outfits.js';
-import { POSTPLAN_OPS } from './postplan.js';
+import { POSTPLAN_OPS, runBank } from './postplan.js';
 import { SPLIT_OPS } from './split.js';
 import { GROWTH_OPS, runGrowth } from './growth.js';
 import { KIT_MODEL_OPS, KIT_OPS } from './kit.js';
@@ -243,6 +243,7 @@ export function tick(s, from, to) {
     if (mins > 0) runGrowth(s, from, to);
     if (mins > 0) runDeliveries(s, to, OPS);
     if (mins > 0) growDrives(s, mins);
+    if (mins > 0) runBank(s, from, to, OPS); // v0.99.82: banked videos go up at their posting times
     if (mins > 0) simulateAudience(s, from, to, OPS);
     if (mins > 0) socialPass(s, from, to);
     if (mins > 0) simulateBusinesses(s, from, to);
