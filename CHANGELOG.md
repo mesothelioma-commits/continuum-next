@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.99.75
+
+- The "then and now" line ("Eight days ago we were strangers to all this. Now look at us") is named in the reply's style notes whenever one of the last 30 replies used it, so the story stops measuring how far everyone has come. It had turned up in about one reply in twenty, often with the time span wrong.
+
 ## 0.99.74
 
 - Waiting on a reply ends when you meet the person: once you are in the same room as them, or in rooms of the same home or building, the wait is over. Before, a wait started by a text stayed open through the whole meeting, and the story kept writing that person texting from across the room.

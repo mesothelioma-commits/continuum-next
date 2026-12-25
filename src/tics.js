@@ -191,6 +191,14 @@ export const STORYTELLER_HABITS = [
     ['barking a laugh', /\bbarks? (?:out )?a laugh\b/i],
     ['"something shifts"', /\bsomething (?:shifts|shifted)\b/i],
 ];
+// v0.99.75: the "then and now" line: "Eight days ago we were strangers to all this. Now look at us",
+// "Two months ago you were eating cereal for dinner, and now…". The story kept measuring how far
+// everyone had come, in a reply every few, and the spans it counted were often wrong. Seen once in
+// the last 30 replies is enough to name it.
+const AGO = '(?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|a few|a couple of|\\d+|several|thirty|sixty|ninety|a hundred)';
+export const THEN_NOW = new RegExp(`\\b(?:${AGO} (?:minutes?|hours?|days?|weeks?|months?|years?) ago|(?:this time )?last (?:week|month|year|spring|summer|fall|autumn|winter)|not (?:so )?long ago|back (?:in|when))\\b[^.!?"”]{0,140}[.!?,;:—–-]+\\s*[^.!?"”]{0,90}?\\b(?:now|today|tonight|and (?:here we are|look at us|look where)|look at us)\\b`, 'i');
+export const THEN_NOW_WINDOW = 30;
+
 const ACRONYM = /^(OK|TV|USA|ATM|DIY|ID|PDF|AM|PM|BBC|NHS|UK|US|LA|NYC|OMG|LOL|FBI|CIA|DM|DMS|POV|FAQ|CEO|VIP|SUV|HR|IT)$/;
 /** Replies (oldest first) → the storyteller's habits in at least 3 of the last 8, and banned narration words used in the last 3. */
 export function habitCues(replies, avoid = []) {
@@ -199,6 +207,8 @@ export function habitCues(replies, avoid = []) {
     const shouty = last.filter(r => ([...String(r).matchAll(QUOTE)].map(m => m[1]).join(' ').match(/\b[A-Z]{3,}\b/g) ?? []).filter(w => !ACRONYM.test(w)).length >= 3).length;
     if (shouty >= 4) found.push('ALL-CAPS shouting in dialogue');
     const out = [];
+    const thenNow = (replies ?? []).slice(-THEN_NOW_WINDOW).filter(r => THEN_NOW.test(r)).length;
+    if (thenNow) out.push({ kind: 'repetition', text: `Recent replies keep measuring how far everyone has come ("Eight days ago we were strangers to all this. Now look at us", "Two months ago you were…, and now…"): ${thenNow} of the last ${Math.min(THEN_NOW_WINDOW, (replies ?? []).length)}. Nobody does that in this reply or the next ones: no comparing then with now, no counting how long ago something was to make a point. Let the moment stand on its own.` });
     if (found.length) out.push({ kind: 'repetition', text: `Habits of the storyteller, not of any character, keep turning up: ${found.join(', ')}. Leave them out for everyone in this reply; each character shows feeling in their own way.` });
     const low = (replies ?? []).slice(-3).join('\n').toLowerCase();
     const used = avoid.filter(p => low.includes(String(p).toLowerCase()));
