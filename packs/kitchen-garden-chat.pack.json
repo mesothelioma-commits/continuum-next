@@ -1,0 +1,633 @@
+{
+  "format": "continuum-next/pack@1",
+  "id": "kitchen-garden-chat",
+  "title": "Kitchen and herbs",
+  "version": "1.0.1",
+  "kind": "switchable",
+  "describe": "Potted herbs that dry out, wilt, recover and grow on the clock; a pantry and fridge with groceries and baking staples that run out and partly spoil, restocked at per-unit prices; an oven, a chef's knife and a gas grill with wearing parts; kitchen timers that finish and spoil on time; and eleven skilled jobs (cookies, bread, cake, pastry, quick meals, dinner, cooking for guests, tricky sauces, grilling, harvesting and propagating herbs) that use up ingredients. Skills: baking, cooking, grilling, gardening. Switch it on in any chat; a campaign that already includes it needs nothing more. Gear works on items fitted with it; skilled jobs and ideas work straight away.",
+  "options": [],
+  "ops": [
+    {
+      "op": "gear.define",
+      "id": "herb-pots",
+      "name": "Potted herbs",
+      "kind": "plant",
+      "words": [
+        "herb",
+        "herbs",
+        "houseplant",
+        "basil",
+        "mint",
+        "rosemary",
+        "thyme",
+        "parsley",
+        "cilantro",
+        "chives",
+        "water the",
+        "windowsill",
+        "herb pots"
+      ],
+      "stats": [
+        {
+          "id": "water",
+          "name": "Soil moisture",
+          "unit": "%",
+          "max": 100,
+          "min": 0,
+          "perDay": -30,
+          "low": 25,
+          "lowText": "dry soil: needs watering",
+          "unitCents": 0
+        },
+        {
+          "id": "health",
+          "name": "Health",
+          "unit": "%",
+          "max": 100,
+          "min": 0,
+          "perDay": 10,
+          "elsePerDay": -20,
+          "while": {
+            "stat": "water",
+            "atLeast": 15
+          },
+          "low": 45,
+          "lowText": "wilting, yellowing leaves",
+          "zeroText": "the herbs have died"
+        },
+        {
+          "id": "growth",
+          "name": "Growth",
+          "unit": "%",
+          "max": 100,
+          "min": 0,
+          "perDay": 5,
+          "elsePerDay": 0,
+          "while": {
+            "stat": "health",
+            "atLeast": 50
+          },
+          "ready": 60,
+          "readyText": "full enough to harvest a good handful"
+        }
+      ],
+      "parts": [
+        {
+          "id": "soil",
+          "name": "Potting soil",
+          "by": "days",
+          "life": 365,
+          "symptom": "the soil is tired and compacted; growth is slow",
+          "failure": "the soil is exhausted: leaves come in small and pale",
+          "fix": {
+            "work": "repot with fresh soil",
+            "hours": 0.75,
+            "partsCents": 1200,
+            "shopCents": 0,
+            "skill": "gardening",
+            "difficulty": 25,
+            "tools": "fresh potting soil and a bigger pot"
+          },
+          "failRate": 0.3
+        }
+      ],
+      "describe": "Potted kitchen herbs: soil dries by about 30% a day, health falls when it is dry and recovers when watered, and they grow while healthy. Water with gear.fill stat water."
+    },
+    {
+      "op": "gear.define",
+      "id": "pantry",
+      "name": "Pantry and fridge",
+      "kind": "food",
+      "words": [
+        "pantry",
+        "fridge",
+        "groceries",
+        "grocery",
+        "flour",
+        "sugar",
+        "butter",
+        "eggs",
+        "milk",
+        "yeast",
+        "ingredients",
+        "cupboard",
+        "nothing to eat"
+      ],
+      "stats": [
+        {
+          "id": "groceries",
+          "name": "Groceries",
+          "unit": "meals for two",
+          "max": 28,
+          "min": 0,
+          "low": 4,
+          "lowText": "the fridge is nearly empty",
+          "unitCents": 1000,
+          "perDay": -0.4
+        },
+        {
+          "id": "flour",
+          "name": "Flour",
+          "unit": "lb",
+          "max": 10,
+          "min": 0,
+          "low": 1.5,
+          "unitCents": 90
+        },
+        {
+          "id": "sugar",
+          "name": "Sugar",
+          "unit": "lb",
+          "max": 4,
+          "min": 0,
+          "low": 0.75,
+          "unitCents": 100
+        },
+        {
+          "id": "butter",
+          "name": "Butter",
+          "unit": "sticks",
+          "max": 8,
+          "min": 0,
+          "low": 2,
+          "unitCents": 125
+        },
+        {
+          "id": "eggs",
+          "name": "Eggs",
+          "unit": "eggs",
+          "max": 18,
+          "min": 0,
+          "low": 3,
+          "unitCents": 40
+        },
+        {
+          "id": "milk",
+          "name": "Milk",
+          "unit": "cups",
+          "max": 16,
+          "min": 0,
+          "low": 2,
+          "unitCents": 25,
+          "perDay": -0.25
+        },
+        {
+          "id": "yeast",
+          "name": "Yeast",
+          "unit": "packets",
+          "max": 6,
+          "min": 0,
+          "low": 1,
+          "unitCents": 75
+        }
+      ],
+      "parts": [],
+      "describe": "What is in the kitchen: a week of groceries for two is about 21 meals ($10 a meal for two), and a little spoils each day. Restock with gear.fill (stat and amount; it pays per unit)."
+    },
+    {
+      "op": "gear.define",
+      "id": "oven",
+      "name": "Oven",
+      "kind": "appliance",
+      "words": [
+        "oven",
+        "preheat",
+        "bake",
+        "baking",
+        "broil",
+        "stove"
+      ],
+      "stats": [],
+      "parts": [
+        {
+          "id": "thermostat",
+          "name": "Thermostat",
+          "by": "days",
+          "life": 1825,
+          "symptom": "it runs about 25 °F hot: things brown early",
+          "failure": "it runs wildly hot: bakes burn at the edges and stay raw inside",
+          "fix": {
+            "work": "building maintenance recalibrates it",
+            "hours": 1,
+            "partsCents": 0,
+            "shopCents": 0,
+            "skill": "electronics repair",
+            "difficulty": 40,
+            "tools": "an oven thermometer and the service manual"
+          },
+          "failRate": 0.3
+        },
+        {
+          "id": "element",
+          "name": "Bake element",
+          "by": "hours",
+          "life": 2500,
+          "symptom": "the bottom heats unevenly: one side browns first",
+          "failure": "the bake element has burnt out: no heat from the bottom",
+          "fix": {
+            "work": "building maintenance replaces the element",
+            "hours": 1,
+            "partsCents": 4500,
+            "shopCents": 0,
+            "skill": "electronics repair",
+            "difficulty": 35,
+            "tools": "a screwdriver and a nut driver, power off at the breaker"
+          },
+          "blocks": true,
+          "failRate": 0.4
+        },
+        {
+          "id": "seal",
+          "name": "Door seal",
+          "by": "days",
+          "life": 2555,
+          "symptom": "heat leaks around the door: bakes take longer",
+          "failure": "the door seal is torn: it struggles to reach temperature",
+          "fix": {
+            "work": "replace the door seal",
+            "hours": 0.5,
+            "partsCents": 2500,
+            "shopCents": 0,
+            "skill": "",
+            "difficulty": 10,
+            "tools": "nothing"
+          },
+          "failRate": 0.3
+        }
+      ],
+      "describe": "An apartment oven: hours baking (gear.use hours) and age. Repairs in a rental are the building's (shop = building maintenance, no charge)."
+    },
+    {
+      "op": "gear.define",
+      "id": "chefs-knife",
+      "name": "Chef's knife",
+      "kind": "tool",
+      "words": [
+        "knife",
+        "chop",
+        "dice",
+        "slice",
+        "mince",
+        "sharpen"
+      ],
+      "stats": [],
+      "parts": [
+        {
+          "id": "edge",
+          "name": "Edge",
+          "by": "uses",
+          "life": 120,
+          "symptom": "the edge is dull: it squashes tomatoes and slides off onion skin",
+          "failure": "it is dangerously dull: it slips instead of cutting",
+          "fix": {
+            "work": "sharpen the knife",
+            "hours": 0.5,
+            "partsCents": 0,
+            "shopCents": 1000,
+            "skill": "cooking",
+            "difficulty": 20,
+            "tools": "a whetstone"
+          },
+          "failRate": 0.5
+        }
+      ],
+      "describe": "A chef's knife: each meal cooked is a use (gear.use uses 1)."
+    },
+    {
+      "op": "gear.define",
+      "id": "gas-grill",
+      "name": "Gas grill",
+      "kind": "grill",
+      "words": [
+        "grill",
+        "grilling",
+        "barbecue",
+        "bbq",
+        "propane"
+      ],
+      "fuelStat": "propane",
+      "fuelPrice": "Propane refill",
+      "stats": [
+        {
+          "id": "propane",
+          "name": "Propane",
+          "unit": "lb",
+          "max": 20,
+          "min": 0,
+          "low": 3,
+          "lowText": "the propane tank is nearly empty",
+          "unitCents": 150
+        }
+      ],
+      "parts": [
+        {
+          "id": "grates",
+          "name": "Grates",
+          "by": "uses",
+          "life": 150,
+          "symptom": "the grates are crusted: food sticks and tears",
+          "failure": "the grates have rusted through in spots",
+          "fix": {
+            "work": "scrub or replace the grates",
+            "hours": 0.5,
+            "partsCents": 4000,
+            "shopCents": 0,
+            "skill": "",
+            "difficulty": 5,
+            "tools": "a grill brush"
+          },
+          "failRate": 0.3
+        },
+        {
+          "id": "igniter",
+          "name": "Igniter",
+          "by": "uses",
+          "life": 400,
+          "symptom": "the igniter clicks a few times before it catches",
+          "failure": "the igniter is dead: it needs a lighter",
+          "fix": {
+            "work": "replace the igniter",
+            "hours": 0.5,
+            "partsCents": 1800,
+            "shopCents": 0,
+            "skill": "electronics repair",
+            "difficulty": 20,
+            "tools": "a screwdriver"
+          },
+          "failRate": 0.5
+        }
+      ],
+      "describe": "A small gas grill: each cookout is a use; propane is used by gear.fill and drained with gear.set."
+    },
+    {
+      "op": "task.define",
+      "id": "bake-cookies",
+      "name": "Bake cookies",
+      "skill": "baking",
+      "difficulty": 15,
+      "hours": 1,
+      "tools": "",
+      "partsCents": 0,
+      "consumes": {
+        "flour": 0.6,
+        "sugar": 0.5,
+        "butter": 2,
+        "eggs": 1
+      },
+      "good": "golden edges and soft middles",
+      "botched": "they spread into one flat sheet; still edible",
+      "words": [
+        "cookies",
+        "cookie"
+      ],
+      "timer": {
+        "what": "Cookies in the oven",
+        "minutes": 12,
+        "overAfter": 4,
+        "done": "golden at the edges; take them out",
+        "over": "burnt on the bottom"
+      }
+    },
+    {
+      "op": "task.define",
+      "id": "bake-bread",
+      "name": "Bake bread from scratch",
+      "skill": "baking",
+      "difficulty": 40,
+      "hours": 4,
+      "tools": "",
+      "partsCents": 0,
+      "consumes": {
+        "flour": 1.5,
+        "yeast": 1
+      },
+      "good": "a crackling crust and an open crumb",
+      "botched": "dense and pale; it rose too little",
+      "words": [
+        "bread",
+        "dough",
+        "loaf",
+        "knead",
+        "focaccia"
+      ],
+      "timer": {
+        "what": "Dough rising",
+        "minutes": 90,
+        "overAfter": 90,
+        "done": "doubled: ready to shape",
+        "over": "over-proofed: it will collapse in the oven"
+      }
+    },
+    {
+      "op": "task.define",
+      "id": "bake-cake",
+      "name": "Bake a layer cake",
+      "skill": "baking",
+      "difficulty": 45,
+      "hours": 3,
+      "tools": "",
+      "partsCents": 0,
+      "consumes": {
+        "flour": 0.75,
+        "sugar": 0.75,
+        "butter": 2,
+        "eggs": 4,
+        "milk": 1
+      },
+      "good": "level layers, a moist crumb, smooth frosting",
+      "botched": "domed layers and frosting sliding off the side",
+      "words": [
+        "cake",
+        "frosting",
+        "cupcake"
+      ],
+      "timer": {
+        "what": "Cake in the oven",
+        "minutes": 30,
+        "overAfter": 8,
+        "done": "a skewer comes out clean",
+        "over": "dry and over-browned"
+      }
+    },
+    {
+      "op": "task.define",
+      "id": "pastry",
+      "name": "Make pastry (pie crust or croissants)",
+      "skill": "baking",
+      "difficulty": 60,
+      "hours": 3,
+      "tools": "",
+      "partsCents": 0,
+      "consumes": {
+        "flour": 0.75,
+        "butter": 3
+      },
+      "good": "flaky layers that shatter when bitten",
+      "botched": "the butter melted in: tough and greasy",
+      "words": [
+        "pastry",
+        "croissant",
+        "pie crust",
+        "pie",
+        "tart"
+      ],
+      "timer": {
+        "what": "Pastry chilling",
+        "minutes": 30,
+        "done": "cold enough to roll",
+        "over": ""
+      }
+    },
+    {
+      "op": "task.define",
+      "id": "quick-meal",
+      "name": "Cook a quick meal",
+      "skill": "cooking",
+      "difficulty": 10,
+      "hours": 0.5,
+      "tools": "",
+      "partsCents": 0,
+      "consumes": {
+        "groceries": 1
+      },
+      "good": "simple and good",
+      "botched": "a little overdone, eaten anyway",
+      "words": [
+        "sandwich",
+        "quick meal",
+        "scrambled eggs",
+        "grilled cheese",
+        "ramen"
+      ]
+    },
+    {
+      "op": "task.define",
+      "id": "dinner",
+      "name": "Cook dinner from scratch",
+      "skill": "cooking",
+      "difficulty": 30,
+      "hours": 1.5,
+      "tools": "",
+      "partsCents": 0,
+      "consumes": {
+        "groceries": 1
+      },
+      "good": "a dinner worth sitting down for",
+      "botched": "one part burns while the other is still underdone",
+      "words": [
+        "cook dinner",
+        "make dinner",
+        "cooking dinner",
+        "making dinner",
+        "stir-fry",
+        "pasta sauce"
+      ]
+    },
+    {
+      "op": "task.define",
+      "id": "guests",
+      "name": "Cook for guests",
+      "skill": "cooking",
+      "difficulty": 45,
+      "hours": 3,
+      "tools": "",
+      "partsCents": 0,
+      "consumes": {
+        "groceries": 3
+      },
+      "good": "everything lands on the table hot and at once",
+      "botched": "the main is late and the sides go cold",
+      "words": [
+        "dinner party",
+        "cook for",
+        "guests over",
+        "have people over"
+      ]
+    },
+    {
+      "op": "task.define",
+      "id": "sauce",
+      "name": "Make a tricky sauce (hollandaise, caramel)",
+      "skill": "cooking",
+      "difficulty": 55,
+      "hours": 0.5,
+      "tools": "",
+      "partsCents": 0,
+      "consumes": {
+        "eggs": 2,
+        "butter": 2
+      },
+      "good": "silky and glossy",
+      "botched": "it splits (or the caramel seizes); start over",
+      "words": [
+        "hollandaise",
+        "caramel",
+        "beurre blanc",
+        "sauce"
+      ]
+    },
+    {
+      "op": "task.define",
+      "id": "grill",
+      "name": "Grill dinner",
+      "skill": "grilling",
+      "difficulty": 25,
+      "hours": 1,
+      "tools": "",
+      "partsCents": 0,
+      "consumes": {
+        "groceries": 1
+      },
+      "good": "a good char and juicy inside",
+      "botched": "charred outside and underdone in the middle",
+      "words": [
+        "grill",
+        "grilling",
+        "barbecue",
+        "bbq"
+      ]
+    },
+    {
+      "op": "task.define",
+      "id": "harvest",
+      "name": "Harvest herbs",
+      "skill": "gardening",
+      "difficulty": 5,
+      "hours": 0.1,
+      "tools": "",
+      "partsCents": 0,
+      "consumes": {
+        "growth": 20
+      },
+      "good": "a fragrant handful, cut just above the leaves",
+      "botched": "cut too low on one stem; that plant sulks for a week",
+      "words": [
+        "harvest",
+        "snip",
+        "fresh basil",
+        "fresh herbs"
+      ]
+    },
+    {
+      "op": "task.define",
+      "id": "propagate",
+      "name": "Propagate or repot herbs",
+      "skill": "gardening",
+      "difficulty": 30,
+      "hours": 0.75,
+      "tools": "",
+      "partsCents": 0,
+      "consumes": {},
+      "good": "the cuttings root and new pots are thriving",
+      "botched": "transplant shock: droopy for a few days",
+      "words": [
+        "propagate",
+        "cuttings",
+        "repot"
+      ]
+    }
+  ],
+  "rules": [],
+  "promptNotes": "Kitchen readings are real: an empty pantry means a store run or takeout, a timer left too long spoils what is in it, and herbs that are not watered wilt. Never make up a shortage that is not listed.",
+  "extractionNotes": "Kitchen: watering the herbs is gear.fill on them with stat water. Buying groceries or staples is gear.fill on the pantry with the stat and amount (payFrom the account that pays). One of the listed cooking, baking or herb jobs actually done is task.do (it uses the ingredients and starts its timer); do not add skill.practice for it. Something timed that is not a listed job (a marinade, a pot of beans) is timer.start; taking something out or calling it off is timer.stop. Food eaten from the fridge without cooking a listed job is gear.set on the pantry (stats groceries, the new amount)."
+}

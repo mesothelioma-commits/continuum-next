@@ -25,7 +25,9 @@ export const isNarration = p => p?.format === PACK_FORMAT && (p.kind === 'narrat
 export const isSwitchable = p => p?.format === PACK_FORMAT && p.kind === 'switchable';
 // What a switchable pack's ops may do: define things, never put people or items in the story.
 // v0.76: and platforms (a pack with `platforms: true` switches each defined platform on or off per chat).
-const SWITCHABLE_OPS = ['substance.define', 'substance.config', 'meter.define', 'price.set', 'platform.define', 'platform.config', 'bed.config', 'npc.config', 'love.config', 'outfit.config', 'person.config'];
+const SWITCHABLE_OPS = ['substance.define', 'substance.config', 'meter.define', 'price.set', 'platform.define', 'platform.config', 'bed.config', 'npc.config', 'love.config', 'outfit.config', 'person.config',
+    // v0.99.66: the Personalities pack, and gear, skilled jobs and shoot ideas, so a campaign's gear packs can be switched on in any chat.
+    'persona.config', 'gear.define', 'task.define', 'shoot.concept', 'shoot.scoring'];
 
 /** Does an `if` on a pack's op or button hold for these options? Every key must match. */
 export function optionsHold(cond, opts) {

@@ -1,0 +1,247 @@
+{
+  "format": "continuum-next/pack@1",
+  "id": "car-workshop-chat",
+  "title": "Car and workshop",
+  "version": "1.0.1",
+  "kind": "switchable",
+  "describe": "A high-mileage 2000s compact sedan: fuel, miles, eleven wearing parts with symptoms and failures, shop and by-hand repairs with a car-repair skill, and travel by car, bus, rideshare, ferry, bike or on foot. Bind it in the campaign with gear.fit on the car item (current readings) and skill.set for whoever works on it. Switch it on in any chat; a campaign that already includes it needs nothing more. Gear works on items fitted with it; skilled jobs and ideas work straight away.",
+  "options": [],
+  "ops": [
+    {
+      "op": "gear.define",
+      "id": "compact-sedan",
+      "name": "2000s compact sedan",
+      "kind": "vehicle",
+      "fuelStat": "fuel",
+      "fuelPrice": "Gas",
+      "stats": [
+        {
+          "id": "fuel",
+          "name": "Fuel",
+          "unit": "gal",
+          "max": 13.2,
+          "min": 0
+        },
+        {
+          "id": "odometer",
+          "name": "Odometer",
+          "unit": "mi",
+          "min": 0
+        }
+      ],
+      "economy": {
+        "city": 25,
+        "highway": 33
+      },
+      "parts": [
+        {
+          "id": "oil",
+          "name": "Engine oil and filter",
+          "by": "miles",
+          "life": 5000,
+          "symptom": "the maintenance light is on: the oil change is due",
+          "failure": "the oil is low and black; the engine ticks on cold starts and the oil light flickers in turns",
+          "fix": {
+            "work": "oil change",
+            "hours": 0.75,
+            "partsCents": 4200,
+            "shopCents": 7900,
+            "skill": "car repair",
+            "difficulty": 10,
+            "tools": "a drain pan, a 17 mm wrench, a filter wrench and ramps or jack stands"
+          },
+          "warnAt": 0.8,
+          "failAt": 1.6,
+          "failRate": 0.3
+        },
+        {
+          "id": "wipers",
+          "name": "Wiper blades",
+          "by": "days",
+          "life": 365,
+          "symptom": "the wipers streak and judder in the rain",
+          "failure": "a wiper blade has torn and smears the windshield",
+          "fix": {
+            "work": "new wiper blades",
+            "hours": 0.2,
+            "partsCents": 3200,
+            "shopCents": 5500,
+            "skill": "car repair",
+            "difficulty": 2,
+            "tools": "nothing"
+          },
+          "failRate": 0.8
+        },
+        {
+          "id": "brakes",
+          "name": "Front brake pads and rotors",
+          "by": "miles",
+          "life": 40000,
+          "symptom": "the front brakes squeal when stopping (the wear indicators)",
+          "failure": "metal-on-metal grinding from the front brakes; the pedal shudders",
+          "fix": {
+            "work": "front brake pads and rotors",
+            "hours": 2,
+            "partsCents": 16500,
+            "shopCents": 42000,
+            "skill": "car repair",
+            "difficulty": 35,
+            "tools": "a jack and stands, a lug wrench, a C-clamp and a socket set"
+          },
+          "failRate": 0.5
+        },
+        {
+          "id": "tires",
+          "name": "Tires",
+          "by": "miles",
+          "life": 50000,
+          "symptom": "the tires are near the wear bars; it slides a little on wet roads",
+          "failure": "a tire is worn through to the cords",
+          "fix": {
+            "work": "four new tires, mounted and balanced",
+            "hours": 1,
+            "partsCents": 52000,
+            "shopCents": 62000,
+            "skill": "car repair",
+            "difficulty": 90,
+            "tools": "a tire machine and balancer (a shop job)"
+          },
+          "failRate": 0.3
+        },
+        {
+          "id": "battery",
+          "name": "Battery",
+          "by": "days",
+          "life": 1825,
+          "symptom": "it cranks slowly on cold mornings",
+          "failure": "the battery is dead: it clicks and will not start",
+          "fix": {
+            "work": "new battery",
+            "hours": 0.5,
+            "partsCents": 16000,
+            "shopCents": 21000,
+            "skill": "car repair",
+            "difficulty": 10,
+            "tools": "a 10 mm wrench"
+          },
+          "blocks": true,
+          "failRate": 1.2
+        },
+        {
+          "id": "mounts",
+          "name": "Engine mounts",
+          "by": "miles",
+          "life": 150000,
+          "symptom": "it shudders at idle and clunks when shifting into drive (worn engine mounts)",
+          "failure": "a broken engine mount: a heavy clunk and vibration on every gear change",
+          "fix": {
+            "work": "replace engine mounts",
+            "hours": 3,
+            "partsCents": 18000,
+            "shopCents": 62000,
+            "skill": "car repair",
+            "difficulty": 55,
+            "tools": "a jack, a block of wood and a socket set with extensions"
+          },
+          "failRate": 0.15
+        },
+        {
+          "id": "plugs",
+          "name": "Spark plugs",
+          "by": "miles",
+          "life": 105000,
+          "symptom": "a slight misfire and a rough idle",
+          "failure": "the check-engine light flashes: a misfire under load",
+          "fix": {
+            "work": "spark plugs",
+            "hours": 1,
+            "partsCents": 5200,
+            "shopCents": 24000,
+            "skill": "car repair",
+            "difficulty": 25,
+            "tools": "a spark plug socket, an extension and a torque wrench"
+          },
+          "failRate": 0.4
+        },
+        {
+          "id": "transmission",
+          "name": "Transmission fluid",
+          "by": "miles",
+          "life": 30000,
+          "symptom": "shifts feel late and a little harsh",
+          "failure": "the transmission slips between gears",
+          "fix": {
+            "work": "transmission drain and fill",
+            "hours": 0.75,
+            "partsCents": 4800,
+            "shopCents": 12900,
+            "skill": "car repair",
+            "difficulty": 20,
+            "tools": "a 3/8 in. ratchet and a funnel"
+          },
+          "failRate": 0.2
+        },
+        {
+          "id": "coolant",
+          "name": "Coolant",
+          "by": "miles",
+          "life": 100000,
+          "symptom": "the temperature gauge creeps up in traffic",
+          "failure": "it overheats: steam from under the hood",
+          "fix": {
+            "work": "coolant flush",
+            "hours": 1,
+            "partsCents": 3500,
+            "shopCents": 15000,
+            "skill": "car repair",
+            "difficulty": 15,
+            "tools": "a drain pan and a funnel"
+          },
+          "blocks": true,
+          "failRate": 0.25
+        },
+        {
+          "id": "alternator",
+          "name": "Alternator",
+          "by": "miles",
+          "life": 180000,
+          "symptom": "the headlights dim at idle",
+          "failure": "the battery light comes on and the car dies on the road",
+          "fix": {
+            "work": "replace the alternator",
+            "hours": 2,
+            "partsCents": 21000,
+            "shopCents": 52000,
+            "skill": "car repair",
+            "difficulty": 45,
+            "tools": "a socket set, a serpentine belt tool and a multimeter"
+          },
+          "blocks": true,
+          "failRate": 0.3
+        },
+        {
+          "id": "ac",
+          "name": "A/C compressor",
+          "by": "miles",
+          "life": 170000,
+          "symptom": "the A/C blows cool, not cold",
+          "failure": "the A/C blows warm air",
+          "fix": {
+            "work": "replace the A/C compressor and recharge",
+            "hours": 3,
+            "partsCents": 38000,
+            "shopCents": 115000,
+            "skill": "car repair",
+            "difficulty": 75,
+            "tools": "refrigerant recovery equipment (a shop job)"
+          },
+          "failRate": 0.2
+        }
+      ],
+      "describe": "A 2000s compact sedan: reliable, cheap to fix, and at high mileage things start to need attention."
+    }
+  ],
+  "rules": [],
+  "promptNotes": "Vehicles and gear readings are real: a quarter tank is a quarter tank, and a problem listed there shows when it is used (sounds, warning lights, how it drives) and does not fix itself. A vehicle with no problem listed runs fine: never make up a reading or a fault.",
+  "extractionNotes": "Vehicles: when people drive somewhere, record travel with by set to the car (it moves the car, uses fuel and adds miles); walking to the next room is not travel, and never move a car with item.move. A fill-up is gear.fill (payFrom the account that pays). A repair or maintenance actually done is gear.service with the part id and by (shop, or the person who did it), payFrom when it is paid. Something breaking in the story is gear.set with the part and failed true. Time spent working on the car by hand is also skill.practice (car repair)."
+}

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.99.66
+
+- Every pack can go in the library and be switched on in any chat. The pack check accepted only some definitions in a switchable pack: it now also takes `persona.config` (the Personalities pack was refused by the library), `gear.define`, `task.define`, `shoot.concept` and `shoot.scoring`.
+- New `packs/build-chat-copies.mjs`: a switchable copy (`<id>-chat`) of each campaign gear pack (Adult studio, Car and workshop, Computers and electronics, Fitness and outdoors, Kitchen and herbs, Photo and video gear). The originals stay campaign building blocks, merged when a campaign is built.
+
 ## 0.99.65
 
 - New switchable pack **Personalities** (`packs/personalities.pack.json`): a deeper personality per person (core: traits, values, attachment, core belief; 2–4 contradictions; how they act in nine situations; formative history; growth), built by the background model from what the story says plus an optional seed, with the made-up parts marked. Kept in full; the Present line carries only what the scene calls for (core, up to two situations matched from the recent story, else "secure", one contradiction turning with the hour, the latest approved change). Ops: `persona.config`, `persona.set` (by hand or the builder), `persona.tried`, `persona.suggest` (the tracker, for real turning points; waits for the player), `persona.answer`.

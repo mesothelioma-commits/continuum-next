@@ -1,0 +1,747 @@
+{
+  "format": "continuum-next/pack@1",
+  "id": "computers-electronics-chat",
+  "title": "Computers and electronics",
+  "version": "1.0.1",
+  "kind": "switchable",
+  "describe": "A gaming desktop, a laptop, a home server and a smartphone, each with wearing parts, symptoms and failures; shop or by-hand repairs; and twelve skilled jobs (soldering, PC building, server and network setup, smart-home, screen repair, data recovery) whose results are settled by skill against difficulty. Bind it in the campaign with gear.fit on the devices and skill.set for whoever works on them. Switch it on in any chat; a campaign that already includes it needs nothing more. Gear works on items fitted with it; skilled jobs and ideas work straight away.",
+  "options": [],
+  "ops": [
+    {
+      "op": "gear.define",
+      "id": "gaming-desktop",
+      "name": "Gaming desktop",
+      "kind": "computer",
+      "words": [
+        "pc",
+        "computer",
+        "desktop",
+        "rig",
+        "tower",
+        "gaming",
+        "game",
+        "steam",
+        "monitor",
+        "gpu",
+        "graphics card",
+        "fps",
+        "boot",
+        "reboot",
+        "crash",
+        "blue screen",
+        "fan",
+        "overheat",
+        "ssd",
+        "hard drive",
+        "workstation"
+      ],
+      "stats": [
+        {
+          "id": "free",
+          "name": "Storage free",
+          "unit": "GB",
+          "max": 2000,
+          "min": 0,
+          "low": 100
+        }
+      ],
+      "parts": [
+        {
+          "id": "dust",
+          "name": "Dust in fans and heatsinks",
+          "by": "hours",
+          "life": 1500,
+          "symptom": "the fans are loud and it runs hot under load",
+          "failure": "it thermal-throttles: games stutter and it shuts off under heavy load",
+          "fix": {
+            "work": "blow out the dust",
+            "hours": 0.5,
+            "partsCents": 1000,
+            "shopCents": 6000,
+            "skill": "pc building",
+            "difficulty": 5,
+            "tools": "a can of compressed air and a screwdriver"
+          },
+          "failRate": 0.4
+        },
+        {
+          "id": "paste",
+          "name": "CPU thermal paste",
+          "by": "days",
+          "life": 1825,
+          "symptom": "the CPU runs hot even with clean fans",
+          "failure": "the CPU hits 100 °C and throttles hard",
+          "fix": {
+            "work": "repaste the CPU",
+            "hours": 1,
+            "partsCents": 1200,
+            "shopCents": 8000,
+            "skill": "pc building",
+            "difficulty": 20,
+            "tools": "thermal paste, isopropyl alcohol and a screwdriver"
+          },
+          "failRate": 0.3
+        },
+        {
+          "id": "fans",
+          "name": "Case and CPU fans",
+          "by": "hours",
+          "life": 30000,
+          "symptom": "a fan rattles or grinds at startup",
+          "failure": "a fan has stopped; temperatures climb",
+          "fix": {
+            "work": "replace a fan",
+            "hours": 0.75,
+            "partsCents": 2500,
+            "shopCents": 7000,
+            "skill": "pc building",
+            "difficulty": 10,
+            "tools": "a screwdriver and zip ties"
+          },
+          "failRate": 0.4
+        },
+        {
+          "id": "psu",
+          "name": "Power supply",
+          "by": "hours",
+          "life": 45000,
+          "symptom": "coil whine and the odd reboot under load",
+          "failure": "it will not power on: the power supply is dead",
+          "fix": {
+            "work": "replace the power supply",
+            "hours": 1.5,
+            "partsCents": 9000,
+            "shopCents": 17000,
+            "skill": "pc building",
+            "difficulty": 25,
+            "tools": "a screwdriver and cable ties"
+          },
+          "blocks": true,
+          "failRate": 0.3
+        },
+        {
+          "id": "ssd",
+          "name": "Boot SSD",
+          "by": "days",
+          "life": 2555,
+          "symptom": "slow boots and a drive-health warning",
+          "failure": "it will not boot: the boot drive is not found",
+          "fix": {
+            "work": "new SSD and a clean install",
+            "hours": 3,
+            "partsCents": 7000,
+            "shopCents": 18000,
+            "skill": "pc building",
+            "difficulty": 30,
+            "tools": "a screwdriver, a USB stick with the installer"
+          },
+          "blocks": true,
+          "failRate": 0.25
+        },
+        {
+          "id": "hdd",
+          "name": "Storage hard drive",
+          "by": "hours",
+          "life": 35000,
+          "symptom": "the hard drive clicks now and then and copies are slow",
+          "failure": "the storage drive is dead: anything not backed up is gone",
+          "fix": {
+            "work": "replace the storage drive",
+            "hours": 1,
+            "partsCents": 6000,
+            "shopCents": 15000,
+            "skill": "pc building",
+            "difficulty": 15,
+            "tools": "a screwdriver and SATA cables"
+          },
+          "failRate": 0.3
+        },
+        {
+          "id": "gpu",
+          "name": "Graphics card",
+          "by": "hours",
+          "life": 30000,
+          "symptom": "the graphics card fans buzz and games show the odd glitch",
+          "failure": "graphical artifacts and crashes in games",
+          "fix": {
+            "work": "replace the graphics card (used)",
+            "hours": 0.75,
+            "partsCents": 30000,
+            "shopCents": 38000,
+            "skill": "pc building",
+            "difficulty": 15,
+            "tools": "a screwdriver"
+          },
+          "failRate": 0.25
+        },
+        {
+          "id": "cmos",
+          "name": "Motherboard (CMOS) battery",
+          "by": "days",
+          "life": 2555,
+          "symptom": "the clock resets after it is unplugged",
+          "failure": "BIOS settings are lost on every boot",
+          "fix": {
+            "work": "replace the CMOS battery",
+            "hours": 0.25,
+            "partsCents": 400,
+            "shopCents": 4000,
+            "skill": "pc building",
+            "difficulty": 5,
+            "tools": "a CR2032 coin cell"
+          },
+          "failRate": 0.5
+        }
+      ],
+      "describe": "A gaming desktop: wears by powered-on hours (gear.use) and by age."
+    },
+    {
+      "op": "gear.define",
+      "id": "laptop",
+      "name": "Laptop",
+      "kind": "computer",
+      "words": [
+        "laptop",
+        "notebook",
+        "charger",
+        "editing",
+        "edit",
+        "render",
+        "export",
+        "upload",
+        "premiere",
+        "davinci",
+        "resolve",
+        "capcut",
+        "laptop battery",
+        "trackpad",
+        "hinge"
+      ],
+      "stats": [
+        {
+          "id": "free",
+          "name": "Storage free",
+          "unit": "GB",
+          "max": 512,
+          "min": 0,
+          "low": 40
+        }
+      ],
+      "parts": [
+        {
+          "id": "battery",
+          "name": "Battery",
+          "by": "uses",
+          "life": 500,
+          "symptom": "the battery lasts about an hour; it lives on the charger",
+          "failure": "it dies the moment it is unplugged",
+          "fix": {
+            "work": "replace the battery",
+            "hours": 1,
+            "partsCents": 5500,
+            "shopCents": 8900,
+            "skill": "electronics repair",
+            "difficulty": 25,
+            "tools": "a precision screwdriver set and a spudger"
+          },
+          "warnAt": 0.8,
+          "failRate": 0.6
+        },
+        {
+          "id": "dust",
+          "name": "Dust in the fan",
+          "by": "hours",
+          "life": 1200,
+          "symptom": "the fan whirs loudly and the base gets hot",
+          "failure": "it overheats and slows to a crawl during exports",
+          "fix": {
+            "work": "clean the fan",
+            "hours": 0.75,
+            "partsCents": 1000,
+            "shopCents": 6000,
+            "skill": "electronics repair",
+            "difficulty": 20,
+            "tools": "compressed air and a precision screwdriver set"
+          },
+          "failRate": 0.4
+        },
+        {
+          "id": "paste",
+          "name": "Thermal paste",
+          "by": "days",
+          "life": 1825,
+          "symptom": "it runs hot even after a cleaning",
+          "failure": "it throttles under any real load",
+          "fix": {
+            "work": "repaste the CPU",
+            "hours": 1.5,
+            "partsCents": 1200,
+            "shopCents": 9000,
+            "skill": "electronics repair",
+            "difficulty": 40,
+            "tools": "thermal paste, isopropyl alcohol and a precision screwdriver set"
+          },
+          "failRate": 0.3
+        },
+        {
+          "id": "hinge",
+          "name": "Screen hinge",
+          "by": "days",
+          "life": 2190,
+          "symptom": "the hinge creaks and the screen wobbles",
+          "failure": "a hinge mount has cracked; the screen flops back",
+          "fix": {
+            "work": "replace the hinge",
+            "hours": 1.5,
+            "partsCents": 3500,
+            "shopCents": 12000,
+            "skill": "electronics repair",
+            "difficulty": 45,
+            "tools": "a precision screwdriver set, a spudger and patience"
+          },
+          "failRate": 0.3
+        },
+        {
+          "id": "charger",
+          "name": "Charger cable",
+          "by": "days",
+          "life": 1460,
+          "symptom": "the charger cable is fraying near the plug; it charges only at an angle",
+          "failure": "the charger has stopped working",
+          "fix": {
+            "work": "new charger",
+            "hours": 0.1,
+            "partsCents": 3500,
+            "shopCents": 3500,
+            "skill": "electronics repair",
+            "difficulty": 0,
+            "tools": "nothing"
+          },
+          "blocks": true,
+          "failRate": 0.5
+        },
+        {
+          "id": "ssd",
+          "name": "SSD",
+          "by": "days",
+          "life": 2555,
+          "symptom": "it takes ages to boot and freezes for a second now and then",
+          "failure": "it will not boot: the drive is not found",
+          "fix": {
+            "work": "new SSD and a clean install",
+            "hours": 2.5,
+            "partsCents": 6000,
+            "shopCents": 16000,
+            "skill": "electronics repair",
+            "difficulty": 30,
+            "tools": "a precision screwdriver set and a USB installer"
+          },
+          "blocks": true,
+          "failRate": 0.25
+        }
+      ],
+      "describe": "A laptop: the battery wears by charge cycles (gear.use uses), the fan by hours of real work, the rest with age."
+    },
+    {
+      "op": "gear.define",
+      "id": "home-server",
+      "name": "Home server (NAS)",
+      "kind": "computer",
+      "words": [
+        "server",
+        "nas",
+        "plex",
+        "jellyfin",
+        "backup",
+        "raid",
+        "homelab",
+        "home lab",
+        "self-host",
+        "docker",
+        "media server",
+        "ups"
+      ],
+      "alwaysOn": true,
+      "stats": [
+        {
+          "id": "free",
+          "name": "Storage free",
+          "unit": "TB",
+          "max": 16,
+          "min": 0,
+          "low": 1
+        }
+      ],
+      "parts": [
+        {
+          "id": "drive",
+          "name": "Data drives",
+          "by": "hours",
+          "life": 40000,
+          "symptom": "one drive reports reallocated sectors; the array warns",
+          "failure": "a drive has failed: the array is degraded until it is replaced",
+          "fix": {
+            "work": "swap the failed drive and rebuild",
+            "hours": 1,
+            "partsCents": 18000,
+            "shopCents": 26000,
+            "skill": "sysadmin",
+            "difficulty": 25,
+            "tools": "a screwdriver; the rebuild runs overnight"
+          },
+          "failRate": 0.35
+        },
+        {
+          "id": "fans",
+          "name": "Fans",
+          "by": "hours",
+          "life": 35000,
+          "symptom": "a fan has started to whine",
+          "failure": "a fan has stopped; the drives run hot",
+          "fix": {
+            "work": "replace a fan",
+            "hours": 0.5,
+            "partsCents": 2000,
+            "shopCents": 6000,
+            "skill": "pc building",
+            "difficulty": 10,
+            "tools": "a screwdriver"
+          },
+          "failRate": 0.4
+        },
+        {
+          "id": "ups",
+          "name": "UPS battery",
+          "by": "days",
+          "life": 1095,
+          "symptom": "the UPS beeps on its self-test",
+          "failure": "the UPS battery is dead: a power blip will take the server down hard",
+          "fix": {
+            "work": "replace the UPS battery",
+            "hours": 0.5,
+            "partsCents": 4500,
+            "shopCents": 9000,
+            "skill": "sysadmin",
+            "difficulty": 5,
+            "tools": "nothing"
+          },
+          "failRate": 0.5
+        },
+        {
+          "id": "updates",
+          "name": "Updates and maintenance",
+          "by": "days",
+          "life": 90,
+          "symptom": "updates are piling up and the dashboard nags",
+          "failure": "a service stopped after an old update chain broke",
+          "fix": {
+            "work": "update and tidy the server",
+            "hours": 1.5,
+            "partsCents": 0,
+            "shopCents": 0,
+            "skill": "sysadmin",
+            "difficulty": 30,
+            "tools": "an evening at the keyboard"
+          },
+          "warnAt": 0.8,
+          "failRate": 0.3
+        }
+      ],
+      "describe": "A home server that runs all the time: wears by hours with the clock unless switched off."
+    },
+    {
+      "op": "gear.define",
+      "id": "smartphone",
+      "name": "Smartphone",
+      "kind": "phone",
+      "words": [
+        "cracked screen",
+        "phone screen",
+        "charging port",
+        "phone battery",
+        "phone died",
+        "phone dies",
+        "phone is dead",
+        "screen protector"
+      ],
+      "stats": [],
+      "parts": [
+        {
+          "id": "battery",
+          "name": "Battery",
+          "by": "days",
+          "life": 1100,
+          "symptom": "the battery is worn: it barely lasts the day",
+          "failure": "it shuts off at 20% and needs the charger all day",
+          "fix": {
+            "work": "replace the battery",
+            "hours": 0.75,
+            "partsCents": 3500,
+            "shopCents": 8900,
+            "skill": "electronics repair",
+            "difficulty": 40,
+            "tools": "a heat pad, suction cup, precision drivers and adhesive"
+          },
+          "warnAt": 0.8,
+          "failRate": 0.5
+        },
+        {
+          "id": "port",
+          "name": "Charging port",
+          "by": "days",
+          "life": 730,
+          "symptom": "lint in the charging port: it charges only if the cable sits just right",
+          "failure": "it will not charge",
+          "fix": {
+            "work": "clean the charging port",
+            "hours": 0.2,
+            "partsCents": 0,
+            "shopCents": 2000,
+            "skill": "electronics repair",
+            "difficulty": 5,
+            "tools": "a wooden toothpick and a flashlight"
+          },
+          "blocks": true,
+          "failRate": 0.4
+        },
+        {
+          "id": "screen",
+          "name": "Screen",
+          "by": "days",
+          "life": 36500,
+          "symptom": "",
+          "failure": "the screen is cracked",
+          "fix": {
+            "work": "replace the screen",
+            "hours": 1.5,
+            "partsCents": 9000,
+            "shopCents": 14900,
+            "skill": "electronics repair",
+            "difficulty": 50,
+            "tools": "a heat pad, suction cup, precision drivers and adhesive"
+          }
+        }
+      ],
+      "describe": "A smartphone: the battery ages, lint fills the port; a cracked screen only happens in the story (gear.set failed)."
+    },
+    {
+      "op": "task.define",
+      "id": "solder-kit",
+      "name": "Solder a through-hole kit",
+      "skill": "soldering",
+      "difficulty": 15,
+      "hours": 2,
+      "tools": "a soldering iron, solder, flux and flush cutters",
+      "partsCents": 2000,
+      "good": "every joint is shiny and it works first time",
+      "botched": "a cold joint: it works only when pressed; it needs reflowing",
+      "words": [
+        "solder",
+        "soldering",
+        "kit"
+      ]
+    },
+    {
+      "op": "task.define",
+      "id": "solder-smd",
+      "name": "Solder surface-mount parts",
+      "skill": "soldering",
+      "difficulty": 55,
+      "hours": 2,
+      "tools": "a fine-tip iron or hot air, flux, tweezers and a magnifier",
+      "partsCents": 1500,
+      "good": "the tiny parts sit straight and it works",
+      "botched": "a bridged pin or a part knocked loose: it does not work yet",
+      "words": [
+        "surface-mount",
+        "smd",
+        "hot air"
+      ]
+    },
+    {
+      "op": "task.define",
+      "id": "fix-cable",
+      "name": "Repair a cable or replace a connector",
+      "skill": "soldering",
+      "difficulty": 20,
+      "hours": 0.75,
+      "tools": "a soldering iron, heat-shrink and wire strippers",
+      "partsCents": 500,
+      "good": "the cable works and the repair is neat",
+      "botched": "it works but only at an angle; the joint needs redoing",
+      "words": [
+        "cable",
+        "connector",
+        "wire"
+      ]
+    },
+    {
+      "op": "task.define",
+      "id": "build-pc",
+      "name": "Build a PC from parts",
+      "skill": "pc building",
+      "difficulty": 30,
+      "hours": 4,
+      "tools": "a screwdriver, an anti-static strap and a USB installer",
+      "partsCents": 0,
+      "shopCents": 15000,
+      "good": "it posts on the first try and runs cool",
+      "botched": "it will not post: a loose cable or unseated RAM to track down",
+      "words": [
+        "build",
+        "assemble",
+        "parts"
+      ]
+    },
+    {
+      "op": "task.define",
+      "id": "upgrade-pc",
+      "name": "Install an upgrade (RAM, drive or graphics card)",
+      "skill": "pc building",
+      "difficulty": 10,
+      "hours": 0.75,
+      "tools": "a screwdriver",
+      "partsCents": 0,
+      "shopCents": 6000,
+      "good": "the new part is recognized and working",
+      "botched": "the new part is not recognized until it is reseated",
+      "words": [
+        "upgrade",
+        "ram",
+        "install"
+      ]
+    },
+    {
+      "op": "task.define",
+      "id": "clean-install",
+      "name": "Clean-install an operating system",
+      "skill": "sysadmin",
+      "difficulty": 20,
+      "hours": 2,
+      "tools": "a USB stick with the installer",
+      "partsCents": 0,
+      "shopCents": 10000,
+      "good": "a clean, fast system with everything set up again",
+      "botched": "drivers fight it and a few things need setting up again",
+      "words": [
+        "reinstall",
+        "windows",
+        "linux",
+        "install"
+      ]
+    },
+    {
+      "op": "task.define",
+      "id": "setup-server",
+      "name": "Set up a home server (storage, media, backups)",
+      "skill": "sysadmin",
+      "difficulty": 40,
+      "hours": 6,
+      "tools": "the server hardware and a spare evening",
+      "partsCents": 0,
+      "good": "shares, media and backups all work",
+      "botched": "it runs, but backups are failing quietly until someone checks",
+      "words": [
+        "server",
+        "nas",
+        "plex",
+        "backup"
+      ]
+    },
+    {
+      "op": "task.define",
+      "id": "network",
+      "name": "Set up the home network (router, mesh Wi-Fi)",
+      "skill": "sysadmin",
+      "difficulty": 25,
+      "hours": 1.5,
+      "tools": "the router app and a cable",
+      "partsCents": 0,
+      "shopCents": 12000,
+      "good": "strong Wi-Fi in every room",
+      "botched": "one room still drops the connection",
+      "words": [
+        "wifi",
+        "wi-fi",
+        "router",
+        "network"
+      ]
+    },
+    {
+      "op": "task.define",
+      "id": "smart-home",
+      "name": "Add a smart-home device and automation",
+      "skill": "home automation",
+      "difficulty": 25,
+      "hours": 1,
+      "tools": "the hub app and a screwdriver",
+      "partsCents": 3000,
+      "good": "it works and the automation fires when it should",
+      "botched": "the automation fires at the wrong times until it is fixed",
+      "words": [
+        "smart",
+        "automation",
+        "alexa",
+        "home assistant",
+        "smart bulb",
+        "smart plug"
+      ]
+    },
+    {
+      "op": "task.define",
+      "id": "phone-screen",
+      "name": "Replace a phone screen",
+      "skill": "electronics repair",
+      "difficulty": 50,
+      "hours": 1.5,
+      "tools": "a heat pad, suction cup, precision drivers and adhesive",
+      "partsCents": 9000,
+      "shopCents": 14900,
+      "good": "the new screen works and touch is perfect",
+      "botched": "a corner does not respond to touch: the ribbon needs reseating",
+      "words": [
+        "screen",
+        "cracked"
+      ]
+    },
+    {
+      "op": "task.define",
+      "id": "data-recovery",
+      "name": "Recover files from a failing drive",
+      "skill": "sysadmin",
+      "difficulty": 60,
+      "hours": 4,
+      "tools": "a second drive and recovery software",
+      "partsCents": 0,
+      "shopCents": 30000,
+      "good": "nearly everything comes back",
+      "botched": "some files are gone for good",
+      "words": [
+        "recover",
+        "recovery",
+        "lost files"
+      ]
+    },
+    {
+      "op": "task.define",
+      "id": "diagnose",
+      "name": "Diagnose a computer problem",
+      "skill": "pc building",
+      "difficulty": 25,
+      "hours": 1,
+      "tools": "a USB stick with tools",
+      "partsCents": 0,
+      "shopCents": 6000,
+      "good": "the real cause is found",
+      "botched": "it points at the wrong part; the problem comes back",
+      "words": [
+        "diagnose",
+        "troubleshoot",
+        "figure out"
+      ]
+    }
+  ],
+  "rules": [],
+  "promptNotes": "Computers and devices behave as their readings say: a worn battery dies early, a loud fan means heat, a failing drive can lose what is not backed up. A skilled job listed as settled goes the way it says. A device with no reading shown works and has room: never make up free space, file sizes, battery or a fault, or make storage a worry.",
+  "extractionNotes": "Computers: real time someone spends gaming, editing, rendering or working on a computer is gear.use with hours on that item (a laptop also gets uses 1 for each full charge it runs through). A repair actually done is gear.service with the part id and by (shop, or the person). Something breaking in the story (a dropped phone, a dead drive) is gear.set with the part and failed true; a storage reading the text states is gear.set stats free. One of the listed skilled jobs actually done is task.do (it counts as practice; do not add skill.practice for it)."
+}
