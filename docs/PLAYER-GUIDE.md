@@ -260,4 +260,6 @@ Most misses are fixed in under a minute: try these in order.
 4. **Regenerate the reply** when the reply itself got it wrong (wrong clothes, a made-up detail). Fixes you pasted on your own message stay.
 5. **Editing an earlier message** removes what was tracked for it. Use it to delete a wrong line the story keeps repeating, then re-check that message's changes.
 
+**"Tracking could not read the model's answer"** means the tracking model sent back something unreadable, and nothing was changed for that reply (what was tracked for it before stays). To try again: **Re-track** in the panel (SillyTavern), or in the app open the reply's **…** menu, **Edit**, and save it as it is.
+
 **Signs something is off:** a character mentions clothes they took off, a camera "recording" that the dashboard does not show, or a time that disagrees with the clock. Check the Body, Items and Scene tabs, then fix as above.

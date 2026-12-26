@@ -12,7 +12,7 @@ import { imageOf } from './images.mjs';
 import { editConnection, readingOf, saveSettings, settingsView } from './settings.mjs';
 import { createUser, listUsers, makeThrottle, setPassword, signIn, signOut, userCount, userFor } from './auth.mjs';
 import { deleteChat, getChat, importChat, listChats, messagesOf, toStChat } from './chats.mjs';
-import { closeSession, exclusive, deleteMessages, updateCampaign, editMessage, continueChat, hideMessage, phoneAction, pictureScene, pickVersion, playTurn, reviewAction, reviewView, view } from './play.mjs';
+import { closeSession, exclusive, deleteMessages, removeChat, updateCampaign, editMessage, continueChat, hideMessage, phoneAction, pictureScene, pickVersion, playTurn, reviewAction, reviewView, view } from './play.mjs';
 import { listCampaigns, newChat } from './campaigns.mjs';
 import { avatarOf, characterByName, importStSetup, listCharacters, listConnections, listPersonas, persona, savePersona } from './setup.mjs';
 
@@ -199,7 +199,7 @@ export function makeApp({ db, stData = null, secureCookies = false, setupCode = 
                 const { index, version } = await body(req);
                 return send(res, 200, await pickVersion(db, user, chat.id, index, version));
             }
-            if (!sub && m === 'DELETE') { deleteChat(db, user.id, chat.id); return send(res, 200, { ok: true }); }
+            if (!sub && m === 'DELETE') { await removeChat(db, user, chat.id); return send(res, 200, { ok: true }); }
             if (sub === '/export' && m === 'GET') {
                 const name = String(chat.title).replace(/[^\w .-]+/g, '_').slice(0, 80) || 'chat';
                 return send(res, 200, toStChat(chat.header, messagesOf(db, chat.id)), { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Content-Disposition': `attachment; filename="${name}.jsonl"` });

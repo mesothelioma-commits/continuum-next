@@ -105,12 +105,19 @@ function nextDue(b, after) {
 
 export function runBills(s, from, to, OPS) {
     for (const b of Object.values(s.bills ?? {})) {
+        // v0.99.92 (audit TIME-004): every bill in a long skip is charged, each dated when it came in. A cap of
+        // 60 left the rest unbilled (a weekly bill over 14 months), and all of them carried the skip's end time.
+        // The guard only stops a broken schedule (about 80 years of weekly bills).
         let guard = 0;
         // noticeDays (v0.99.25): the bill arrives that many days before it is due.
-        while (b.next && diffMinutes(addMinutes(b.next, -(b.noticeDays ?? 0) * 1440), to) >= 0 && guard++ < 60) {
+        while (b.next && diffMinutes(addMinutes(b.next, -(b.noticeDays ?? 0) * 1440), to) >= 0 && guard++ < 5000) {
             const due = b.next;
             if (b.autopay && b.account && s.accounts[b.account]) {
-                OPS['money.tx'](s, { account: b.account, cents: -b.cents, memo: `${b.name} (automatic payment)` });
+                const came = addMinutes(due, -(b.noticeDays ?? 0) * 1440);
+                const saved = s.clock.now;
+                s.clock.now = diffMinutes(came, from) > 0 ? from : came;
+                try { OPS['money.tx'](s, { account: b.account, cents: -b.cents, memo: `${b.name} (automatic payment)` }); }
+                finally { s.clock.now = saved; }
             } else {
                 const id = b.debt && s.debts[b.debt] ? b.debt : (lookup(s.debts, b.name) ?? null);
                 if (id) {

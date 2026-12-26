@@ -133,3 +133,21 @@ test('v0.99.91: a fact naming an intimate piercing shows only when that part is 
     assert.equal(factZone('Navel ring, gold.'), 'waist');
     assert.equal(factZone('Wears a hoodie often.'), null);
 });
+
+test('v0.99.92 (STATE-005): only the people the story shows eating are fed', async () => {
+    const { mealOps } = await import('../src/state/meals.js');
+    const s = world();
+    s.meterDefs.hunger = { id: 'hunger', min: 0, max: 100 };
+    ok(s, { op: 'char.add', name: 'Lee Moss', location: 'Kitchen' });
+    for (const id of ['ava-stone', 'bea-lark', 'lee-moss']) s.meters[id] = { hunger: 90 };
+    const fed = parts => mealOps(s, parts).map(o => o.owner.split(' ')[0]).sort().join(',');
+    assert.equal(fed('*Bea eats lunch. Lee eats nothing.*'), 'Bea');
+    assert.equal(fed('*Bea and Lee eat pancakes at the counter.*'), 'Bea,Lee');
+    assert.equal(fed('*We eat dinner together.*'), 'Ava,Bea,Lee');
+    assert.equal(fed('*Lee isn\'t hungry. They eat their pasta anyway.*'), 'Ava,Bea');
+    assert.equal(fed('*Bea sits down. She takes a bite of toast.*'), 'Bea');
+    assert.equal(fed([{ text: '*I eat my sandwich*', user: true }]), 'Ava');
+    assert.equal(fed([{ text: '"I eat toast every day," Bea says.', user: false }]), '');
+    assert.equal(fed('*Bea watches Lee eat his soup.*'), 'Lee');
+    assert.equal(fed('*Ava, Bea and Lee dig in to the takeout.*'), 'Ava,Bea,Lee');
+});

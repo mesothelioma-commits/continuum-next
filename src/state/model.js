@@ -1,5 +1,7 @@
 // The state shape and lookup helpers. Pure: no SillyTavern imports.
 
+import { rawOf } from './journal.js';
+
 export const STATE_VERSION = 1;
 
 export function emptyState() {
@@ -89,7 +91,8 @@ export function lookup(table, ref, { firstName = false, filter = null } = {}) {
     const tagged = ref.match(/\[([^\]]+)\]\s*$/);
     if (tagged && table[tagged[1]] && (!filter || filter(table[tagged[1]]))) return tagged[1];
     const key = norm(ref);
-    let rows = Object.values(table).filter(r => (!filter || filter(r)));
+    // v0.99.92: read the plain table, not a recorder's view of it (journal.js); only an id is returned.
+    let rows = Object.values(rawOf(table)).filter(r => (!filter || filter(r)));
     let hits = rows.filter(r => norm(r.id) === key || norm(r.name ?? r.title) === key);
     if (!hits.length && firstName) hits = rows.filter(r => norm(r.name).split(/\s+/)[0] === key);
     // v0.70.8: ids are cut at 48 characters; the tracker often writes the whole slug of a long title.

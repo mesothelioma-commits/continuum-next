@@ -172,7 +172,7 @@ Coding agents such as Claude Code, Codex or Cursor read [AGENTS.md](AGENTS.md) a
 ## Develop
 
 ```bash
-npm test                          # 240+ unit tests (Node 20+, no dependencies)
+npm test                          # 240+ unit tests (Node 22.13+, the version the app image uses; no dependencies)
 node tools/release-check.mjs      # what a release contains, private-word scan, tests, regression
 node tools/gen-ops-reference.mjs  # regenerate docs/OPS-REFERENCE.md after changing ops
 bash tools/deploy.sh              # copy to a SillyTavern host over SSH (HOST=, ST_DIR=, or tools/deploy.local.env)

@@ -13,6 +13,7 @@
 // coordinates, time by mode and time of day, fuel by economy, and the wear that comes with miles.
 // What happens is decided from a hash of the situation, so every replay gives the same result.
 
+import { rawOf } from './journal.js';
 import { charId, fail, itemId, lookup, slug } from './model.js';
 import { addMinutes, diffMinutes, toMs } from '../clock.js';
 
@@ -94,7 +95,8 @@ function wear(s, it, unit, amount, why) {
 export function ageGear(s, from, to) {
     const days = diffMinutes(from, to) / 1440;
     if (!(days > 0)) return;
-    for (const it of Object.values(s.items ?? {})) if (it.gear) {
+    for (const [id, r] of Object.entries(rawOf(s.items ?? {}))) if (r.gear) {
+        const it = s.items[id];
         wear(s, it, 'days', days, `${to}`);
         drift(s, it, days);
         // Always-on gear (a home server) runs up hours with the clock unless it is switched off.

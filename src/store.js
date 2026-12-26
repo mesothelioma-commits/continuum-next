@@ -4,7 +4,7 @@
 
 import { emptyState } from './state/model.js';
 import { applyOp } from './state/ops.js';
-import { derive, messageKey, prune, clone, offStory, swipeHandOps, worldEntriesFor, lostHandOps, regenHandOps } from './state/history.js';
+import { derive, messageKey, stampKeys, prune, clone, offStory, swipeHandOps, worldEntriesFor, lostHandOps, regenHandOps } from './state/history.js';
 import { runRules } from './rules.js';
 import { physicalPass } from './state/physical.js';
 import { knowledgePass } from './state/knowledge.js';
@@ -202,6 +202,7 @@ function derived(chat) {
     const world = wid && worldHistory.id === wid ? worldEntriesFor(worldHistory.entries, { shared: sharesWorld(), campaign: m.campaign?.title ?? '' }) : null;
     // v0.73: switchable packs' definitions (substances) sit in the base; switching one replays.
     const psig = chatPacksSig(m.packs);
+    stampKeys(chat);
     const sig = `${chatId()}|${version}|${psig}|${world ? worldHistory.rev : '-'}|${sharesWorld() ? 's' : 'p'}|${newsArticles.rev}|${chat.map(messageKey).join(',')}`;
     const hit = recent.find(r => r.sig === sig);
     if (hit) return hit.result;
@@ -266,6 +267,7 @@ export async function commitOps(ops, src = 'user', anchorIndex = lastIndex()) {
     const limits = { maxAdvanceMinutes: settings().maxAdvanceMinutes };
     const rejected = [];
     let applied = 0;
+    stampKeys(chat);
     if (anchorIndex < 0 || !chat[anchorIndex]) {
         const next = clone(m.base);
         for (const op of ops) {
@@ -726,6 +728,7 @@ export async function replaceMessageText(index, text) {
     const oldKey = messageKey(msg);
     msg.mes = text;
     if (Array.isArray(msg.swipes)) msg.swipes[msg.swipe_id ?? 0] = text;
+    stampKeys(c.chat);
     const newKey = messageKey(msg);
     if (newKey !== oldKey && m.turns[oldKey]) { m.turns[newKey] = m.turns[oldKey]; delete m.turns[oldKey]; }
     for (const r of m.review || []) if (r.key === oldKey) r.key = newKey;
@@ -739,6 +742,7 @@ export function setTurn(index, data) {
     const m = meta();
     const msg = (ctx().chat || [])[index];
     if (!m || !msg) return;
+    stampKeys(ctx().chat);
     const key = messageKey(msg);
     const prev = m.turns[key];
     // Keep hand edits and button actions; replace only automatic ops. A new swipe takes those of the
@@ -796,6 +800,7 @@ export function migrateTurn(oldKey, index) {
     const m = meta();
     const msg = (ctx().chat || [])[index];
     if (!m || !msg || !oldKey) return false;
+    stampKeys(ctx().chat);
     const newKey = messageKey(msg);
     if (newKey === oldKey || !m.turns[oldKey]) return false;
     const keep = m.turns[oldKey].ops.filter(o => o.src !== 'model');

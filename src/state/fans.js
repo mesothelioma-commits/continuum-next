@@ -6,6 +6,7 @@
 // characters do about it: reading, replying, accepting, declining, counter-offering,
 // delivering. Money goes through sale.record, so platform fees, holds and payouts apply.
 
+import { rawOf } from './journal.js';
 import { addMinutes, diffMinutes, formatLong, relative } from '../clock.js';
 import { hash } from './hash.js';
 import { charId, fail, lookup } from './model.js';
@@ -166,11 +167,12 @@ function fanName(s, o, key) {
     let n = pick(names, key + 'n');
     if (f.variety) {
         // v0.98.6: a new fan never shares a name with another fan, digits aside.
-        const used = new Set([...(o.inbox ?? []), ...(o.comments ?? [])].map(x => nameBase(x.user)).concat(regulars.map(nameBase), Object.keys(f.people ?? {}).map(nameBase)));
+        const ro = rawOf(o); // the scans below only read (v0.99.92)
+        const used = new Set([...(ro.inbox ?? []), ...(ro.comments ?? [])].map(x => nameBase(x.user)).concat(regulars.map(nameBase), Object.keys(f.people ?? {}).map(nameBase)));
         const free = names.filter(x => !used.has(nameBase(x)));
         n = free.length ? pick(free, key + 'n') : null;
         // Made-up names share no word with the last fans a reader has seen ("moth.amber" after "moth.golden").
-        const seen = [...(o.inbox ?? []), ...(o.comments ?? [])].slice(-80).map(x => nameBase(x.user)).concat(regulars.slice(-40).map(nameBase));
+        const seen = [...(ro.inbox ?? []), ...(ro.comments ?? [])].slice(-80).map(x => nameBase(x.user)).concat(regulars.slice(-40).map(nameBase));
         const words = new Set(seen.flatMap(u => u.split(/[_.\-]+/)).filter(w => w.length > 2));
         const freeA = HANDLE_A.filter(w => !words.has(w)), freeB = HANDLE_B.filter(w => !words.has(w));
         const A = freeA.length ? freeA : HANDLE_A, B = freeB.length ? freeB : HANDLE_B;
@@ -212,7 +214,7 @@ export function engagement(s, o, at = s.clock.now) {
 
 function repliesWithin(f, at, days) {
     const from = addMinutes(at, -days * 24 * 60);
-    return (f.replies ?? []).filter(t => diffMinutes(from, t) > 0 && diffMinutes(t, at) >= 0).length;
+    return (rawOf(f).replies ?? []).filter(t => diffMinutes(from, t) > 0 && diffMinutes(t, at) >= 0).length;
 }
 
 /** Questions, requests and messages nobody answered, older than ignoreHours and under two weeks old. */
@@ -221,6 +223,7 @@ export function ignored(o, at) {
     const lo = knob(f, 'ignoreHours') * 60, hi = 14 * 24 * 60;
     const age = x => diffMinutes(x.at, at);
     const out = [];
+    o = rawOf(o); // v0.99.92: read only (callers count what it finds), so the plain objects, not the op's recorder
     for (const c of o.comments ?? []) if (['question', 'request'].includes(c.kind) && !c.reply && !c.removed && age(c) >= lo && age(c) < hi) out.push(c);
     for (const m of o.inbox ?? []) {
         if (m.reply || m.about || m.kind === 'tip' || age(m) < lo || age(m) >= hi) continue;

@@ -4,7 +4,7 @@ This repository is an AI-generated SillyTavern extension, and AI agents are expe
 
 ## What this is
 
-Continuum Next tracks a roleplay's world state, such as time, places, people, items, money, knowledge, gear and habits. It feeds that state to the story model and validates the tracking model's proposed changes in code. Plain ES modules, no build step, no dependencies. Node 20+ for tests.
+Continuum Next tracks a roleplay's world state, such as time, places, people, items, money, knowledge, gear and habits. It feeds that state to the story model and validates the tracking model's proposed changes in code. Plain ES modules, no build step, no dependencies. Node 22.13+ for tests (the app uses the built-in node:sqlite).
 
 ## Where to start
 

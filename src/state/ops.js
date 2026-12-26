@@ -2,6 +2,7 @@
 // whether it comes from the model, a button, a rule or a hand edit.
 // Each handler validates its input and mutates `s` in place, or throws OpError.
 
+import { guarded, rawOf } from './journal.js';
 import { addMinutes, diffMinutes, isTime, normalize } from '../clock.js';
 import { charId, fail, itemId, lookup, newId, normName, placeId, relKey } from './model.js';
 import { sigWords } from './words.js';
@@ -256,8 +257,10 @@ const fnv = t => { let h = 2166136261; for (let k = 0; k < t.length; k++) { h ^=
  * rain" from the first morning was still listed as open five months later.
  */
 function settleHands(s, to) {
-    for (const it of Object.values(s.items ?? {})) {
-        if (it.holder?.type !== 'carried' || !it.movedAt || diffMinutes(it.movedAt, to) < 12 * 60) continue;
+    // v0.99.92: the few to change are found in the plain objects and changed through the op's recorder.
+    for (const [id, r] of Object.entries(rawOf(s.items ?? {}))) {
+        if (r.holder?.type !== 'carried' || !r.movedAt || diffMinutes(r.movedAt, to) < 12 * 60) continue;
+        const it = s.items[id];
         const loc = s.characters[it.holder.ref]?.location;
         it.holder = loc ? { type: 'place', ref: loc } : { type: 'nowhere', ref: null };
         it.movedAt = to;
@@ -326,8 +329,9 @@ export function tick(s, from, to, opt = {}) {
 const PUT_DOWN = /\b(soap|shampoo|conditioner|sponge|loofah|washcloth|lotion|lighter|tea|coffee|mug|cup|glass|drink|beer|wine|whiskey|vodka|shot|bottle|can|soda|water|juice|plate|bowl|sandwich|snack|toast|food|cushion|pillow|cards?|deck|pen|remote|towel|book|magazine)\b/i;
 const KEEP = /\b(phone|bag|purse|wallet|keys?|backpack|watch|vape|camera)\b/i;
 function setDownHeld(s, to) {
-    for (const it of Object.values(s.items)) {
-        if (it.holder?.type !== 'carried' || !PUT_DOWN.test(it.name) || KEEP.test(it.name)) continue;
+    for (const [id, r] of Object.entries(rawOf(s.items))) {
+        if (r.holder?.type !== 'carried' || !PUT_DOWN.test(r.name) || KEEP.test(r.name)) continue;
+        const it = s.items[id];
         if (it.heldAt && diffMinutes(it.heldAt, to) < 30) continue;
         const where = s.characters[it.holder.ref]?.location;
         if (!where) continue;
@@ -741,7 +745,9 @@ export const OPS = {
         s.facts[id] = { id, text: t, knownBy: kb, at: s.clock.now, tags: Array.isArray(op.tags) ? op.tags.slice(0, 8).map(String).filter(t => !(t === 'core' && ctx.src === 'model')) : [], keys: keyList(op.keys) };
         // v0.57.1: established in play (by the tracker or by hand), not part of the campaign's start.
         if (ctx.src === 'model' || ctx.src === 'user') s.facts[id].played = true;
-        if (op.about) s.facts[id].about = charId(s, op.about);
+        // v0.99.92: about is one person; a list of them ("about": ["Sam"]) names its first.
+        const about = Array.isArray(op.about) ? op.about[0] : op.about;
+        if (about) s.facts[id].about = charId(s, about);
         if (op.zone) s.facts[id].zone = op.zone;
         // v0.49: a rule for one occasion ends with the scene (they leave this place) or at a time.
         if (until === 'scene') { s.facts[id].until = 'scene'; s.facts[id].scene = s.scene.location ?? null; }
@@ -1124,8 +1130,9 @@ export function applyOp(s, op, { src = 'user', limits = DEFAULT_LIMITS } = {}) {
     if (!fn) return { ok: false, reason: `Unknown operation "${op.op}"` };
     if (src === 'model' && !MODEL_OPS.has(op.op)) return { ok: false, reason: `"${op.op}" is not allowed from automatic tracking` };
     try {
-        const id = fn(s, { ...op, _src: src }, { src, limits });
-        endSceneFacts(s);
+        // v0.99.92 (audit ENG-001): a refused op is undone whole (see journal.js).
+        const id = guarded(s, v => fn(v, { ...op, _src: src }, { src, limits }));
+        endSceneFacts(s); // after the op succeeded; it cannot fail, so it needs no recording
         return { ok: true, id };
     } catch (e) {
         return { ok: false, reason: String(e?.message || e) };

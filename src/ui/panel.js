@@ -1313,7 +1313,8 @@ async function onClick(e) {
         }
         case 'retrack': {
             const r = await track(Number(t.dataset.i), { force: true });
-            if (r) toast('success', `${r.applied} change(s) tracked${r.review ? `, ${r.review} to review` : ''}`);
+            if (r?.failed) toast('warning', `Nothing changed: the model's answer could not be read (${r.error}).`);
+            else if (r) toast('success', `${r.applied} change(s) tracked${r.review ? `, ${r.review} to review` : ''}`);
             return refresh();
         }
         case 'review-apply': {

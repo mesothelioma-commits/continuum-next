@@ -3,7 +3,7 @@
 import { packText, resolveActs } from './packs.js';
 import { buildExtractionPrompt, cameBack, catchUpSync, durationOff, morningSync, parseOps, partOfDaySync, screen, sendGuard, skipSync, spokenTimeOff } from './extract.js';
 import { applyOp } from './state/ops.js';
-import { clone, messageKey, offStory } from './state/history.js';
+import { clone, messageKey, offStory, stampKeys } from './state/history.js';
 import { chatActions, ctx, meta, settings, setTurn, stateBefore, save, invalidate, turnFor, replaceMessageText } from './store.js';
 import { CHECK_SYSTEM, allFactLines, buildCheckPrompt, parseCheck, redoLines, repairReply } from './repair.js';
 import { echoSlips } from './echo.js';
@@ -81,6 +81,7 @@ export async function track(index, { force = false } = {}) {
     const chat = ctx().chat || [];
     const msg = chat[index];
     if (!m?.enabled || offStory(msg) || msg.is_user || !String(msg.mes || '').trim()) return null;
+    stampKeys(chat);
     let key = messageKey(msg);
     if (inFlight.has(key)) return null;
     if (!force && turnFor(index)?.tracked) return null;
@@ -118,6 +119,15 @@ export async function track(index, { force = false } = {}) {
         } catch (e) {
             proposed = [];
             parseError = e.message;
+        }
+        // v0.99.92 (audit LLM-101): an answer that cannot be read changes nothing. It used to go on as an
+        // empty answer, so a forced re-track threw away the turn's good tracking. Whatever the turn had
+        // stays; the turn is left as it was (untracked ones can be tracked again).
+        if (parseError) {
+            m.lastExtraction = { at: Date.now(), key, raw: String(raw).slice(0, 8000), parseError, accepted: 0, review: 0, call: m.usage?.last ?? null, kept: true };
+            await save();
+            if (settings().toasts) host().notify('warning', `Tracking could not read the model's answer (${parseError}); nothing was changed for this reply. To try again: Re-track it in the panel, or in the app open the reply's … menu, Edit, and save it.`);
+            return { failed: true, error: parseError };
         }
         // v0.68: act.set names acts and positions in words; the switched-on packs' catalogs fill them in.
         const acts = resolveActs(proposed, m.packs);
@@ -177,7 +187,7 @@ export async function track(index, { force = false } = {}) {
         }
 
         // v0.99.91: a meal the messages show, when tracking recorded none.
-        for (const { _kind, ...op } of mealOps(scratch, [...userMsgs.map(x => x.mes), msg.is_user ? '' : msg.mes].join('\n'), accepted)) {
+        for (const { _kind, ...op } of mealOps(scratch, [...userMsgs.map(x => ({ text: x.mes, user: true })), ...(msg.is_user ? [] : [{ text: msg.mes, user: false }])], accepted)) {
             const r = applyOp(scratch, op, { src: 'model', limits });
             if (r.ok) { accepted.push({ ...op, src: 'model' }); review.push({ op: { ...op, note: 'automatic correction' }, reason: `The messages show ${op.owner.split(' ')[0]} eating (a ${_kind}); tracking had not lowered hunger, so it was.` }); }
         }

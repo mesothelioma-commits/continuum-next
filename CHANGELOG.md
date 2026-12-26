@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.99.92
+
+Fixes from an outside code audit: places where the saved story could quietly come out wrong.
+
+- Tracking: when the model's answer cannot be read at all, nothing about the message changes and a warning says so. Before, the message's tracking was wiped and it counted as done. **Track this message again** retries.
+- Engine: an operation that is refused leaves everything exactly as it was. Some did half their work first (a trip moved people, then failed on the fare), so the story kept the half.
+- Repeated messages: a message that says word for word what an earlier one said ("Continue", the same line twice) has its own tracking. Before, both shared one, so what happened in one counted twice, and deleting one took the other's away. Chats saved before keep their tracking.
+- Long time skips: every bill in the skip is charged, each on its own date. More than 60 at once used to stop the rest without a word.
+- Sales: no more than 500 sales are kept per outlet, and now only paid ones are dropped. A sale still waiting to clear could be dropped and never paid.
+- Meals: only the people who eat have their hunger lowered by the automatic meal correction, not everyone in the scene. Someone who skips the meal ("she isn't hungry") keeps theirs.
+- App: deleting the open chat forgets it at once. A new chat could get the deleted chat's number, and the old chat's session could then save over it.
+- Tests need Node 22.13 or newer (as the app's image already uses); `npm test` runs them.
+
 ## 0.99.91
 
 Fixes from an audit of a long chat: state that stayed true long after the story moved on.

@@ -1,6 +1,7 @@
 // Productions & business: outlets (platforms), projects (videos, photo sets…),
 // recording, releases, sales and payouts. Merged into OPS by ops.js.
 
+import { rawOf } from './journal.js';
 import { addMinutes, diffMinutes, formatLong, toMs, fromMs } from '../clock.js';
 import { addMedia, GALLERY_OPS } from './gallery.js';
 import { charId, fail, lookup, newId } from './model.js';
@@ -60,6 +61,16 @@ function credit(s, accountRef, cents, memo) {
     // v0.99.45: an income split on that account shares it out as it lands.
     if (cents > 0) runSplit(s, id);
     return true;
+}
+
+/**
+ * v0.99.92 (audit STATE-004): keep at most 500 receipts, dropping only ones already paid, oldest first. The cap
+ * used to drop the oldest whatever they were, so with 501 held sales one was never paid.
+ */
+export function trimReceipts(o, max = 500) {
+    let over = o.receipts.length - max;
+    if (over <= 0) return;
+    o.receipts = rawOf(o.receipts).filter(r => !(r.paid && over-- > 0));
 }
 
 /** Pay out matured receipts between two clock times. Deterministic, so replay-safe. */
@@ -348,7 +359,7 @@ export const PRODUCTION_OPS = {
         if (gross <= 0) fail('Sale amount is zero');
         const net = Math.round(gross * (100 - o.feePct) / 100);
         o.receipts.push({ project: p?.id ?? null, count, gross, net, at: s.clock.now, maturesAt: addMinutes(s.clock.now, o.holdHours * 60), paid: false, memo: str(op.memo, 'memo', 120) ?? '' });
-        if (o.receipts.length > 500) o.receipts.splice(0, o.receipts.length - 500);
+        trimReceipts(o);
         o.grossCents += gross;
         if (p) { p.sales += count; p.grossCents += gross; }
     },

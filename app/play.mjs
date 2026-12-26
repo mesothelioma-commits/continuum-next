@@ -30,7 +30,7 @@ import { loadWorld, publishWorld } from '../src/worldsync.js';
 import { checkHandoff, continueInNewChat } from '../src/continue.js';
 import { autoSkip } from '../src/turnprep.js';
 import { inTransaction } from './db.mjs';
-import { getChat, messagesOf } from './chats.mjs';
+import { deleteChat, getChat, messagesOf } from './chats.mjs';
 import { newChat as makeChat, playable } from './campaigns.mjs';
 import { libraryItems } from './library.mjs';
 import { compareVersions } from '../src/campaign.js';
@@ -138,7 +138,7 @@ function open(db, user, chat, emit = () => {}) {
     if (session) persist(session);
     const messages = messagesOf(db, chat.id);
     const s = {
-        db, user, chatId: chat.id, engineId: chat.engine_id || `app-${chat.id}`, updated: chat.updated, header: chat.header, messages, emit,
+        db, user, chatId: chat.id, created: chat.created, engineId: chat.engine_id || `app-${chat.id}`, updated: chat.updated, header: chat.header, messages, emit,
         saved: new Map(messages.map((m, i) => [i, JSON.stringify(m)])), headerJson: JSON.stringify(chat.header),
         ext: { continuumNext: userSettings(db, user.id) }, prompts: {}, streaming: false,
         characterName: chat.character, card: characterByName(db, user.id, chat.character), persona: personaFor(db, user.id, chat),
@@ -159,6 +159,13 @@ function open(db, user, chat, emit = () => {}) {
 /** Save what changed: messages, the header (the engine's record), settings, replay points. */
 function persist(s) {
     const { db } = s;
+    // v0.99.92 (audit DATA-101): only into the chat this session opened. A deleted chat's id can be given to
+    // a new one (an import); saving the old session there cut the new chat down to the old one's length.
+    const row = db.prepare('SELECT user_id, created FROM chats WHERE id = ?').get(s.chatId);
+    if (!row || row.user_id !== s.user.id || (s.created != null && row.created !== s.created)) {
+        console.warn(`[continuum] not saving chat ${s.chatId}: it was deleted or replaced since it was opened`);
+        return;
+    }
     const headerJson = JSON.stringify(s.header);
     inTransaction(db, () => {
         const put = db.prepare('INSERT INTO messages (chat_id, idx, data) VALUES (?, ?, ?) ON CONFLICT(chat_id, idx) DO UPDATE SET data = excluded.data');
@@ -448,7 +455,10 @@ export function editMessage(db, user, chatId, index, text, emit = () => {}) {
         if (!mes) throw new Error('A message cannot be empty; delete it instead');
         const oldKey = messageKey(m);
         const meta = store.meta();
-        const wasTracked = !!meta?.turns?.[oldKey]?.tracked;
+        // v0.99.92: a reply whose tracking failed (the model's answer could not be read) is tracked on an edit too,
+        // saved unchanged or not: that is how the app retries it.
+        const failed = meta?.lastExtraction?.parseError && meta.lastExtraction.key === oldKey;
+        const wasTracked = !!meta?.turns?.[oldKey]?.tracked || !!failed;
         m.mes = mes;
         if (Array.isArray(m.swipes) && m.swipes.length) m.swipes[m.swipe_id ?? 0] = mes;
         if (meta?.enabled) store.migrateTurn(oldKey, i);
@@ -1010,6 +1020,14 @@ export function dryRun(db, user, chatId, upto = null) {
 export function sessionSettings() { return session?.ext.continuumNext ?? null; }
 
 /** Close the open chat (tests, shutdown). */
+/** Delete a chat, in turn with anything running, and forget it if it is the open one (no save after). */
+export function removeChat(db, user, chatId) {
+    return exclusive(async () => {
+        if (session && session.chatId === Number(chatId) && session.user.id === user.id) { session = null; store.invalidate(); }
+        return deleteChat(db, user.id, chatId);
+    });
+}
+
 export function closeSession() {
     if (session) persist(session);
     session = null;

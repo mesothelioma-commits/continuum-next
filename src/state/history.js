@@ -35,7 +35,34 @@ export const offStory = msg => !msg || !!msg.is_system || isImageMessage(msg);
 
 export function messageKey(msg) {
     if (!msg) return null;
-    return hash(`${msg.is_user ? 'u' : msg.is_system ? 's' : 'a'}|${msg.name ?? ''}|${msg.mes ?? ''}`);
+    const base = hash(`${msg.is_user ? 'u' : msg.is_system ? 's' : 'a'}|${msg.name ?? ''}|${msg.mes ?? ''}`);
+    return msg.extra?.cnDup ? `${base}~${msg.extra.cnDup}` : base;
+}
+
+/**
+ * v0.99.92 (audit REPLAY-001): a message that repeats an earlier one word for word ("Continue", the same
+ * line sent twice) gets its own key. The key is the text's, so both shared one turn: what was recorded
+ * for one happened twice, and deleting one took the other's away. The later copy is marked (extra.cnDup,
+ * saved with the message), so its key stays its own even if the earlier copy is edited or deleted.
+ * The first copy keeps its old key, so chats saved before keep their turns. Returns how many were marked.
+ */
+export function stampKeys(chat) {
+    const seen = new Set();
+    let marked = 0;
+    for (const msg of chat ?? []) {
+        if (!msg) continue;
+        let k = messageKey(msg);
+        if (seen.has(k)) {
+            let n = (msg.extra?.cnDup ?? 1) + 1;
+            const base = messageKey({ ...msg, extra: { ...(msg.extra ?? {}), cnDup: 0 } });
+            while (seen.has(`${base}~${n}`)) n++;
+            (msg.extra ??= {}).cnDup = n;
+            k = `${base}~${n}`;
+            marked++;
+        }
+        seen.add(k);
+    }
+    return marked;
 }
 
 export function clone(x) {
@@ -57,6 +84,7 @@ export function derive(base, chat, turns, limits = DEFAULT_LIMITS, { world = nul
     // the world's entries, the limit and every message up to it with its ops. Each message's
     // fingerprint chains all of that, so a snapshot whose fingerprint still matches is exactly
     // what a full replay would produce there, and the replay goes on from it.
+    stampKeys(chat); // v0.99.92: repeated messages keep keys of their own (see stampKeys)
     const keys = [], chain = [];
     let start = 0, state = null, rows = [];
     if (cache) {
