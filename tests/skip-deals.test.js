@@ -96,3 +96,23 @@ test('v0.99.86: sponsor.forgive puts a burned sponsor back, by hand only', () =>
     assert.equal(s.sponsors['glow-co'].burned, false);
     assert.equal(applyOp(s, { op: 'sponsor.forgive', sponsor: 'Glow Co' }, { src: 'user' }).ok, false, 'not burned now');
 });
+
+test('v0.99.88: Skip ahead books no clashing calls, and leaves meetups when the autopilot has them off', async () => {
+    const { acceptPlan } = await import('../app/skip.mjs');
+    const s = buildBase({ format: CAMPAIGN_FORMAT, id: 'sc', title: 'SC', version: '1.0.0', start: { time: '2026-11-06T10:00', ops: [
+        { op: 'place.add', name: 'Harbor View' },
+        { op: 'char.add', name: 'Sam Carter', player: true, location: 'Harbor View' },
+        { op: 'account.add', id: 'biz', name: 'Business', cents: 0 },
+        { op: 'outlet.add', name: 'Starlight', registered: true, handle: 'x', priceCents: 1000, payoutAccount: 'biz', fans: true },
+    ] } });
+    const o = Object.values(s.outlets)[0];
+    o.fans = { on: true };
+    const req = (id, kind, callAt) => ({ id, user: id, at: '2026-11-06T09:00', kind: 'request', req: { kind, status: 'new', callAt, minutes: 60, cents: 10000 } });
+    o.inbox = [req('a', 'videoCall', '2026-11-06T20:00'), req('b', 'audioCall', '2026-11-06T20:00'), req('c', 'audioCall', '2026-11-06T22:00'), req('d', 'meet', '2026-11-07T19:00')];
+    let plan = acceptPlan(s);
+    assert.deepEqual(plan.filter(x => x.op).map(x => x.m.id), ['a', 'c', 'd']);
+    assert.equal(plan.find(x => x.m.id === 'b').held, 'clash');
+    s.autopilot = { on: true, parts: { meetups: 'off' } };
+    plan = acceptPlan(s);
+    assert.equal(plan.find(x => x.m.id === 'd').held, 'meetups are off');
+});

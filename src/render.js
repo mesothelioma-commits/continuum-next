@@ -264,6 +264,8 @@ export function sections(s, opts = {}) {
             // v0.92: a passing mood is shown next to the one they come back to, so a flat spell is not kept.
             (() => {
                 const home = s.voices?.[c.id]?.home;
+                // v0.99.88: a mood set before their latest change of position may have passed.
+                if (c.mood && c.moodAt && c.postureAt && c.moodAt < c.postureAt) return `mood earlier, before that change of position: ${c.mood} (may have passed)${home ? `; usually ${home}` : ''}`;
                 if (!home) return c.mood && `mood: ${c.mood}`;
                 if (!c.mood) return `mood: ${home} (usual)`;
                 const key = home.toLowerCase().split(/[\s,]+/)[0];

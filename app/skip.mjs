@@ -6,6 +6,7 @@ import { addMinutes, diffMinutes, formatLong } from '../src/clock.js';
 import { BOOKED_KINDS, REQUEST_KINDS } from '../src/state/fans.js';
 import { owedNow, spendable } from '../src/dashboard.js';
 import { playerId } from '../src/state/model.js';
+import { autopilotOf, bookings, clash } from '../src/state/autopilot.js';
 import { bankOf, slots, uncovered } from '../src/state/postplan.js';
 
 const fanOutlets = s => Object.values(s.outlets ?? {}).filter(o => o.fans);
@@ -18,11 +19,22 @@ export const MAX_SKIP_MINUTES = 31 * 24 * 60;
 /** New requests to accept: everything except from fans who wrote something creepy (those stay for the player). */
 export function acceptPlan(s) {
     const out = [];
+    // v0.99.88: calls and meetups that would clash with another booking are left (it once booked two calls
+    // at 8 PM and a meetup and a call at 9), and meetups follow the autopilot's setting when it is on.
+    const ap = autopilotOf(s), noMeets = ap.on && ap.parts.meetups === 'off';
+    const booked = bookings(s);
     for (const o of fanOutlets(s)) {
         const bad = creeps(o);
         for (const m of o.inbox ?? []) {
             if (m.req?.status !== 'new' || m.blocked) continue;
             if (bad.has(m.user)) { out.push({ skip: true, m }); continue; }
+            const r = m.req;
+            if (r.callAt) {
+                if (r.kind === 'meet' && noMeets) { out.push({ held: 'meetups are off', m }); continue; }
+                const end = addMinutes(r.callAt, r.minutes ?? 60);
+                if (clash(booked, m.id, r.callAt, end)) { out.push({ held: 'clash', m }); continue; }
+                booked.push({ id: m.id, from: r.callAt, to: end });
+            }
             out.push({ op: { op: 'request.answer', request: m.id, answer: 'accept', by: playerName(s) }, m });
         }
     }

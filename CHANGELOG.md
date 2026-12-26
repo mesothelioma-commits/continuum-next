@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.99.88
+
+- Tracking: the player character's posture, activity and mood are kept up to date too (what they do in their own message counts), and a change of posture comes with activity and mood.
+- Tracking: a looping or overlong posture from the tracker ("… no — she lies against him. no — …") is cut back to its first sentence and 300 characters.
+- Story notes: a mood set before someone's latest change of position is shown as "earlier … (may have passed)", like the activity (0.99.81).
+- Autopilot: replies keep up with a backlog: up to 12 comments and 12 fan messages at a time (4 normally), every story hour while 20 or more are waiting, questions and requests first.
+- Skip ahead: no call or meetup is booked when it would clash with another booking (half an hour clear each side), and meetups are left when the autopilot has them off.
+
 ## 0.99.87
 
 - Tracking: a name or value the tracker sends as a one-item list (`"who": ["Sam Carter"]`) is read as that value. Those changes used to be thrown away (marks, fluids, contacts ending).

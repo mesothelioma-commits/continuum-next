@@ -112,7 +112,7 @@ const priceOf = r => r.priceCents ?? Math.round((r.minutes ?? 0) * (r.perMinCent
 const when = t => `${formatLong(t).split(',')[0]} ${formatClock(t)}`;
 
 /** Bookings already made (accepted calls and meetups, and those waiting on the queue): [{ id, from, to }]. */
-function bookings(s, queued) {
+export function bookings(s, queued = new Set()) {
     const out = [];
     for (const o of fanOutlets(s)) for (const m of o.inbox ?? []) {
         const r = m.req;
@@ -121,7 +121,7 @@ function bookings(s, queued) {
     return out;
 }
 // Half an hour clear on each side of every booking.
-const clash = (list, id, a, b) => list.some(x => x.id !== id && diffMinutes(addMinutes(x.to, 30), a) < 0 && diffMinutes(b, addMinutes(x.from, -30)) < 0);
+export const clash = (list, id, a, b) => list.some(x => x.id !== id && diffMinutes(addMinutes(x.to, 30), a) < 0 && diffMinutes(b, addMinutes(x.from, -30)) < 0);
 
 /**
  * Everything the autopilot could do now, whatever the modes: [{ key, part, text, ops, tally }].
@@ -239,7 +239,8 @@ export function bookedSoon(s) {
 }
 
 /** Is it time to answer fans again? */
-export const repliesDue = s => running(s, 'replies') && (!autopilotOf(s).repliedAt || diffMinutes(autopilotOf(s).repliedAt, s.clock.now) >= REPLY_EVERY);
+// v0.99.88: every hour of story time instead of three while 20 or more are waiting.
+export const repliesDue = (s, backlog = 0) => running(s, 'replies') && (!autopilotOf(s).repliedAt || diffMinutes(autopilotOf(s).repliedAt, s.clock.now) >= (backlog >= 20 ? 60 : REPLY_EVERY));
 
 /** One day's report in words, or '' when nothing was done. */
 export function reportText(t = {}) {

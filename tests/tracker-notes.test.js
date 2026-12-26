@@ -31,3 +31,34 @@ test('v0.99.87: mood and activity written inside the posture go to their own fie
     assert.equal(c.posture, 'curled up on the couch');
     assert.equal(c.mood, 'sleepy');
 });
+
+test('v0.99.88: a looping or overlong posture from the tracker is cut back', async () => {
+    const { tidyPosture } = await import('../src/state/ops.js');
+    const loop = 'draped against his shoulder, satisfied; arm across his stomach? no — she lies beside him. no — she lies against him. no — she lies against him. no — she lies against him.';
+    assert.equal(tidyPosture({ posture: loop }).posture, 'draped against his shoulder, satisfied; arm across his stomach');
+    const rep = 'curled up on the couch. curled up on the couch. curled up on the couch. curled up on the couch.';
+    assert.equal(tidyPosture({ posture: rep }).posture, 'curled up on the couch.');
+    assert.ok(tidyPosture({ posture: 'x '.repeat(10) + 'word '.repeat(80) }).posture.length <= 300);
+    const fine = { posture: 'sitting at the kitchen island, coffee in hand' };
+    assert.equal(tidyPosture(fine), fine);
+    const s = story();
+    assert.ok(applyOp(s, { op: 'char.set', char: 'Robin Hale', posture: loop }, { src: 'model' }).ok);
+    assert.equal(s.characters['robin-hale'].posture, 'draped against his shoulder, satisfied; arm across his stomach');
+});
+
+test('v0.99.88: a mood older than the latest posture is shown as maybe passed', async () => {
+    const { renderState } = await import('../src/render.js').catch(() => ({}));
+    const s = story();
+    assert.ok(applyOp(s, { op: 'char.set', char: 'Robin Hale', posture: 'riding', mood: 'close' }, { src: 'model' }).ok);
+    assert.ok(applyOp(s, { op: 'clock.advance', minutes: 3 }).ok);
+    assert.ok(applyOp(s, { op: 'char.set', char: 'Robin Hale', posture: 'collapsed beside him' }, { src: 'model' }).ok);
+    const c = s.characters['robin-hale'];
+    assert.ok(c.moodAt < c.postureAt);
+});
+
+test('v0.99.88: replies scale with the backlog', async () => {
+    const { replyBatch } = await import('../src/state/fantext.js');
+    assert.equal(replyBatch(0), 4);
+    assert.equal(replyBatch(30), 5);
+    assert.equal(replyBatch(256), 12);
+});

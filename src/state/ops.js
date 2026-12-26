@@ -115,6 +115,7 @@ function syncPose(c, before) {
 function stampDoing(s, c, op) {
     if (op.activity !== undefined) c.activityAt = s.clock.now;
     if (op.posture !== undefined) c.postureAt = s.clock.now;
+    if (op.mood !== undefined) c.moodAt = s.clock.now;
 }
 
 /**
@@ -123,6 +124,7 @@ function stampDoing(s, c, op) {
  * and the story was told both. Labeled parts go to their own fields (unless given); position: is dropped.
  */
 export function splitPosture(op) {
+    if (op._src === 'model') op = tidyPosture(op);
     if (typeof op.posture !== 'string' || !/;\s*(mood|activity|position)\s*:/i.test(op.posture)) return op;
     const parts = op.posture.split(/;\s*(?=(?:mood|activity|position)\s*:)/i);
     const out = { ...op, posture: parts[0].trim().replace(/[;,]\s*$/, '') };
@@ -133,6 +135,22 @@ export function splitPosture(op) {
         if (k !== 'position' && op[k] === undefined && v) out[k] = v;
     }
     return out;
+}
+
+/**
+ * v0.99.88: the tracker once wrote a posture that looped ("…no — she lies against him. no — she lies against
+ * him. …", 895 characters) and the story was shown it. A phrase repeated three times or more is cut at its
+ * first repeat, second thoughts ("? no —") are dropped, and a posture is kept to 300 characters.
+ */
+export function tidyPosture(op) {
+    if (typeof op.posture !== 'string') return op;
+    let p = op.posture;
+    const rep = p.match(/(.{12,}?)(?:\s*\1){2,}/s);
+    if (rep) p = p.slice(0, rep.index + rep[1].length);
+    p = p.replace(/\?\s*no\s*[—-][\s\S]*$/i, '').trim();
+    if (p.length > 300) p = p.slice(0, 300).replace(/[,;]?\s+\S*$/, '');
+    p = p.replace(/[;,]\s*$/, '');
+    return p === op.posture ? op : { ...op, posture: p };
 }
 
 function setCharFields(c, op) {

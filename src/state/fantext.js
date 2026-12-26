@@ -224,10 +224,27 @@ export function replyPicks(s, { n = 5, outlet = null, rand, what = 'comments' } 
     }
     const recent = pool.sort((a, b) => b.x.at.localeCompare(a.x.at)).slice(0, 40);
     for (let i = recent.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [recent[i], recent[j]] = [recent[j], recent[i]]; }
+    // v0.99.88: questions and requests first (a sort that keeps the shuffle within each group).
+    const first = x => (['question', 'request'].includes(x.x.kind) ? 0 : 1);
+    recent.sort((a, b) => first(a) - first(b));
     // One channel a batch: the voices and videos are that channel's.
     const o0 = recent[0]?.o;
     return recent.filter(r => r.o === o0).slice(0, n);
 }
+
+/** v0.99.88: how many comments or fan messages are waiting for an answer (creepy ones left out). */
+export function replyBacklog(s, what = 'comments') {
+    let n = 0;
+    for (const o of Object.values(s.outlets ?? {})) {
+        if (!o.fans || !channelCreators(s, o).length) continue;
+        const creeps = new Set((o.comments ?? []).filter(c => c.kind === 'creepy').map(c => c.user));
+        const items = what === 'messages' ? (o.inbox ?? []).filter(x => !x.outbound && !x.req && x.kind !== 'creepy' && x.text) : (o.comments ?? []);
+        for (const x of items) if (!(x.reply || x.removed || x.blocked || x.kind === 'creepy' || creeps.has(x.user) || x.at > s.clock.now)) n++;
+    }
+    return n;
+}
+/** How many to answer in one go: 4 normally, up to 12 when a backlog has built up. */
+export const replyBatch = backlog => Math.max(4, Math.min(12, Math.ceil(backlog / 6)));
 
 /** Lines the player has said in the story (their voice, for replies written as them). */
 export function spokenSamples(messages, { max = 10 } = {}) {

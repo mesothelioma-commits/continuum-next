@@ -9,6 +9,7 @@ const usd = c => `$${(c / 100).toLocaleString('en-US', { minimumFractionDigits: 
 import { owedNow, spendable } from './dashboard.js';
 import { diffMinutes } from './clock.js';
 import { autoReply } from './fanwriter.js';
+import { replyBacklog, replyBatch } from './state/fantext.js';
 import { host } from './host.js';
 
 let busy = false;
@@ -54,9 +55,10 @@ export async function writeAutopilot() {
             const r = await commitOps(b.ops, 'user');
             if (!r.rejected.length) { await commitOps([{ op: 'autopilot.set', log: `paid ${String(b.name).toLowerCase()} (${usd(b.owe)}) from ${b.from}`, tally: { bills: 1, billCents: b.owe } }], 'user'); done++; }
         }
-        if (repliesDue(st())) {
-            const c = await autoReply({ n: 4 }).catch(() => ({ done: 0 }));
-            const m = await autoReply({ n: 4, what: 'messages' }).catch(() => ({ done: 0 }));
+        const waiting = { comments: replyBacklog(st(), 'comments'), messages: replyBacklog(st(), 'messages') };
+        if (repliesDue(st(), Math.max(waiting.comments, waiting.messages))) {
+            const c = await autoReply({ n: replyBatch(waiting.comments) }).catch(() => ({ done: 0 }));
+            const m = await autoReply({ n: replyBatch(waiting.messages), what: 'messages' }).catch(() => ({ done: 0 }));
             const line = [c.done ? `answered ${c.done} comment${c.done === 1 ? '' : 's'}` : '', m.done ? `answered ${m.done} fan message${m.done === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and ');
             await commitOps([{ op: 'autopilot.set', replied: true, ...(line ? { log: line, tally: { comments: c.done ?? 0, messages: m.done ?? 0 } } : {}) }], 'user');
             done += (c.done ?? 0) + (m.done ?? 0);
