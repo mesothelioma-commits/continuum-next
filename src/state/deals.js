@@ -265,7 +265,7 @@ export function dealLines(s) {
         if (d.status === 'offered') lines.push(`- Sponsorship offer from ${fromLine(sp)} to ${who} (by message, waiting for an answer until ${formatLong(d.respondBy)}): ${termsText(s, d)}, within ${d.days} days of saying yes.${extra} Saying yes is sponsor.accept; no is sponsor.decline; asking for more is sponsor.counter.`);
         else if (d.status === 'accepted') lines.push(`- Sponsorship on with ${sp.name}: ${termsText(s, d)}, due ${formatLong(d.due)}.${extra}${d.credit ? ` Store credit left at ${s.places[d.credit.place]?.name}: ${usd(d.credit.left)} (anyone with them can shop with it; buying off the price list spends it).` : ''} When the post is up, it is sponsor.deliver with that project.`);
         else if (d.status === 'done' && d.credit?.left > 0) lines.push(`- ${sp.name} sponsorship delivered; ${usd(d.credit.left)} store credit is still theirs to spend at ${s.places[d.credit.place]?.name}.`);
-        else if (['lapsed', 'done', 'declined'].includes(d.status) && d.closed && diffMinutes(d.closed, now) < 3 * 1440) lines.push(`- ${sp.name} sponsorship ${d.status === 'lapsed' ? 'fell through: the date passed with nothing posted, and they will not work with them again' : d.status === 'done' ? 'delivered and paid' : 'turned down'}.`);
+        else if (['lapsed', 'done', 'declined'].includes(d.status) && d.closed && diffMinutes(d.closed, now) < 3 * 1440) lines.push(`- ${sp.name} sponsorship ${d.status === 'lapsed' ? `fell through: the date passed with nothing posted${sp.burned ? ', and they will not work with them again' : '; they have since said they are open to working together again'}` : d.status === 'done' ? 'delivered and paid' : 'turned down'}.`);
     }
     return lines;
 }

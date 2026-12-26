@@ -22,6 +22,7 @@ import { writeAutopilot } from './autopilotwriter.js';
 import { writePersonas } from './personawriter.js';
 import { checkPeople } from './peoplewriter.js';
 import { shownOps } from './state/outfits.js';
+import { mealOps } from './state/meals.js';
 import { writeNews } from './newswriter.js';
 import { publicPart } from './state/world.js';
 import { formatClock, formatLong, spokenClock } from './clock.js';
@@ -173,6 +174,12 @@ export async function track(index, { force = false } = {}) {
             if (accepted.some(o => o.op === 'char.move' && String(o.char).toLowerCase() === op.char.toLowerCase())) continue;
             const r = applyOp(scratch, op, { src: 'model', limits });
             if (r.ok) { accepted.push({ ...op, src: 'model' }); review.push({ op: { ...op, note: 'automatic correction' }, reason: `The reply shows ${op.char.split(' ')[0]} here, within reach; tracking still had them in another room, so they were moved to ${op.to}.` }); }
+        }
+
+        // v0.99.91: a meal the messages show, when tracking recorded none.
+        for (const { _kind, ...op } of mealOps(scratch, [...userMsgs.map(x => x.mes), msg.is_user ? '' : msg.mes].join('\n'), accepted)) {
+            const r = applyOp(scratch, op, { src: 'model', limits });
+            if (r.ok) { accepted.push({ ...op, src: 'model' }); review.push({ op: { ...op, note: 'automatic correction' }, reason: `The messages show ${op.owner.split(' ')[0]} eating (a ${_kind}); tracking had not lowered hunger, so it was.` }); }
         }
 
         // v0.99.37: picked clothes the reply names have now been shown (Outfits pack).

@@ -127,7 +127,10 @@ function drift(s, it, days) {
 // ---------- skills ----------
 const BANDS = [[95, 'master'], [80, 'expert'], [60, 'skilled'], [40, 'competent'], [20, 'learning'], [1, 'beginner'], [0, 'none']];
 export const skillBand = v => BANDS.find(([a]) => v >= a)[1];
-export const skillMeter = name => `skill-${slug(String(name).replace(/^skill[-: ]+/i, ''))}`;
+// v0.99.91: other words for a skill the campaign already has. One character's camera skill was saved as
+// "camerawork", so a filming job (skill "film") read her as never having held a camera.
+const SKILL_WORDS = { camerawork: 'film', 'camera-work': 'film', 'camera-operation': 'film', cinematography: 'film', videography: 'film', filming: 'film', 'video-production': 'film', 'photo': 'photography', 'video-editing': 'editing', 'cooking-and-baking': 'cooking', cook: 'cooking' };
+export const skillMeter = name => { const k = slug(String(name).replace(/^skill[-: ]+/i, '')); return `skill-${SKILL_WORDS[k] ?? k}`; };
 /** The meter behind a skill, defined when a pack or the story first needs it. */
 function skillDef(s, name) {
     const id = skillMeter(name);
@@ -628,7 +631,9 @@ export function taskLines(s, recentText = '') {
     const here = Object.values(s.characters ?? {}).filter(c => c.location && c.location === s.scene?.location);
     const money = c => `$${Math.round(c / 100)}`;
     for (const t of Object.values(s.taskDefs ?? {}).filter(t => taskTalked(t, recentText)).slice(0, 4)) {
-        const who = here.map(c => {
+        // v0.99.91: only people whose skill is known. Someone with no level on record was shown as
+        // "none (0/100): it goes wrong", so a woman who cooks every day was told to burn a quick meal.
+        const who = here.filter(c => typeof s.meters?.[c.id]?.[skillMeter(t.skill)] === 'number').map(c => {
             const v = skillLevel(s, c.id, t.skill), r = taskRoll(s, t, c.id);
             return `${c.name.split(' ')[0]} (${t.skill} ${skillBand(v)}, ${Math.round(v)}/100): if tried now, ${r === 'good' ? (t.good || 'it goes right') : `it goes wrong: ${t.botched || 'it needs another go'}`}`;
         });

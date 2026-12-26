@@ -249,6 +249,25 @@ function clampMeter(def, v) {
 // Small stable hash for ids that must be the same on every replay.
 const fnv = t => { let h = 2166136261; for (let k = 0; k < t.length; k++) { h ^= t.charCodeAt(k); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
 
+/**
+ * v0.99.91: as time passes, what nobody would still be doing stops. A thing carried in someone's hands for
+ * twelve story hours is set down where they are (a guest held a market basket from November into a
+ * February shower). A thread nobody touched in thirty story days is dropped: "drive out to watch the
+ * rain" from the first morning was still listed as open five months later.
+ */
+function settleHands(s, to) {
+    for (const it of Object.values(s.items ?? {})) {
+        if (it.holder?.type !== 'carried' || !it.movedAt || diffMinutes(it.movedAt, to) < 12 * 60) continue;
+        const loc = s.characters[it.holder.ref]?.location;
+        it.holder = loc ? { type: 'place', ref: loc } : { type: 'nowhere', ref: null };
+        it.movedAt = to;
+    }
+    for (const t of Object.values(s.threads ?? {})) {
+        // Missions and goals are long by nature, and stay until the story ends them.
+        if (t.status === 'open' && t.at && !['mission', 'goal'].includes(t.kind) && diffMinutes(t.touched ?? t.at, to) >= 30 * 1440) { t.status = 'dropped'; t.droppedBy = 'age'; }
+    }
+}
+
 export function tick(s, from, to, opt = {}) {
     const mins = diffMinutes(from, to);
     // v0.99.30: the last jump of six hours or more, for the phone's "while you were away"; a jump that
@@ -272,6 +291,7 @@ export function tick(s, from, to, opt = {}) {
     for (const e of Object.values(s.schedule)) {
         if (e.status === 'pending' && diffMinutes(e.at, to) >= 0) e.status = 'due';
     }
+    if (mins > 0) settleHands(s, to);
     if (mins > 0) settleOutlets(s, from, to);
     if (mins > 0) expireMarks(s, to);
     if (mins > 0) expireContacts(s, to);
@@ -334,14 +354,21 @@ function placed(s, it, op) {
  * present for whole stretches. Everyone in the old scene goes with it, the player included; someone
  * who stays behind is moved back by the reply's own char.move, which comes after.
  */
+const STAFFED = new Set(['studio', 'shop', 'clinic', 'salon', 'tattoo', 'boutique', 'office', 'gym', 'gallery', 'books', 'library', 'bakery', 'café', 'garage', 'gas', 'market']);
 function sceneCarries(s, was, to) {
     // A delivery waiting where the scene was went with them (desserts to go stayed "waiting at the
     // restaurant" for two days after they were eaten at home).
     for (const o of Object.values(s.orders ?? {})) if (o.status === 'arrived' && o.to === was) o.status = 'received';
     const player = Object.values(s.characters).find(c => c.player);
     if (!player || player.location !== was) return;
+    // v0.99.91: someone met at a business with staff (a studio, shop, clinic, salon, office …) works there
+    // and stays when the others leave. The piercer came home with them from her own studio and was
+    // still "in their bedroom, needle ready" eight weeks later. Elsewhere (a restaurant, a bar) whoever is
+    // in the scene comes along, as a date does; the tracker's char.move says otherwise when it is not so.
+    const staffed = STAFFED.has(s.places[was]?.kind ?? '');
     for (const c of Object.values(s.characters)) {
         if (c.location !== was) continue;
+        if (!c.player && staffed && c.origin === was) continue;
         if (c.position) c.position = c.position.pose ? { pose: c.position.pose } : undefined;
         // v0.99.51: what they were doing stays in the room they left, as with char.move.
         if (c.activity) c.activity = '';
@@ -452,6 +479,8 @@ export const OPS = {
         const c = { id, name, player: !!op.player, location: null, posture: '', appearance: '', mood: '', activity: '', notes: '', description: '' };
         setCharFields(c, op);
         if (op.location) c.location = ensurePlace(s, op.location, op._src);
+        // v0.99.91: where they first turned up (see sceneCarries: staff stay at their work).
+        if (c.location && !c.player) c.origin = c.location;
         s.characters[id] = c;
         return id;
     },
@@ -671,9 +700,10 @@ export const OPS = {
         const from = charId(s, op.from), to = charId(s, op.to);
         if (from === to) fail('A relationship needs two different characters');
         const r = (s.relationships[relKey(from, to)] ??= { from, to, summary: '', values: {} });
-        if (op.summary !== undefined) r.summary = text(op.summary, 'summary', { max: 600, optional: true }) ?? '';
+        // v0.99.91: when each part was last set, so an old summary reads as old (see render).
+        if (op.summary !== undefined) { r.summary = text(op.summary, 'summary', { max: 600, optional: true }) ?? ''; r.summaryAt = s.clock.now; }
         if (op.values && typeof op.values === 'object') {
-            for (const [k, v] of Object.entries(op.values).slice(0, 30)) r.values[text(k, 'key', { max: 40 })] = num(v, k, { min: -100, max: 100 });
+            for (const [k, v] of Object.entries(op.values).slice(0, 30)) { const key = text(k, 'key', { max: 40 }); r.values[key] = num(v, k, { min: -100, max: 100 }); (r.valuesAt ??= {})[key] = s.clock.now; }
         }
     },
     'rel.add'(s, op) {
@@ -683,6 +713,7 @@ export const OPS = {
         const k = text(op.key, 'key', { max: 40 });
         // Relationship values live on a -100..100 scale (0..100 for most positive traits).
         r.values[k] = Math.max(-100, Math.min(100, (r.values[k] ?? 0) + num(op.delta, 'delta', { min: -200, max: 200 })));
+        (r.valuesAt ??= {})[k] = s.clock.now;
     },
     'fact.add'(s, op, ctx = {}) {
         // v0.78.2: the tracker sometimes writes "It's for this scene." (and a [slug]) into the text
@@ -749,6 +780,7 @@ export const OPS = {
     'thread.set'(s, op) {
         const id = lookup(s.threads, op.thread) ?? fail(`Unknown thread "${op.thread}"`);
         const t = s.threads[id];
+        t.touched = s.clock.now;
         if (op.status !== undefined) {
             if (!['open', 'done', 'dropped'].includes(op.status)) fail('status must be open, done or dropped');
             t.status = op.status;

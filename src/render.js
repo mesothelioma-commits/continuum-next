@@ -35,7 +35,7 @@ import { bondLines } from './state/bonds.js';
 import { permitLines } from './state/permits.js';
 import { pushLines } from './state/stances.js';
 import { mediaLines } from './state/media.js';
-import { fanLines } from './state/fans.js';
+import { BOOKED_KINDS, REQUEST_KINDS, fanLines } from './state/fans.js';
 import { businessLines } from './state/business.js';
 import { cityLines } from './state/world.js';
 import { cityLifeLines } from './state/citylife.js';
@@ -251,7 +251,7 @@ export function sections(s, opts = {}) {
         const carried = itemsHeldBy(s, 'carried', c.id).map(i => itemLabel(i, s));
         const bits = [
             // v0.99.26: a made-up person's locked identity (NPC pack), so their age and background hold.
-            npcOf(s, c.id) && `who: ${identityLine(npcOf(s, c.id))}`,
+            npcOf(s, c.id) && `who: ${identityLine(npcOf(s, c.id), now)}`,
             // v0.99.39: age, gender and pronouns set by hand or filled by the people check (locked).
             !npcOf(s, c.id) && personLine(s, c.id) && `who: ${personLine(s, c.id)}`,
             // Posture and activity not updated for a while may be out of date; say when they were true.
@@ -297,6 +297,8 @@ export function sections(s, opts = {}) {
         profiled.map(c => `- ${c.name}: ${c.profile.replace(/\s*\n+\s*/g, ' ')}`), { keep: ALL });
     // Someone in another room of the same home can be heard, called, or walk in.
     const home = loc && s.places[loc]?.kind === 'room' ? s.places[loc].parent : null;
+    // v0.99.91: what someone off-scene was doing is left out after twelve hours: weeks after the
+    // appointment, the piercer was still "holding the clamp steady, ready for the piercing".
     add(home ? 1 : 4, 'Elsewhere', away.map(c => {
         const same = home && c.location && s.places[c.location]?.parent === home;
         // v0.89: a fan drafted for a meetup has no place until they turn up.
@@ -307,7 +309,7 @@ export function sections(s, opts = {}) {
         const back = same ? null : backEvents(s, c).find(e => diffMinutes(now, e.at) > 10);
         const first = c.name.split(' ')[0];
         const out = back ? ` — OUT until about ${formatClock(back.at)} (${relative(now, back.at)}). ${first} is not here and does not walk in, call out or appear before then, however natural an entrance would feel; ${first} comes back sooner only if the player's message brings ${first} back or ${first} texts first to say so` : '';
-        return `- ${c.name}${who ? ` (${who})` : ''}: ${c.location ? placePath(s, c.location)[0] : 'location unknown'}${same ? ' (same home, another room: can be heard or called, cannot see in here)' : ''}${c.activity ? ` (${c.activity})` : ''}${out}`;
+        return `- ${c.name}${who ? ` (${who})` : ''}: ${c.location ? placePath(s, c.location)[0] : 'location unknown'}${same ? ' (same home, another room: can be heard or called, cannot see in here)' : ''}${c.activity && !(c.activityAt && diffMinutes(c.activityAt, now) > 12 * 60) ? ` (${c.activity})` : ''}${out}`;
     }), { trim: 'end' });
 
     // Items lying around the current place (and its sub-places, e.g. furniture)
@@ -377,16 +379,29 @@ export function sections(s, opts = {}) {
     add(0, 'On screen', tubeLines(s));
     add(0, 'Live', liveLines(s));
     add(0, activeShoot(s) ? 'On set' : 'Shoots', shootLines(s, opts.recentText ?? null));
-    add(0, 'Due now', events.filter(e => e.status === 'due').map(e => {
+    // v0.99.91: a monthly duty missed several times is one line ("also missed: …"), not one per month.
+    const dueList = [];
+    for (const e of events.filter(e => e.status === 'due')) {
+        const twin = dueList.find(x => x.title === e.title && x.detail === e.detail);
+        if (twin) { (twin.alsoAt ??= []).push(twin.at); twin.at = e.at; } else dueList.push({ ...e });
+    }
+    add(0, 'Due now', dueList.map(e => {
         const late = diffMinutes(e.at, now);
         const what = `- ${e.title}${e.detail ? ` (${e.detail})` : ''}`;
         const ago = late >= 1 ? `, ${relative(e.at, now).replace(/^in /, '')} ago` : '';
         // Within three hours it is pressing; after that it is a loose end to bring up when it fits.
         if (late < 180) return `${what}: due at ${formatClock(e.at)}${ago}, and it has not happened yet. The people it involves have not forgotten it: in this reply they do it, or notice the time and say why it waits${late >= 15 ? ' (they are running late and know it)' : ''}. Only the player's character may decide to drop it.`;
-        return `${what}: was due ${formatLong(e.at)}${ago}, and still has not happened. The people it involves remember it: bring it up when it fits (do it, set a new time, or let the player's character drop it).`;
+        const also = e.alsoAt?.length ? ` (the same was also due ${e.alsoAt.map(a => formatLong(a)).join(' and ')}, and did not happen either)` : '';
+        return `${what}: was due ${formatLong(e.at)}${ago}${also}, and still has not happened. The people it involves remember it: bring it up when it fits (do it, set a new time, or let the player's character drop it).`;
     }).concat(awaitLines(s, true)));
+    // v0.99.91: accepted fan calls and meetups are appointments too. They lived only in the fan section,
+    // which is cut first when the notes run long, so a call booked for tonight was not in the notes at all.
+    const booked = Object.values(s.outlets ?? {}).flatMap(o => (o.inbox ?? []).filter(m => m.req && BOOKED_KINDS.includes(m.req.kind) && m.req.status === 'accepted' && m.req.callAt
+        && diffMinutes(now, m.req.callAt) >= -120 && diffMinutes(now, m.req.callAt) <= horizon * 60).map(m => ({ o, m })))
+        .sort((a, b) => a.m.req.callAt.localeCompare(b.m.req.callAt));
     add(2, 'Schedule', events.filter(e => e.status !== 'due' && diffMinutes(now, e.at) <= horizon * 60).map(e =>
             `- ${e.title}: ${formatLong(e.at)} (${relative(now, e.at)})${e.detail ? ` — ${e.detail}` : ''}`)
+        .concat(booked.map(({ o, m }) => `- Booked on ${o.name}: ${REQUEST_KINDS[m.req.kind]} with ${m.user}, ${m.req.minutes >= 120 ? `${m.req.minutes / 60} hours` : `${m.req.minutes} min`}, ${formatLong(m.req.callAt)} (${diffMinutes(now, m.req.callAt) < 0 ? 'started already' : relative(now, m.req.callAt)}); accepted, paid when it happens`))
         .concat(events.some(e => e.status !== 'due' && diffMinutes(now, e.at) <= 180)
             ? [`- It is ${formatClock(now)} now. Scheduled things happen at their time: do not start them early, count down faster than the clock, or treat them as minutes away when they are not. Only the player's own choice moves them earlier.`]
             : []));
@@ -514,11 +529,19 @@ export function sections(s, opts = {}) {
     }));
 
     // Relationships
+    // v0.99.91: a summary or score is as old as its last update. Written in the first week and never
+    // touched again, "platonic roommate" and "thinking over their offer to move in" were still shown,
+    // undated, months after the move and the "wives" talk. An old summary now carries its date, and a
+    // score nobody has changed in 30 story days (or since the start) is left out.
+    const startAt = opts.storyStart ?? null;
+    const ageDays = t => (t ? diffMinutes(t, now) / 1440 : startAt ? diffMinutes(startAt, now) / 1440 : 0);
     const rels = Object.values(s.relationships).filter(r => s.characters[r.from] && s.characters[r.to]).map(r => {
         // Zero means "none"; leaving those out keeps the line readable.
-        const vals = Object.entries(r.values).filter(([, v]) => v).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).map(([k, v]) => `${k} ${v}`).join(', ');
-        return `- ${s.characters[r.from].name} → ${s.characters[r.to].name}: ${[r.summary, vals].filter(Boolean).join(' · ')}`;
-    });
+        const vals = Object.entries(r.values).filter(([k, v]) => v && ageDays(r.valuesAt?.[k]) <= 30).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).map(([k, v]) => `${k} ${v}`).join(', ');
+        const old = r.summary && ageDays(r.summaryAt) > 21;
+        const sum = old ? `${r.summary} (written ${r.summaryAt ? formatLong(r.summaryAt).split(',').slice(0, 2).join(',') : 'at the start'}; where the story has moved on since, the story wins)` : r.summary;
+        return `- ${s.characters[r.from].name} → ${s.characters[r.to].name}: ${[sum, vals].filter(Boolean).join(' · ')}`;
+    }).filter(l => !/:\s*$/.test(l));
     const media = mediaLines(s);
     if (media.cams.length) add(1, 'Camera', media.cams, { trim: 'end' });
     if (media.releases.length) add(3, 'Releases', media.releases, { trim: 'end' });
@@ -762,6 +785,9 @@ export function pack(secs, budget) {
             total -= l.length + 1;
             trimmed[x.title] = (trimmed[x.title] || 0) + 1;
         }
+        // v0.99.91: a line that introduces a list (ends in ":") never stays without its list. The notes
+        // once said "exactly this is new since they last looked:" with nothing after it.
+        if (trimmed[x.title] && x.trim === 'end') while (x.lines.length > 1 && /:\s*$/.test(x.lines.at(-1))) { total -= x.lines.pop().length + 1; trimmed[x.title]++; }
     };
     // Pass 1 (v0.49), one priority level at a time from the lowest: trim its lists to their three
     // most relevant lines; at levels 3 and below, then drop its sections whole, before anything

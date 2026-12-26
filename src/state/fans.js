@@ -1150,7 +1150,8 @@ export function fanLines(s, recentText = '') {
             if (here.length) lines.push(`  (${here.join(' and ')} ${here.length === 1 ? 'has' : 'have'} a real opinion about ${f.length === 1 ? 'it' : 'these'}: what it says about the fan, whether to answer, and the actual words to write back, in their own voice. They can suggest wording, change the draft, argue for accepting, declining or a counter price, or type and send the reply when holding the phone. A reply is only sent when the story shows it sent.)`);
         }
         // A shared reply is news the characters would see on the dashboard.
-        for (const w of (o.promos ?? []).filter(w => w.share && diffMinutes(w.at, s.clock.now) < 24 * 60).slice(-2)) lines.push(`- ${w.text} on ${o.name}; new viewers are coming in from it.`);
+        // v0.99.91: the same news once, not once per share.
+        for (const t of new Set((o.promos ?? []).filter(w => w.share && diffMinutes(w.at, s.clock.now) < 24 * 60).slice(-2).map(w => w.text))) lines.push(`- ${t} on ${o.name}; new viewers are coming in from it.`);
         const u = unread(o);
         // v0.93: what anyone who opens the page right now finds, always: a character may check it on
         // their own, and with nothing listed the model made news up ("she replied!").

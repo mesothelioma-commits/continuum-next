@@ -10,6 +10,7 @@ import { physicalPass } from './state/physical.js';
 import { knowledgePass } from './state/knowledge.js';
 import { cameraPass } from './state/media.js';
 import { encounterPass } from './state/encounters.js';
+import { arrivalPass } from './state/arrivals.js';
 import { shootPass } from './state/shoot.js';
 import { OPS } from './state/ops.js';
 import { normalizeStyle } from './style.js';
@@ -277,6 +278,7 @@ export async function commitOps(ops, src = 'user', anchorIndex = lastIndex()) {
         knowledgePass(next);
         cameraPass(next);
         encounterPass(next);
+        arrivalPass(next);
         shootPass(next, OPS);
         m.base = next;
     } else {

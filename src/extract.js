@@ -305,6 +305,12 @@ function compactState(s, msgText = '', groups = null) {
     const priv = Object.entries(s.privacy ?? {});
     if (priv.length) lines.push('Camera privacy: ' + priv.map(([w, r]) => `${s.characters[w]?.name}: ${Object.entries(r).map(([k, v]) => `${k} ${v}`).join(', ')}`).join('; '));
     const bonds = Object.values(s.bonds ?? {});
+    // v0.99.91: the relationship summaries, with their age, so the tracker can see one the story has moved past.
+    const relNotes = Object.values(s.relationships ?? {}).filter(r => r.summary && s.characters[r.from] && s.characters[r.to]);
+    if (relNotes.length) lines.push('Relationship summaries (rel.set summary rewrites one the story has moved past; the date is when it was written): ' + relNotes.map(r => `${s.characters[r.from].name} → ${s.characters[r.to].name} (${r.summaryAt ? r.summaryAt.slice(0, 10) : 'start'}): "${r.summary}"`).join(' | '));
+    // v0.99.91: two people who have had sex, with no status recorded between them, may need one.
+    const unset = bonds.filter(p => !p.status && p.firsts.some(f => /first time together|first kiss/i.test(f.what)));
+    if (unset.length) lines.push('No status recorded yet for: ' + unset.map(p => `${s.characters[p.a]?.name} & ${s.characters[p.b]?.name}`).join(', ') + '. When the story shows what they are to each other (a couple, living together, engaged, married), rel.status it (declared:true when they said it outright).');
     if (bonds.length || s.bondConfig?.track?.length) lines.push('Milestones: ' + bonds.map(p => `${s.characters[p.a]?.name} & ${s.characters[p.b]?.name}: status "${p.status ? statusText(s, p) : 'none'}"; firsts: ${p.firsts.map(f => f.what).join(', ') || 'none'}`).join(' | ') + (s.bondConfig?.track?.length ? ` (status track: ${s.bondConfig.track.join(' → ')})` : '') + (s.bondConfig?.watch?.length ? ` (firsts to watch for: ${s.bondConfig.watch.join(', ')})` : ''));
     const drv = Object.entries(s.drives ?? {}).flatMap(([who, all]) => Object.values(all).map(d => `${s.characters[who]?.name}: ${d.id} ${Math.round(d.level)}`));
     if (drv.length) lines.push('Drives: ' + drv.join('; '));

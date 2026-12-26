@@ -155,7 +155,8 @@ export function exposure(s, who) {
 /** Which zone a body fact is about, from its text. Campaigns can set `zone` explicitly instead. */
 export function factZone(text) {
     const t = String(text).toLowerCase();
-    if (/genital|penis|erect|flaccid|circumcis|pubic|vulva|labia|clit|christina|groin|foreskin|testic|scrot/.test(t)) return 'hips';
+    // v0.99.91: and the piercings and words the story uses ("a Prince Albert … beneath the glans", "the top of her pussy").
+    if (/genital|penis|erect|flaccid|circumcis|pubic|vulva|labia|clit|christina|groin|foreskin|testic|scrot|glans|urethr|prince albert|ampallang|apadravya|frenum|guiche|hafada|dydoe|lorum|fourchette|\bintimate\b|\bhood\b|\bvch\b|\bhch\b|\bpussy\b|\bcock\b|\bdick\b/.test(t)) return 'hips';
     if (/bust|breast|nipple|areola|underbust/.test(t)) return 'chest';
     if (/navel|belly|abdomen|stomach/.test(t)) return 'waist';
     if (/buttock|lower back|shoulder blade/.test(t)) return 'back';
@@ -195,9 +196,23 @@ export function canSee(s, viewer, target, zone) {
     return ex[zone] === 'bare' || (light === 'lit' && (ex[zone] === 'sheer' || (ex[zone] === 'thin' && !INTIMATE.has(zone))));
 }
 
+/**
+ * v0.99.91: whose body a body fact is about. Facts from a profile or the tracker often have no \`about\`
+ * but start with the person's name ("Sam Carter — Piercings and locations: …"); without this they
+ * never showed in view, so a Prince Albert or a new Christina went unmentioned in sex scenes.
+ */
+export function bodyOwner(s, f) {
+    if (f.about) return f.about;
+    const m = /^([^—:\n]{1,60}?)\s+—\s/.exec(String(f.text ?? ''));
+    if (!m) return null;
+    const name = m[1].trim().toLowerCase();
+    const hits = Object.values(s.characters ?? {}).filter(c => { const n = String(c.name ?? '').toLowerCase(); return n === name || n.split(' ')[0] === name; });
+    return hits.length === 1 ? hits[0].id : null;
+}
+
 function factShowsNow(s, f) {
-    if (/\berect/i.test(f.text)) return isErect(s, f.about);
-    if (/\bflaccid/i.test(f.text)) return !isErect(s, f.about);
+    if (/\berect/i.test(f.text)) return isErect(s, bodyOwner(s, f));
+    if (/\bflaccid/i.test(f.text)) return !isErect(s, bodyOwner(s, f));
     return true;
 }
 
@@ -211,11 +226,12 @@ export function sightPass(s) {
     let n = 0;
     const chars = Object.keys(s.characters);
     for (const f of Object.values(s.facts)) {
-        if (!f.about || !f.tags?.includes('body') || f.tags.includes('told') || f.knownBy.includes('all')) continue;
+        const who = f.tags?.includes('body') ? bodyOwner(s, f) : null;
+        if (!who || f.tags.includes('told') || f.knownBy.includes('all')) continue;
         const zone = f.zone ?? factZone(f.text);
         if (!zone || !factShowsNow(s, f)) continue;
         for (const v of chars) {
-            if (f.knownBy.includes(v) || !canSee(s, v, f.about, zone)) continue;
+            if (f.knownBy.includes(v) || !canSee(s, v, who, zone)) continue;
             f.knownBy.push(v);
             remember(s, v, f.id, 'sees');
             n++;
@@ -227,7 +243,7 @@ export function sightPass(s) {
 /** Feeling is knowing: touching a zone reveals what is there (except things one can only be told). */
 function touchReveal(s, actor, target, zones) {
     for (const f of Object.values(s.facts)) {
-        if (f.about !== target || !f.tags?.includes('body') || f.tags.includes('told') || f.knownBy.includes('all') || f.knownBy.includes(actor)) continue;
+        if (!f.tags?.includes('body') || bodyOwner(s, f) !== target || f.tags.includes('told') || f.knownBy.includes('all') || f.knownBy.includes(actor)) continue;
         if (!zones.includes(f.zone ?? factZone(f.text)) || !factShowsNow(s, f) || VISUAL_ONLY.test(f.text)) continue;
         f.knownBy.push(actor);
         remember(s, actor, f.id, 'feels');
@@ -238,7 +254,11 @@ function touchReveal(s, actor, target, zones) {
 export function physicalPass(s) {
     for (const [k, c] of Object.entries(s.contacts ?? {})) {
         const A = s.characters[c.a], B = s.characters[c.b];
-        if (!A || !B || !A.location || A.location !== B.location) delete s.contacts[k];
+        if (!A || !B || !A.location || A.location !== B.location) { delete s.contacts[k]; continue; }
+        // v0.99.91: moving to another room ends a touch, unless it is held hands, which go along.
+        // Two people who walked from the bed to the shower stayed "sitting pressed side by side".
+        c.place ??= A.location;
+        if (c.place !== A.location && c.kind !== 'hold-hands') delete s.contacts[k];
     }
     for (const [k, x] of Object.entries(s.acts ?? {})) {
         const A = s.characters[x.a], B = s.characters[x.b];
@@ -331,7 +351,7 @@ function detailBits(s, t, zones) {
     const bits = [];
     const clip = x => (x.length > 170 ? `${x.slice(0, 170)}…` : x);
     for (const f of Object.values(s.facts)) {
-        if (f.about !== t.id || !f.tags?.includes('body') || f.tags.includes('told') || f.tags.includes('learned')) continue;
+        if (!f.tags?.includes('body') || bodyOwner(s, f) !== t.id || f.tags.includes('told') || f.tags.includes('learned')) continue;
         const z = f.zone ?? factZone(f.text);
         if (!z || !zones.has(z) || !factShowsNow(s, f) || NOT_SEEN.test(f.text) || (JUST_SIZE.test(f.text) && !seenSize(f.text))) continue;
         bits.push({ z, t: clip(short(f.text)) });
@@ -340,7 +360,13 @@ function detailBits(s, t, zones) {
         for (const [name, v] of Object.entries(vals)) if (v.zone && zones.has(v.zone)) bits.push({ z: v.zone, t: clip(`${group} (${name}): ${v.value}`) });
     }
     const ORDER = ['hips', 'chest', 'waist', 'legs', 'back', 'arms', 'head', 'hands', 'feet'];
-    return bits.sort((a, b) => ORDER.indexOf(a.z) - ORDER.indexOf(b.z));
+    // v0.99.91: in each zone, jewelry and marks first and sizes last, so a cut-short line keeps what is
+    // most telling; a profile's "no distinguishing marks" gives way to a piercing or mark in that zone.
+    const MARK = /pierc|jewel|barbell|ring-top|\bstud\b|tattoo|scar\b|birthmark/i;
+    const NONE = /\bno (additional )?(distinguishing marks|piercings?|tattoos?)\b/i;
+    const rank = b => (NONE.test(b.t) ? 3 : MARK.test(b.t) ? 0 : /\b(length|circumference|girth)\b/i.test(b.t) ? 2 : 1);
+    const marked = new Set(bits.filter(b => MARK.test(b.t) && !NONE.test(b.t)).map(b => b.z));
+    return bits.filter(b => !(NONE.test(b.t) && marked.has(b.z))).sort((a, b) => ORDER.indexOf(a.z) - ORDER.indexOf(b.z) || rank(a) - rank(b));
 }
 
 export function inViewLines(s, extra = []) {
@@ -589,13 +615,13 @@ export function physicalLines(s, { extra = [] } = {}) {
     for (const n of s.noticed ?? []) {
         const f = s.facts[n.fact];
         if (!ids.has(n.who) || !f || diffMinutes(n.at, s.clock.now) > 10) continue;
-        const k = `${n.who}|${n.how}|${f.about}`;
+        const k = `${n.who}|${n.how}|${bodyOwner(s, f)}`;
         if (!groups.has(k)) groups.set(k, { n, items: [] });
         groups.get(k).items.push(f.text.replace(/^[^—]*—\s*/, ''));
     }
     const just = [...groups.values()].map(({ n, items }) => {
         const list = items.join('; ');
-        return `${nm(s, n.who)} ${n.how === 'feels' ? 'feels' : 'sees'} for the first time (${nm(s, s.facts[n.fact].about)}): ${list.length > 400 ? `${list.slice(0, 400)}…` : list}`;
+        return `${nm(s, n.who)} ${n.how === 'feels' ? 'feels' : 'sees'} for the first time (${nm(s, bodyOwner(s, s.facts[n.fact]))}): ${list.length > 400 ? `${list.slice(0, 400)}…` : list}`;
     });
     const intimate = cand.some(c => ['oral', 'intercourse', 'hand-penis', 'hand-pussy', 'hand-breast'].includes(c.kind));
     // v0.52.2: sex is starting: someone is touched while their hips are bare (or legs spread with only

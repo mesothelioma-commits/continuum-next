@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.99.91
+
+Fixes from an audit of a long chat: state that stayed true long after the story moved on.
+
+- Appointments: being at a named venue (a shop, studio, clinic…) around an appointment's time marks it done. One played out in full stayed "due, has not happened" for eight weeks.
+- Schedule: accepted fan calls and meetups are listed with their date, so the story knows what is booked. Repeated "due now" lines for the same thing are shown once.
+- In view: body facts whose text starts with the person's name ("Sam — …") now belong to them, so piercings and marks recorded that way show. Within each part of the body, piercings and marks come first, and "no piercings" is dropped where one is recorded.
+- Hands: something carried for twelve story hours is set down where its holder is.
+- Threads: a thread nobody touched in thirty story days is dropped (missions and goals stay).
+- Relationships: a summary not updated for three weeks shows the date it was written, and scores not changed for thirty days are left out. The tracker now sees the summaries with their dates, and pairs who have had sex but have no status yet are pointed out to it.
+- People: an NPC profile older than thirty days shows its job "as of" its date, and how they first came in as just that. What someone off-scene was doing is dropped after twelve hours.
+- Leaving a business (studio, shop, clinic, salon…) no longer takes the people who work there along with the scene.
+- Contacts end when the scene moves to another room (holding hands excepted).
+- Skills: other words for a skill find the same one ("camerawork" is film). A job shows only the people whose skill level is known, instead of "none (0/100), it goes wrong".
+- Meals: when the messages show someone eating and tracking lowered no hunger, hunger drops for everyone in the scene (a meal by 45, a snack by 15), noted as an automatic correction.
+- Phones and cameras that are held, off and unused for an hour are no longer listed as cameras in the scene.
+- Sponsors: a lapsed deal reads "will not work with them again" only while the sponsor is burned.
+- Story notes: a header left with nothing under it is dropped; repeated fan news lines are shown once.
+
 ## 0.99.90
 
 - App: a **Reading** card in Settings sets the story's typeface (ten to pick from, OpenDyslexic among them, bundled with the app), text size (12–32 px), and a color each for plain text, *text in asterisks* and "text in quotes". A preview shows the change as you make it; it follows you to every device and the model never sees it. **Back to the defaults** puts it all back.

@@ -36,8 +36,16 @@ export function npcCandidates(s) {
 }
 
 /** "45, woman (she/her), from Leeds; works as …; lives in …" */
-export function identityLine(p) {
+export function identityLine(p, now = null) {
     if (!p) return '';
+    // v0.99.91: age and hometown hold; a job and "how they came in" are as of when the profile was written.
+    // Written the week a guest first visited, "works as hospital administrator" was still shown, present
+    // tense, months after she quit and moved in.
+    const old = now && p.at && (Date.parse(now) - Date.parse(p.at)) / 86400000 > 30;
+    if (old) {
+        const asOf = String(p.at).slice(0, 10);
+        return identityLine({ ...p, job: p.job ? `${p.job} (that was the job as of ${asOf}; the story may have changed it)` : '', ties: p.ties ? `how they first came in: ${p.ties}` : '', at: null });
+    }
     const head = [p.age && String(p.age), p.gender && `${p.gender}${p.pronouns ? ` (${p.pronouns})` : ''}`, p.from && `from ${p.from}`].filter(Boolean).join(', ');
     // Home only when it says more than where they are from; a job reads as a phrase ("works as office manager").
     const home = p.home && !(p.from && p.home.toLowerCase().startsWith(p.from.toLowerCase().split(',')[0])) ? `lives in ${p.home}` : '';

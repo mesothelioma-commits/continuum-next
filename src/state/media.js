@@ -302,6 +302,7 @@ export const MEDIA_OPS = {
             s.cameras[id] = { id, name: name.slice(0, 60), place: null, holder: null, target: null, shot: 'wide', on: false, project: null, since: null };
         }
         const cam = s.cameras[id];
+        cam.aimedAt = s.clock.now; // v0.99.91: any handling counts as in use (see camUsedWithin)
         // v0.60.1: the tracker often hands a phone over and aims it without ever saying it started.
         // Remember that it was readied (and on whom), so a later stop still leaves the clip.
         if (ctx?.src === 'model' && !cam.on && op.on === undefined && !op.photo && (op.holder || op.target)) {
@@ -415,6 +416,12 @@ export function capturedText(s, p) {
     return bits.length ? `on camera: ${bits.join(', ')}${p.lowLight ? '; low light' : ''}` : 'nobody on camera';
 }
 
+/** v0.99.91: was this camera started, readied or used for a photo in the last \`mins\` story minutes? */
+export function camUsedWithin(s, cam, mins) {
+    const times = [cam.since, cam.readied?.at, cam.aimedAt, ...(cam.photos ?? []).map(p => p.at)].filter(Boolean);
+    return times.some(t => diffMinutes(t, s.clock.now) <= mins);
+}
+
 /** Prompt lines about cameras in the scene and recent releases. */
 export function mediaLines(s) {
     const loc = s.scene.location;
@@ -422,6 +429,9 @@ export function mediaLines(s) {
     const cams = [];
     for (const cam of Object.values(s.cameras ?? {})) {
         if (cameraPlace(s, cam) !== loc) continue;
+        // v0.99.91: a phone someone just has with them is not a camera in the scene. One aimed months ago
+        // still read "held by Sam, medium shot on Alex" in the shower, and the story had him filming.
+        if (!cam.on && cam.holder && !camUsedWithin(s, cam, 60)) continue;
         const fr = frame(s, cam);
         const how = `${cam.holder ? `held by ${nm(cam.holder)}` : 'set up'}, ${cam.shot} shot${cam.target ? ` on ${nm(cam.target)}` : ''}`;
         const rec = cam.on ? `RECORDING${cam.project ? ` "${s.projects[cam.project]?.title}"` : ''} for ${Math.max(0, Math.round(diffMinutes(cam.since, s.clock.now)))} min` : 'not recording';
