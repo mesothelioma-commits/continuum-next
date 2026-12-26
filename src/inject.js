@@ -17,7 +17,7 @@ import { answerMessage } from './attempts.js';
 import { renderPrompt } from './render.js';
 import { measureInjection } from './model.js';
 import { ctx, current, isActive, meta, settings, chatStyle, chatId } from './store.js';
-import { americanize, americanizeStory, britishOutside, measure, renderStyle, repeatedOpener } from './style.js';
+import { americanize, americanizeStory, britishOutside, measure, renderStyle, repeatedOpener, sentenceSpaces } from './style.js';
 import { chaptersOutOfView, validChapters } from './chapters.js';
 import { habitCues, sharedBitCues, ticCues, ticsToStrip, toneCues, untic } from './tics.js';
 import { agencyCorrection, agencyLine, playerPronoun } from './agency.js';
@@ -284,6 +284,17 @@ export function americanHistory(chat, state) {
  * tics ("Right.") and repeated gestures ("her eyebrows go up") come out of their earlier replies.
  * A cue naming them lost to 45 replies that still showed them.
  */
+export function spaceHistory(chat) {
+    let n = 0;
+    for (let i = 0; i < chat.length; i++) {
+        const x = chat[i];
+        if (!x || x.is_user || typeof x.mes !== 'string') continue;
+        const mes = sentenceSpaces(x.mes);
+        if (mes !== x.mes) { chat[i] = { ...x, mes }; n++; }
+    }
+    return n;
+}
+
 export function unticHistory(chat, state, isStory = () => true) {
     if (!state) return 0;
     const strip = ticsToStrip(state, chat, isStory);
@@ -326,6 +337,8 @@ export function applyInjection(chatOverride = null) {
     if (inUser) attachToPlayer(chatOverride, built.scene);
     if (active && chatOverride && set.americanHistory !== false) americanHistory(chatOverride, current(chatOverride)?.state);
     if (active && chatOverride && set.dayHistory !== false) dayHistory(chatOverride, current(chatOverride)?.rows);
+    // v0.99.89: glued sentences ("Deal.Noted.") get their spaces back, so the model stops copying them.
+    if (active && chatOverride) spaceHistory(chatOverride);
     if (active && chatOverride && set.untic !== false) unticHistory(chatOverride, current(chatOverride)?.state, x => !offStory(x));
     // v0.99.15: say so when a fixed size cuts whole sections. Turned off by accident, automatic sizing
     // left a long story's notes at 4,000 characters for days, and nothing showed it.

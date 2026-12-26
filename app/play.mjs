@@ -10,6 +10,7 @@ import { maintainChapters, recordActions, track } from '../src/tracker.js';
 import { isImageMessage, messageKey } from '../src/state/history.js';
 import { directScene, imagineCommand, VIEWS } from '../src/director.js';
 import { autoReply, draftPerson, savePerson, writeFans } from '../src/fanwriter.js';
+import { sentenceSpaces } from '../src/style.js';
 import { cleanPerson, personSummary } from '../src/state/fanperson.js';
 import { catalogOf } from '../src/packs.js';
 import { MAX_SKIP_MINUTES, acceptPlan, dealPlan, deliverPlan, marketingPlan, nextStop, payPlan, skipLine, socialFollowers, videoCount, videoPlan } from './skip.mjs';
@@ -362,7 +363,7 @@ export function playTurn(db, user, chatId, { kind = 'send', text = '' } = {}, em
             s.streaming = false;
             s.ctx = null;
         }
-        const reply = String(out.text ?? '').trim();
+        const reply = sentenceSpaces(String(out.text ?? '').trim());
         if (!reply) throw new Error(signal?.aborted ? 'Stopped before any text came' : (replaceAt == null ? 'The model sent back nothing. Press Write the reply to try again.' : 'The model sent back nothing. Try Regenerate.'));
         const extra = { api: 'custom', model: conn.model, reasoning: '', reasoning_duration: null, reasoning_signature: null, time_to_first_token: firstAt ? firstAt - t0 : null };
         const info = { send_date: nowIso(), gen_started: genStarted, gen_finished: nowIso(), extra };

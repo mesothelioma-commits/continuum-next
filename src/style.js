@@ -178,6 +178,17 @@ export function britishOutside(text, people = [], keep = []) {
     return speakerParts(text, people).filter(p => !(p.kind === 'quote' && ids.has(p.who))).map(p => p.text).join('');
 }
 
+/**
+ * v0.99.89: some models glue clipped sentences together ("Deal.Noted.File it under…"), and every glued reply
+ * in the history taught the next to do more of it (2 in 50 replies, then 178). A sentence that ends on a
+ * lowercase letter or digit and runs straight into a capitalized word gets its space back.
+ */
+export function sentenceSpaces(text) {
+    return String(text ?? '').replace(/([a-z\d][.!?]+)(?=[A-Z](?:[a-z]|['’]|\s))/g, '$1 ')
+        // An all-caps word ending a sentence ("Logistics TBD.That's…"), but not initials ("U.S.Army").
+        .replace(/(\b[A-Z]{2,}[.!?]+)(?=[A-Z][a-z'’])/g, '$1 ');
+}
+
 export function americanize(text) {
     let out = String(text ?? '');
     for (const [re, to] of AMERICAN) {

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.99.89
+
+- Replies: sentences a model glued together ("Deal.Noted.File it…") get their space back, in new replies in the app and in the history the model reads, so it stops copying the habit.
+
 ## 0.99.88
 
 - Tracking: the player character's posture, activity and mood are kept up to date too (what they do in their own message counts), and a change of posture comes with activity and mood.
