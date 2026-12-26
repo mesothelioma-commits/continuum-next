@@ -75,3 +75,11 @@ test('v0.99.57: private messages can be answered in a batch like comments; reque
     assert.match(systemPrompt, /replies to fans' private messages on Starlight/);
     assert.match(prompt, /Reply to these private messages:\n- id m1[^\n]*\n  message: Loved the last one/);
 });
+
+test('v0.99.85: a second deal from the same sponsor gets a title of its own, so its post is not refused', async () => {
+    const { freeTitle } = await import('../app/skip.mjs');
+    const s = { projects: { a: { title: 'Glow Co video' }, b: { title: 'Glow Co video (Nov 12)' } } };
+    assert.equal(freeTitle(s, 'Glow Co photo set', '2026-11-12T10:00'), 'Glow Co photo set');
+    assert.equal(freeTitle(s, 'Glow Co video', '2026-12-01T10:00'), 'Glow Co video (Dec 1)');
+    assert.equal(freeTitle(s, 'Glow Co video', '2026-11-12T19:00'), 'Glow Co video (Nov 12, 2)');
+});

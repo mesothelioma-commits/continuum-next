@@ -101,6 +101,18 @@ export function videoPlan(s, from) {
  * bought) are the story's to play: they are left for the player. Returns { accept: [deal ids],
  * make: [{ deal, plan, idea, slot }], left: [sponsor names] }.
  */
+/**
+ * v0.99.85: a title no project has yet. A second deal from the same sponsor used to get the first one's
+ * title ("Halo Studio Lights video"), the channel refused it as a duplicate, and the deal lapsed.
+ */
+export function freeTitle(s, base, at) {
+    const taken = new Set(Object.values(s.projects ?? {}).map(p => String(p.title).toLowerCase()));
+    if (!taken.has(base.toLowerCase())) return base;
+    const day = new Date(`${String(at).slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+    for (let k = 1; k < 100; k++) { const t = k === 1 ? `${base} (${day})` : `${base} (${day}, ${k})`; if (!taken.has(t.toLowerCase())) return t; }
+    return `${base} ${Date.now()}`;
+}
+
 export function dealPlan(s) {
     const now = s.clock.now, accept = [], make = [], left = [];
     for (const d of Object.values(s.sponsorDeals ?? {})) {
@@ -115,7 +127,7 @@ export function dealPlan(s) {
         const cast = sched?.cast?.length ? sched.cast : [d.to].filter(Boolean);
         const kind = d.deliver?.kind === 'photos' ? 'photo set' : 'video';
         make.push({ deal: d.id, plan: { outlet: d.outlet, cast, access: sched?.access ?? null },
-            idea: { title: `${sp.name} ${kind}`, idea: `Sponsored by ${sp.name}: ${d.deliver?.text ?? 'their products'}.`, minutes: kind === 'video' ? 12 : 1 }, slot: now });
+            idea: { title: freeTitle(s, `${sp.name} ${kind}`, now), idea: `Sponsored by ${sp.name}: ${d.deliver?.text ?? 'their products'}.`, minutes: kind === 'video' ? 12 : 1 }, slot: now });
     }
     return { accept, make, left };
 }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.99.85
+
+- Skip ahead: a second cash deal from the same sponsor gets a video or photo-set title of its own ("… video (Feb 12)"). It used to reuse the first one's title, the post was refused as a duplicate at every stop ("scheduled videos could not be posted"), and the deal lapsed unpaid.
+
 ## 0.99.84
 
 - Video ideas (Skip ahead, scheduled and banked videos) are read from the first complete list in the model's answer. A model that rambled on after its list (more code blocks, "final answer" arrays) used to spoil the whole answer, and every video got a plain title like "Monday session, Dec 21".
