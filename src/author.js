@@ -5,7 +5,7 @@
 // projects, cameras, beliefs, marks, texts, orders, contacts) is left out and reported.
 
 import { CAMPAIGN_FORMAT, actionOps, buildBase, checkCampaign } from './campaign.js';
-import { applyOp } from './state/ops.js';
+import { applyOp, factLive } from './state/ops.js';
 import { BODY_FIELDS } from './state/physical.js';
 
 export const PARTS = {
@@ -69,7 +69,10 @@ export function campaignFromState(state, runtime = {}, { title = 'My campaign', 
     }
     const chars = Object.values(s.characters ?? {});
     if (has('people') || has('world')) {
-        for (const c of chars) add({ op: 'char.add', id: c.id, name: c.name, player: c.player || undefined, location: has('world') ? c.location : undefined, posture: c.posture, appearance: c.appearance, mood: c.mood, activity: c.activity, description: c.description, notes: c.notes, visual: c.visual });
+        // v0.99.92 (audit AUTH-102): with the world alone, only who is where (names and places); looks, notes and
+        // the rest of a person come only when People is picked too.
+        const full = has('people');
+        for (const c of chars) add({ op: 'char.add', id: c.id, name: c.name, player: c.player || undefined, location: has('world') ? c.location : undefined, ...(full ? { posture: c.posture, appearance: c.appearance, mood: c.mood, activity: c.activity, description: c.description, notes: c.notes, visual: c.visual } : {}) });
         count('characters', chars.length);
     }
     if (has('world') && s.scene?.location) add({ op: 'scene.set', location: s.scene.location });
@@ -123,9 +126,10 @@ export function campaignFromState(state, runtime = {}, { title = 'My campaign', 
         count('bills', Object.keys(s.bills ?? {}).length);
     }
     if (has('facts')) {
-        for (const f of Object.values(s.facts ?? {})) add({ op: 'fact.add', id: f.id, text: f.text, knownBy: f.knownBy, tags: f.tags, keys: f.keys, about: f.about, zone: f.zone });
+        // v0.99.92 (audit AUTH-101): only facts still in force; an ended one (last night's rules) would start true.
+        for (const f of Object.values(s.facts ?? {}).filter(f => !f.ended && factLive(s, f))) add({ op: 'fact.add', id: f.id, text: f.text, knownBy: f.knownBy, tags: f.tags, keys: f.keys, about: f.about, zone: f.zone });
         for (const m of s.memories ?? []) add({ op: 'memory.add', text: m.text, weight: m.weight });
-        count('facts', Object.keys(s.facts ?? {}).length);
+        count('facts', Object.values(s.facts ?? {}).filter(f => !f.ended && factLive(s, f)).length);
         count('memories', (s.memories ?? []).length);
     }
     if (has('story')) {

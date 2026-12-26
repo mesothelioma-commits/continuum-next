@@ -131,7 +131,16 @@ export function checkCampaign(c) {
     if (c.style != null && (typeof c.style !== 'object' || Array.isArray(c.style))) errs.push('style must be an object (see docs)');
     errs.push(...checkDashboard(c.dashboard));
     errs.push(...checkCast(c.cast));
-    for (const p of Array.isArray(c.packs) ? c.packs : []) if (isNarration(p)) errs.push(...checkPack(p).map(e => `pack ${p.id}: ${e}`));
+    // v0.99.92 (audit PACK-001): a pack this engine cannot read is refused, not left out without a word.
+    if (c.packs != null && !Array.isArray(c.packs)) errs.push('packs must be an array');
+    const packIds = new Set();
+    for (const [i, p] of (Array.isArray(c.packs) ? c.packs : []).entries()) {
+        if (!p || typeof p !== 'object') { errs.push(`packs[${i}] must be a pack object`); continue; }
+        if (p.format !== PACK_FORMAT && !isNarration(p)) errs.push(`pack ${p.id ?? i}: format "${p.format}" is not one this version reads (${PACK_FORMAT}); update Continuum Next or the pack`);
+        if (p.id && packIds.has(p.id)) errs.push(`pack ${p.id} is in the campaign twice`);
+        if (p.id) packIds.add(p.id);
+        if (isNarration(p)) errs.push(...checkPack(p).map(e => `pack ${p.id}: ${e}`));
+    }
     if (c.packSettings != null) {
         if (typeof c.packSettings !== 'object' || Array.isArray(c.packSettings)) errs.push('packSettings must be an object of { "<pack id>": { on, options } }');
         else for (const [id, v] of Object.entries(c.packSettings)) {

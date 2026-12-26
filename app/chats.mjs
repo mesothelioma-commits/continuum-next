@@ -15,7 +15,7 @@ export function parseStChat(text) {
     return { header, messages };
 }
 
-/** Back to SillyTavern's format, byte for byte what it would write (no trailing newline). */
+/** Back to SillyTavern's format, what SillyTavern itself would write (no trailing newline): byte for byte for a file it saved; other spacing or line endings come back in its layout (audit DATA-103). */
 export function toStChat(header, messages) {
     return [header, ...messages].map(r => JSON.stringify(r)).join('\n');
 }

@@ -121,7 +121,8 @@ export const ECONOMY_OPS = {
         const who = charId(s, op.who);
         const list = s.employment?.[who] ?? [];
         const e = list.find(x => x.job === j.id) ?? fail(`${s.characters[who].name} does not work as ${j.title}`);
-        if (e.owed) pay(s, who, e.owed, `Final pay: ${j.title}`, e.account);
+        // v0.99.92 (audit STATE-002): final pay with nowhere to go is kept, and paid once they have an account.
+        if (e.owed && !pay(s, who, e.owed, `Final pay: ${j.title}`, e.account)) (s.wagesOwed ??= []).push({ who, job: j.id, title: j.title, cents: e.owed, since: s.clock.now });
         s.employment[who] = list.filter(x => x !== e);
     },
     /** A shift actually worked. Pay goes in now, or on Friday's payday for weekly jobs. */
@@ -142,6 +143,7 @@ export const ECONOMY_MODEL_OPS = ['venue.offer', 'venue.set', 'price.set', 'job.
 
 /** Weekly payday: Friday 17:00 pays what each weekly job owes. Runs as the clock advances. */
 export function settlePayroll(s, from, to) {
+    if (s.wagesOwed?.length) s.wagesOwed = s.wagesOwed.filter(w => !(s.characters?.[w.who] && pay(s, w.who, w.cents, `Final pay: ${w.title}`)));
     const owing = Object.entries(s.employment ?? {}).flatMap(([who, list]) => list.filter(e => e.owed > 0 && s.jobs?.[e.job]?.payday === 'weekly').map(e => [who, e]));
     if (!owing.length) return;
     const a = toMs(from), b = toMs(to);

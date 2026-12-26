@@ -5,7 +5,7 @@ import { applyInjection } from '../inject.js';
 import { renderActionBar } from './actionbar.js';
 import { toggle } from './panel.js';
 import { PRESETS } from '../style.js';
-import { MAIN, bucketText, fmtCost, priceFor, profiles } from '../model.js';
+import { MAIN, bucketText, fmtCost, priceFor, profiles, usageBuckets, usageTotal } from '../model.js';
 
 const escH = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
@@ -30,9 +30,8 @@ function modelSection() {
         ${cur && !missing ? price(cur, 'Tracking model') : ''}
         <small>Leave at 0 for free or local models. Token counts come from the API when it reports them, otherwise from SillyTavern's tokenizer.</small>
         <h4>Background calls, all chats${t.since ? ` since ${new Date(t.since).toLocaleDateString()}` : ''}</h4>
-        <div class="cn-small">Tracking: ${bucketText(t.track)}</div>
-        <div class="cn-small">Summaries: ${bucketText(t.summary)}</div>
-        <div class="cn-small"><b>Total ${fmtCost((t.track?.cost ?? 0) + (t.summary?.cost ?? 0))}</b> <a href="#" data-s="reset-usage">reset</a></div>`;
+        ${usageBuckets(t).map(b => `<div class="cn-small">${escH(b.label)}: ${bucketText(b)}</div>`).join('') || '<div class="cn-small">None yet.</div>'}
+        <div class="cn-small"><b>Total ${fmtCost(usageTotal(t))}</b> <a href="#" data-s="reset-usage">reset</a></div>`;
 }
 function renderModel(el) {
     const box = el.querySelector('#cn-model');

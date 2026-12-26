@@ -1,6 +1,6 @@
 # Operation reference
 
-Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.99.92). Do not edit by hand: change the code or its doc comments and regenerate.
+Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.99.93). Do not edit by hand: change the code or its doc comments and regenerate.
 
 Every change to the story state is an **op**: a JSON object with an `"op"` name and fields. Campaigns, packs, buttons, hand edits and the AI tracker all send ops, and `applyOp` in `src/state/ops.js` validates each one before it changes anything. See [ARCHITECTURE.md](ARCHITECTURE.md) for how ops flow, and [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) for worked examples of most of them.
 
@@ -9,7 +9,7 @@ Columns:
 - **AI may send**: whether the tracking model may propose it. Ops marked "no" are for campaigns, packs, buttons and hand edits only; the tracker's proposals of them are refused.
 - **Guide**: whether [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) has an example.
 
-245 ops in 43 modules; 152 may be sent by the AI tracker.
+245 ops in 43 modules; 153 may be sent by the AI tracker.
 
 ## `src/state/ops.js`
 
@@ -124,7 +124,7 @@ Columns:
 |---|---|---|---|---|
 | `marketing.config` | `outlet`, `off`, `sites`, `default`, `ads`, `phrases` | no | yes | Campaign or hand: known sites, ad products, post phrases. |
 | `social.join` | `site`, `handle`, `followers` | yes | — | v0.77: they make an account on a promotion site (the story shows the sign-up done). |
-| `social.set` | `site`, `handle`, `followers` | no | yes | v0.77: a new handle; followers only by hand or from a campaign. |
+| `social.set` | `site`, `handle`, `followers` | yes | yes | v0.77: a new handle; followers only by hand or from a campaign. |
 | `social.leave` | `site` | yes | yes | v0.77: a new handle; followers only by hand or from a campaign. */ 'social.set'(s, op, ctx) { const a = accountOn(s, op.site ?? '') ?? fail(`No account on "${op.site}"`); if (op.handle != null) a.handle = String(op.handle).trim().slice(0, 60); if (op.followers != null) { if (ctx.src === 'model') fail('Followers come from the posts, not from the story'); a.followers = nonNeg(op.followers, 'followers'); } }, /** v0.77: they delete the account; its followers are gone. |
 | `ads.set` | `outlet`, `on`, `auto`, `account` | yes | yes | v0.77: they delete the account; its followers are gone. */ 'social.leave'(s, op) { const a = accountOn(s, op.site ?? ''); if (!a \|\| a.closed) fail(`No account on "${op.site}"`); a.closed = s.clock.now; a.followers = 0; }, /** Opt in or out of paid ads (any time), choose which run on every release, and the account that pays. |
 | `ad.run` | `outlet`, `ad`, `project` | yes | yes | Buy one ad now (paid ads must be switched on). Default: the newest release. |

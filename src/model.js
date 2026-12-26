@@ -69,9 +69,14 @@ function add(bucket, r) {
     if (r.failed) bucket.failed = (bucket.failed ?? 0) + 1;
 }
 
+// v0.99.92 (audit UI-101): every kind of background call, named, and one total over all of them (the screens
+// added up two or three kinds and left the others out).
+export const PURPOSES = { track: 'Tracking', summary: 'Summaries', check: 'Continuity checks', fans: 'Fan words', npcs: 'People', people: 'Missing details', personas: 'Personalities', outfits: 'Outfits', stances: 'Stances', channel: 'Channel replies', news: 'News' };
+export const usageBuckets = u => Object.entries(u ?? {}).filter(([k, v]) => k !== 'last' && k !== 'since' && v && typeof v === 'object' && v.calls).map(([k, v]) => ({ key: k, label: PURPOSES[k] ?? k, ...v }));
+export const usageTotal = u => usageBuckets(u).reduce((a, b) => a + (b.cost ?? 0), 0);
+
 /** Record a call in this chat's totals and the all-chats totals. */
-export function recordCall(purpose, r) {
-    const m = meta();
+export function recordCall(purpose, r, m = meta()) {
     if (m) {
         m.usage ??= {};
         add((m.usage[purpose] ??= {}), r);
@@ -90,6 +95,8 @@ export function recordCall(purpose, r) {
 export async function callModel({ systemPrompt, prompt, maxTokens, purpose = 'track' }) {
     const s = settings();
     const c = ctx();
+    // v0.99.92 (audit ST-102): counted in the chat that made the call, even if another is open when it ends.
+    const own = meta();
     let id = s.trackerProfile || MAIN;
     if (id !== MAIN && !profiles().some(p => p.id === id)) {
         if (!s.trackerFallback) throw new Error('The tracking profile no longer exists; choose another in the Continuum Next settings');
@@ -109,7 +116,7 @@ export async function callModel({ systemPrompt, prompt, maxTokens, purpose = 'tr
         } catch (e) {
             const why = e?.cause?.message || e?.message || String(e);
             if (!s.trackerFallback) {
-                recordCall(purpose, { ms: performance.now() - t0, in: 0, out: 0, cost: 0, via: profileName(id), failed: true, estimated: true });
+                recordCall(purpose, { ms: performance.now() - t0, in: 0, out: 0, cost: 0, via: profileName(id), failed: true, estimated: true }, own);
                 throw new Error(`${profileName(id)} failed: ${why}`);
             }
             note = `${profileName(id)} failed (${why}); used the story model`;
@@ -125,7 +132,7 @@ export async function callModel({ systemPrompt, prompt, maxTokens, purpose = 'tr
     const inTok = usage?.in ?? await countTokens(`${systemPrompt}\n${prompt}`);
     const outTok = usage?.out ?? await countTokens(text);
     const r = { ms, in: inTok, out: outTok, cost: costOf(id, inTok, outTok), via: profileName(id), model: id, estimated: !usage, note };
-    recordCall(purpose, r);
+    recordCall(purpose, r, own);
     if (note && s.toasts) host().notify('warning', note);
     return String(text);
 }

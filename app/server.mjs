@@ -231,6 +231,10 @@ export function makeApp({ db, stData = null, secureCookies = false, setupCode = 
         if (p === '/api/st-image' && m === 'GET' && stData) {
             const rel = String(url.searchParams.get('f') ?? '');
             if (!/\.(png|jpe?g|webp|gif)$/i.test(rel) || rel.split('/').some(x => x === '..' || !x)) return fail(res, 404, 'No picture');
+            // v0.99.92 (audit SEC-101): only a picture one of this user's own chats shows; any other SillyTavern
+            // user's pictures stay theirs.
+            const mine = db.prepare('SELECT 1 FROM messages m JOIN chats c ON c.id = m.chat_id WHERE c.user_id = ? AND (instr(m.data, ?) > 0 OR instr(m.data, ?) > 0) LIMIT 1').get(user.id, rel, rel.split('/').map(encodeURIComponent).join('/'));
+            if (!mine) return fail(res, 404, 'No picture');
             for (const stUser of await readdir(stData).catch(() => [])) {
                 const root = resolve(stData, stUser, 'user', 'images');
                 const f = resolve(root, rel);

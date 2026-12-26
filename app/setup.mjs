@@ -19,11 +19,20 @@ export function listConnections(db) {
         return { id: r.id, name: r.name, url: d.url, model: d.model, preset: d.preset?.name ?? '', hasKey: !!r.secret };
     });
 }
+const originOf = u => { try { return new URL(String(u)).origin; } catch { return String(u ?? ''); } };
+/**
+ * v0.99.92 (audit SEC-102): a key left blank keeps the saved one only while the address stays on the same
+ * service; pointed somewhere else, the old key is not sent there (it is dropped until a key is entered).
+ * clearKey: true drops it.
+ */
 export function saveConnection(db, c) {
-    const { id, name, key, ...data } = c;
+    const { id, name, key, clearKey, ...data } = c;
+    const was = db.prepare('SELECT data FROM connections WHERE id = ?').get(String(id));
+    const moved = was && originOf(JSON.parse(was.data).url) !== originOf(data.url);
+    const drop = clearKey || (moved && !key) ? 1 : 0;
     db.prepare(`INSERT INTO connections (id, name, data, secret) VALUES (?, ?, ?, ?)
-        ON CONFLICT(id) DO UPDATE SET name = excluded.name, data = excluded.data, secret = CASE WHEN excluded.secret = '' THEN connections.secret ELSE excluded.secret END`)
-        .run(String(id), String(name ?? id), JSON.stringify(data), String(key ?? ''));
+        ON CONFLICT(id) DO UPDATE SET name = excluded.name, data = excluded.data, secret = CASE WHEN ? = 1 THEN '' WHEN excluded.secret = '' THEN connections.secret ELSE excluded.secret END`)
+        .run(String(id), String(name ?? id), JSON.stringify(data), String(key ?? ''), drop);
 }
 
 // ---------- the engine's settings, per user ----------

@@ -5,6 +5,7 @@
 // the derived state for display and for the story. If a replay ever produces a different
 // item under that id, the signature no longer matches and the gist shows again.
 
+import { addMinutes } from '../clock.js';
 import { hash } from './hash.js';
 
 // v0.98.7: a renamed fan's items keep the handle they were written under (was), so their words stay.
@@ -32,7 +33,9 @@ const WRITABLE = x => !x.blocked && !x.outbound && !x.business && !x.cross && x.
  */
 export function pendingFanText(s, store, { max = 8 } = {}) {
     const now = s.clock.now, items = store?.items ?? {};
-    const cutoff = new Date(Date.parse(now) - 2 * 864e5).toISOString().slice(0, 16);
+    // v0.99.92 (audit TIME-005): two story days back, by the story clock. Date.parse read the time in the host's
+    // time zone, so which fans got words depended on where the server runs.
+    const cutoff = addMinutes(now, -2 * 1440);
     const out = [];
     for (const o of Object.values(s.outlets ?? {})) {
         if (!o.fans) continue;
@@ -161,6 +164,10 @@ export function writerPrompt(s, store, batch) {
     return { systemPrompt, prompt };
 }
 
+// Dollar amounts as whole numbers of cents ("$20", "$ 20.00", "$1,200" → "2000", "2000", "120000").
+const amounts = t => (String(t ?? '').match(/\$\s?\d[\d,]*(?:\.\d+)?/g) ?? []).map(m => String(Math.round(Number(m.replace(/[$\s,]/g, '')) * 100)));
+const cents = c => String(Math.round(c));
+
 /** Parse the writer's answer and keep only words that still carry the item's facts. */
 export function parseWriter(raw, batch) {
     let t = String(raw ?? '').trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '');
@@ -175,8 +182,12 @@ export function parseWriter(raw, batch) {
         const w = typeof v?.[x.id] === 'string' ? v[x.id].trim().replace(/^"(.*)"$/s, '$1').slice(0, 600) : '';
         if (!w) continue;
         // Numbers that matter (prices) must survive; an answer's gist is mood only (v0.98.5).
-        const money = moodOnly(x) ? [] : (x.text.match(/\$\d+(?:\.\d\d)?/g) ?? []).map(m => m.replace(/\.00$/, ''));
-        if (money.some(m => !w.replace(/\.00\b/g, '').includes(m))) continue;
+        // v0.99.92 (audit LLM-005): compared as whole amounts. "Contains" let "$200" pass for "$20".
+        const money = moodOnly(x) ? [] : amounts(x.text);
+        const said = amounts(w);
+        if (money.some(m => !said.includes(m))) continue;
+        const allowed = new Set([...money, ...[x.tipCents, x.req?.priceCents, x.req?.perMinCents].filter(c => c > 0).map(c => cents(c))]);
+        if (!moodOnly(x) && allowed.size && said.some(m => !allowed.has(m))) continue;
         if (moodOnly(x)) {
             // Only amounts already in the conversation: what the channel wrote, or their own custom.
             const all = [...(o?.comments ?? []), ...(o?.inbox ?? [])];

@@ -17,7 +17,14 @@ const fileName = id => `continuum-world-${id}.json`;
 let loaded = { id: null, at: 0, text: '' };
 let status = { id: null, lastLoad: 0, lastPublish: 0, error: '', count: 0, mine: 0 };
 let publishTimer = null;
-let publishing = null;
+let publishing = null, again = false;
+
+/** v0.99.92 (audit SEC-201): forget the loaded world (another account is opening stories). */
+export function forgetWorld() {
+    loaded = { id: null, at: 0, text: '' };
+    status = { id: null, lastLoad: 0, lastPublish: 0, error: '', count: 0, mine: 0 };
+    store.setWorldHistory(null, []);
+}
 
 export function worldStatus() {
     return { ...status };
@@ -81,11 +88,24 @@ function ownEntries(w) {
 
 /** Write this chat's entries into the world's file (only when they changed). */
 export async function publishWorld() {
+    if (!worldOf() || !store.chatId()) return null;
+    // v0.99.92 (audit WORLD-001): asked again while a write runs, it runs once more after it (with what changed
+    // meanwhile); before, the second ask got the first one's result and its changes waited.
+    if (publishing) { again = true; return publishing; }
+    publishing = (async () => {
+        let out = status;
+        do { again = false; out = await publishOnce(); } while (again);
+        publishing = null;
+        return out;
+    })();
+    return publishing;
+}
+
+async function publishOnce() {
     const w = worldOf();
     const chat = store.chatId();
-    if (!w || !chat) return null;
-    if (publishing) return publishing;
-    publishing = (async () => {
+    if (!w || !chat) return status;
+    {
         try {
             // v0.71.0: a chat that is not shared writes nothing, and its earlier entries are taken out.
             const mine = store.sharesWorld() ? ownEntries(w) : [];
@@ -106,12 +126,9 @@ export async function publishWorld() {
         } catch (e) {
             status = { ...status, id: w.id, error: String(e.message || e) };
             console.warn('[Continuum Next] world history', e);
-        } finally {
-            publishing = null;
         }
         return status;
-    })();
-    return publishing;
+    }
 }
 
 /** Publish a little later (after a burst of edits, swipes or deletes settles). */

@@ -7,7 +7,7 @@ import { isPlaceholderPicture } from './avatars.mjs';
 import * as store from '../src/store.js';
 import { applyInjection, setContextSize } from '../src/inject.js';
 import { maintainChapters, recordActions, track } from '../src/tracker.js';
-import { isImageMessage, messageKey } from '../src/state/history.js';
+import { isImageMessage, messageKey, offStory } from '../src/state/history.js';
 import { directScene, imagineCommand, VIEWS } from '../src/director.js';
 import { autoReply, draftPerson, savePerson, writeFans } from '../src/fanwriter.js';
 import { sentenceSpaces } from '../src/style.js';
@@ -25,8 +25,8 @@ import { cleanPersona, personaConfig } from '../src/state/persona.js';
 import { checkPeople, fillPeople } from '../src/peoplewriter.js';
 import { peopleConfig } from '../src/state/people.js';
 import { outfitConfig } from '../src/state/outfits.js';
-import { loadNews, writeNews } from '../src/newswriter.js';
-import { loadWorld, publishWorld } from '../src/worldsync.js';
+import { forgetNews, loadNews, writeNews } from '../src/newswriter.js';
+import { forgetWorld, loadWorld, publishWorld } from '../src/worldsync.js';
 import { checkHandoff, continueInNewChat } from '../src/continue.js';
 import { autoSkip } from '../src/turnprep.js';
 import { inTransaction } from './db.mjs';
@@ -136,6 +136,8 @@ setHost(appHost());
 function open(db, user, chat, emit = () => {}) {
     if (session && session.chatId === chat.id && session.user.id === user.id && session.updated === chat.updated) { session.emit = emit; syncSettings(session); return session; }
     if (session) persist(session);
+    // v0.99.92 (audit SEC-201): the world and news loaded for one account are never shown to another.
+    if (session?.user.id !== user.id) { forgetWorld(); forgetNews(); }
     const messages = messagesOf(db, chat.id);
     const s = {
         db, user, chatId: chat.id, created: chat.created, engineId: chat.engine_id || `app-${chat.id}`, updated: chat.updated, header: chat.header, messages, emit,
@@ -322,6 +324,7 @@ async function preparePrompt(s, upto) {
     }
     if (s.card.depth_prompt?.prompt) s.prompts.DEPTH_PROMPT = { value: s.card.depth_prompt.prompt, position: 1, depth: s.card.depth_prompt.depth, role: roleIndex(s.card.depth_prompt.role) };
     const built = buildPrompt({ preset: conn.preset, card: s.card, persona: s.persona, chat, ext: s.prompts, prefer: settings.prefer, maxContext, maxTokens: conn.preset?.openai_max_tokens });
+    if (built.over) s.emit?.('note', { level: 'warning', text: `The newest message and the story notes are longer than the model's context (${maxContext} tokens): the model may cut some of it. Shorten the message, or raise the context size in the connection's preset.` });
     return { conn, ...built };
 }
 
@@ -340,6 +343,13 @@ export function playTurn(db, user, chatId, { kind = 'send', text = '' } = {}, em
         if (kind === 'send') {
             const mes = String(text ?? '').trim();
             if (!mes) throw new Error('Write something first');
+            // v0.99.92 (audit APP-102): the reply before is tracked first if it never was (the app stopped
+            // between saving it and tracking it), so the story does not go on without what happened in it.
+            const prev = live.length - 1;
+            if (prev > 0 && store.isActive() && s.ext.continuumNext.autoTrack !== false && !live[prev].is_user && !offStory(live[prev]) && !store.turnFor(prev)?.tracked) {
+                emit('tracking', { i: prev });
+                try { await track(prev); persist(s); } catch (e) { emit('note', { level: 'warning', text: `Tracking: ${e.message}` }); }
+            }
             const msg = { name: s.persona?.name ?? chat.persona ?? 'User', is_user: true, is_system: false, send_date: nowIso(), mes, extra: { isSmallSys: false, reasoning: '' } };
             live.push(msg);
             persist(s);
@@ -372,7 +382,8 @@ export function playTurn(db, user, chatId, { kind = 'send', text = '' } = {}, em
         }
         const reply = sentenceSpaces(String(out.text ?? '').trim());
         if (!reply) throw new Error(signal?.aborted ? 'Stopped before any text came' : (replaceAt == null ? 'The model sent back nothing. Press Write the reply to try again.' : 'The model sent back nothing. Try Regenerate.'));
-        const extra = { api: 'custom', model: conn.model, reasoning: '', reasoning_duration: null, reasoning_signature: null, time_to_first_token: firstAt ? firstAt - t0 : null };
+        if (out.finish === 'incomplete') emit('note', { level: 'warning', text: 'The model\'s answer broke off before it finished; what came is kept. Regenerate for a whole reply.' });
+        const extra = { api: 'custom', model: conn.model, ...(out.finish === 'incomplete' ? { incomplete: true } : {}), reasoning: '', reasoning_duration: null, reasoning_signature: null, time_to_first_token: firstAt ? firstAt - t0 : null };
         const info = { send_date: nowIso(), gen_started: genStarted, gen_finished: nowIso(), extra };
         if (replaceAt != null) {
             const m = live[replaceAt];
@@ -434,9 +445,15 @@ export function pickVersion(db, user, chatId, index, version) {
         if (!m?.swipes?.[k] && m?.swipes?.[k] !== '') throw new Error('No such version');
         m.swipe_id = k;
         m.mes = m.swipes[k];
+        // v0.99.92 (audit APP-106): the version's own dates and model come with it (as SillyTavern does).
+        const info = m.swipe_info?.[k];
+        if (info) for (const f of ['send_date', 'gen_started', 'gen_finished', 'extra']) if (info[f] !== undefined) m[f] = f === 'extra' ? { ...(m.extra ?? {}), ...info.extra } : info[f];
         store.invalidate();
         persist(s);
-        return viewOf(m, Number(index));
+        // v0.99.92 (audit UI-102): with the story as this version leaves it, so the page redraws the world too.
+        const state = store.isActive() ? store.current()?.state : null;
+        if (state) saveReplay(s);
+        return { ...viewOf(m, Number(index)), overview: state ? storyOverview(state, s.messages) : null };
     });
 }
 

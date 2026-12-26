@@ -49,7 +49,7 @@ In Continuum:
 - **The story takes the whole screen.** The clock, the place and who is here sit on top.
 - **Your character's phone holds the story's systems as apps:** fans, texts, bank, calendar, people, map, shoots and more, only those the story uses. The phone acts in the story for you: pay a bill, answer a fan, deliver a request, skip ahead. A story without phones gets a journal instead.
 - **Several people can sign in**, each with their own chats.
-- **It brings over a SillyTavern setup:** chats, characters, personas and model connections. It exports a chat back to SillyTavern's format, byte for byte.
+- **It brings over a SillyTavern setup:** chats, characters, personas and model connections. It exports a chat back to SillyTavern's format, written the way SillyTavern writes it (a file SillyTavern saved comes back byte for byte; one edited by hand, with Windows line endings or other spacing, comes back in SillyTavern's own layout).
 
 It runs as a Docker container beside SillyTavern. See [app/README.md](app/README.md) to set it up.
 

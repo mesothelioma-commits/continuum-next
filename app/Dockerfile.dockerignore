@@ -1,0 +1,9 @@
+app/data
+**/data/*.sqlite*
+**/*.bak
+**/*.log
+**/node_modules
+.git
+.env
+*.local.env
+tools/deploy.local.env

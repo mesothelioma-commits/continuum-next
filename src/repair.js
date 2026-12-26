@@ -1,5 +1,7 @@
 // Reply repair (v0.97): swap the exact wrong words of a continuity slip for the true ones (pure: text in, text out).
 
+import { factLive } from './state/ops.js';
+
 const MAX_FIXES = 3;
 
 /**
@@ -76,7 +78,8 @@ function markupMatch(text, find) {
 
 /** Every fact as a line for the check (it needs the backstory the story notes trim): core first, then newest. */
 export function allFactLines(state, max = 30000) {
-    const facts = Object.values(state?.facts ?? {}).sort((a, b) => (b.tags?.includes('core') - a.tags?.includes('core')) || String(b.at ?? '').localeCompare(String(a.at ?? '')));
+    // v0.99.92 (audit LLM-108): only facts still in force; one that has ended is not true now.
+    const facts = Object.values(state?.facts ?? {}).filter(f => !f.ended && factLive(state, f)).sort((a, b) => (b.tags?.includes('core') - a.tags?.includes('core')) || String(b.at ?? '').localeCompare(String(a.at ?? '')));
     const out = [];
     let n = 0;
     for (const f of facts) {

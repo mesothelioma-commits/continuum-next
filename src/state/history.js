@@ -88,7 +88,7 @@ export function derive(base, chat, turns, limits = DEFAULT_LIMITS, { world = nul
     const keys = [], chain = [];
     let start = 0, state = null, rows = [];
     if (cache) {
-        const root = hash(`${hash(JSON.stringify(base))}|${limits?.maxAdvanceMinutes}|${chatId}|${queue.map(e => `${e.id}:${e.at}:${e.status ?? ''}`).join(',')}`);
+        const root = hash(`${hash(JSON.stringify(base))}|${limits?.maxAdvanceMinutes}|${chatId}|${queue.map(e => `${e.id}:${e.at}:${e.status ?? ''}:${e.chat ?? ''}:${e.campaign ?? ''}:${e.recordedAt ?? ''}`).join(',')}`);
         if (cache.root !== root) { cache.root = root; cache.points = []; }
         let sig = root;
         for (let i = 0; i < chat.length; i++) {
@@ -236,11 +236,13 @@ export function lostHandOps(turns, liveKeys) {
         const own = t.ops.filter(o => o.src !== 'model');
         const fresh = own.filter(o => !held.has(sig(o)));
         const prev = out.find(e => own.some(o => e.sigs.has(sig(o))));
-        if (prev) prev.keys.push(k);
-        if (!fresh.length) continue;
-        if (prev) continue;
-        for (const o of fresh) held.add(sig(o));
-        out.push({ keys: [k], at: t.at ?? 0, idx: Number.isInteger(t.idx) ? t.idx : null, ops: fresh.map(o => ({ ...o })), sigs: new Set(own.map(sig)) });
+        // v0.99.92 (audit REPLAY-002): grouped with a newer one only when it has nothing of its own; fixes only it
+        // had (an older clock correction) are offered on their own, and dismissing the newer keeps them.
+        const unique = prev ? fresh.filter(o => !prev.sigs.has(sig(o))) : fresh;
+        if (prev && !unique.length) { prev.keys.push(k); continue; }
+        if (!unique.length) continue;
+        for (const o of unique) held.add(sig(o));
+        out.push({ keys: [k], at: t.at ?? 0, idx: Number.isInteger(t.idx) ? t.idx : null, ops: unique.map(o => ({ ...o })), sigs: new Set(own.map(sig)) });
     }
     return out.map(({ sigs, ...e }) => e);
 }

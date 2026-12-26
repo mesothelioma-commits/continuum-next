@@ -10,6 +10,8 @@ import { validChapters } from './chapters.js';
 import { offStory } from './state/history.js';
 
 const clip = (t, n) => (t.length > n ? t.slice(0, n).replace(/\s+\S*$/, '') + ' …' : t);
+// v0.99.92 (audit LLM-109): the newest message keeps its end (what the next reply answers), not its start.
+const clipEnd = (t, n) => (t.length > n ? '… ' + t.slice(t.length - n).replace(/^\S*\s+/, '') : t);
 
 /**
  * Build the handoff from the old chat.
@@ -25,7 +27,8 @@ export function buildHandoff({ chat, chapters = [], from = null, clock = null, m
     let used = 0;
     for (let k = story.length - 1; k >= 0; k--) {
         const { m, i } = story[k];
-        const text = clip(String(m.mes).replace(/\s+/g, ' ').trim(), perMessage);
+        const flat = String(m.mes).replace(/\s+/g, ' ').trim();
+        const text = k === story.length - 1 ? clipEnd(flat, Math.max(perMessage, maxChars)) : clip(flat, perMessage);
         const must = quotes.length < 2;
         if (!must && (used + text.length > maxChars || i <= coveredTo - 2)) break;
         quotes.unshift({ i, name: m.name || (m.is_user ? 'Player' : 'Character'), user: !!m.is_user, text });
@@ -52,7 +55,7 @@ export function handoffText(h) {
     if (!h) return '';
     // After the first exchange only the summaries of the earlier chat stay: they are the story so far.
     if (h.retired) return h.earlier?.length ? ['Earlier in the story (before this chat):', ...h.earlier.map(t => `- ${t}`)].join('\n') : '';
-    const lines = ['[This chat continues an earlier one. Below is how the story got here, then its last messages quoted exactly. They already happened: do not repeat, re-answer or re-describe them. Carry on from the end as if nothing had paused.]'];
+    const lines = ['[This chat continues an earlier one. Below is how the story got here, then its last messages quoted exactly (a long one shortened where it shows "…"). They already happened: do not repeat, re-answer or re-describe them. Carry on from the end as if nothing had paused.]'];
     if (h.earlier?.length) lines.push('', 'Earlier in the story:', ...h.earlier.map(t => `- ${t}`));
     if (h.gap) lines.push('', `(${h.gap} message${h.gap > 1 ? 's' : ''} between the summary and the quotes are not included; rely on the story state for them.)`);
     if (h.quotes?.length) {

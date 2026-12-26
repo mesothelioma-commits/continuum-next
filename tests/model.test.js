@@ -55,6 +55,7 @@ test('a chosen profile is used, with the API\'s own token usage and its own pric
     const s = settings();
     s.trackerProfile = 'cloud';
     s.prices.cloud = { inPerM: 0.1, outPerM: 0.4 };
+    const before = s.usageTotals?.track?.calls ?? 0; // v0.99.92 (audit TEST-201): counted from here, so it passes run alone
     profileReply = { choices: [{ message: { content: '{"ops":[{"op":"clock.advance","minutes":3}]}' } }], usage: { prompt_tokens: 5000, completion_tokens: 250 } };
     const out = await callModel({ systemPrompt: 'sys', prompt: 'p', maxTokens: 900, purpose: 'track' });
     assert.match(out, /clock.advance/);
@@ -67,7 +68,7 @@ test('a chosen profile is used, with the API\'s own token usage and its own pric
     assert.equal(m.usage.last.estimated, false);
     assert.equal(m.usage.last.in, 5000);
     assert.ok(Math.abs(m.usage.last.cost - (5000 * 0.1 + 250 * 0.4) / 1e6) < 1e-12);
-    assert.equal(s.usageTotals.track.calls >= 2, true);
+    assert.equal(s.usageTotals.track.calls, before + 1);
 });
 
 test('if the profile fails: fall back to the story model, or report the failure', async () => {

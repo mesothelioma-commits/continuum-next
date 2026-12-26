@@ -4,7 +4,7 @@ import { packText, resolveActs } from './packs.js';
 import { buildExtractionPrompt, cameBack, catchUpSync, durationOff, morningSync, parseOps, partOfDaySync, screen, sendGuard, skipSync, spokenTimeOff } from './extract.js';
 import { applyOp } from './state/ops.js';
 import { clone, messageKey, offStory, stampKeys } from './state/history.js';
-import { chatActions, ctx, meta, settings, setTurn, stateBefore, save, invalidate, turnFor, replaceMessageText } from './store.js';
+import { chatActions, chatId, ctx, meta, settings, setTurn, stateBefore, save, invalidate, turnFor, replaceMessageText } from './store.js';
 import { CHECK_SYSTEM, allFactLines, buildCheckPrompt, parseCheck, redoLines, repairReply } from './repair.js';
 import { echoSlips } from './echo.js';
 import { fanQuoteSlips, refileComment } from './fanquote.js';
@@ -86,7 +86,10 @@ export async function track(index, { force = false } = {}) {
     if (inFlight.has(key)) return null;
     if (!force && turnFor(index)?.tracked) return null;
 
-    inFlight.add(key);
+    // v0.99.92 (audit LLM-102): the lock is released by the key it was taken with. A repaired reply gets a new
+    // key below, and the old one stayed held for good, so the tracker looked busy until a reload.
+    const lock = key;
+    inFlight.add(lock);
     notify();
     try {
         const before = stateBefore(index);
@@ -348,7 +351,7 @@ export async function track(index, { force = false } = {}) {
         if (settings().toasts) host().notify('error', `Tracking failed: ${e?.message || e}`);
         return null;
     } finally {
-        inFlight.delete(key);
+        inFlight.delete(lock);
         notify();
     }
 }
@@ -356,10 +359,14 @@ export async function track(index, { force = false } = {}) {
 let timer = null;
 
 /** Debounced: track the latest AI message once generation has finished. */
-export function scheduleTrack(delay = 600) {
+export function scheduleTrack(delay = 600, forChat = chatId()) {
     clearTimeout(timer);
     timer = setTimeout(async () => {
-        if (generating()) return scheduleTrack(1000);
+        // v0.99.92 (audit ST-101): for the chat that asked. Switched to another meanwhile, nothing runs (that
+        // chat's own messages schedule their own); each step after a wait checks again.
+        const same = () => chatId() === forChat;
+        if (!same()) return;
+        if (generating()) return scheduleTrack(1000, forChat);
         if (!meta()?.enabled || !settings().autoTrack) return;
         const chat = ctx().chat || [];
         const i = chat.length - 1;
@@ -367,14 +374,10 @@ export function scheduleTrack(delay = 600) {
         const msg = chat[i];
         if (offStory(msg) || msg.is_user) return;
         await track(i);
-        await maintainChapters();
-        await writeFans();
-        await writeNpcs();
-        await writeOutfits();
-        await writeAutopilot();
-        await writePersonas();
-        await checkPeople();
-        await writeNews();
+        for (const step of [maintainChapters, writeFans, writeNpcs, writeOutfits, writeAutopilot, writePersonas, checkPeople, writeNews]) {
+            if (!same()) return;
+            await step();
+        }
     }, delay);
 }
 
@@ -397,11 +400,14 @@ export async function maintainChapters({ maxJobs = 3, force = false } = {}) {
             const job = nextJob(m.chapters, chat, force ? Math.max(cutoff(), chat.length) : cutoff(), { size: settings().chapterSize || 16 });
             if (!job) break;
             const { systemPrompt, prompt } = buildJobPrompt(job, chat);
+            // v0.99.92 (audit LLM-103): the keys as they are now; the messages are the same objects later, so an
+            // edit made while the model writes shows only against this copy.
+            const was = chat.slice(job.start, job.end + 1).map(messageKey);
             const raw = await callModel({ systemPrompt, prompt, maxTokens: 400, purpose: 'summary' });
             if (meta() !== m) break;
             const now = ctx().chat || [];
             // The covered messages must not have changed while we waited.
-            if (now.length <= job.end || now.slice(job.start, job.end + 1).some((x, i) => messageKey(x) !== messageKey(chat[job.start + i]))) break;
+            if (now.length <= job.end || now.slice(job.start, job.end + 1).some((x, i) => messageKey(x) !== was[i])) break;
             m.chapters = applyJob(m.chapters, now, job, cleanSummary(raw));
             done++;
             await save();

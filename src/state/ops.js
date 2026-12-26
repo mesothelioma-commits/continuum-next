@@ -287,7 +287,9 @@ export function tick(s, from, to, opt = {}) {
                 // Held while that person is in one of these kinds of contact (arousal during sex).
                 if (def.holdDuring?.length && Object.values(s.contacts ?? {}).some(c => (c.a === owner || c.b === owner) && def.holdDuring.includes(c.kind))) continue;
                 const next = v > rest ? Math.max(rest, v - step) : Math.min(rest, v + step);
-                s.meters[owner][def.id] = Math.round(next * 100) / 100;
+                // v0.99.92 (audit TIME-003): kept to 4 places, so many short steps decay as one long one does (at 2 places,
+                // minute steps lost a fifth more per hour); screens and notes round for showing.
+                s.meters[owner][def.id] = Math.round(next * 1e4) / 1e4;
             }
         }
     }
@@ -480,7 +482,8 @@ export const OPS = {
         const name = text(op.name, 'name', { max: 80 });
         if (lookup(s.characters, name)) fail(`Character "${name}" already exists`);
         const id = op.id && !s.characters[op.id] ? String(op.id) : newId(s.characters, name);
-        const c = { id, name, player: !!op.player, location: null, posture: '', appearance: '', mood: '', activity: '', notes: '', description: '' };
+        // v0.99.92 (audit ENG-002): who the player is comes from the campaign or a hand edit, never from tracking.
+        const c = { id, name, player: op._src === 'model' ? false : !!op.player, location: null, posture: '', appearance: '', mood: '', activity: '', notes: '', description: '' };
         setCharFields(c, op);
         if (op.location) c.location = ensurePlace(s, op.location, op._src);
         // v0.99.91: where they first turned up (see sceneCarries: staff stay at their work).
@@ -501,7 +504,7 @@ export const OPS = {
         const c = s.characters[charId(s, op.char)];
         op = splitPosture(op);
         if (op.name !== undefined) c.name = text(op.name, 'name', { max: 80 });
-        if (op.player !== undefined) c.player = !!op.player;
+        if (op.player !== undefined && op._src !== 'model') c.player = !!op.player;
         setCharFields(c, op);
         // Looks the tracker writes ("towel wrapped around her") are momentary; the campaign's last.
         if (op.appearance !== undefined) { if (op._src === 'model') c.appearanceAt = s.clock.now; else delete c.appearanceAt; }
@@ -538,7 +541,13 @@ export const OPS = {
     },
     'char.remove'(s, op) {
         const id = charId(s, op.char);
-        for (const i of Object.values(s.items)) if (i.holder?.ref === id) i.holder = { type: 'nowhere', ref: null };
+        // v0.99.92 (audit STATE-001): only what they carry or wear goes with them (left where they were), and they
+        // no longer own anything. A place can share their id; what is at that place stays.
+        const at = s.characters[id]?.location ?? null;
+        for (const i of Object.values(s.items)) {
+            if (['carried', 'worn'].includes(i.holder?.type) && i.holder.ref === id) i.holder = at ? { type: 'place', ref: at } : { type: 'nowhere', ref: null };
+            if (i.owner === id) i.owner = null;
+        }
         delete s.characters[id];
         delete s.meters[id];
     },
@@ -823,6 +832,8 @@ export const OPS = {
         if (op.at !== undefined) {
             e.at = time(op.at, 'at');
             if (e.status === 'due' && diffMinutes(e.at, s.clock.now) < 0) e.status = 'pending';
+            // v0.99.92 (audit TIME-001): moved to a time already reached, it is due, as it is when added there.
+            else if (e.status === 'pending' && diffMinutes(e.at, s.clock.now) >= 0) e.status = 'due';
         }
         if (op.detail !== undefined) e.detail = text(op.detail, 'detail', { optional: true }) ?? '';
         if (op.title !== undefined) e.title = text(op.title, 'title', { max: 200 });
@@ -830,7 +841,12 @@ export const OPS = {
     'memory.add'(s, op) {
         const t = text(op.text, 'text', { max: 600 });
         if (s.memories.some(m => m.text.toLowerCase() === t.toLowerCase())) fail('Already remembered');
-        s.memories.push({ id: `m${s.memories.length + 1}-${fnv(`${s.clock.now}|${t}`)}`, at: s.clock.now, text: t, weight: op.weight != null ? num(op.weight, 'weight', { min: 1, max: 5, int: true }) : 2 });
+        // v0.99.92 (audit REPLAY-004): the id is the memory's own (its time and words), not its place in the list:
+        // with the place in it, removing an earlier memory gave later ones other ids on replay.
+        const h = fnv(`${s.clock.now}|${t}`);
+        let id = `m-${h}`;
+        for (let k = 2; s.memories.some(m => m.id === id); k++) id = `m-${h}-${k}`;
+        s.memories.push({ id, at: s.clock.now, text: t, weight: op.weight != null ? num(op.weight, 'weight', { min: 1, max: 5, int: true }) : 2 });
         if (s.memories.length > 500) s.memories.splice(0, s.memories.length - 500);
     },
     // v0.96: a continuity slip the tracker noticed in a reply: what it claimed and what is true. It
@@ -846,10 +862,14 @@ export const OPS = {
         if (list.length > 20) list.splice(0, list.length - 20);
     },
     'memory.remove'(s, op) {
-        let i = s.memories.findIndex(m => m.id === op.memory);
-        // Before v0.39 the id ended in the time it was recorded, so a replay gave a different one:
-        // the number before the dash (its place when added) still finds it.
-        if (i < 0) { const n = /^(m\d+)-/.exec(String(op.memory ?? ''))?.[1]; if (n) i = s.memories.findIndex(m => m.id.startsWith(n + '-')); }
+        const ref = String(op.memory ?? '');
+        let i = s.memories.findIndex(m => m.id === ref);
+        // v0.99.92: ids made before it ("m3-<hash>") are found by their hash, which new ids share.
+        const old = /^m\d+-([0-9a-z]+)$/.exec(ref);
+        if (i < 0 && old) i = s.memories.findIndex(m => m.id === `m-${old[1]}`);
+        // Before v0.39 the id ended in the time it was recorded: its place when added (m3 = the third) finds it,
+        // in the order the memories were added.
+        if (i < 0) { const n = /^m(\d+)-\d+$/.exec(ref)?.[1]; if (n && s.memories[Number(n) - 1]) i = Number(n) - 1; }
         if (i < 0) fail('Unknown memory');
         s.memories.splice(i, 1);
     },

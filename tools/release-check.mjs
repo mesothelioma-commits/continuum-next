@@ -44,15 +44,22 @@ if (!log.includes(`## ${manifest.version}`)) { console.log(`\nCHANGELOG.md has n
 
 try {
     const tests = files.filter(f => /^tests\/.*\.test\.js$/.test(f)).map(f => JSON.stringify(f)).join(' ');
-    const out = execSync(`node --test ${tests}`, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-    console.log(`\nTests: ${out.match(/# pass \d+/)?.[0]}, ${out.match(/# fail \d+/)?.[0]}`);
+    // v0.99.92 (audit TEST-002): TAP asked for by name (newer Node prints another format by default), and a
+    // run whose counts cannot be read, or that ran nothing, is a failure.
+    const out = execSync(`node --test --test-reporter=tap ${tests}`, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    const pass = Number(out.match(/# pass (\d+)/)?.[1]), fail = Number(out.match(/# fail (\d+)/)?.[1]);
+    if (!Number.isFinite(pass) || !Number.isFinite(fail) || !pass || fail) { console.log('\nTESTS: could not confirm they passed'); process.exitCode = 1; }
+    else console.log(`\nTests: # pass ${pass}, # fail ${fail}`);
 } catch (e) {
     console.log(`\nTESTS FAILED:\n${String(e.stdout).split('\n').filter(l => l.startsWith('not ok')).join('\n')}`);
     process.exitCode = 1;
 }
 // Optional: a maintainer's own regression run beside the repo (real chats replayed against a
 // frozen baseline). Not part of the project; skipped when absent.
+const skipped = [];
+if (!words.length) skipped.push('private-word scan (no tools/private-words.txt)');
 const regression = path.join(root, '..', 'regression', 'run.mjs');
+if (!existsSync(regression)) skipped.push('regression replay (no ../regression/run.mjs)');
 if (existsSync(regression)) {
     try {
         const out = execSync(`node ${JSON.stringify(regression)}`, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
@@ -62,4 +69,4 @@ if (existsSync(regression)) {
         process.exitCode = 1;
     }
 }
-console.log(process.exitCode ? '\nNot ready to publish.' : '\nReady to publish.');
+console.log(process.exitCode ? '\nNot ready to publish.' : skipped.length ? `\nReady to publish, but these checks did not run:\n  ${skipped.join('\n  ')}` : '\nReady to publish.');

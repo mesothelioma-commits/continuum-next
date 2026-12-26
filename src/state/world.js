@@ -222,7 +222,9 @@ export function entryId(messageKey, op) {
 export function pendingEntries(entries, chatId) {
     return (entries ?? [])
         .filter(e => e && e.chat !== chatId && e.status !== 'withdrawn' && e.op && e.at && (!e.to || e.to === chatId))
-        .sort((a, b) => toMs(a.at) - toMs(b.at) || String(a.id).localeCompare(String(b.id)));
+        // v0.99.92 (audit REPLAY-005): at the same moment, one chat's entries keep the order that chat wrote them in
+        // (its story's order; the sort is stable). Ordering by id (a hash) could put a step before what it needs.
+        .sort((a, b) => toMs(a.at) - toMs(b.at) || String(a.chat).localeCompare(String(b.chat)));
 }
 
 /**

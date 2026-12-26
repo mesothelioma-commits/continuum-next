@@ -16,7 +16,7 @@ SillyTavern stays usable: chats move between the two, and the engine is the same
 
 - accounts: the first one (the admin) is made in the browser with a setup code from the server's log; the admin adds everyone else
 - import a SillyTavern chat file (.jsonl) by upload, or, for the admin, straight from a SillyTavern data folder mounted read-only
-- export a chat back to SillyTavern's format, byte for byte
+- export a chat back to SillyTavern's format, in the layout SillyTavern itself writes (byte for byte for a file SillyTavern saved)
 - read a chat in the story view, with the world's clock, place, objective, money and what needs you
 - the world is rebuilt on the server, and replay points are saved so a long chat opens fast after the first time
 - play: write, and the reply streams in; Regenerate writes a new version and keeps the old ones (switch between them with the arrows); Stop keeps what was written

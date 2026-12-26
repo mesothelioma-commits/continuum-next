@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.99.93
+
+Round two of the outside code audit.
+
+- Time skips: only what your message tells as done moves the clock before the reply. Plans, questions, "if…" and "not" no longer do ("I'll hit the gym after dinner" used to skip two hours).
+- Replies: your newest message is always sent to the model, however long; if it and the story notes are more than the model's context holds, a warning says so. A reply whose stream broke off is kept but marked, with a warning to regenerate.
+- Tracking: a long reply keeps its ending for tracking (the latest events were cut off after 6000 characters). The same clock advance written twice in one answer counts once (the repeat goes to Review). A reply saved just before the app stopped is tracked before the next turn. Fixed the tracker staying "busy" after it repaired a reply.
+- Facts that have ended are left out of the continuity check, the personality builder and campaigns made from a chat.
+- Who the player is can only be changed by the campaign or by hand, never by tracking.
+- Memories: a removed memory stays the right one on replay, even after an earlier one was removed.
+- Money and time: final pay with no account to go to is kept and paid once there is one. An event moved to a time already past is due. Impossible times (February 30, 25:00) are refused instead of rolling into another day. Meters decay the same in many small steps as in one long one. The weekly news column uses only news that has happened.
+- Fan writer: an answer that changes a price (a $20 custom as $200) is not used.
+- Continue in a new chat: the newest message keeps its end in the handoff.
+- App: picking another version of a reply brings that version's details and redraws the world for it. A settings change with one refused value changes nothing. The Stories page's buttons wrap on narrow phones. Pictures from SillyTavern are shown only to the account whose chats have them. A saved model key is sent only to the service it was saved for.
+- Library: two campaigns whose ids make the same file name ("worldsight", "world-sight") each keep their own file. A campaign carrying a pack in a format this version cannot read is refused instead of quietly losing it.
+- Shared worlds: one story's changes at the same moment keep their order; a second publish while one runs is no longer lost; world and news loaded for one account are never shown to another.
+- Smaller: a lost reply's own fixes are offered even when it shares one with a newer reply; removing someone keeps what is at a place of the same id; a campaign of the world alone exports who is where, not their details; cost totals count every kind of background call; usage is counted in the chat that made the call; the release check reads test results on newer Node and lists checks that did not run.
+
 ## 0.99.92
 
 Fixes from an outside code audit: places where the saved story could quietly come out wrong.

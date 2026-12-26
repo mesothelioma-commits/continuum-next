@@ -406,10 +406,19 @@ function compactState(s, msgText = '', groups = null) {
     return lines.join('\n');
 }
 
+// v0.99.92 (audit LLM-107): a long message keeps its start and its end (where the latest events are), with a
+// marker for what is left out between. Before, only the first 6000 characters were read and an ending
+// (a time skip, who left) was never tracked.
+export function clipMiddle(text, max = 9000, head = 3000) {
+    const t = String(text ?? '');
+    if (t.length <= max) return t;
+    return `${t.slice(0, head)}\n[… ${t.length - max} characters of the middle left out …]\n${t.slice(t.length - (max - head))}`;
+}
+
 export function buildExtractionPrompt(s, messages, { campaignNotes = '', alreadyRecorded = [] } = {}) {
     // v0.99.58: a reply is labeled as the story, not as the card's character: labeled with the card's
     // name, what another character said in it was recorded as the card character's (her mother, her trip).
-    const convo = messages.map(m => `### ${m.is_user ? `${m.name} (player)` : `Story reply (written under ${m.name}'s card; anyone may speak or act in it)`}:\n${String(m.mes).slice(0, 6000)}`).join('\n\n');
+    const convo = messages.map(m => `### ${m.is_user ? `${m.name} (player)` : `Story reply (written under ${m.name}'s card; anyone may speak or act in it)`}:\n${clipMiddle(m.mes)}`).join('\n\n');
     const groups = trackerGroups(s, convo);
     const guide = trackerGuide(groups);
     // Stable text first (core guide, campaign notes), so providers that cache prompt prefixes can.
@@ -807,10 +816,14 @@ export function screen(ops, { timeAlreadySet = false, already = [], state = null
     // v0.72: a use a button already recorded is not counted twice either.
     const useKey = a => `${who(a.who)}|use:${String(a.form ?? a.substance ?? '').toLowerCase()}|${Number(a.count ?? 1)}`;
     const left = already.filter(a => a.op === 'meter.add' || a.op === 'substance.use').map(a => a.op === 'substance.use' ? useKey(a) : `${who(a.owner)}|${a.meter}|${Number(a.delta)}`);
+    // v0.99.92 (audit LLM-104): the same clock advance twice in one answer is one estimate written twice (each
+    // added up); the repeat goes to Review. Different advances (a shower, then the drive) all count.
+    const advances = new Set();
     for (const o of ops) {
         const k = o.op === 'meter.add' ? `${who(o.owner)}|${o.meter}|${Number(o.delta)}` : o.op === 'substance.use' ? useKey(o) : null;
         if (!MODEL_OPS.has(o.op)) dropped.push({ op: o, reason: `"${o.op}" is not allowed from automatic tracking` });
         else if (timeAlreadySet && (o.op === 'clock.advance' || o.op === 'clock.set')) dropped.push({ op: o, reason: 'Time for this turn was already set by an action' });
+        else if (o.op === 'clock.advance' && advances.has(Number(o.minutes))) dropped.push({ op: o, reason: `The same ${Number(o.minutes)}-minute advance is already in this answer; approve it if time really passed twice` });
         else if (k && left.includes(k)) { left.splice(left.indexOf(k), 1); }
         else if (k && covered.has(k.split('|').slice(0, 2).join('|'))) dropped.push({ op: o, reason: 'A happening in the same answer already changes this meter' });
         // v0.94.2: a fan never texts a phone: they write on the platform ("jules_x56" texting Sam's phone).
@@ -824,7 +837,7 @@ export function screen(ops, { timeAlreadySet = false, already = [], state = null
         else if (o.op === 'char.add' && state && fanTaken(state, o)) dropped.push({ op: o, reason: `The fan ${fanTaken(state, o).fan.user} is ${fanTaken(state, o).name}: move ${fanTaken(state, o).name} into the scene instead of adding someone new` });
         else if (o.op === 'fact.add' && state && absentSubject(state, o)) { const a = absentSubject(state, o); dropped.push({ op: o, reason: `${a.name} is not here and is not among those who know this: the story may have credited ${a.name} with what ${a.here.join(' or ')} said or did. Check who it was before keeping it` }); }
         else if (o.op === 'fact.add' && state && fanClaim(state, o.text)) dropped.push({ op: o, reason: 'What fans write, offer or ask lives on the platform page, not in facts; the story described a fan message the page does not have' });
-        else keep.push(o);
+        else { keep.push(o); if (o.op === 'clock.advance') advances.add(Number(o.minutes)); }
     }
     if (state) {
         for (const o of keep) if (o.op === 'scene.set' && o.location) o.location = sceneTarget(state, o.location, keep);

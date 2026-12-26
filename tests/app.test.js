@@ -131,7 +131,8 @@ test('v0.99.21: pictures from SillyTavern come from an address that does not end
     const st = mkdtempSync(join(tmpdir(), 'cn-st-'));
     mkdirSync(join(st, 'default-user', 'user', 'images', 'Robin Hale'), { recursive: true });
     writeFileSync(join(st, 'default-user', 'user', 'images', 'Robin Hale', 'one.png'), 'PNGDATA');
-    const server = createServer(makeApp({ db: openDb(':memory:'), stData: st, setupCode: 'abc123' }));
+    const db = openDb(':memory:');
+    const server = createServer(makeApp({ db, stData: st, setupCode: 'abc123' }));
     await new Promise(ok => server.listen(0, ok));
     const base = `http://127.0.0.1:${server.address().port}`;
     try {
@@ -139,7 +140,12 @@ test('v0.99.21: pictures from SillyTavern come from an address that does not end
         const cookie = setup.headers.get('set-cookie').split(';')[0];
         const get = (path, withCookie = true) => fetch(base + path, { headers: withCookie ? { Cookie: cookie } : {} });
         const f = encodeURIComponent('Robin Hale/one.png');
-        assert.equal(await (await get(`/api/st-image?f=${f}`)).text(), 'PNGDATA');
+        assert.equal((await get(`/api/st-image?f=${f}`)).status, 404, 'v0.99.92: a picture none of this user\'s chats shows is not served');
+        const uid = db.prepare('SELECT id FROM users').get().id;
+        const now = new Date().toISOString();
+        const chatId = db.prepare('INSERT INTO chats (user_id, title, character, persona, header, source, created, updated, engine_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(uid, 'T', 'Robin Hale', 'Sam', '{}', 'upload', now, now, null).lastInsertRowid;
+        db.prepare('INSERT INTO messages (chat_id, idx, data) VALUES (?, ?, ?)').run(chatId, 0, JSON.stringify({ mes: 'x', extra: { image: '/user/images/Robin%20Hale/one.png' } }));
+        assert.equal(await (await get(`/api/st-image?f=${f}`)).text(), 'PNGDATA', 'once a chat of theirs shows it (stored encoded)');
         assert.equal((await get(`/api/st-image?f=${f}`, false)).status, 401, 'signed in only');
         assert.equal((await get(`/api/st-image?f=${encodeURIComponent('../secret.png')}`)).status, 404);
         assert.equal((await get(`/api/st-image?f=${encodeURIComponent('Robin Hale/one.txt')}`)).status, 404);

@@ -26,7 +26,9 @@ function locate(name) {
         const m = before.match(/\/\*\*([\s\S]*?)\*\/\s*$/);
         const doc = m ? m[1].replace(/^\s*\*\s?/gm, ' ').replace(/\s+/g, ' ').trim() : '';
         const fields = [...new Set([...body.matchAll(/\bop\.([A-Za-z_]\w*)/g)].map(x => x[1]))].filter(x => !x.startsWith('_'));
-        const refusesModel = /if \(ctx\.src === 'model'\) fail\(/.test(body.slice(0, 400));
+        // v0.99.92 (audit DOC-005): an unconditional refusal anywhere at the handler's top level (8 spaces in), not
+        // only in its first lines; one inside a condition (some fields only) does not make the op hand-only.
+        const refusesModel = /^ {8}if \(ctx\??\.src === 'model'\) fail\(/m.test(body);
         return { file: `src/state/${f}`, doc, fields, refusesModel };
     }
     return { file: '?', doc: '', fields: [], refusesModel: false };

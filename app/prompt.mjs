@@ -107,10 +107,18 @@ export function buildPrompt({ preset, card, persona, chat, ext = {}, prefer = { 
     let used = parts.reduce((n, x) => n + (x.msg ? msgTokens(x.msg) : 0), 0);
     const newChat = { role: 'system', content: sub(preset.new_chat_prompt ?? '[Start a new Chat]') };
     if (newChat.content) used += msgTokens(newChat);
+    // v0.99.92 (audit LLM-105): everything up to and including the newest chat message is always sent (the notes
+    // placed after it and the message itself): stopping at the first that did not fit could leave out the
+    // player's own words. Older messages fill what room is left. `over` says the must-sends alone did not fit.
     const kept = [];
-    for (const m of history) {
+    const lastChat = history.findIndex(m => m.i != null);
+    let over = false;
+    for (const [k, m] of history.entries()) {
         const t = msgTokens(m);
-        if (used + t > budget) break;
+        if (used + t > budget) {
+            if (k > lastChat) break;
+            over = true;
+        }
         used += t;
         kept.push(m);
     }
@@ -135,7 +143,7 @@ export function buildPrompt({ preset, card, persona, chat, ext = {}, prefer = { 
         }
     }
     messages = messages.map(m => ({ ...m, content: m.content.replace(/\r/g, '') }));
-    return { messages, first, tokens: used };
+    return { messages, first, tokens: used, over };
 }
 
 /** The request body for an OpenAI-style chat completion, with the preset's samplers and extra fields. */

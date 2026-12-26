@@ -425,3 +425,7 @@ button.row { width: 100%; text-align: left; border: 0; color: inherit; font: inh
 .rd-color input[type=color] { width: 44px; height: 36px; padding: 2px; border-radius: 10px; border: 1px solid var(--edge); background: var(--field); flex: none; cursor: pointer; }
 .rd-color .rd-hex { font: 500 12.5px var(--sans); color: var(--dim); min-width: 64px; }
 .rd-size { flex: 1; min-width: 140px; accent-color: var(--gold); }
+
+/* v0.99.92 (audit UI-201): the Stories page's buttons wrap on narrow screens. */
+.top-actions { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; max-width: 100%; }
+.top-actions .signout { max-width: 14em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

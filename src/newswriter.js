@@ -27,6 +27,13 @@ async function writeFile(id, data) {
     await host().writeFile(fileName(id), JSON.stringify(data));
 }
 
+/** v0.99.92 (audit SEC-201): forget the loaded articles (another account is opening stories). */
+export function forgetNews() {
+    loaded = { world: null, at: 0 };
+    tries.clear();
+    setNewsArticles(null, {});
+}
+
 /** Read the world's articles (for the prompt's ledes and the City tab). */
 export async function loadNews({ force = false } = {}) {
     const w = worldOf();

@@ -13,7 +13,16 @@ import { host } from './host.js';
 
 const INDEX = 'continuum-library.json';
 const INDEX_FORMAT = 'continuum-next/library@1';
-const fileOf = key => `continuum-lib-${key.replace(/[^a-z0-9-]/gi, '-').replace(/^world-?/, 'world-')}.json`;
+const baseFile = key => `continuum-lib-${key.replace(/[^a-z0-9-]/gi, '-').replace(/^world-?/, 'world-')}.json`;
+// v0.99.92 (audit DATA-102): two keys can make the same name ("world:sight" and "worldsight"); the second one
+// gets a short hash of its key, so it never writes over the first. Names already in use stay as they are.
+const keyHash = k => { let h = 2166136261; for (let i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
+const fileOf = (key, items = []) => {
+    const mine = items.find(x => x.key === key)?.file;
+    if (mine) return mine;
+    const f = baseFile(key);
+    return items.some(x => x.key !== key && x.file === f) ? f.replace(/\.json$/, `-${keyHash(key)}.json`) : f;
+};
 let shared = { ok: null, error: '', at: 0, pulled: [], pushed: [] };
 
 async function readJson(name) {
@@ -33,9 +42,9 @@ async function readIndex() {
 /** Put one campaign or world on the server and list it in the index. */
 async function pushOne(c) {
     const key = keyOf(c);
-    const file = fileOf(key);
-    await writeJson(file, c);
     const idx = await readIndex();
+    const file = fileOf(key, idx.items);
+    await writeJson(file, c);
     idx.items = idx.items.filter(x => x.key !== key);
     idx.items.push({ key, id: c.id, title: c.title, version: c.version, kind: kindOf(c), file, at: new Date().toISOString() });
     idx.removed = (idx.removed ?? []).filter(k => k !== key);

@@ -275,11 +275,12 @@ async function chatsPage() {
     }).catch(x => { fromSt.lastChild.textContent = x.message; });
 
     show(h('div', { class: 'page' },
-        h('div', { class: 'top' }, h('h1', {}, 'Your stories'), h('div', { style: 'display:flex;gap:8px' },
+        // v0.99.92 (audit UI-201): the buttons wrap on a narrow phone instead of running off the screen.
+        h('div', { class: 'top' }, h('h1', {}, 'Your stories'), h('div', { class: 'top-actions' },
             linkBtn('#/personas', 'Personas'),
             linkBtn('#/settings', 'Settings'),
             me.admin && linkBtn('#/users', 'Users'),
-            h('button', { class: 'btn small', onclick: async () => { await call('/api/logout', { method: 'POST' }); route(); } }, `Sign out ${me.name}`))),
+            h('button', { class: 'btn small signout', title: `Sign out ${me.name}`, onclick: async () => { await call('/api/logout', { method: 'POST' }); route(); } }, `Sign out ${me.name}`))),
         list, await newStoryCard().catch(x => h('p', { class: 'err' }, x.message)), upload, me.admin && fromSt));
 }
 
@@ -1596,7 +1597,11 @@ async function chatPage(id, last = 60) {
     }
     async function pickVersion(i, version) {
         if (busy) return;
-        try { const m = await call(`/api/chats/${id}/version`, { method: 'POST', json: { index: i, version } }); msgs.querySelector(`[data-i="${i}"]`)?.replaceWith(messageEl(m)); } catch (x) { note(x.message, 'error'); }
+        try {
+            const m = await call(`/api/chats/${id}/version`, { method: 'POST', json: { index: i, version } });
+            msgs.querySelector(`[data-i="${i}"]`)?.replaceWith(messageEl(m));
+            if (m.overview) { o = m.overview; paintStatus({ keep: false }); }
+        } catch (x) { note(x.message, 'error'); }
     }
     function editMode(el, m) {
         el.querySelector('.menu').hidden = true;

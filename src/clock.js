@@ -5,8 +5,16 @@ const RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/;
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
+// v0.99.92 (audit TIME-002): a time that does not exist (February 30, 25:00, year 0099) is refused instead of
+// rolling over into another day. 24:00 is kept: it is midnight, as people write it.
 export function isTime(t) {
-    return typeof t === 'string' && RE.test(t) && !Number.isNaN(toMs(t));
+    if (typeof t !== 'string') return false;
+    const m = RE.exec(t);
+    if (!m) return false;
+    const [y, mo, d, h, mi, se] = [+m[1], +m[2], +m[3], +m[4], +m[5], +(m[6] || 0)];
+    if (y < 1000 || mo < 1 || mo > 12 || d < 1 || d > new Date(Date.UTC(y, mo, 0)).getUTCDate()) return false;
+    if (mi > 59 || se > 59 || h > 24 || (h === 24 && (mi || se))) return false;
+    return true;
 }
 
 export function toMs(t) {

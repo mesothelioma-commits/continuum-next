@@ -26,6 +26,11 @@ const ACTIVITIES = [
 ];
 const DONE = /\b(over|ends?|ended|finish(?:es|ed)?|done|afterwards?|after|later|credits|back home|head(?:s|ed)? back|get(?:s)? back|got back|come back|came back|wrap(?:s|ped)? up)\b/i;
 const MAX = 12 * 60;
+// v0.99.92 (audit TIME-101): a plan, a wish, a condition or a "not" is no time passing ("I'll hit the gym after
+// dinner", "if the movie is over by nine", "we didn't finish the episode"). Before, one "after" anywhere made
+// every activity in the message count as done.
+const NOT_NOW = /\b(will|won't|shall|gonna|going to|'ll|plan(?:s|ning)? to|want(?:s)? to|wanna|would|could|should|might|may|maybe|if|unless|let's|tomorrow|tonight|later today|not|n't|never|before)\b|\?/i;
+const sentences = t => t.split(/(?<=[.!?…])\s+|\n+|\*+/).map(x => x.trim()).filter(Boolean);
 
 /**
  * The minutes the player's message skips, or null. Only what the narration tells (speech in quotes
@@ -38,17 +43,23 @@ export function playerSkip(text) {
     // v0.99.79: the phone's skip summary ("Time skipped from … to …") has already moved the clock;
     // its words ("filmed", "the shower set") are not more time on top.
     if (/\btime skipped from\b/i.test(told)) return null;
-    const explicit = told.match(new RegExp(String.raw`\b${N}\s+${UNIT}\s+(?:later|pass(?:es|ed)?|go(?:es)? by|went by|go past|of\b)`, 'i'))
-        ?? told.match(new RegExp(String.raw`\b(?:after|for)\s+(?:about\s+|around\s+|nearly\s+)?${N}\s+${UNIT}\b`, 'i'));
-    if (explicit) {
-        const m = mins(explicit[1], explicit[2]);
-        return m >= 5 ? { minutes: Math.min(MAX, m), why: explicit[0].trim() } : null;
+    const now = sentences(told).filter(x => !NOT_NOW.test(x));
+    for (const x of now) {
+        const explicit = x.match(new RegExp(String.raw`\b${N}\s+${UNIT}\s+(?:later|pass(?:es|ed)?|go(?:es)? by|went by|go past|of\b)`, 'i'))
+            ?? x.match(new RegExp(String.raw`\b(?:after|for)\s+(?:about\s+|around\s+|nearly\s+)?${N}\s+${UNIT}\b`, 'i'));
+        if (explicit) {
+            const m = mins(explicit[1], explicit[2]);
+            return m >= 5 ? { minutes: Math.min(MAX, m), why: explicit[0].trim() } : null;
+        }
     }
-    if (!DONE.test(told)) return null;
+    const done = now.filter(x => DONE.test(x));
+    if (!done.length) return null;
     let total = 0;
     const why = [];
     for (const a of ACTIVITIES) {
-        const hit = told.match(a.re);
+        // Counted only where a sentence tells it as done.
+        let hit = null;
+        for (const x of done) if ((hit = x.match(a.re))) break;
         if (!hit) continue;
         const n = a.each && hit[1] ? num(hit[1]) : 1;
         total += a.minutes * n;

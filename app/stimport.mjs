@@ -112,6 +112,8 @@ export function stopStrings(pu) {
     try { const a = JSON.parse(pu?.custom_stopping_strings ?? '[]'); return Array.isArray(a) ? a.map(String).filter(Boolean) : []; } catch { return []; }
 }
 
+const sameService = (a, b) => { try { return new URL(String(a)).origin === new URL(String(b)).origin; } catch { return String(a) === String(b); } };
+
 /**
  * Everything the app needs from SillyTavern's settings.json (and secrets.json): the story
  * connection with its live samplers, the saved connection profiles (with their presets), the
@@ -124,7 +126,8 @@ export function readStSetup(settings, secrets, presetFiles = {}) {
     const story = { id: 'main', name: 'Story model', url: String(o.custom_url ?? ''), model: String(o.custom_model ?? ''), key, preset: readPreset(o), stop: stopStrings(settings?.power_user) };
     const profiles = (settings?.extension_settings?.connectionManager?.profiles ?? [])
         .filter(p => p.api === 'custom')
-        .map(p => ({ id: p.id, name: p.name, url: String(p['api-url'] || story.url), model: String(p.model ?? ''), key, preset: presetFiles[p.preset] ? readPreset(presetFiles[p.preset], { name: p.preset }) : story.preset, stop: p['stop-strings'] ? stopStrings({ custom_stopping_strings: p['stop-strings'] }) : story.stop }));
+        // v0.99.92 (audit SEC-102): the story's key goes only with a profile on the same service.
+        .map(p => ({ id: p.id, name: p.name, url: String(p['api-url'] || story.url), model: String(p.model ?? ''), key: sameService(p['api-url'] || story.url, story.url) ? key : '', preset: presetFiles[p.preset] ? readPreset(presetFiles[p.preset], { name: p.preset }) : story.preset, stop: p['stop-strings'] ? stopStrings({ custom_stopping_strings: p['stop-strings'] }) : story.stop }));
     return {
         story,
         profiles,

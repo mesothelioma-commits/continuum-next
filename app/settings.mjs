@@ -2,6 +2,7 @@
 // checking what comes back. The screen is drawn from FIELDS, so a setting is added here only.
 import { DEFAULT_SETTINGS } from '../src/store.js';
 import { IMAGE_SETTINGS, WORKFLOW_PREFIX, connection, listConnections, readUserFile, saveConnection, saveUserSettings, userSettings, writeUserFile } from './setup.mjs';
+import { inTransaction } from './db.mjs';
 
 /** { key, type: 'bool' | 'int' | 'choice', label, group, min, max, choices } */
 export const FIELDS = [
@@ -87,6 +88,12 @@ export function settingsView(db, user) {
 
 /** Check and save changed settings; unknown keys and wrong values are refused, not guessed. */
 export function saveSettings(db, user, changes = {}) {
+    // v0.99.92 (audit APP-105): all or nothing: one refused value leaves every setting as it was (the reading
+    // settings were saved before a later value was refused).
+    return inTransaction(db, () => saveSettingsNow(db, user, changes));
+}
+
+function saveSettingsNow(db, user, changes) {
     const view = settingsView(db, user);
     const next = { ...userSettings(db, user.id) };
     let workflow = null;

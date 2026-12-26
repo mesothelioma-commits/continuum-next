@@ -3,6 +3,7 @@
 // player reads, edits and saves; on its own, after a reply, it builds one recurring made-up person
 // at a time and saves it as the player's. Never per reply; never blocks the story.
 
+import { factLive } from './state/ops.js';
 import { ctx, meta, current, commitOps } from './store.js';
 import { offStory } from './state/history.js';
 import { nameMentions, identityLine, npcOf } from './state/npc.js';
@@ -19,7 +20,7 @@ export function personaKnown(s, id) {
     const c = s.characters[id];
     const first = c.name.split(' ')[0].toLowerCase();
     const v = s.voices?.[id];
-    const facts = Object.values(s.facts ?? {}).filter(f => !f.ended && f.text.toLowerCase().includes(first)).slice(-30).map(f => `- ${str(f.text, 300)}`);
+    const facts = Object.values(s.facts ?? {}).filter(f => !f.ended && factLive(s, f) && f.text.toLowerCase().includes(first)).slice(-30).map(f => `- ${str(f.text, 300)}`);
     return [
         npcOf(s, id) && `Who: ${identityLine(npcOf(s, id))}`,
         c.description && `Description: ${str(c.description, 1500)}`,

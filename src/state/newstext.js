@@ -18,7 +18,8 @@ export const columnKey = t => `w${monday(t).slice(0, 10)}`;
 
 /** The public happenings of a week (venue news, closures) and what is on in the week after. */
 function columnFacts(s, weekStart) {
-    const from = toMs(weekStart), to = from + 7 * DAY;
+    // v0.99.92 (audit TIME-006): only what has happened by now; the rest of the week has not happened yet.
+    const from = toMs(weekStart), to = Math.min(from + 7 * DAY, toMs(s.clock.now) + 1);
     const town = (s.citylife?.log ?? []).filter(e => e.place && !e.who?.length && toMs(e.at) >= from && toMs(e.at) < to).map(e => e.text);
     const news = (s.news ?? []).filter(n => toMs(n.at) >= from && toMs(n.at) < to).map(n => n.headline);
     const coming = Object.values(s.calendar ?? {}).filter(e => !e.off && e.title).slice(0, 40).map(e => `${e.title}${e.when ? ` (${e.when})` : ''}`);

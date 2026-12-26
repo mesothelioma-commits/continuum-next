@@ -38,7 +38,7 @@ import { continueInNewChat } from '../continue.js';
 import { authorTab, authorClick, authorChange } from './author-tab.js';
 import { healthBadge, healthClick, healthTab } from './health-tab.js';
 import { packsChange, packsClick, packsTab } from './packs-tab.js';
-import { MAIN, bucketText, fmtCost, fmtMs, fmtTok, lastText, priceFor, profileName } from '../model.js';
+import { MAIN, bucketText, fmtCost, fmtMs, fmtTok, lastText, priceFor, profileName, usageBuckets, usageTotal } from '../model.js';
 import { SHOTS, SHOW, cameraPlace, churnRate, frame, waveText } from '../state/media.js';
 import { CALL_KINDS, REQUEST_KINDS, communityLine, focused, openRequests, requestText, showLine, unread } from '../state/fans.js';
 import { appendLine, registerDealt } from '../actions.js';
@@ -1027,11 +1027,10 @@ function costBlock(s, m) {
     const inj = m?.injected;
     const st = store.settings();
     const priced = priceFor(MAIN).inPerM || priceFor(st.trackerProfile || MAIN).inPerM;
-    const total = (u.track?.cost ?? 0) + (u.summary?.cost ?? 0) + (u.fans?.cost ?? 0);
+    const total = usageTotal(u);
     return `<details class="cn-cost"><summary class="cn-small"><b>Model & cost</b> · tracking with ${esc(profileName(st.trackerProfile))}${u.track?.calls ? ` · ${esc(fmtMs(u.track.ms / u.track.calls))} average · ${esc(fmtCost(total))} in this chat` : ''}</summary>
       <div class="cn-small">Tracking in this chat: ${esc(bucketText(u.track))}</div>
-      <div class="cn-small">Summaries in this chat: ${esc(bucketText(u.summary))}</div>
-      ${u.fans?.calls ? `<div class="cn-small">Fan words in this chat: ${esc(bucketText(u.fans))}</div>` : ''}
+      ${usageBuckets(u).filter(b => b.key !== 'track').map(b => `<div class="cn-small">${esc(b.label)} in this chat: ${esc(bucketText(b))}</div>`).join('')}
       ${u.last ? `<div class="cn-small">Last call: ${esc(lastText(u.last))}</div>` : ''}
       ${inj ? `<div class="cn-small">The state notes add about ${esc(fmtTok(inj.tokens))} tokens to every story reply${priceFor(MAIN).inPerM ? ` (${esc(fmtCost(inj.cost))} each at your story-model price)` : ''}.</div>` : ''}
       ${priced ? '' : '<div class="cn-small cn-muted">Enter model prices in Extensions → Continuum Next to see costs. The tracking model is chosen there too.</div>'}
