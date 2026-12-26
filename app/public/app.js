@@ -119,6 +119,7 @@ const READ_FONTS = {
     georgia: { css: 'Georgia, "Times New Roman", serif' },
     inter: { css: 'Inter, system-ui, sans-serif' },
     atkinson: { css: '"Atkinson Hyperlegible", system-ui, sans-serif', g: 'Atkinson+Hyperlegible:ital,wght@0,400;1,400' },
+    opendyslexic: { css: 'OpenDyslexic, system-ui, sans-serif' }, // bundled in fonts/opendyslexic (SIL OFL 1.1)
     system: { css: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif' },
 };
 function applyReading(r) {

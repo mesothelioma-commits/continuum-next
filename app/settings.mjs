@@ -34,7 +34,7 @@ export const FIELDS = [
 export const READING_FONTS = [
     ['newsreader', 'Newsreader (book serif, the default)'], ['literata', 'Literata (e-reader serif)'], ['lora', 'Lora (soft serif)'],
     ['merriweather', 'Merriweather (sturdy serif)'], ['garamond', 'EB Garamond (classic serif)'], ['georgia', 'Georgia (built in)'],
-    ['inter', 'Inter (clean sans)'], ['atkinson', 'Atkinson Hyperlegible (easy to read)'], ['system', 'Your device\u2019s own font'],
+    ['inter', 'Inter (clean sans)'], ['atkinson', 'Atkinson Hyperlegible (easy to read)'], ['opendyslexic', 'OpenDyslexic (made for dyslexia)'], ['system', 'Your device\u2019s own font'],
 ];
 export const READING_DEFAULT = { font: 'newsreader', size: 18, text: '#F3EAE0', action: '#F3EAE0', speech: '#F3EAE0' };
 const HEX = /^#[0-9a-f]{6}$/i;

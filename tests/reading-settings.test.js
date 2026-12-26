@@ -31,7 +31,8 @@ test('reading settings: defaults, saving, refusing, reset, engine settings untou
     assert.equal(v.reading.action, '#C9B8AC');
     assert.equal(v.reading.font, 'lora');
     assert.equal(userSettings(db, u.id).autoTrack, true);
-    assert.ok(settingsView(db, u).fonts.length >= 5);
+    assert.ok(settingsView(db, u).fonts.some(([f]) => f === 'opendyslexic'), 'the dyslexia font is offered');
+    assert.equal(saveReading(db, u, { font: 'opendyslexic' }).font, 'opendyslexic');
 
     assert.deepEqual(saveReading(db, u, { reset: true }), READING_DEFAULT);
 });

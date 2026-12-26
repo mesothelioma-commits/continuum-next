@@ -8,6 +8,10 @@
     /* How the story reads: the player's Reading settings set these (v0.99.90). */
     --read-font: var(--serif); --read-size: 18px; --read-text: #F3EAE0; --read-action: #F3EAE0; --read-speech: #F3EAE0;
 }
+/* OpenDyslexic (SIL Open Font License 1.1, fonts/opendyslexic/OFL.txt): bundled, fetched only when chosen in Reading. */
+@font-face { font-family: OpenDyslexic; src: url(fonts/opendyslexic/OpenDyslexic-Regular.woff2) format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: OpenDyslexic; src: url(fonts/opendyslexic/OpenDyslexic-Italic.woff2) format('woff2'); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: OpenDyslexic; src: url(fonts/opendyslexic/OpenDyslexic-Bold.woff2) format('woff2'); font-weight: 600 700; font-style: normal; font-display: swap; }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--text); font: 400 15px/1.5 var(--sans); }
 button, input, textarea, select { font: inherit; color: inherit; }
