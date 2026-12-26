@@ -117,6 +117,24 @@ function stampDoing(s, c, op) {
     if (op.posture !== undefined) c.postureAt = s.clock.now;
 }
 
+/**
+ * v0.99.87: the tracker sometimes writes the mood and activity into the posture ("lying on his chest;
+ * mood: spent, giddy"), so the mood and activity fields kept their old values ("riding him … / close")
+ * and the story was told both. Labeled parts go to their own fields (unless given); position: is dropped.
+ */
+export function splitPosture(op) {
+    if (typeof op.posture !== 'string' || !/;\s*(mood|activity|position)\s*:/i.test(op.posture)) return op;
+    const parts = op.posture.split(/;\s*(?=(?:mood|activity|position)\s*:)/i);
+    const out = { ...op, posture: parts[0].trim().replace(/[;,]\s*$/, '') };
+    for (const p of parts.slice(1)) {
+        const m = p.match(/^(mood|activity|position)\s*:\s*([\s\S]*)$/i);
+        if (!m) continue;
+        const k = m[1].toLowerCase(), v = m[2].trim().replace(/[;,]\s*$/, '');
+        if (k !== 'position' && op[k] === undefined && v) out[k] = v;
+    }
+    return out;
+}
+
 function setCharFields(c, op) {
     // The picture look (age, sex, build for images) is set by the campaign or by hand.
     if (op.visual !== undefined && op._src === 'model') fail('The picture look is set by the campaign or by hand');
@@ -430,6 +448,7 @@ export const OPS = {
     },
     'char.set'(s, op) {
         const c = s.characters[charId(s, op.char)];
+        op = splitPosture(op);
         if (op.name !== undefined) c.name = text(op.name, 'name', { max: 80 });
         if (op.player !== undefined) c.player = !!op.player;
         setCharFields(c, op);
@@ -1032,8 +1051,25 @@ export const DEFAULT_LIMITS = { maxAdvanceMinutes: 24 * 60 };
  * A failed op leaves `s` untouched (handlers validate before mutating where it matters;
  * for safety the caller can pass a scratch copy).
  */
+// v0.99.87: fields that take one value. The tracker sometimes sends them as one-item lists
+// ({"who": ["Sam Carter"]}); those ops used to be thrown away (precum marks, fluids, contact ends).
+const SCALAR_KEYS = new Set(['who', 'a', 'b', 'on', 'owner', 'char', 'item', 'kind', 'where', 'what', 'meter', 'to', 'from', 'at', 'act',
+    'place', 'title', 'name', 'text', 'pose', 'legs', 'facing', 'distance', 'posture', 'activity', 'mood', 'appearance', 'location',
+    'project', 'outlet', 'sponsor', 'deal', 'event', 'fact', 'media', 'find', 'fix', 'said', 'truth', 'position', 'detail']);
+export function unwrapOne(op) {
+    let out = op;
+    for (const [k, v] of Object.entries(op)) {
+        if (SCALAR_KEYS.has(k) && Array.isArray(v) && v.length === 1 && (typeof v[0] === 'string' || typeof v[0] === 'number')) {
+            if (out === op) out = { ...op };
+            out[k] = v[0];
+        }
+    }
+    return out;
+}
+
 export function applyOp(s, op, { src = 'user', limits = DEFAULT_LIMITS } = {}) {
     if (!op || typeof op !== 'object' || Array.isArray(op)) return { ok: false, reason: 'Not an operation' };
+    if (src === 'model') op = unwrapOne(op);
     const fn = OPS[op.op];
     if (!fn) return { ok: false, reason: `Unknown operation "${op.op}"` };
     if (src === 'model' && !MODEL_OPS.has(op.op)) return { ok: false, reason: `"${op.op}" is not allowed from automatic tracking` };

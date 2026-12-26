@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.99.87
+
+- Tracking: a name or value the tracker sends as a one-item list (`"who": ["Sam Carter"]`) is read as that value. Those changes used to be thrown away (marks, fluids, contacts ending).
+- Tracking: a mood, activity or position written inside a posture ("collapsed on his chest; mood: spent") goes to its own field, so the old mood and activity no longer linger next to the new posture.
+- Tracking: a happening about someone that only says who it landed on ("squirt" on someone) is about the one person in an act with them, instead of being thrown away.
+
 ## 0.99.86
 
 - New op `sponsor.forgive` (by hand only): a sponsor burned by a lapsed deal is willing to work together again, so new offers can come.

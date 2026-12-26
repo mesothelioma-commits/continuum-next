@@ -181,6 +181,13 @@ export const BODY_OPS = {
             if (t.length > 100 || /[{}]/.test(t)) fail(`Bad value for ${k}`);
             params[k] = t;
         }
+        // v0.99.87: the tracker named only who it landed on ("squirt" on Sam): the one person in an act
+        // with them is who it was. Without this the happening came out about nobody and was thrown away.
+        if (params.who === undefined && params.on !== undefined && JSON.stringify(def.ops ?? []).includes('{{who}}')) {
+            const onId = (() => { try { return charId(s, params.on); } catch { return null; } })();
+            const partners = [...new Set(Object.values(s.acts ?? {}).filter(x => x.a === onId || x.b === onId).map(x => (x.a === onId ? x.b : x.a)))];
+            if (onId && partners.length === 1) params.who = partners[0];
+        }
         let owner = null;
         if (params.who !== undefined) {
             owner = charId(s, params.who);
