@@ -83,3 +83,16 @@ test('v0.99.85: a second deal from the same sponsor gets a title of its own, so 
     assert.equal(freeTitle(s, 'Glow Co video', '2026-12-01T10:00'), 'Glow Co video (Dec 1)');
     assert.equal(freeTitle(s, 'Glow Co video', '2026-11-12T19:00'), 'Glow Co video (Nov 12, 2)');
 });
+
+test('v0.99.86: sponsor.forgive puts a burned sponsor back, by hand only', () => {
+    const s = buildBase({ format: CAMPAIGN_FORMAT, id: 'sf', title: 'SF', version: '1.0.0', start: { time: '2026-11-06T17:00', ops: [
+        { op: 'place.add', name: 'Harbor View' },
+        { op: 'char.add', name: 'Sam Carter', player: true, location: 'Harbor View' },
+        { op: 'sponsor.add', name: 'Glow Co', pay: 'cash' },
+    ] } });
+    s.sponsors['glow-co'].burned = true;
+    assert.equal(applyOp(s, { op: 'sponsor.forgive', sponsor: 'Glow Co' }, { src: 'model' }).ok, false);
+    assert.ok(applyOp(s, { op: 'sponsor.forgive', sponsor: 'Glow Co' }, { src: 'user' }).ok);
+    assert.equal(s.sponsors['glow-co'].burned, false);
+    assert.equal(applyOp(s, { op: 'sponsor.forgive', sponsor: 'Glow Co' }, { src: 'user' }).ok, false, 'not burned now');
+});

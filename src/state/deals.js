@@ -80,6 +80,14 @@ export const DEAL_OPS = {
             days: Math.max(3, Math.min(60, Math.round(Number(op.days ?? 14)))), burned: had?.burned ?? false,
         };
     },
+    /** v0.99.86: { sponsor } by hand: a sponsor burned by a lapsed deal is willing to work together again (new offers can come). */
+    'sponsor.forgive'(s, op, ctx) {
+        if (ctx?.src === 'model') fail('Only the player can put a sponsor back');
+        const sp = sponsorOf(s, op.sponsor);
+        if (!sp.burned) fail(`${sp.name} is not burned`);
+        sp.burned = false;
+        return sp.id;
+    },
     /**
      * An offer: { sponsor, to (who it's for), pay: { kind: cash|credit, cents }, deliver?: { kind, text },
      * who? (who takes part), days? (due after accepting), respondDays? (5), at? (a later time: it arrives then), text?, id? }

@@ -1,6 +1,6 @@
 # Operation reference
 
-Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.99.83). Do not edit by hand: change the code or its doc comments and regenerate.
+Generated from the code by `tools/gen-ops-reference.mjs` (engine 0.99.86). Do not edit by hand: change the code or its doc comments and regenerate.
 
 Every change to the story state is an **op**: a JSON object with an `"op"` name and fields. Campaigns, packs, buttons, hand edits and the AI tracker all send ops, and `applyOp` in `src/state/ops.js` validates each one before it changes anything. See [ARCHITECTURE.md](ARCHITECTURE.md) for how ops flow, and [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) for worked examples of most of them.
 
@@ -9,7 +9,7 @@ Columns:
 - **AI may send**: whether the tracking model may propose it. Ops marked "no" are for campaigns, packs, buttons and hand edits only; the tracker's proposals of them are refused.
 - **Guide**: whether [CAMPAIGN-AUTHORING.md](CAMPAIGN-AUTHORING.md) has an example.
 
-244 ops in 43 modules; 152 may be sent by the AI tracker.
+245 ops in 43 modules; 152 may be sent by the AI tracker.
 
 ## `src/state/ops.js`
 
@@ -306,6 +306,7 @@ Columns:
 | Op | Fields | AI may send | Guide | What it does |
 |---|---|---|---|---|
 | `sponsor.add` | `name`, `place`, `pay`, `rate`, `deliver`, `id`, `local`, `business`, `person`, `category`, `about`, `minFollowers`, `minCents`, `maxCents`, `days` | no | — | A business that sponsors creators: { name, local?, place? (its shop: credit is spent there), business?, person? (who writes), category?, about?, minFollowers? (200), pay? 'cash'\|'credit', rate? [lo, hi] cents per follower, minCents?, maxCents?, deliver?: { kind: photos\|video, text }, days? (14) } |
+| `sponsor.forgive` | `sponsor` | no | — | v0.99.86: { sponsor } by hand: a sponsor burned by a lapsed deal is willing to work together again (new offers can come). |
 | `sponsor.offer` | `sponsor`, `outlet`, `to`, `pay`, `deliver`, `at`, `id`, `respondDays`, `who`, `days`, `text` | no | — | An offer: { sponsor, to (who it's for), pay: { kind: cash\|credit, cents }, deliver?: { kind, text }, who? (who takes part), days? (due after accepting), respondDays? (5), at? (a later time: it arrives then), text?, id? } |
 | `sponsor.accept` | `deal` | yes | — | { deal } They say yes: the clock to deliver starts; store credit is theirs to spend. |
 | `sponsor.decline` | `deal` | yes | — | { deal } They turn it down. |

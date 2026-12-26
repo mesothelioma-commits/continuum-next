@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.99.86
+
+- New op `sponsor.forgive` (by hand only): a sponsor burned by a lapsed deal is willing to work together again, so new offers can come.
+
 ## 0.99.85
 
 - Skip ahead: a second cash deal from the same sponsor gets a video or photo-set title of its own ("… video (Feb 12)"). It used to reuse the first one's title, the post was refused as a duplicate at every stop ("scheduled videos could not be posted"), and the deal lapsed unpaid.
