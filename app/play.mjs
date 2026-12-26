@@ -826,12 +826,14 @@ export function phoneAction(db, user, chatId, action = {}) {
         }
         if (action.kind === 'fanAuto') {
             const n = [3, 5, 10].includes(Number(action.n)) ? Number(action.n) : 5;
-            const r = await autoReply({ n }).catch(e => ({ done: 0, reason: `Auto-reply failed: ${e.message}` }));
+            // v0.99.88: fan messages too (what: 'messages').
+            const what = action.what === 'messages' ? 'messages' : 'comments';
+            const r = await autoReply({ n, what }).catch(e => ({ done: 0, reason: `Auto-reply failed: ${e.message}` }));
             if (!r.done) return { error: r.reason ?? 'No replies written.' };
             persist(s);
             saveReplay(s);
             const now = store.current()?.state;
-            return { ok: true, note: `${r.by?.join(' and ') ?? 'You'} answered ${r.done} comment${r.done === 1 ? '' : 's'}${r.rejected ? ` (${r.rejected} could not be saved)` : ''}.`, overview: storyOverview(now, s.messages) };
+            return { ok: true, note: `${r.by?.join(' and ') ?? 'You'} answered ${r.done} ${what === 'messages' ? 'message' : 'comment'}${r.done === 1 ? '' : 's'}${r.rejected ? ` (${r.rejected} could not be saved)` : ''}.`, overview: storyOverview(now, s.messages) };
         }
         const make = [PHONE, FANS, STUDIO].find(map => Object.hasOwn(map, action.kind))?.[action.kind] ?? null;
         if (!make) return { error: 'The phone cannot do that.' };
