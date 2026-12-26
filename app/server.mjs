@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { openDb } from './db.mjs';
 import { addToLibrary, libraryItems, pullFromSillyTavern } from './library.mjs';
 import { imageOf } from './images.mjs';
-import { editConnection, saveSettings, settingsView } from './settings.mjs';
+import { editConnection, readingOf, saveSettings, settingsView } from './settings.mjs';
 import { createUser, listUsers, makeThrottle, setPassword, signIn, signOut, userCount, userFor } from './auth.mjs';
 import { deleteChat, getChat, importChat, listChats, messagesOf, toStChat } from './chats.mjs';
 import { closeSession, exclusive, deleteMessages, updateCampaign, editMessage, continueChat, hideMessage, phoneAction, pictureScene, pickVersion, playTurn, reviewAction, reviewView, view } from './play.mjs';
@@ -101,7 +101,7 @@ export function makeApp({ db, stData = null, secureCookies = false, setupCode = 
     async function api(req, res, url, user) {
         const p = url.pathname, m = req.method;
         const chatMatch = p.match(/^\/api\/chats\/(\d+)(\/[a-z]+)?$/);
-        if (p === '/api/me' && m === 'GET') return send(res, 200, { user });
+        if (p === '/api/me' && m === 'GET') return send(res, 200, { user, reading: readingOf(db, user.id) });
         if (p === '/api/chats' && m === 'GET') return send(res, 200, { chats: listChats(db, user.id) });
         if (p === '/api/chats' && m === 'POST') {
             const { character, personaId, campaignId, greeting, title } = await body(req);
@@ -125,6 +125,8 @@ export function makeApp({ db, stData = null, secureCookies = false, setupCode = 
         if (p === '/api/settings' && m === 'GET') return send(res, 200, settingsView(db, user));
         if (p === '/api/settings' && m === 'POST') {
             const changes = await body(req);
+            // Only how the story looks: nothing for the open story to re-read.
+            if (Object.keys(changes ?? {}).length === 1 && changes.reading) return send(res, 200, saveSettings(db, user, changes));
             // The open story re-reads its settings on its next turn.
             await exclusive(async () => closeSession());
             return send(res, 200, saveSettings(db, user, changes));

@@ -5,6 +5,8 @@
     --bg: #120E10; --panel: #1C1518; --line: #2E2427; --raise: #2A2023; --edge: #4A3A3E; --field: #221A1D;
     --text: #EFE4D8; --soft: #C9B8AC; --dim: #A8968C; --gold: #E8B86A; --gold-ink: #1A1214; --wine: #D9506E;
     --serif: Newsreader, Georgia, serif; --sans: Inter, system-ui, sans-serif;
+    /* How the story reads: the player's Reading settings set these (v0.99.90). */
+    --read-font: var(--serif); --read-size: 18px; --read-text: #F3EAE0; --read-action: #F3EAE0; --read-speech: #F3EAE0;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--text); font: 400 15px/1.5 var(--sans); }
@@ -75,12 +77,14 @@ a { color: var(--gold); }
 .msg { position: relative; }
 .m-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
 .who-ai { display: flex; align-items: center; gap: 10px; }
-.msg .body { font: 400 18px/1.65 var(--serif); color: #F3EAE0; }
+.msg .body { font: 400 var(--read-size)/1.65 var(--read-font); color: var(--read-text); }
+.msg .body em { color: var(--read-action); }
+.msg .body .speech { color: var(--read-speech); }
 .msg .body p { margin: 0 0 .75em; }
 .msg .body p:last-child { margin-bottom: 0; }
 .msg.user { align-self: flex-end; max-width: 82%; text-align: right; }
 .msg.user .m-head { flex-direction: row-reverse; }
-.msg.user .body { font-size: 16px; color: #D9CCC0; }
+.msg.user .body { font-size: calc(var(--read-size) * .89); opacity: .85; }
 .msg.sys { opacity: .55; }
 .msg.pending { opacity: .6; }
 .msg.pending .more-btn { visibility: hidden; }
@@ -93,7 +97,7 @@ a { color: var(--gold); }
 .menu button:hover, .menu button:focus-visible { background: #3A2E32; }
 .versions { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
 .edit { display: flex; flex-direction: column; gap: 8px; }
-.edit-input { width: 100%; min-height: 120px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--edge); background: var(--field); font: 400 16px/1.55 var(--serif); resize: vertical; }
+.edit-input { width: 100%; min-height: 120px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--edge); background: var(--field); font: 400 16px/1.55 var(--read-font); resize: vertical; }
 .row-btns { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 .msg.live .body::after { content: '▍'; color: var(--gold); animation: blink 1s steps(2) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
@@ -409,3 +413,11 @@ button.row { width: 100%; text-align: left; border: 0; color: inherit; font: inh
 .persona-new { display: inline-block; font: 600 10px var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--gold-ink); background: var(--gold); border-radius: 6px; padding: 1px 6px; vertical-align: middle; }
 .persona-area { width: 100%; min-height: 44px; resize: vertical; font: inherit; }
 .persona-sug { border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; margin: 6px 0; }
+
+/* Reading settings (v0.99.90) */
+.rd-preview { padding: 14px 16px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); margin: 8px 0 4px; }
+.rd-preview .body p { margin: 0; }
+.rd-color { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
+.rd-color input[type=color] { width: 44px; height: 36px; padding: 2px; border-radius: 10px; border: 1px solid var(--edge); background: var(--field); flex: none; cursor: pointer; }
+.rd-color .rd-hex { font: 500 12.5px var(--sans); color: var(--dim); min-width: 64px; }
+.rd-size { flex: 1; min-width: 140px; accent-color: var(--gold); }

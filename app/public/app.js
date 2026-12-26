@@ -89,18 +89,90 @@ function face(name, art, size = 32) {
     return url ? h('img', { class: 'face', src: url, alt: '', style }) : h('span', { class: 'face blank', style, 'aria-hidden': 'true' }, initial(name));
 }
 
-// ---------- story text: paragraphs, *actions* in italics ----------
+// ---------- story text: paragraphs, *actions* in italics, "speech" marked for its own color ----------
+// A quote is "straight" or “curly”, closed on the same paragraph; an unclosed one stays plain text.
+const SPEECH = /("[^"\n]*"|“[^”\n]*”)/;
+function withSpeech(text) {
+    return text.split(SPEECH).filter(Boolean).map(bit => SPEECH.test(bit) && bit.length > 1 && /^["“]/.test(bit) && /["”]$/.test(bit) ? h('span', { class: 'speech' }, bit) : bit);
+}
 function storyBody(text) {
     const body = h('div', { class: 'body' });
     for (const para of String(text).split(/\n+/).map(p => p.trim()).filter(Boolean)) {
         const p = h('p');
         para.split(/(\*[^*]+\*)/).forEach(bit => {
-            if (/^\*[^*]+\*$/.test(bit)) p.append(h('em', {}, bit.slice(1, -1)));
-            else if (bit) p.append(bit.replace(/\*/g, ''));
+            if (/^\*[^*]+\*$/.test(bit)) p.append(h('em', {}, withSpeech(bit.slice(1, -1))));
+            else if (bit) p.append(...withSpeech(bit.replace(/\*/g, '')));
         });
         body.append(p);
     }
     return body;
+}
+
+// ---------- reading settings: typeface, size, colors (v0.99.90) ----------
+// The fonts other than the page's own load only when chosen.
+const READ_FONTS = {
+    newsreader: { css: 'Newsreader, Georgia, serif' },
+    literata: { css: 'Literata, Georgia, serif', g: 'Literata:ital,opsz,wght@0,7..72,400;1,7..72,400' },
+    lora: { css: 'Lora, Georgia, serif', g: 'Lora:ital,wght@0,400;1,400' },
+    merriweather: { css: 'Merriweather, Georgia, serif', g: 'Merriweather:ital,wght@0,400;1,400' },
+    garamond: { css: '"EB Garamond", Garamond, Georgia, serif', g: 'EB+Garamond:ital,wght@0,400;1,400' },
+    georgia: { css: 'Georgia, "Times New Roman", serif' },
+    inter: { css: 'Inter, system-ui, sans-serif' },
+    atkinson: { css: '"Atkinson Hyperlegible", system-ui, sans-serif', g: 'Atkinson+Hyperlegible:ital,wght@0,400;1,400' },
+    system: { css: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif' },
+};
+function applyReading(r) {
+    if (!r) return;
+    const f = READ_FONTS[r.font] ?? READ_FONTS.newsreader;
+    if (f.g && !document.querySelector(`link[data-font="${r.font}"]`))
+        document.head.append(h('link', { rel: 'stylesheet', 'data-font': r.font, href: `https://fonts.googleapis.com/css2?family=${f.g}&display=swap` }));
+    const st = document.documentElement.style;
+    st.setProperty('--read-font', f.css);
+    st.setProperty('--read-size', `${r.size}px`);
+    st.setProperty('--read-text', r.text);
+    st.setProperty('--read-action', r.action);
+    st.setProperty('--read-speech', r.speech);
+    try { localStorage.setItem('continuum.reading', JSON.stringify(r)); } catch { /* private mode */ }
+}
+// Before the server answers, the last settings this device saw, so the story does not flash in the old look.
+try { applyReading(JSON.parse(localStorage.getItem('continuum.reading') ?? 'null')); } catch { /* none yet */ }
+
+function readingCard(v) {
+    let r = { ...v.reading };
+    const said = h('div', { class: 'muted small', role: 'status', 'aria-live': 'polite' });
+    const save = async change => {
+        said.textContent = 'Saving…';
+        try { const x = await call('/api/settings', { method: 'POST', json: { reading: change } }); r = { ...x.reading }; applyReading(r); said.textContent = 'Saved.'; return true; }
+        catch (x) { said.textContent = x.message; applyReading(r); return false; }
+    };
+    const preview = h('div', { class: 'rd-preview msg' }, storyBody('*She sets her cup down and leans back.* "You\u2019re early," she says, smiling. *A pause.* "I like that."\nThe rain keeps on against the window.'));
+    const font = h('select', { id: 'rd-font', class: 'select' }, v.fonts.map(([o, t]) => h('option', { value: o, ...(o === r.font ? { selected: true } : {}) }, t)));
+    font.addEventListener('change', () => save({ font: font.value }));
+    const sizeNum = h('span', { class: 'muted small' }, `${r.size} px`);
+    const size = h('input', { id: 'rd-size', type: 'range', min: 12, max: 32, step: 1, value: r.size, class: 'rd-size' });
+    size.addEventListener('input', () => { sizeNum.textContent = `${size.value} px`; applyReading({ ...r, size: Number(size.value) }); });
+    size.addEventListener('change', () => save({ size: Number(size.value) }));
+    const color = (key, label) => {
+        const hex = h('span', { class: 'rd-hex' }, r[key]);
+        const pick = h('input', { type: 'color', id: `rd-${key}`, value: r[key].toLowerCase() });
+        pick.addEventListener('input', () => { hex.textContent = pick.value.toUpperCase(); applyReading({ ...r, [key]: pick.value }); });
+        pick.addEventListener('change', () => save({ [key]: pick.value }));
+        return h('label', { class: 'rd-color', for: `rd-${key}` }, pick, hex, h('span', {}, label));
+    };
+    const reset = h('button', { class: 'btn small', type: 'button', onclick: async () => {
+        if (await save({ reset: true })) {
+            font.value = r.font; size.value = r.size; sizeNum.textContent = `${r.size} px`;
+            for (const k of ['text', 'action', 'speech']) { const el = document.getElementById(`rd-${k}`); el.value = r[k].toLowerCase(); el.nextSibling.textContent = r[k]; }
+        }
+    } }, 'Back to the defaults');
+    return h('section', { class: 'card' }, h('div', { class: 'lbl' }, 'Reading'),
+        h('p', { class: 'muted small', style: 'margin:4px 0 0' }, 'How the story looks on every device you sign in on. The model never sees this.'),
+        preview,
+        h('div', { class: 'set-field' }, h('label', { class: 'lbl', for: 'rd-font' }, 'Typeface'), h('div', { class: 'set-ctl' }, font)),
+        h('div', { class: 'set-field' }, h('label', { class: 'lbl', for: 'rd-size' }, 'Text size'), h('div', { class: 'set-ctl' }, size, sizeNum)),
+        h('div', { class: 'set-field' }, h('div', { class: 'lbl' }, 'Colors'),
+            color('text', 'Plain text (narration)'), color('action', '*Text in asterisks* (actions, shown in italics)'), color('speech', '\u201cText in quotes\u201d (speech)')),
+        h('div', { class: 'set-ctl' }, reset, said));
 }
 
 // ---------- gate ----------
@@ -1730,6 +1802,7 @@ async function settingsPage() {
     show(h('div', { class: 'page settings' },
         h('div', { class: 'top' }, h('h1', {}, 'Settings'), linkBtn('#/', '‹ Stories')),
         status,
+        readingCard(v),
         groups.map(g => h('section', { class: 'card' }, h('div', { class: 'lbl' }, g), v.fields.filter(f => f.group === g).map(field))),
         await libraryCard(),
         conns));
@@ -1871,7 +1944,9 @@ function connectionForm(c) {
 async function route() {
     document.body.classList.remove('phone-open');
     try {
-        me = (await call('/api/me')).user;
+        const who = await call('/api/me');
+        me = who.user;
+        applyReading(who.reading);
     } catch (e) {
         if (e.status !== 401) return show(h('div', { class: 'gate' }, h('p', { class: 'err' }, e.message)));
         const { needsAdmin } = await call('/api/setup');

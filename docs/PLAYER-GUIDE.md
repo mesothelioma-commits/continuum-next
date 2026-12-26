@@ -234,6 +234,8 @@ When a chat gets long: the older story is summarized, and a new chat with the sa
 
 **Settings** on the Stories page: the model for tracking, which checks run (continuity, reply repair, tone, your character's agency), what the model reads, fan and news writing, and the picture workflow. Changes apply from the next turn. An admin also changes the shared model connections there (keys are write-only).
 
+**Reading** (at the top of Settings): how the story looks. Pick the **Typeface** (Newsreader, Literata, Lora, Merriweather, EB Garamond, Georgia, Inter, Atkinson Hyperlegible or your device's own font), the **Text size**, and three **Colors**: plain text (narration), *text in asterisks* (actions, in italics) and "text in quotes" (speech, straight or curly quotes). The preview above the controls changes as you pick; each change saves by itself and shows on every device you sign in on. Your own messages use the same font and colors, a little smaller and softer. **Back to the defaults** undoes it all. The model never sees any of this.
+
 **Campaign library and updates**
 
 The **Campaign library** on the Settings page lists the campaigns, worlds and packs new stories start from. **Add a file…** takes a campaign, world or pack file (a bundle with its world too); **Get newer from SillyTavern** (admin) takes what is newer in SillyTavern's library. A newer version always wins; an older one is never put back.

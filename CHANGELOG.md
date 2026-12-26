@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.99.90
+
+- App: a **Reading** card in Settings sets the story's typeface (nine to pick from), text size (12–32 px), and a color each for plain text, *text in asterisks* and "text in quotes". A preview shows the change as you make it; it follows you to every device and the model never sees it. **Back to the defaults** puts it all back.
+
 ## 0.99.89
 
 - Replies: sentences a model glued together ("Deal.Noted.File it…") get their space back, in new replies in the app and in the history the model reads, so it stops copying the habit.

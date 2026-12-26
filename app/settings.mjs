@@ -29,6 +29,40 @@ export const FIELDS = [
     { group: 'Pictures', key: 'workflow', type: 'workflow', label: 'ComfyUI workflow' },
 ];
 
+// v0.99.90: how the story reads: typeface, size, and a color for plain text, *actions* and "speech".
+// Kept with the player's settings, so it follows them to every device; the engine never reads it.
+export const READING_FONTS = [
+    ['newsreader', 'Newsreader (book serif, the default)'], ['literata', 'Literata (e-reader serif)'], ['lora', 'Lora (soft serif)'],
+    ['merriweather', 'Merriweather (sturdy serif)'], ['garamond', 'EB Garamond (classic serif)'], ['georgia', 'Georgia (built in)'],
+    ['inter', 'Inter (clean sans)'], ['atkinson', 'Atkinson Hyperlegible (easy to read)'], ['system', 'Your device\u2019s own font'],
+];
+export const READING_DEFAULT = { font: 'newsreader', size: 18, text: '#F3EAE0', action: '#F3EAE0', speech: '#F3EAE0' };
+const HEX = /^#[0-9a-f]{6}$/i;
+
+/** The player's reading settings, every part filled (a stored value that no longer checks out reads as the default). */
+export function readingOf(db, userId) {
+    const r = userSettings(db, userId).reading ?? {};
+    return {
+        font: READING_FONTS.some(([v]) => v === r.font) ? r.font : READING_DEFAULT.font,
+        size: Number.isInteger(r.size) && r.size >= 12 && r.size <= 32 ? r.size : READING_DEFAULT.size,
+        ...Object.fromEntries(['text', 'action', 'speech'].map(k => [k, HEX.test(r[k] ?? '') ? r[k].toUpperCase() : READING_DEFAULT[k]])),
+    };
+}
+
+/** Check and save a change to the reading settings; { reset: true } puts all of them back. */
+export function saveReading(db, user, change = {}) {
+    const cur = userSettings(db, user.id);
+    const next = change?.reset ? {} : { ...readingOf(db, user.id) };
+    for (const [k, v] of Object.entries(change?.reset ? {} : change ?? {})) {
+        if (k === 'font') { if (!READING_FONTS.some(([f]) => f === v)) throw new Error('Typeface: not one of the choices'); next.font = v; }
+        else if (k === 'size') { const n = Number(v); if (!Number.isInteger(n) || n < 12 || n > 32) throw new Error('Text size: a whole number from 12 to 32'); next.size = n; }
+        else if (['text', 'action', 'speech'].includes(k)) { if (!HEX.test(String(v))) throw new Error('A color is written like #F3EAE0'); next[k] = String(v).toUpperCase(); }
+        else throw new Error(`Unknown reading setting: ${k}`);
+    }
+    saveUserSettings(db, user.id, { ...cur, reading: next });
+    return readingOf(db, user.id);
+}
+
 /** What the settings screen shows: the fields, the current values, the choices for models and workflows. */
 export function settingsView(db, user) {
     const cur = { ...DEFAULT_SETTINGS, ...userSettings(db, user.id) };
@@ -43,6 +77,9 @@ export function settingsView(db, user) {
         story: connections.find(c => c.id === 'main') ?? null,
         workflows,
         pictures: !!sd.source,
+        reading: readingOf(db, user.id),
+        fonts: READING_FONTS,
+        readingDefault: READING_DEFAULT,
         // Connections are shared by everyone: only an admin sees their addresses.
         connections: user.admin ? connections : null,
     };
@@ -54,6 +91,7 @@ export function saveSettings(db, user, changes = {}) {
     const next = { ...userSettings(db, user.id) };
     let workflow = null;
     for (const [key, value] of Object.entries(changes ?? {})) {
+        if (key === 'reading') { saveReading(db, user, value); next.reading = userSettings(db, user.id).reading; continue; }
         const f = FIELDS.find(x => x.key === key);
         if (!f) throw new Error(`Unknown setting: ${key}`);
         if (f.type === 'bool') {
