@@ -11,6 +11,8 @@ The tracker reads each exchange after the reply and records only what the text p
 - **Say where it goes.** "She drops her bra on the hall floor" puts the bra in the hall. Without a place, it can end up nowhere useful.
 - **One clear statement beats several hints.** If a reply is vague about something that matters (a camera, a garment, a payment), put it plainly in your next message.
 - **Your own message counts too.** What your character does in your message is tracked the same way as the reply.
+- **Eating counts.** `*We eat lunch at the counter.*` lowers hunger for everyone in the scene, even if the tracker missed it (it shows as an automatic correction). "We should get dinner" does not.
+- **Old notes fade on their own.** Things carried all day get set down, to-dos nobody touched for a month are dropped, and an appointment is marked done once you are at its place around its time. Relationship summaries that have not been updated in three weeks show the date they were written, so the story knows they may be out of date.
 - **Check the Tracker panel's Prompt tab** after a key moment: it lists what was recorded for each message, and what was refused.
 
 ## Filming: recording, titles, prices and posting
